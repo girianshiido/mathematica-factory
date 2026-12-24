@@ -295,6 +295,7 @@ function construction(recipe: string) {
 }
 export function hintsFor(m: Mission): [string, string] {
   if (m.task) {
+    if (m.task.lead) return [m.task.lead, m.task.hint];
     const j = inputOrders.indexOf(m);
     return [labLeads[j], labBuilds[j]];
   }

@@ -64,6 +64,22 @@ const colors = [
 ];
 function block(n: Cell, hot = false, error = false) {
   const { id, dir } = n;
+  if (id === 'cross') {
+    c.save();
+    c.rotate((dir * Math.PI) / 2);
+    for (let i = 0; i < 2; i++) {
+      rect(-50, -24, 100, 48, 3, ink);
+      rect(-50, -20, 100, 40, 2, i ? '#387277' : '#45565f');
+      for (const sign of [-1, 1]) {
+        rect(-45, sign * 17 - 2, 90, 4, 0, i ? '#7ce4d9' : '#ffce77');
+        const x = sign * 35;
+        path([x - 5, -8, x + 3, 0, x - 5, 8], white, 4);
+      }
+      c.rotate(Math.PI / 2);
+    }
+    c.restore();
+    return;
+  }
   const hub = id === 'hub',
     src = id === 'src' || id === 'feed',
     logic = ['filter', 'sum', 'split'].includes(id);
@@ -363,7 +379,7 @@ export function paint(
       });
   if (s >= 46)
     for (const n of nodes)
-      if (f.arity(n) === 2) {
+      if (n.id !== 'cross' && f.arity(n) === 2) {
         const ports = f.ports(n);
         if (ports.length !== 2) continue;
         here(n, () =>

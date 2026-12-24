@@ -1,13 +1,20 @@
+import { advanced } from './advanced';
 import { type V, num, str, eq } from './math';
 import type { Cell, Mission } from './game';
 
-type Task = {
+export type Task = {
+  lead?: string;
+  brief?: string;
+  range?: string;
+  domain?: [number, number][];
+  cases?: [number, number][];
+  history?: boolean;
   name: string;
   goal: string;
   hint: string;
   par: number;
   outputs: string[];
-  evaluate: (x: number, y: number) => number[];
+  evaluate: (x: number, y: number, rows: { input: number[] }[]) => number[];
   fixed?: number[];
   pair?: boolean;
   signed?: boolean;
@@ -133,6 +140,7 @@ const tasks: Task[] = [
     outputs: ['Greatest common divisor'],
     evaluate: (x, y) => [gcd(x, y)],
   },
+  ...advanced,
 ];
 export const inputOrders: Mission[] = tasks.map((task) => ({
   name: task.name,
@@ -180,6 +188,9 @@ export class Batch {
       return Math.floor((seed / 4294967296) * max);
     };
     this.next = task.outputs.map(() => 0);
+    const history: { input: number[] }[] = [];
+    // Sample without replacement for independent rows. Streams allow repeated values.
+    const drawn = new Set<string>();
     this.rows = Array.from({ length: 10 }, (_, i) => {
       let x =
         task.fixed?.[i] ??
@@ -194,7 +205,20 @@ export class Batch {
         ][i] ?? [1 + roll(12), 1 + roll(12)];
         if (x < y) [x, y] = [y, x];
       }
-      return { input: task.pair ? [x, y] : [x], expected: task.evaluate(x, y), actual: [] };
+      if (task.domain) {
+        let pick = task.cases?.[i];
+        if (!pick) {
+          let index = roll(task.domain.length);
+          while (!task.history && drawn.has(task.domain[index].join(',')))
+            index = (index + 1) % task.domain.length;
+          pick = task.domain[index];
+        }
+        [x, y] = pick;
+        drawn.add(pick.join(','));
+      }
+      const input = task.pair ? [x, y] : [x];
+      history.push({ input });
+      return { input, expected: task.evaluate(x, y, history), actual: [] };
     });
   }
   get complete() {

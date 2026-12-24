@@ -23,6 +23,7 @@ export const resources = (d: number) => [
 export const catalog: Record<string, [string, string, number, number, string]> = {
   feed: ['Input', 'X', 0, 0, 'Fixed input. Sends one value per row.'],
   belt: ['Belt', '»', 1, 0, 'Drag a path. Corners follow your finger.'],
+  cross: ['Crossing', '⇢', 2, 0, 'Two independent straight belts. Rotate to align both arrows. Free.'],
   src: ['Source', '2', 0, 0, 'Produces one raw item every three ticks.'],
   add: ['Add', '+', 2, 0, 'A + B. Scalars added to matrices multiply I.'],
   mul: ['Multiply', '×', 2, 0, 'A × B, in that order.'],
@@ -298,6 +299,8 @@ export type Cell = {
   lane?: number;
 };
 export type Node = Cell & {
+  inlets: number[];
+  exits: number[];
   input: Map<number, V>;
   out: Map<number, V>;
   last?: V;
@@ -348,7 +351,16 @@ export class Factory {
     seed = 1,
   ) {
     if (mission.task) this.batch = new Batch(mission.task, seed);
-    for (const c of cells) this.nodes.set(key(c.x, c.y), { ...c, input: new Map(), out: new Map() });
+    for (const c of cells)
+      this.nodes.set(key(c.x, c.y), {
+        ...c,
+        input: new Map(),
+        out: new Map(),
+        inlets: [],
+        exits: this.outputs(c),
+      });
+    // The topology is immutable until a layout edit constructs a new Factory.
+    for (const n of this.nodes.values()) n.inlets = this.ports(n);
   }
   at(x: number, y: number) {
     return this.nodes.get(key(x, y));
@@ -357,6 +369,7 @@ export class Factory {
     return this.at(n.x + dx[d], n.y + dy[d]);
   }
   outputs(n: Cell) {
+    if (n.id === 'cross') return [n.dir, (n.dir + 1) % 4];
     return n.id === 'hub' ? [] : n.id === 'split' ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
   }
   ports(n: Cell) {
@@ -377,6 +390,18 @@ export class Factory {
     if (batch?.failure || batch?.complete) return;
     this.time++;
     for (const n of this.nodes.values()) {
+      if (n.id === 'cross') {
+        // Each belt advances independently, even if the other outlet is blocked.
+        for (const d of n.exits) {
+          const back = (d + 2) % 4,
+            item = n.input.get(back);
+          if (!item || n.out.has(d)) continue;
+          n.input.delete(back);
+          n.out.set(d, item);
+          n.tick = this.time;
+        }
+        continue;
+      }
       if (n.out.size) continue;
       if (n.id === 'register' && !n.last) {
         n.last = source(n.res || '1');
@@ -384,7 +409,7 @@ export class Factory {
         n.tick = this.time;
         continue;
       }
-      const ports = this.ports(n),
+      const ports = n.inlets,
         l = this.arity(n);
       if (l && ports.length > l) {
         n.err = 'Too many inputs';
@@ -444,9 +469,9 @@ export class Factory {
           if (!accept(a, n.mode || 0)) continue;
         } else if (n.id === 'sum') v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
         else if (!['belt', 'split', 'register'].includes(n.id)) v = op(n.id, a, b);
-        if (batch && args.length) v = batch.trace(v, args);
+        if (batch && args.length && n.id !== 'belt' && n.id !== 'split') v = batch.trace(v, args);
         n.last = v;
-        for (const d of this.outputs(n))
+        for (const d of n.exits)
           if (n.id !== 'split' || (this.near(n, d) && !this.outputs(this.near(n, d)!).includes((d + 2) % 4)))
             n.out.set(d, v);
       } catch (e) {
@@ -457,8 +482,7 @@ export class Factory {
       for (const [d, v] of n.out) {
         const t = this.near(n, d),
           back = (d + 2) % 4;
-        if (!t || t.id === 'src' || t.id === 'feed' || t.input.has(back) || this.outputs(t).includes(back))
-          continue;
+        if (!t || t.id === 'src' || t.id === 'feed' || t.input.has(back) || t.exits.includes(back)) continue;
         t.input.set(back, v);
         n.out.delete(d);
         this.moves.push({ x: n.x, y: n.y, d, v });

@@ -1,5 +1,455 @@
 "use strict";
 (() => {
+  // src/advanced.ts
+  function range(start2, end) {
+    return Array.from({ length: end - start2 + 1 }, (_, i) => start2 + i);
+  }
+  function grid(xs, ys = [0], accept2 = (x, y) => true) {
+    return xs.flatMap((x) => ys.filter((y) => accept2(x, y)).map((y) => [x, y]));
+  }
+  function digits(n) {
+    return [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+  }
+  function twiceArea(a, b, c2 = [0, 0]) {
+    return (a[0] - c2[0]) * (b[1] - c2[1]) - (a[1] - c2[1]) * (b[0] - c2[0]);
+  }
+  function pairs(rows, f) {
+    let answer = 0;
+    for (let j = 1; j < rows.length; j++) for (let i = 0; i < j; i++) answer += f(rows[i].input, rows[j].input);
+    return answer;
+  }
+  var xy = grid(range(-3, 3), range(-3, 3));
+  var points = { pair: true, domain: xy, history: true, range: "\u22123 \u2264 X, Y \u2264 3." };
+  var byte = { domain: grid(range(0, 255)), range: "0 \u2264 X \u2264 255." };
+  var decimal = { domain: grid(range(100, 999)), range: "100 \u2264 X \u2264 999." };
+  var advanced = [
+    {
+      name: "Lowest terms",
+      goal: "Reduce X / Y",
+      par: 34,
+      pair: true,
+      range: "1 \u2264 Y \u2264 X \u2264 12.",
+      domain: grid(range(1, 12), range(1, 12), (x, y) => y <= x),
+      cases: [
+        [8, 5],
+        [12, 4],
+        [9, 9],
+        [10, 6]
+      ],
+      outputs: ["Numerator", "Denominator"],
+      brief: "Write X/Y in lowest terms. Send the numerator to depot 1 and the positive denominator to depot 2.",
+      lead: "What quantity can divide both streams and leave no further common factor?",
+      hint: "Copy X and Y before Euclid\u2019s workshop. Compute g = gcd(X,Y) on one branch. Split g and feed the two copies to the divisors of X div g and Y div g.",
+      evaluate: (x, y) => {
+        let g = y;
+        while (x % g || y % g) g--;
+        return [x / g, y / g];
+      }
+    },
+    {
+      name: "Two clocks",
+      goal: "N mod 7 = X, N mod 9 = Y",
+      par: 17,
+      pair: true,
+      range: "0 \u2264 X < 7 and 0 \u2264 Y < 9.",
+      domain: grid(range(0, 6), range(0, 8)),
+      cases: [
+        [6, 8],
+        [0, 0],
+        [1, 0],
+        [0, 1]
+      ],
+      outputs: ["Least nonnegative N"],
+      brief: "Two clocks show X and Y. Find the first tick N \u2265 0 giving both readings, starting from zero.",
+      lead: "Start with the nine-hour reading. Adding whole turns of that clock changes only the other reading.",
+      hint: "Write N = Y + 9k. Since 9 \xD7 4 leaves 1 modulo 7, take k = (4 \xD7 (X \u2212 Y)) mod 7. Use the nonnegative remainder even for negative differences.",
+      evaluate: (x, y) => {
+        let n = x;
+        while (n % 9 !== y) n += 7;
+        return [n];
+      }
+    },
+    {
+      name: "Prime inspection",
+      goal: "Prime \u2192 1, composite \u2192 0",
+      par: 26,
+      range: "11 \u2264 X \u2264 120.",
+      domain: grid(range(11, 120)),
+      cases: [
+        [11, 0],
+        [49, 0],
+        [77, 0],
+        [119, 0],
+        [113, 0]
+      ],
+      outputs: ["Prime indicator"],
+      brief: "Send 1 precisely when X has exactly two positive divisors. Send 0 otherwise.",
+      lead: "A composite number has a prime divisor at most its square root. How many primes can matter here?",
+      hint: "Multiply the four remainders of X modulo 2, 3, 5 and 7. Subtract Tester(product, 0) from 1. No input is itself one of those four primes.",
+      evaluate: (x) => [Number(!range(2, x - 1).some((d) => x % d === 0))]
+    },
+    {
+      name: "Vanishing digits",
+      goal: "Trailing zeros of C(X,Y)",
+      par: 93,
+      pair: true,
+      range: "0 \u2264 Y \u2264 X \u2264 49.",
+      domain: grid(range(0, 49), range(0, 49), (x, y) => y <= x),
+      cases: [
+        [25, 2],
+        [10, 3],
+        [32, 1],
+        [49, 24],
+        [25, 0]
+      ],
+      outputs: ["Trailing zeros"],
+      brief: "Count the zeros at the end of the decimal expansion of the binomial coefficient X choose Y.",
+      lead: "Count factors of 2 and 5 separately. How many multiples of each prime power occur in a factorial?",
+      hint: "For p = 2 and 5, form F(n) = (n div p) + (n div p\xB2) + \u2026 up to p\u1D4F \u2264 49 by chaining quotients. The exponent is F(X) \u2212 F(Y) \u2212 F(X \u2212 Y). Call these a and b. Set d = a \u2212 b and send b \u2212 d \xD7 (d div 9).",
+      evaluate: (x, y) => {
+        let c2 = 1;
+        for (let i = 1; i <= y; i++) c2 = c2 * (x - i + 1) / i;
+        let z2 = 0;
+        while (c2 % 10 === 0) {
+          z2++;
+          c2 /= 10;
+        }
+        return [z2];
+      }
+    },
+    {
+      name: "Sorting gate",
+      goal: "Min \u2192 1, max \u2192 2",
+      par: 14,
+      pair: true,
+      range: "\u221212 \u2264 X, Y \u2264 12.",
+      domain: grid(range(-12, 12), range(-12, 12)),
+      cases: [
+        [-12, 12],
+        [12, -12],
+        [-5, -5],
+        [-5, -9]
+      ],
+      outputs: ["Smaller value", "Larger value"],
+      brief: "Sort each pair. The first depot takes the smaller value, the second the larger. Send equal inputs to both.",
+      lead: "A Euclidean quotient with a large positive divisor distinguishes negative values from nonnegative ones.",
+      hint: "Set d = X \u2212 Y. Build a divisor 27. The quotient d div 27 is \u22121 or 0. Put t = d \xD7 (d div 27). Send Y \u2212 t to the lower-value depot and X + t to the other.",
+      evaluate: (x, y) => [Math.min(x, y), Math.max(x, y)]
+    },
+    {
+      name: "Halfway rule",
+      goal: "Round X / Y \xB7 ties to even",
+      par: 17,
+      pair: true,
+      range: "\u221224 \u2264 X \u2264 24 and 1 \u2264 Y \u2264 8.",
+      domain: grid(range(-24, 24), range(1, 8)),
+      cases: [
+        [-5, 2],
+        [-3, 2],
+        [5, 2],
+        [7, 2],
+        [-1, 3]
+      ],
+      outputs: ["Nearest integer"],
+      brief: "Send the nearest integer to X/Y. If two integers are equally close, choose the even one. For example, \u22122.5 gives \u22122.",
+      lead: "Separate the integer part and the remainder. Exactly halfway, the parity of the integer part matters.",
+      hint: "Use q = X div Y and t = 2 \xD7 (X mod Y). Form u = q + (t div Y). Subtract Tester(t,Y) \xD7 (u mod 2) from u.",
+      evaluate: (x, y) => {
+        const a = x / y, l = Math.floor(a);
+        return [a - l === 0.5 ? l + Math.abs(l % 2) : Math.round(a) || 0];
+      }
+    },
+    {
+      name: "Hailstone relay",
+      goal: "Four Collatz steps",
+      par: 56,
+      range: "1 \u2264 X \u2264 128.",
+      domain: grid(range(1, 128)),
+      cases: [
+        [1, 0],
+        [16, 0],
+        [27, 0],
+        [7, 0]
+      ],
+      outputs: ["Fourth iterate"],
+      brief: "Start at X. Halve an even value or replace an odd value by three times the value plus one. Repeat for exactly four steps, even if you reach 1.",
+      lead: "Use the parity bit as a switch. Build a reusable block with a single input and a single output.",
+      hint: "For n, compute b = n mod 2. A stage can output n div 2 + b \xD7 (2n + n div 2 + 2). Copy the stage three times and connect them in series.",
+      evaluate: (x) => {
+        for (let i = 0; i < 4; i++) x = x % 2 ? 3 * x + 1 : x / 2;
+        return [x];
+      }
+    },
+    {
+      name: "Exact postage",
+      goal: "Fewest 4s and 7s",
+      par: 32,
+      range: "0 \u2264 X \u2264 99.",
+      domain: grid(range(0, 99)),
+      cases: [
+        [0, 0],
+        [8, 0],
+        [17, 0],
+        [18, 0],
+        [28, 0]
+      ],
+      outputs: ["Minimum count or \u22121"],
+      brief: "Pay exactly X with stamps worth 4 or 7. Send the fewest stamps possible, or \u22121 if impossible. Zero costs zero stamps.",
+      lead: "Minimizing the total count means minimizing the number of 4s. Work modulo 7 before checking feasibility.",
+      hint: "The least candidate count of 4s is a = (2X) mod 7. Set b = (X \u2212 4a) div 7. For negative b return \u22121. With s = b div 27, use (a + b + 1) \xD7 (1 + s) \u2212 1.",
+      evaluate: (x) => {
+        let best = Infinity;
+        for (let a = 0; 4 * a <= x; a++) if ((x - 4 * a) % 7 === 0) best = Math.min(best, a + (x - 4 * a) / 7);
+        return [Number.isFinite(best) ? best : -1];
+      }
+    },
+    {
+      name: "Last seat",
+      goal: "Josephus \xB7 step 2",
+      par: 68,
+      range: "1 \u2264 X \u2264 63.",
+      domain: grid(range(1, 63)),
+      cases: [
+        [1, 0],
+        [16, 0],
+        [31, 0],
+        [32, 0],
+        [33, 0]
+      ],
+      outputs: ["Surviving seat"],
+      brief: "Number X seats from 1 to X around a circle. Remove seat 2 first, then skip one survivor and remove the next until one is left. For X = 1, send 1.",
+      lead: "Study what happens when the number of seats doubles. The answer resets at powers of two.",
+      hint: "Find the highest power p of 2 no greater than X. Start at 1 and add d/2 for each d = 2, 4, 8, 16, 32 with X div d nonzero. Deliver 2(X \u2212 p) + 1.",
+      evaluate: (x) => {
+        const a = range(1, x);
+        let i = 0;
+        while (a.length > 1) {
+          i = (i + 1) % a.length;
+          a.splice(i, 1);
+        }
+        return [a[0]];
+      }
+    },
+    {
+      name: "Bit census",
+      goal: "Ones in binary X",
+      par: 28,
+      ...byte,
+      cases: [
+        [0, 0],
+        [128, 0],
+        [127, 0],
+        [255, 0],
+        [170, 0]
+      ],
+      outputs: ["Number of ones"],
+      brief: "Count the 1s in the binary representation of X. For example, 13 is 1101 in binary, so send 3.",
+      lead: "Each quotient by 2 discards exactly one bit. There is also a way to count the bits using only quotients and subtraction.",
+      hint: "Form q\u2081 = X div 2, q\u2082 = q\u2081 div 2 and so on through q\u2087. Send X \u2212 (q\u2081 + \u2026 + q\u2087). A bit of weight 2\u1D4F contributes 2\u1D4F \u2212 1 to the sum.",
+      evaluate: (x) => [x.toString(2).split("1").length - 1]
+    },
+    {
+      name: "Next mirror",
+      goal: "Next palindrome > X",
+      par: 34,
+      ...decimal,
+      cases: [
+        [100, 0],
+        [101, 0],
+        [199, 0],
+        [999, 0],
+        [990, 0]
+      ],
+      outputs: ["Next palindrome"],
+      brief: "Find the smallest decimal palindrome strictly greater than X. The answer may have four digits.",
+      lead: "Reflect the leftmost digit onto the right. When is it necessary to increment the two-digit prefix first?",
+      hint: "Let a = X div 100, c = X mod 10. Set p = X div 10 + 1 + ((c \u2212 a) div 10). The candidate is 10p + (p div 10). When p = 100, subtract 9 to get 1001.",
+      evaluate: (x) => {
+        do
+          x++;
+        while (String(x) !== String(x).split("").reverse().join(""));
+        return [x];
+      }
+    },
+    {
+      name: "Kaprekar mill",
+      goal: "Descending \u2212 ascending",
+      par: 54,
+      ...decimal,
+      cases: [
+        [100, 0],
+        [909, 0],
+        [555, 0],
+        [352, 0],
+        [495, 0]
+      ],
+      outputs: ["Digit rearrangement gap"],
+      brief: "Rearrange the three digits of X in descending and ascending order. Subtract the smaller number from the larger. Keep leading zeros. Perform one step.",
+      lead: "The middle digit cancels. Only the gap between the largest and smallest digits matters.",
+      hint: "Extract a,b,c. The answer is 99 \xD7 (|a\u2212b| + |b\u2212c| + |c\u2212a|) div 2. To make |d| for a digit difference, use d \xD7 (1 + 2 \xD7 (d div 10)).",
+      evaluate: (x) => {
+        let [a, b, c2] = digits(x).sort((a2, b2) => a2 - b2);
+        return [100 * c2 + 10 * b + a - (100 * a + 10 * b + c2)];
+      }
+    },
+    {
+      name: "Square cutter",
+      goal: "X = r\xB2 + s \xB7 largest r",
+      par: 67,
+      ...byte,
+      cases: [
+        [0, 0],
+        [1, 0],
+        [143, 0],
+        [144, 0],
+        [255, 0]
+      ],
+      outputs: ["Integer square root", "Remainder"],
+      brief: "Find the largest nonnegative r with r\xB2 \u2264 X. Send r to depot 1 and X \u2212 r\xB2 to depot 2.",
+      lead: "Determine the four binary digits of the root from the largest to the smallest. A rejected digit must leave the partial root unchanged.",
+      hint: "Try adding 8, 4, 2 and 1 in turn. For a candidate t, 1 + ((X \u2212 t\xB2) div 256) is the keep bit. Multiply it by the increment. Split the final root to compute the remainder.",
+      evaluate: (x) => {
+        const r = Math.floor(Math.sqrt(x));
+        return [r, x - r * r];
+      }
+    },
+    {
+      name: "Diagonal address",
+      goal: "Invert Cantor pairing",
+      par: 91,
+      range: "0 \u2264 X \u2264 119.",
+      domain: grid(range(0, 119)),
+      cases: [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [104, 0],
+        [105, 0],
+        [119, 0]
+      ],
+      outputs: ["First coordinate", "Second coordinate"],
+      brief: "Recover the unique nonnegative pair (a,b) with X = (a+b)(a+b+1)/2 + b. Send a to depot 1 and b to depot 2.",
+      lead: "Each diagonal a+b = t starts at a triangular number. Find which diagonal contains X.",
+      hint: "Find the greatest t with t(t+1)/2 \u2264 X. Try the increments 8, 4, 2, 1. For a candidate u, the keep bit is 1 + ((X \u2212 u(u+1)/2) div 128). Send t \u2212 b and b, where b = X \u2212 t(t+1)/2.",
+      evaluate: (x) => {
+        let a = 0, b = 0;
+        while (x--) {
+          if (a) {
+            a--;
+            b++;
+          } else {
+            a = b + 1;
+            b = 0;
+          }
+        }
+        return [a, b];
+      }
+    },
+    {
+      name: "Out of order",
+      goal: "Count inversions so far",
+      par: 6,
+      history: true,
+      range: "X is 0 or 1.",
+      domain: grid([0, 1]),
+      cases: [
+        [1, 0],
+        [0, 0],
+        [0, 0],
+        [1, 0]
+      ],
+      outputs: ["Running inversion count"],
+      brief: "After each row, count all index pairs i < j seen so far with X\u1D62 = 1 and X\u2C7C = 0. Include the current row. Restart at zero for each batch.",
+      lead: "A new 1 never creates an inversion. How many new pairs does a 0 create?",
+      hint: "Split X. Use Accumulator in Sum mode to count the ones. Multiply that count by 1 \u2212 X, then accumulate this product on a second machine.",
+      evaluate: (_x, _y, rows) => [pairs(rows, (a, b) => Number(a[0] > b[0]))]
+    },
+    {
+      name: "Spread meter",
+      goal: "Sum of squared gaps",
+      par: 11,
+      history: true,
+      range: "\u22129 \u2264 X \u2264 9.",
+      domain: grid(range(-9, 9)),
+      cases: [
+        [3, 0],
+        [3, 0],
+        [-2, 0]
+      ],
+      outputs: ["Running sum of squared gaps"],
+      brief: "After every row, sum (X\u1D62 \u2212 X\u2C7C)\xB2 over all pairs i < j seen so far. The first result is zero. Include repeated values as separate rows.",
+      lead: "Expand the squares and collect equal terms. Three running totals suffice.",
+      hint: "Use Sum accumulators for n = \u03A31, S = \u03A3X and Q = \u03A3(X\xB2). Send nQ \u2212 S\xB2. The counter can come from an ordinary source of 1s.",
+      evaluate: (_x, _y, rows) => [pairs(rows, (a, b) => (a[0] - b[0]) ** 2)]
+    },
+    {
+      name: "Surveyor",
+      goal: "Signed double area",
+      par: 8,
+      ...points,
+      cases: [
+        [2, 0],
+        [0, 2],
+        [-2, 0],
+        [0, -2]
+      ],
+      outputs: ["Signed double area"],
+      brief: "Each pair (X,Y) is a displacement from your last position, starting at (0,0). After each step, close the path to the origin and send twice its signed area. Counterclockwise is positive. Keep walking from the last position.",
+      lead: "Each step contributes one oriented triangle. The closing edge to the origin contributes zero.",
+      hint: "Accumulate X and Y as coordinates A and B. At each row, form AY \u2212 BX with the current displacement. Accumulate that difference. Using the updated position works since XY \u2212 YX cancels.",
+      evaluate: (_x, _y, rows) => {
+        let a = 0, b = 0, s = 0;
+        for (const {
+          input: [x, y]
+        } of rows) {
+          s += a * y - b * x;
+          a += x;
+          b += y;
+        }
+        return [s];
+      }
+    },
+    {
+      name: "Vector fan",
+      goal: "Squared parallelogram areas",
+      par: 14,
+      ...points,
+      cases: [
+        [1, 2],
+        [-1, -2],
+        [2, 1],
+        [0, 0]
+      ],
+      outputs: ["Running sum of squared areas"],
+      brief: "Treat each row as a vector. For all pairs i < j received so far, sum the squares of the areas of their parallelograms. Send the new total after every row.",
+      lead: "Expand (X\u1D62Y\u2C7C \u2212 X\u2C7CY\u1D62)\xB2. A determinant of order two collects all the pairs at once.",
+      hint: "Accumulate A = \u03A3X\xB2, B = \u03A3XY and C = \u03A3Y\xB2 on three lines. Send AC \u2212 B\xB2. Do not square a sum in place of summing the squares.",
+      evaluate: (_x, _y, rows) => [pairs(rows, (a, b) => twiceArea(a, b) ** 2)]
+    },
+    {
+      name: "Triangle census",
+      goal: "Triples \xB7 \u03A3(2A)\xB2",
+      par: 39,
+      ...points,
+      cases: [
+        [1, 1],
+        [2, 2],
+        [3, 3],
+        [0, -1]
+      ],
+      outputs: ["Running sum over triangles"],
+      brief: "Treat each row as a point. After every row, sum the squares of the doubled areas of all triangles formed by three distinct row indices i < j < k. Send zero for the first two rows. A unit right triangle contributes 1.",
+      lead: "Lift each point to the vector (1,X,Y). The determinant of three such vectors is twice the signed area. Apply Cauchy\u2013Binet.",
+      hint: "Use six running sums n = \u03A31, A = \u03A3X, B = \u03A3Y, C = \u03A3X\xB2, D = \u03A3XY, E = \u03A3Y\xB2. Expand the Gram determinant as n(CE \u2212 D\xB2) \u2212 A(AE \u2212 BD) + B(AD \u2212 BC).",
+      evaluate: (_x, _y, rows) => {
+        let s = 0;
+        for (let k = 2; k < rows.length; k++)
+          s += pairs(rows.slice(0, k), (a, b) => twiceArea(a, b, rows[k].input) ** 2);
+        return [s];
+      }
+    }
+  ];
+
   // src/math.ts
   function fail(s) {
     throw new Error(s);
@@ -470,7 +920,8 @@
       hint: "1 \u2264 Y \u2264 X \u2264 12. Start with (a,b) = (Y, X mod Y). For each next stage, build d = b + a \xD7 Tester(b, 0). Make zero with 1 \u2212 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.",
       outputs: ["Greatest common divisor"],
       evaluate: (x, y) => [gcd2(x, y)]
-    }
+    },
+    ...advanced
   ];
   var inputOrders = tasks.map((task) => ({
     name: task.name,
@@ -511,6 +962,8 @@
         return Math.floor(seed / 4294967296 * max);
       };
       this.next = task.outputs.map(() => 0);
+      const history2 = [];
+      const drawn = /* @__PURE__ */ new Set();
       this.rows = Array.from({ length: 10 }, (_, i) => {
         let x = task.fixed?.[i] ?? (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1e3));
         let y = task.pair ? 2 + roll(38) : 0;
@@ -523,7 +976,20 @@
           ][i] ?? [1 + roll(12), 1 + roll(12)];
           if (x < y) [x, y] = [y, x];
         }
-        return { input: task.pair ? [x, y] : [x], expected: task.evaluate(x, y), actual: [] };
+        if (task.domain) {
+          let pick = task.cases?.[i];
+          if (!pick) {
+            let index = roll(task.domain.length);
+            while (!task.history && drawn.has(task.domain[index].join(",")))
+              index = (index + 1) % task.domain.length;
+            pick = task.domain[index];
+          }
+          [x, y] = pick;
+          drawn.add(pick.join(","));
+        }
+        const input = task.pair ? [x, y] : [x];
+        history2.push({ input });
+        return { input, expected: task.evaluate(x, y, history2), actual: [] };
       });
     }
     rows;
@@ -1065,6 +1531,7 @@
   var catalog = {
     feed: ["Input", "X", 0, 0, "Fixed input. Sends one value per row."],
     belt: ["Belt", "\xBB", 1, 0, "Drag a path. Corners follow your finger."],
+    cross: ["Crossing", "\u21E2", 2, 0, "Two independent straight belts. Rotate to align both arrows. Free."],
     src: ["Source", "2", 0, 0, "Produces one raw item every three ticks."],
     add: ["Add", "+", 2, 0, "A + B. Scalars added to matrices multiply I."],
     mul: ["Multiply", "\xD7", 2, 0, "A \xD7 B, in that order."],
@@ -1333,7 +1800,15 @@
       this.deliver = deliver2;
       this.cadence = cadence;
       if (mission2.task) this.batch = new Batch(mission2.task, seed);
-      for (const c2 of cells) this.nodes.set(key(c2.x, c2.y), { ...c2, input: /* @__PURE__ */ new Map(), out: /* @__PURE__ */ new Map() });
+      for (const c2 of cells)
+        this.nodes.set(key(c2.x, c2.y), {
+          ...c2,
+          input: /* @__PURE__ */ new Map(),
+          out: /* @__PURE__ */ new Map(),
+          inlets: [],
+          exits: this.outputs(c2)
+        });
+      for (const n of this.nodes.values()) n.inlets = this.ports(n);
     }
     batch;
     nodes = /* @__PURE__ */ new Map();
@@ -1346,6 +1821,7 @@
       return this.at(n.x + dx[d], n.y + dy[d]);
     }
     outputs(n) {
+      if (n.id === "cross") return [n.dir, (n.dir + 1) % 4];
       return n.id === "hub" ? [] : n.id === "split" ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
     }
     ports(n) {
@@ -1364,6 +1840,16 @@
       if (batch?.failure || batch?.complete) return;
       this.time++;
       for (const n of this.nodes.values()) {
+        if (n.id === "cross") {
+          for (const d of n.exits) {
+            const back = (d + 2) % 4, item = n.input.get(back);
+            if (!item || n.out.has(d)) continue;
+            n.input.delete(back);
+            n.out.set(d, item);
+            n.tick = this.time;
+          }
+          continue;
+        }
         if (n.out.size) continue;
         if (n.id === "register" && !n.last) {
           n.last = source(n.res || "1");
@@ -1371,7 +1857,7 @@
           n.tick = this.time;
           continue;
         }
-        const ports = this.ports(n), l = this.arity(n);
+        const ports = n.inlets, l = this.arity(n);
         if (l && ports.length > l) {
           n.err = "Too many inputs";
           continue;
@@ -1429,9 +1915,9 @@
             if (!accept(a, n.mode || 0)) continue;
           } else if (n.id === "sum") v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
           else if (!["belt", "split", "register"].includes(n.id)) v = op(n.id, a, b);
-          if (batch && args.length) v = batch.trace(v, args);
+          if (batch && args.length && n.id !== "belt" && n.id !== "split") v = batch.trace(v, args);
           n.last = v;
-          for (const d of this.outputs(n))
+          for (const d of n.exits)
             if (n.id !== "split" || this.near(n, d) && !this.outputs(this.near(n, d)).includes((d + 2) % 4))
               n.out.set(d, v);
         } catch (e) {
@@ -1441,8 +1927,7 @@
       for (const n of this.nodes.values())
         for (const [d, v] of n.out) {
           const t = this.near(n, d), back = (d + 2) % 4;
-          if (!t || t.id === "src" || t.id === "feed" || t.input.has(back) || this.outputs(t).includes(back))
-            continue;
+          if (!t || t.id === "src" || t.id === "feed" || t.input.has(back) || t.exits.includes(back)) continue;
           t.input.set(back, v);
           n.out.delete(d);
           this.moves.push({ x: n.x, y: n.y, d, v });
@@ -1735,6 +2220,7 @@
   }
   function hintsFor(m2) {
     if (m2.task) {
+      if (m2.task.lead) return [m2.task.lead, m2.task.hint];
       const j = inputOrders.indexOf(m2);
       return [labLeads[j], labBuilds[j]];
     }
@@ -1801,13 +2287,13 @@
   }
   function plot(f) {
     if (f?.k !== "f") return "";
-    const points2 = samples(f, 160);
-    const low = Math.min(0, ...points2), high = Math.max(0, ...points2);
+    const points3 = samples(f, 160);
+    const low = Math.min(0, ...points3), high = Math.max(0, ...points3);
     if (!Number.isFinite(high - low) || high === low) return "";
     const y = (v) => 8 + 83 * (high - v) / (high - low);
     const ticks = [0, 1, 2, 3, 4].map((i) => '<path d="M' + (54 + 57 * i) + " 8v83 M54 " + (8 + 20.75 * i) + 'h228"/>').join("");
-    const curve = points2.map((v, i) => (54 + i * 228 / 160).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
-    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y(points2[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
+    const curve = points3.map((v, i) => (54 + i * 228 / 160).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
+    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y(points3[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
   }
 
   // src/art.ts
@@ -1874,6 +2360,22 @@
   ];
   function block(n, hot = false, error = false) {
     const { id: id2, dir: dir2 } = n;
+    if (id2 === "cross") {
+      c.save();
+      c.rotate(dir2 * Math.PI / 2);
+      for (let i = 0; i < 2; i++) {
+        rect(-50, -24, 100, 48, 3, ink);
+        rect(-50, -20, 100, 40, 2, i ? "#387277" : "#45565f");
+        for (const sign of [-1, 1]) {
+          rect(-45, sign * 17 - 2, 90, 4, 0, i ? "#7ce4d9" : "#ffce77");
+          const x = sign * 35;
+          path([x - 5, -8, x + 3, 0, x - 5, 8], white, 4);
+        }
+        c.rotate(Math.PI / 2);
+      }
+      c.restore();
+      return;
+    }
     const hub = id2 === "hub", src = id2 === "src" || id2 === "feed", logic = ["filter", "sum", "split"].includes(id2);
     const [base2, dark, hi] = hub ? ["#ffc63d", "#d28228", "#ffea84"] : id2 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
     c.save();
@@ -1993,11 +2495,11 @@
     const rows = v.k === "m" ? 2 : 1;
     const fraction = v.v.some(([, d]) => d !== 1n);
     const cells = v.v.map(([n, d]) => [String(n).replace("-", "\u2212"), String(d)]);
-    const digits = Math.max(...cells.flat().map((n) => n.length));
-    const size = Math.min(fraction ? 13 : 19, 34 / digits);
+    const digits2 = Math.max(...cells.flat().map((n) => n.length));
+    const size = Math.min(fraction ? 13 : 19, 34 / digits2);
     const full = size * zoom2 >= 8 && size >= 10;
     const rowHeight = full ? fraction ? 29 : 21 : 14;
-    const column = full ? Math.max(20, Math.ceil(digits * size * 0.62) + 5) : 14;
+    const column = full ? Math.max(20, Math.ceil(digits2 * size * 0.62) + 5) : 14;
     const w = 2 * column + 25, h = rows * rowHeight + 10;
     c.save();
     c.translate(x, y - 4);
@@ -2128,7 +2630,7 @@
         });
     if (s >= 46) {
       for (const n of nodes)
-        if (f.arity(n) === 2) {
+        if (n.id !== "cross" && f.arity(n) === 2) {
           const ports = f.ports(n);
           if (ports.length !== 2) continue;
           here(
@@ -2216,7 +2718,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.2.0";
+  var version = "2.3.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -2257,7 +2759,7 @@
   var customCode = "";
   var cam = { x: 0, y: 0, s: 80 };
   var base = 80;
-  var machineCount = () => state.cells.filter((c2) => c2.id !== "belt" && !isFixed(c2)).length;
+  var machineCount = () => state.cells.filter((c2) => c2.id !== "belt" && c2.id !== "cross" && !isFixed(c2)).length;
   var indexKey = "mf:profiles:v2";
   var profiles = [];
   var profile;
@@ -2377,7 +2879,7 @@
     const target = mission.par ? '<p class="target-line">\u2605\u2605\u2605 \xB7 ' + mission.par + " machine" + (mission.par === 1 ? "" : "s") + " or fewer" + (mission.lanes ? " across all depots" : "") + "</p>" : "";
     show(
       caption,
-      objective + target + (mission.task ? btn("batch", "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+      objective + target + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
     );
   }
   function offer(t) {
@@ -2561,6 +3063,7 @@
     progress();
   }
   function rebuild() {
+    fastTicks = 0;
     laneCounts = mission.lanes?.map(() => state.done ? mission.count : 0) ?? [];
     if ((mission.task || mission.lanes || mission.stream) && !state.done) state.count = 0;
     badLane = -1;
@@ -2672,7 +3175,7 @@
     const statKey = times2.length + "|" + machineCount();
     if (statKey === oldStats) return;
     oldStats = statKey;
-    $("stats").innerHTML = '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts and fixed stations">' + svg("machine") + machineCount() + "</span>";
+    $("stats").innerHTML = '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' + svg("machine") + machineCount() + "</span>";
   }
   function setSpeed(n) {
     speed = n;
@@ -2706,6 +3209,10 @@
     tools();
     if (t === "pan") toast("Drag to move \xB7 Tap a machine to inspect");
     else if (t === "belt") toast("Drag to lay belts \xB7 Tap Rotate to turn");
+    else if (t === "cross")
+      toast(
+        "Crossing \xB7 " + ["right + down", "down + left", "left + up", "up + right"][dir] + " \xB7 Rotate to turn"
+      );
     else if (t === "erase") toast("Tap or drag across machines to remove them");
     else toast(name(t) + " \xB7 Output " + ["right", "down", "left", "up"][dir]);
   }
@@ -2736,14 +3243,35 @@
       "lab-link " + (mission.task ? "chosen" : "")
     );
   }
-  function labMenu() {
+  var labSections = ["Basics", "Number theory", "Decisions", "Digits & roots", "Streams"];
+  var labStarts = [0, 12, 17, 22, 27];
+  var labTab = 0;
+  function labMenu(tab) {
+    const active = id - baseOrders.length;
+    labTab = tab ?? (mission.task ? labStarts.filter((start2) => start2 <= active).length - 1 : labTab);
+    const first = labStarts[labTab], end = labStarts[labTab + 1] ?? inputOrders.length;
     show(
       "Input Lab",
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.extra + " / " + inputOrders.length + "</b></div><p>Blue stations send ten numbers each. Build one factory that solves every row in order. Tap a station to check the batch.</p>" + inputOrders.map((m2, i) => {
-        const index = baseOrders.length + i;
-        return ([0, 4, 8, 12].includes(i) ? "<h3>" + ["Single input", "Paired inputs", "Two depots", "Master challenge"][i / 4] + "</h3>" : "") + btn(
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.extra + " / " + inputOrders.length + '</b></div><div class="lab-tabs">' + labSections.map((name2, i) => {
+        const start2 = labStarts[i], stop = labStarts[i + 1] ?? inputOrders.length;
+        const won = records.slice(baseOrders.length + start2, baseOrders.length + stop).filter(Boolean).length;
+        return btn(
+          "labTab" + i,
+          name2 + "<small>" + won + " / " + (stop - start2) + "</small>",
+          "",
+          "outline " + (labTab === i ? "chosen" : "")
+        );
+      }).join("") + '</div><p class="lab-intro">' + [
+        "Twelve warm-ups. Each blue station sends ten numbers. You can jump straight to any other section.",
+        "One line for every row. Use the batch log to check input bounds and edge cases.",
+        "Make the factory choose a result from the input values. Test negative numbers and exact ties.",
+        "Build reusable stages. Use Crossing to route independent belts through each other for free.",
+        "Each answer depends on the entire batch so far. Accumulators restart with each batch."
+      ][labTab] + "</p>" + inputOrders.slice(first, end).map((m2, j) => {
+        const i = j + first, index = baseOrders.length + i;
+        return (labTab === 0 && i % 4 === 0 ? "<h3>" + ["Single input", "Paired inputs", "Two depots"][i / 4] + "</h3>" : "") + btn(
           "load" + index,
-          "<b>" + String(i + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + esc(m2.goal) + " \xB7 " + (m2.task.fixed ? "Fixed" : "Random") + "</small></span><em>" + stars(index) + "</em>",
+          "<b>" + String(i + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + esc(m2.goal) + " \xB7 " + (i >= 12 ? '<span style="white-space:nowrap">\u2605\u2605\u2605 \u2264 ' + m2.par + "</span>" : m2.task.fixed ? "Fixed" : "Random") + "</small></span><em>" + stars(index) + "</em>",
           "",
           "level " + (id === index ? "chosen" : "")
         );
@@ -2751,6 +3279,7 @@
     );
     modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
   }
+  var fastTicks = 0;
   function showBatch() {
     const b = sim.batch;
     if (!b) return;
@@ -2759,11 +3288,11 @@
     const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 Depot " + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + b.rows[fail2.row].expected[fail2.lane] + ", got " + esc(b.rows[fail2.row].actual[fail2.lane]) + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (task.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div><p>Connect " + inputs + " on the left. " + task.outputs.map((name2, i) => "Depot " + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>" + explain + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
+      '<div class="tag">' + (task.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div>" + (task.brief ? "<p>" + esc(task.brief) + '</p><p class="lab-note">' + esc(task.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task.outputs.map((name2, i) => "Depot " + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + explain + (task.brief && !fail2 && !b.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
         (r, j) => "<tr><td>" + (j + 1) + "</td>" + r.input.map((x) => '<td class="inlet">' + x + "</td>").join("") + r.expected.map(
           (v, i) => "<td>" + v + '</td><td class="' + (r.actual[i] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i ? "error" : "valid") + '">' + esc(r.actual[i] ?? "\xB7") + "</td>"
         ).join("") + "</tr>"
-      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task.fixed ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations and belts are free. Your best score is saved.</p>'
+      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task.fixed ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>'
     );
   }
   function menu() {
@@ -2800,7 +3329,7 @@
   function upgrades() {
     show(
       "Campaign upgrades",
-      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Use no more than 125% of the target, rounded up<br>\u2605\u2605\u2605 Meet the machine target</p><p>Belts, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
+      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Use no more than 125% of the target, rounded up<br>\u2605\u2605\u2605 Meet the machine target</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
     );
   }
   function jump(lane) {
@@ -2877,7 +3406,7 @@
   function library(replace) {
     show(
       replace ? "Replace machine" : "Machine library",
-      "<p>New tools unlock by domain. Sandbox gives you every machine.</p>" + domains.map(
+      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox gives you every machine.</p>") + domains.map(
         (d, i) => "<h3>" + d + (mission.d < i ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(([k, v]) => v[3] === i && !["feed", "src", "hub", "belt"].includes(k)).map(
           ([k, v]) => btn(
             "pick-" + k,
@@ -2913,6 +3442,15 @@
     if (!n) return;
     const a = sim.ports(n), l = sim.arity(n);
     const current = $("current");
+    if (n.id === "cross") {
+      const sides = ["right", "bottom", "left", "top"];
+      current.innerHTML = sim.outputs(n).map((d) => {
+        const back = (d + 2) % 4;
+        const item = n.out.get(d) ?? n.input.get(back) ?? sim.near(n, back)?.last;
+        return '<div class="reading"><span>' + sides[back] + " \u2192 " + sides[d] + "</span><b>" + (item ? notation(item, true) : "\u2026") + "</b></div>";
+      }).join("");
+      return;
+    }
     const inputs = a.map((d) => sim.near(n, d)?.last);
     const arrayMode = [...inputs, n.last, ...n.received ?? []].some((v) => v?.k === "m" || v?.k === "row");
     const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
@@ -2937,7 +3475,7 @@
     selected = c2;
     const n = sim.at(c2.x, c2.y), k = c2.id;
     const act = (a, t) => btn(a, t, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.task ? "Restart batch" : "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.task ? "Restart batch" : "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (k !== "cross" && sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -3049,11 +3587,11 @@
     }
     scaleUI();
   }
-  var grid = ({ x, y }) => ({
+  var grid2 = ({ x, y }) => ({
     x: Math.round((x - cam.x) / cam.s),
     y: Math.round((y - cam.y) / cam.s)
   });
-  var points = /* @__PURE__ */ new Map();
+  var points2 = /* @__PURE__ */ new Map();
   var gesture;
   var pinching = false;
   var find = (p2) => state.cells.find((a) => a.x === p2.x && a.y === p2.y);
@@ -3159,7 +3697,7 @@
     while (x !== to.x || y !== to.y) {
       const d = Math.abs(to.x - x) >= Math.abs(to.y - y) ? to.x > x ? 0 : 2 : to.y > y ? 1 : 3;
       const p2 = { x, y }, old = find(p2);
-      if (old && !["feed", "hub", "belt", "split"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y)
+      if (old && !["feed", "hub", "belt", "split", "cross"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y)
         old.dir = d;
       place(p2, del ? "erase" : "belt", d);
       x += dx[d];
@@ -3169,12 +3707,13 @@
   }
   world.oncontextmenu = (e) => e.preventDefault();
   world.onpointerdown = (e) => {
+    fastTicks = 0;
     e.preventDefault();
     world.setPointerCapture(e.pointerId);
     const p2 = { x: e.clientX, y: e.clientY };
-    points.set(e.pointerId, p2);
+    points2.set(e.pointerId, p2);
     hover = void 0;
-    if (points.size > 1) {
+    if (points2.size > 1) {
       if (!copyMode && gesture?.drag && !gesture.pan && (gesture.del || tool === "belt")) {
         state.cells = gesture.before;
         rebuild();
@@ -3187,7 +3726,7 @@
     gesture = {
       start: p2,
       prev: p2,
-      last: grid(p2),
+      last: grid2(p2),
       pan: !del && (tool === "pan" || e.button === 1 || e.shiftKey),
       del,
       drag: false,
@@ -3195,16 +3734,16 @@
     };
   };
   world.onpointermove = (e) => {
-    const p2 = { x: e.clientX, y: e.clientY }, g = gesture, cell = grid(p2);
-    if (!points.has(e.pointerId)) {
+    const p2 = { x: e.clientX, y: e.clientY }, g = gesture, cell = grid2(p2);
+    if (!points2.has(e.pointerId)) {
       if (e.pointerType === "mouse") hover = { ...cell, id: tool, dir, res };
       return;
     }
-    const old = [...points.values()];
-    points.set(e.pointerId, p2);
+    const old = [...points2.values()];
+    points2.set(e.pointerId, p2);
     if (pinching) {
-      if (points.size === 2) {
-        const [a, b] = old, [l, r] = [...points.values()], dist = (u, v) => Math.hypot(u.x - v.x, u.y - v.y);
+      if (points2.size === 2) {
+        const [a, b] = old, [l, r] = [...points2.values()], dist = (u, v) => Math.hypot(u.x - v.x, u.y - v.y);
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
         zoom(dist(l, r) / Math.max(1, dist(a, b)), x, y);
         cam.x += (l.x + r.x) / 2 - x;
@@ -3218,14 +3757,14 @@
     if (g.drag) {
       closeInspect();
       if (copyMode && !clipboard.length && !e.shiftKey) {
-        if (!corner) corner = grid(g.start);
+        if (!corner) corner = grid2(g.start);
         hover = { ...cell, id: "pan", dir: 0 };
       } else if (copyMode || g.pan || !g.del && tool !== "belt") {
         cam.x += p2.x - g.prev.x;
         cam.y += p2.y - g.prev.y;
         scaleUI();
       } else if (g.last.x !== cell.x || g.last.y !== cell.y) {
-        stroke(g.last, cell, g.del, grid(g.start));
+        stroke(g.last, cell, g.del, grid2(g.start));
         g.last = cell;
         rebuild();
       }
@@ -3235,8 +3774,8 @@
   world.onpointerleave = () => hover = void 0;
   world.onpointerup = (e) => {
     const g = gesture;
-    points.delete(e.pointerId);
-    if (!points.size) pinching = false;
+    points2.delete(e.pointerId);
+    if (!points2.size) pinching = false;
     gesture = void 0;
     if (!g) return;
     if (copyMode) {
@@ -3244,7 +3783,7 @@
         dispatch("duplicate");
         return;
       }
-      if (!g.drag || !clipboard.length && !e.shiftKey) copyAction(grid({ x: e.clientX, y: e.clientY }));
+      if (!g.drag || !clipboard.length && !e.shiftKey) copyAction(grid2({ x: e.clientX, y: e.clientY }));
       return;
     }
     if (g.drag) {
@@ -3257,8 +3796,8 @@
     } else tap(g.last);
   };
   world.onpointercancel = (e) => {
-    points.delete(e.pointerId);
-    if (!points.size) pinching = false;
+    points2.delete(e.pointerId);
+    if (!points2.size) pinching = false;
     if (gesture?.drag) updateMap(gesture.before);
     gesture = void 0;
   };
@@ -3387,7 +3926,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
@@ -3397,6 +3936,7 @@
     );
   }
   function dispatch(a) {
+    fastTicks = 0;
     const c2 = selected;
     if (a === "guide" && copyMode) {
       cancelCopy();
@@ -3457,8 +3997,22 @@
       case "depots":
         depots();
         return;
+      case "labTab0":
+      case "labTab1":
+      case "labTab2":
+      case "labTab3":
+      case "labTab4":
+        labMenu(Number(a.slice(-1)));
+        return;
       case "lab":
         labMenu();
+        return;
+      case "runBatch":
+        if (!sim.batch || sim.batch.complete || sim.batch.failure) return;
+        hide();
+        fastTicks = state.cells.length * 2 + 120;
+        toast("Fast-forward \xB7 Tap pause to stop");
+        if (!speed) setSpeed(lastSpeed);
         return;
       case "batch":
         showBatch();
@@ -3851,7 +4405,22 @@
       return;
     }
     if (speed && !sim.batch?.failure && !sim.batch?.complete && !modal.open && !gesture?.drag && !pinching && !document.hidden) {
-      phase += speed * elapsed / 350;
+      if (fastTicks) {
+        const stop = performance.now() + 9;
+        let budget = 80;
+        do {
+          sim.step();
+          fastTicks--;
+          if (sim.batch?.failure || sim.batch?.complete) {
+            fastTicks = 0;
+            break;
+          }
+          if (!fastTicks) toast("Batch still incomplete \xB7 Check the belts and inputs");
+        } while (--budget && fastTicks && performance.now() < stop);
+        phase = 0;
+        stats();
+        live();
+      } else phase += speed * elapsed / 350;
       while (phase >= 1 && !modal.open) {
         phase--;
         sim.step();

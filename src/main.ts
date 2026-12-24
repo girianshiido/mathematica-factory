@@ -103,7 +103,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '2.2.0';
+const version = '2.3.0';
 let prefix = 'mf:1:';
 type Save = {
   seed?: number;
@@ -152,7 +152,8 @@ let custom: Mission,
   customCode = '';
 const cam = { x: 0, y: 0, s: 80 };
 const base = 80;
-const machineCount = () => state.cells.filter((c) => c.id !== 'belt' && !isFixed(c)).length;
+const machineCount = () =>
+  state.cells.filter((c) => c.id !== 'belt' && c.id !== 'cross' && !isFixed(c)).length;
 type Profile = {
   key: string;
   name: string;
@@ -328,6 +329,9 @@ function hintPanel() {
     caption,
     objective +
       target +
+      (mission.task?.brief
+        ? '<p>' + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range!) + '</p>'
+        : '') +
       (mission.task ? btn('batch', 'Batch log', '', 'outline') : '') +
       (mission.lanes ? btn('depots', 'All depots', '', 'outline') : '') +
       (priced()
@@ -609,6 +613,7 @@ function deliver(ok: boolean, values: V[], lane: number) {
   progress();
 }
 function rebuild() {
+  fastTicks = 0;
   laneCounts = mission.lanes?.map(() => (state.done ? mission.count : 0)) ?? [];
   if ((mission.task || mission.lanes || mission.stream) && !state.done) state.count = 0;
   badLane = -1;
@@ -775,7 +780,7 @@ function stats() {
     '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' +
     svg('speed') +
     Math.round((times.length * 60000) / (350 * 30)) +
-    '/min</span><span title="Machines including sources, excluding belts and fixed stations">' +
+    '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' +
     svg('machine') +
     machineCount() +
     '</span>';
@@ -828,6 +833,10 @@ function choose(t: string) {
   tools();
   if (t === 'pan') toast('Drag to move · Tap a machine to inspect');
   else if (t === 'belt') toast('Drag to lay belts · Tap Rotate to turn');
+  else if (t === 'cross')
+    toast(
+      'Crossing · ' + ['right + down', 'down + left', 'left + up', 'up + right'][dir] + ' · Rotate to turn',
+    );
   else if (t === 'erase') toast('Tap or drag across machines to remove them');
   else toast(name(t) + ' · Output ' + ['right', 'down', 'left', 'up'][dir]);
 }
@@ -921,7 +930,14 @@ function labLink() {
     'lab-link ' + (mission.task ? 'chosen' : ''),
   );
 }
-function labMenu() {
+const labSections = ['Basics', 'Number theory', 'Decisions', 'Digits & roots', 'Streams'];
+const labStarts = [0, 12, 17, 22, 27];
+let labTab = 0;
+function labMenu(tab?: number) {
+  const active = id - baseOrders.length;
+  labTab = tab ?? (mission.task ? labStarts.filter((start) => start <= active).length - 1 : labTab);
+  const first = labStarts[labTab],
+    end = labStarts[labTab + 1] ?? inputOrders.length;
   show(
     'Input Lab',
     '<div class="row">' +
@@ -931,13 +947,39 @@ function labMenu() {
       ' / ' +
       inputOrders.length +
       '</b></div>' +
-      '<p>Blue stations send ten numbers each. Build one factory that solves every row in order. Tap a station to check the batch.</p>' +
+      '<div class="lab-tabs">' +
+      labSections
+        .map((name, i) => {
+          const start = labStarts[i],
+            stop = labStarts[i + 1] ?? inputOrders.length;
+          const won = records
+            .slice(baseOrders.length + start, baseOrders.length + stop)
+            .filter(Boolean).length;
+          return btn(
+            'labTab' + i,
+            name + '<small>' + won + ' / ' + (stop - start) + '</small>',
+            '',
+            'outline ' + (labTab === i ? 'chosen' : ''),
+          );
+        })
+        .join('') +
+      '</div><p class="lab-intro">' +
+      [
+        'Twelve warm-ups. Each blue station sends ten numbers. You can jump straight to any other section.',
+        'One line for every row. Use the batch log to check input bounds and edge cases.',
+        'Make the factory choose a result from the input values. Test negative numbers and exact ties.',
+        'Build reusable stages. Use Crossing to route independent belts through each other for free.',
+        'Each answer depends on the entire batch so far. Accumulators restart with each batch.',
+      ][labTab] +
+      '</p>' +
       inputOrders
-        .map((m, i) => {
-          const index = baseOrders.length + i;
+        .slice(first, end)
+        .map((m, j) => {
+          const i = j + first,
+            index = baseOrders.length + i;
           return (
-            ([0, 4, 8, 12].includes(i)
-              ? '<h3>' + ['Single input', 'Paired inputs', 'Two depots', 'Master challenge'][i / 4] + '</h3>'
+            (labTab === 0 && i % 4 === 0
+              ? '<h3>' + ['Single input', 'Paired inputs', 'Two depots'][i / 4] + '</h3>'
               : '') +
             btn(
               'load' + index,
@@ -948,7 +990,11 @@ function labMenu() {
                 '<small>' +
                 esc(m.goal) +
                 ' · ' +
-                (m.task!.fixed ? 'Fixed' : 'Random') +
+                (i >= 12
+                  ? '<span style="white-space:nowrap">★★★ ≤ ' + m.par + '</span>'
+                  : m.task!.fixed
+                    ? 'Fixed'
+                    : 'Random') +
                 '</small></span><em>' +
                 stars(index) +
                 '</em>',
@@ -961,6 +1007,8 @@ function labMenu() {
   );
   modal.querySelector<HTMLElement>('.level.chosen')?.scrollIntoView?.({ block: 'nearest' });
 }
+// Fast-forward uses real simulation steps, yielding between frames on large maps.
+let fastTicks = 0;
 function showBatch() {
   const b = sim.batch;
   if (!b) return;
@@ -986,13 +1034,18 @@ function showBatch() {
     '<div class="tag">' +
       (task.fixed ? 'Fixed' : 'Random') +
       ' batch · 10 rows</div>' +
-      '<p>Connect ' +
-      inputs +
-      ' on the left. ' +
-      task.outputs.map((name, i) => 'Depot ' + (i + 1) + ' needs ' + name.toLowerCase() + '.').join(' ') +
-      (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
-      '</p>' +
+      (task.brief
+        ? '<p>' + esc(task.brief) + '</p><p class="lab-note">' + esc(task.range!) + '</p>'
+        : '<p>Connect ' +
+          inputs +
+          ' on the left. ' +
+          task.outputs.map((name, i) => 'Depot ' + (i + 1) + ' needs ' + name.toLowerCase() + '.').join(' ') +
+          (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
+          '</p>') +
       explain +
+      (task.brief && !fail && !b.complete
+        ? btn('runBatch', 'Fast-forward batch', '', 'dark fast-forward')
+        : '') +
       btn('hint', '★★★ ≤ ' + mission.par + ' · Hints ' + svg('bulb') + credits(), '', 'batch-hints') +
       '<table class="batch"><thead><tr><th>#</th><th>X</th>' +
       (pair ? '<th>Y</th>' : '') +
@@ -1033,7 +1086,7 @@ function showBatch() {
       (task.fixed ? '' : btn('reroll', 'New batch', '', 'outline')) +
       btn('close', 'Back to work', '', 'primary') +
       '</div>' +
-      '<p class="lab-note">Retry keeps the same numbers. Fixed stations and belts are free. Your best score is saved.</p>',
+      '<p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>',
   );
 }
 
@@ -1153,7 +1206,7 @@ function upgrades() {
       tree.total +
       ' orders · one item every ' +
       tree.cadence +
-      ' tick(s)</div><h3>Stars</h3><p>★ Finish the order<br>★★ Use no more than 125% of the target, rounded up<br>★★★ Meet the machine target</p><p>Belts, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25–32 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>' +
+      ' tick(s)</div><h3>Stars</h3><p>★ Finish the order<br>★★ Use no more than 125% of the target, rounded up<br>★★★ Meet the machine target</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25–32 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>' +
       btn('menu', 'Factory map', '', 'outline'),
   );
 }
@@ -1267,7 +1320,9 @@ function streamDetails(m: Mission) {
 function library(replace?: Cell) {
   show(
     replace ? 'Replace machine' : 'Machine library',
-    '<p>New tools unlock by domain. Sandbox gives you every machine.</p>' +
+    (mission.task
+      ? '<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>'
+      : '<p>New tools unlock by domain. Sandbox gives you every machine.</p>') +
       domains
         .map(
           (d, i) =>
@@ -1326,6 +1381,26 @@ function live() {
   const a = sim.ports(n),
     l = sim.arity(n);
   const current = $('current');
+  if (n.id === 'cross') {
+    const sides = ['right', 'bottom', 'left', 'top'];
+    current.innerHTML = sim
+      .outputs(n)
+      .map((d) => {
+        const back = (d + 2) % 4;
+        const item = n.out.get(d) ?? n.input.get(back) ?? sim.near(n, back)?.last;
+        return (
+          '<div class="reading"><span>' +
+          sides[back] +
+          ' → ' +
+          sides[d] +
+          '</span><b>' +
+          (item ? notation(item, true) : '…') +
+          '</b></div>'
+        );
+      })
+      .join('');
+    return;
+  }
   const inputs = a.map((d) => sim.near(n, d)?.last);
   const arrayMode = [...inputs, n.last, ...(n.received ?? [])].some((v) => v?.k === 'm' || v?.k === 'row');
   const line = (caption: string, value: string, result = false) =>
@@ -1399,7 +1474,7 @@ function inspect(c: Cell) {
                 ? act('editor', 'Create order')
                 : act('replace', 'Replace')) +
     (k !== 'hub' ? act('turn', 'Rotate') + act('remove', 'Remove') : '') +
-    (sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
+    (k !== 'cross' && sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
     '</div>';
   $('inspect').hidden = false;
   live();
@@ -1670,7 +1745,7 @@ function stroke(from: Point, to: Point, del: boolean, start: Point) {
     // A belt can leave a splitter sideways without moving its inlet.
     if (
       old &&
-      !['feed', 'hub', 'belt', 'split'].includes(old.id) &&
+      !['feed', 'hub', 'belt', 'split', 'cross'].includes(old.id) &&
       !del &&
       p.x === start.x &&
       p.y === start.y
@@ -1684,6 +1759,7 @@ function stroke(from: Point, to: Point, del: boolean, start: Point) {
 }
 world.oncontextmenu = (e) => e.preventDefault();
 world.onpointerdown = (e) => {
+  fastTicks = 0;
   e.preventDefault();
   world.setPointerCapture(e.pointerId);
   const p = { x: e.clientX, y: e.clientY };
@@ -1950,7 +2026,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -1973,6 +2049,7 @@ function settings() {
   );
 }
 function dispatch(a: string) {
+  fastTicks = 0;
   const c = selected!;
   if (a === 'guide' && copyMode) {
     cancelCopy();
@@ -2034,8 +2111,22 @@ function dispatch(a: string) {
     case 'depots':
       depots();
       return;
+    case 'labTab0':
+    case 'labTab1':
+    case 'labTab2':
+    case 'labTab3':
+    case 'labTab4':
+      labMenu(Number(a.slice(-1)));
+      return;
     case 'lab':
       labMenu();
+      return;
+    case 'runBatch':
+      if (!sim.batch || sim.batch.complete || sim.batch.failure) return;
+      hide();
+      fastTicks = state.cells.length * 2 + 120;
+      toast('Fast-forward · Tap pause to stop');
+      if (!speed) setSpeed(lastSpeed);
       return;
     case 'batch':
       showBatch();
@@ -2462,7 +2553,22 @@ function render(now: number) {
     !pinching &&
     !document.hidden
   ) {
-    phase += (speed * elapsed) / 350;
+    if (fastTicks) {
+      const stop = performance.now() + 9;
+      let budget = 80;
+      do {
+        sim.step();
+        fastTicks--;
+        if (sim.batch?.failure || sim.batch?.complete) {
+          fastTicks = 0;
+          break;
+        }
+        if (!fastTicks) toast('Batch still incomplete · Check the belts and inputs');
+      } while (--budget && fastTicks && performance.now() < stop);
+      phase = 0;
+      stats();
+      live();
+    } else phase += (speed * elapsed) / 350;
     while (phase >= 1 && !modal.open) {
       phase--;
       sim.step();

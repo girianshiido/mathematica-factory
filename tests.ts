@@ -254,8 +254,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 237);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 237);
+assert.equal(levels.length, 256);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 256);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -543,7 +543,7 @@ function labLayout(index: number) {
   }
   return cells;
 }
-for (let index = 1; index <= inputOrders.length; index++) {
+for (let index = 1; index <= 13; index++) {
   const cells = labLayout(index),
     m = inputOrders[index - 1];
   const cost = cells.filter((c) => !isFixed(c) && c.id !== 'belt').length;
@@ -651,3 +651,6 @@ for (let j = 1; j <= 31; j++) {
   assert(basic && advanced && basic !== advanced && !/undefined/.test(basic + advanced));
 }
 console.log('Hint coverage, retroactive grants, daily wins, stage costs, replay and balance checks passed.');
+
+import { runLab } from './lab-tests';
+runLab();

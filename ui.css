@@ -1576,3 +1576,40 @@ svg.curve {
     margin: 3px auto;
   }
 }
+.lab-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0;
+}
+.lab-tabs button {
+  flex: 1 0 auto;
+  display: grid;
+  gap: 3px;
+  font-size: 0.86rem;
+  padding: 6px 9px;
+}
+.lab-tabs button small {
+  font: 600 0.75rem Mono;
+}
+.lab-tabs button.chosen {
+  background: #205c75;
+  color: white;
+  border-color: #205c75;
+}
+.lab-intro {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+table.batch {
+  table-layout: auto;
+}
+.batch td {
+  max-width: 7em;
+}
+.fast-forward {
+  width: 100%;
+  margin-bottom: 8px;
+  min-height: 34px;
+  font-size: 0.88rem;
+}
