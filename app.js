@@ -1133,9 +1133,13 @@
       } else {
         const t = id2 === "sum" && n.mode ? "\u03A0" : catalog[id2][1];
         if (id2 === "split") {
-          path([-16, -6, 16, -6], ink, 5);
-          path([-6, -6, 5, -17, 14, -17], ink, 5);
-          path([-6, -6, 5, 5, 14, 5], ink, 5);
+          c.save();
+          c.translate(0, -7);
+          c.rotate(dir2 * Math.PI / 2);
+          path([-16, 0, 16, 0], ink, 5);
+          path([-6, 0, 5, -11, 14, -11], ink, 5);
+          path([-6, 0, 5, 11, 14, 11], ink, 5);
+          c.restore();
         } else if (["add", "mul", "sub"].includes(id2)) {
           c.save();
           c.translate(0, -7);
@@ -1430,7 +1434,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.0.0";
+  var version = "2.0.1";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1793,7 +1797,7 @@
   }
   function stars(i) {
     const n = grade(records[i], levels[i].par);
-    return n ? "\u2605".repeat(n) + "\u2606".repeat(3) : "";
+    return n ? "\u2605".repeat(n) + "\u2606".repeat(3 - n) : "";
   }
   function win() {
     const total = state.finishedCost ?? machineCount(), d = mission.d;
@@ -1801,7 +1805,7 @@
     const unlock = id >= 0 && tree.totals[d] >= 8 && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + "<p>" + mission.count + (mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (tree.totals[d] < 8 && d < 5 ? 8 - tree.totals[d] + " more to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(next ? "next" : "menu", next ? "Next order" : "Factory map", "", "primary") + "</div>"
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + "<p>" + mission.count + (mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (tree.totals[d] < 8 && d < 5 ? 8 - tree.totals[d] + " more to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(next ? "next" : "menu", next ? "Next order" : "Factory map", "", "primary") + "</div>"
     );
   }
   function menu() {
@@ -1975,7 +1979,7 @@
     selected = c2;
     const n = sim.at(c2.x, c2.y), k = c2.id;
     const act = (a, t) => btn(a, t, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + catalog[k][4] + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -2179,7 +2183,7 @@
     while (x !== to.x || y !== to.y) {
       const d = Math.abs(to.x - x) >= Math.abs(to.y - y) ? to.x > x ? 0 : 2 : to.y > y ? 1 : 3;
       const p2 = { x, y }, old = find(p2);
-      if (old && old.id !== "hub" && old.id !== "belt" && !del && p2.x === start2.x && p2.y === start2.y)
+      if (old && !["hub", "belt", "split"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y)
         old.dir = d;
       place(p2, del ? "erase" : "belt", d);
       x += dx[d];

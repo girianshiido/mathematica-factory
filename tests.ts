@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { type V, op, source, vec, num, make, eq, add, mul, q, cubic, str, zero, I } from './src/math';
 import {
   Factory,
+  dx,
+  dy,
   type Mission,
   type Cell,
   layout,
@@ -135,6 +137,22 @@ const split: Cell[] = [
   { x: 4, y: 0, id: 'hub', dir: 0 },
 ];
 run(split, levels[2], 40);
+// Rotate a complete splitter junction and verify every copy, including both side belts.
+for (let dir = 0; dir < 4; dir++) {
+  const exits = [dir, (dir + 1) % 4, (dir + 3) % 4];
+  const junction = new Factory(
+    [
+      { x: -dx[dir], y: -dy[dir], id: 'src', dir, res: '2' },
+      { x: 0, y: 0, id: 'split', dir },
+      ...exits.map((d) => ({ x: dx[d], y: dy[d], id: 'belt', dir: d })),
+    ],
+    sandbox,
+    () => {},
+  );
+  assert.deepEqual(junction.ports(junction.at(0, 0)!), [(dir + 2) % 4]);
+  for (let tick = 0; tick < 10; tick++) junction.step();
+  for (const d of exits) check(junction.at(dx[d], dy[d])!.last!, num(2));
+}
 const bad = split.map((c) => ({ ...c }));
 bad[1].dir = 2;
 const f = new Factory(bad, sandbox, () => assert.fail('wrong-facing machine must block flow'));

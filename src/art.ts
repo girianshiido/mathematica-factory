@@ -111,9 +111,13 @@ function block(n: Cell, hot = false, error = false) {
     } else {
       const t = id === 'sum' && n.mode ? 'Π' : catalog[id][1];
       if (id === 'split') {
-        path([-16, -6, 16, -6], ink, 5);
-        path([-6, -6, 5, -17, 14, -17], ink, 5);
-        path([-6, -6, 5, 5, 14, 5], ink, 5);
+        c.save();
+        c.translate(0, -7);
+        c.rotate((dir * Math.PI) / 2);
+        path([-16, 0, 16, 0], ink, 5);
+        path([-6, 0, 5, -11, 14, -11], ink, 5);
+        path([-6, 0, 5, 11, 14, 11], ink, 5);
+        c.restore();
       } else if (['add', 'mul', 'sub'].includes(id)) {
         c.save();
         c.translate(0, -7);

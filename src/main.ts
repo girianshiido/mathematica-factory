@@ -100,7 +100,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '2.0.0';
+const version = '2.0.1';
 let prefix = 'mf:1:';
 type Save = { cells: Cell[]; count: number; best?: number; done: boolean; finishedCost?: number };
 let storageOK = true;
@@ -600,7 +600,7 @@ function choose(t: string) {
 }
 function stars(i: number) {
   const n = grade(records[i], levels[i].par);
-  return n ? '★'.repeat(n) + '☆'.repeat(3) : '';
+  return n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
 }
 function win() {
   const total = state.finishedCost ?? machineCount(),
@@ -641,7 +641,7 @@ function win() {
       (id >= 0 && [8, 24].includes(tree.total)
         ? '<p>Source upgrade active from your next line. One item every ' + tree.cadence + ' tick(s).</p>'
         : '') +
-      '<div class="actions">' +
+      '<div class="actions order-actions">' +
       btn('close', 'Keep building', '', 'outline') +
       btn('opt', 'Optimize', '', 'outline') +
       (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
@@ -980,7 +980,11 @@ function inspect(c: Cell) {
     '</h2>' +
     btn('dismiss', svg('close'), 'Close') +
     '</div><p>' +
-    catalog[k][4] +
+    (k === 'split'
+      ? 'Feed from the ' +
+        ['left', 'top', 'right', 'bottom'][c.dir] +
+        '. Each connected output receives a copy.'
+      : catalog[k][4]) +
     '</p><div class="output" id="current"></div><div class="row">' +
     (k === 'src'
       ? act('change', 'Change value')
@@ -1245,7 +1249,8 @@ function stroke(from: Point, to: Point, del: boolean, start: Point) {
     const d = Math.abs(to.x - x) >= Math.abs(to.y - y) ? (to.x > x ? 0 : 2) : to.y > y ? 1 : 3;
     const p = { x, y },
       old = find(p);
-    if (old && old.id !== 'hub' && old.id !== 'belt' && !del && p.x === start.x && p.y === start.y)
+    // A belt can leave a splitter sideways without moving its inlet.
+    if (old && !['hub', 'belt', 'split'].includes(old.id) && !del && p.x === start.x && p.y === start.y)
       old.dir = d;
     place(p, del ? 'erase' : 'belt', d);
     x += dx[d];
