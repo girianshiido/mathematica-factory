@@ -1043,37 +1043,6 @@
     return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
 
-  // src/notation.ts
-  function entry([n, d]) {
-    const sign = n < 0n ? "\u2212" : "";
-    const mag = String(n < 0n ? -n : n);
-    const number = d === 1n ? mag : '<span class="ratio"><span>' + mag + "</span><span>" + d + "</span></span>";
-    return '<span class="coefficient">' + sign + number + "</span>";
-  }
-  function arrayFrame(content, label2) {
-    const paren = '<svg aria-hidden="true" viewBox="0 0 10 54" preserveAspectRatio="none"><path fill="currentColor" d="M10 0C3 5 0 15 0 27S3 49 10 54V52C5.4 47.6 3.2 39 3.2 27S5.4 6.4 10 2Z"/></svg>';
-    return '<span class="math-array"' + (label2 ? ' role="img" aria-label="' + label2 + '"' : "") + ">" + paren + '<span class="array-body">' + content + "</span>" + paren + "</span>";
-  }
-  function notation(v, expand2 = false) {
-    if (v.k !== "m" && v.k !== "row") return str(v);
-    const rows = v.k === "m" ? 2 : 1;
-    const cells = v.v.map(([n, d]) => String(n) + (d === 1n ? "" : "/" + d));
-    const description = (rows === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
-    const content = arrayFrame(v.v.map(entry).join(""), description);
-    if (!expand2) return content;
-    return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
-  }
-  function plot(f) {
-    if (f?.k !== "f") return "";
-    const points2 = samples(f, 160);
-    const low = Math.min(0, ...points2), high = Math.max(0, ...points2);
-    if (!Number.isFinite(high - low) || high === low) return "";
-    const y = (v) => 8 + 83 * (high - v) / (high - low);
-    const ticks = [0, 1, 2, 3, 4].map((i) => '<path d="M' + (54 + 57 * i) + " 8v83 M54 " + (8 + 20.75 * i) + 'h228"/>').join("");
-    const curve = points2.map((v, i) => (54 + i * 228 / 160).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
-    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y(points2[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
-  }
-
   // src/game.ts
   var domains = [
     "Integers",
@@ -1322,7 +1291,13 @@
       "Daily challenge",
       d,
       [num(a * b + 7), num(a * a + 1, b + 3), z(a, -b), p(a * b, a + b, 1), m(1 + a * b, a, b, 1)][d],
-      "Build the small constants first. In the matrix challenge, try multiplying two shears.",
+      [
+        "Multiply " + a + " by " + b + ", then add 7. Build 7 as 2 \xD7 3 + 1.",
+        "Square " + a + " and add 1. Divide the result by " + (b + 3) + ".",
+        "Multiply i by " + b + ". Subtract that stream from " + a + ".",
+        "Multiply (X + " + a + ") by (X + " + b + ").",
+        "Build I + " + a + "E\u2081\u2082 on input A and I + " + b + "E\u2082\u2081 on B of Multiply. Keep this order."
+      ][d],
       [7, 9, 7, 9, 11][d],
       10
     );
@@ -1474,6 +1449,366 @@
         }
     }
   };
+
+  // src/hints.ts
+  function earnings(tree2, stars2, days) {
+    const orders = Math.floor(tree2.total / 5), medals = Math.floor(stars2 / 10);
+    const unlocks = 2 * tree2.open.slice(1).filter(Boolean).length;
+    const worlds = 5 * tree2.totals.filter((n) => n === 32).length;
+    return {
+      start: 5,
+      orders,
+      medals,
+      days,
+      unlocks,
+      worlds,
+      total: 5 + orders + medals + days + unlocks + worlds
+    };
+  }
+  function balance(earned, owned) {
+    return earned - Object.values(owned).reduce((a, b) => a + b, 0);
+  }
+  function buy(earned, owned, slot2, tier) {
+    if (!/^(map\d+|contract\d+|day\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    const mask = owned[slot2] ?? 0;
+    if (mask & tier || balance(earned, owned) < tier) return;
+    return { ...owned, [slot2]: mask | tier };
+  }
+  function dailyWins(store, prefix2) {
+    const wins = /* @__PURE__ */ new Set();
+    for (const key3 of Object.keys(store)) {
+      if (!key3.startsWith(prefix2)) continue;
+      const slot2 = key3.slice(prefix2.length);
+      if (!/^day\d{4}-\d{2}-\d{2}$/.test(slot2)) continue;
+      try {
+        const s = JSON.parse(store.getItem(key3) ?? "null");
+        if (s?.done || s?.best > 0) wins.add(slot2);
+      } catch {
+      }
+    }
+    return wins;
+  }
+  var leads = [
+    [
+      "Follow the route from the two sources. Where does the stream stop?",
+      "Keep the inputs and change how they are combined.",
+      "The two sources need not produce different values.",
+      "Look at the number immediately below the target.",
+      "It costs less to build a nearby multiple than to build this prime directly.",
+      "Which input must be larger to obtain a negative difference?",
+      "Look for a square whose root can be built with a single operation.",
+      "Write the target in binary. What happens when you add one?",
+      "Several factors occur twice. Could two branches share a single stream?",
+      "The square root is a small prime you have built before.",
+      "Look for a repeated prime factor.",
+      "Subtract a small source value to reveal a power of three.",
+      "The target is just short of a square.",
+      "The nearest square lies one unit above the target.",
+      "Use repeated doubling. A splitter can supply both sides of a multiplier.",
+      "Remove a factor of two before tackling the odd part.",
+      "All the prime factors are identical.",
+      "Shift the interval by one and look for a multiple of twelve.",
+      "The binary representation has only two nonzero digits.",
+      "Count the factors of two in the product of the first six positive integers.",
+      "Adding one leaves a number whose only prime factors are two and three.",
+      "Think of three identical factors just before the last subtraction.",
+      "Factor out a negative two. A previous order supplies the remaining factor.",
+      "Two familiar perfect cubes add up to this number."
+    ],
+    [
+      "Which input of Divide determines the denominator?",
+      "Start with the reciprocal of the target.",
+      "Can you split this into two fractions with numerator one?",
+      "Both the numerator and the denominator are perfect squares.",
+      "Look at the prime exponents above and below the fraction bar.",
+      "The sign can be built before the ratio.",
+      "Separate the whole number from the fractional part.",
+      "Look for two consecutive denominators whose product is six.",
+      "The reciprocal has a small integer part.",
+      "Remove one eighth. What familiar ratio remains?",
+      "The last operation can turn a large integer into a tiny fraction.",
+      "How far is the target from unity?",
+      "Can a power machine simplify both sides of the fraction at once?",
+      "Look for equal exponents in the numerator and denominator.",
+      "Remove the integer part and invert. Repeat on the new fraction.",
+      "The reciprocal is the average of two small unit fractions.",
+      "Try forming a fraction by combining the two numerators and the two denominators separately.",
+      "Double the numerator and denominator. Which integer lies halfway between them?",
+      "Take the cube root before trying to build either large integer.",
+      "Repeated powers reveal a base only slightly larger than one.",
+      "Invert the fractional part repeatedly. The same small integer keeps appearing.",
+      "Factor the denominator into distinct primes and look for unit fractions.",
+      "The gap to one is a negative power of two.",
+      "Reduce the exponents until a small ratio and its reciprocal become visible."
+    ],
+    [
+      "The real and imaginary parts can come from independent sources.",
+      "Reflection across the real axis reverses one sign.",
+      "Look for a Gaussian integer whose square has modulus five.",
+      "Find a point on the correct diagonal before extracting its angle.",
+      "Dividing by a positive length changes scale without changing direction.",
+      "A quarter turn exchanges the coordinates and reverses one sign.",
+      "Invert the target on paper. Its coordinates simplify.",
+      "The real part of a complex cube can be negative even with two positive coordinates.",
+      "Factor the squared modulus into two smaller sums of squares.",
+      "Start with equal positive coordinates and preserve the angle.",
+      "Reflect a familiar direction across the real axis.",
+      "Look for a diagonal below the real axis.",
+      "The square of a length is the sum of two squares.",
+      "Clear the common denominator and examine the length of the resulting vector.",
+      "Write thirteen as a sum of two integer squares.",
+      "Which angle becomes a half turn after four repetitions?",
+      "The imaginary part of a square contains twice the product of its coordinates.",
+      "Look for two successive square roots with small integer coordinates.",
+      "A quotient of two numbers of the same length has modulus one.",
+      "Invert the target and look for a small Gaussian power.",
+      "The signs of the coordinates tell you which quadrant to use.",
+      "Move the constant after completing the square.",
+      "The squared modulus has only one prime factor.",
+      "Clear the denominator with a Gaussian square and look for a perfect cube."
+    ],
+    [
+      "The variable itself is available at the source.",
+      "Recognize the middle coefficient of a binomial square.",
+      "The leading coefficient suggests differentiation.",
+      "Remove the common factor first, then factor the quadratic.",
+      "An odd polynomial already has a root at zero.",
+      "Look for two roots symmetric about zero.",
+      "The discriminant vanishes. Which linear factor repeats?",
+      "The coefficients form a row of Pascal\u2019s triangle.",
+      "All terms are odd powers. Extract their common factor.",
+      "Look for a quadratic whose slope matches this expression.",
+      "Think of the expression as a quadratic in the square of the variable.",
+      "Translate the variable before applying a cubic.",
+      "A zero of both a polynomial and its derivative is repeated.",
+      "Divide by the leading coefficient. The binomial coefficients suggest a translation.",
+      "Substitute a single variable for every occurrence of X\xB2.",
+      "Try small nonnegative integers as roots.",
+      "Recognize the polynomial in the cosine triple-angle formula.",
+      "The roots are the nonreal cube roots of unity.",
+      "The odd powers are consistent with differentiating an even polynomial.",
+      "A polynomial with rational coefficients must also vanish at the conjugate root.",
+      "The values at consecutive integers count pairs.",
+      "The missing fourth-degree term can come from cancellation.",
+      "Look for the same quadratic transformation at several scales.",
+      "Identify the repeated roots of an antiderivative."
+    ],
+    [
+      "Start with the two positions away from the diagonal.",
+      "In a triangular matrix the diagonal alone determines the determinant.",
+      "Map one basis vector into the kernel and scale its image.",
+      "Try projecting onto a coordinate axis along an oblique direction.",
+      "Think about two transformations that slide along different axes.",
+      "Where does a quarter turn send the two basis vectors?",
+      "The diagonal is already correct in the identity.",
+      "Each basis vector must be stretched by its own factor.",
+      "Look for a permutation matrix with one extra nonzero entry.",
+      "One basis vector stays fixed and the other changes sign.",
+      "The two horizontal pairs share a coefficient.",
+      "Inverting a shear reverses its direction.",
+      "Compose two elementary transformations in the order that changes the top left entry.",
+      "The output should replace both coordinates by their average.",
+      "The image and kernel of a nonzero square-zero matrix coincide.",
+      "What planar rotation gives a half turn when applied twice?",
+      "The entries are consecutive Fibonacci numbers.",
+      "Interpret the entries as dot products of two short vectors.",
+      "Calculate the inverse of the target before building any fractions.",
+      "Changing the order of two matrix units moves the nonzero diagonal entry.",
+      "The two columns lie on the same line. Find a direction vector.",
+      "Recognize an orthogonal matrix with determinant one.",
+      "Look for a matrix satisfying the cyclotomic polynomial of degree two.",
+      "Look for a small matrix whose powers keep the same ratio between the off-diagonal entries."
+    ],
+    [
+      "The difference between consecutive terms is constant.",
+      "Each delivery adds the same even quantity to the previous one.",
+      "Shift a simpler arithmetic progression by one unit.",
+      "Look at the first differences.",
+      "Apply the same nonlinear operation to each counting number.",
+      "Successive terms have a constant ratio.",
+      "Each new term depends on two earlier terms.",
+      "The gaps between consecutive squares form an arithmetic progression.",
+      "Look at the ratio between each term and its predecessor.",
+      "Take cube roots and inspect the resulting progression.",
+      "The first differences form a sequence of perfect squares.",
+      "Repeated differences eventually produce a constant stream.",
+      "The stream has period two and constant magnitude.",
+      "The numerator stays fixed while the denominator doubles.",
+      "The next increment is the reciprocal of a counting number.",
+      "Fit the first four terms to a second-order linear recurrence.",
+      "A difference lowers polynomial degree by one.",
+      "Each term rotates its predecessor through a quarter turn.",
+      "The complex ratio both stretches and rotates.",
+      "The increments repeat after four steps.",
+      "Each successive row contains binomial coefficients.",
+      "Only the highest power is new at every step.",
+      "Look for a matrix whose nilpotent part squares to zero.",
+      "The entries satisfy the same recurrence along successive diagonals."
+    ],
+    [
+      "Start with the variable itself and look in the Functions section.",
+      "Changing the rate can also be done by multiplying two copies of a function.",
+      "Growth and decay at opposite rates have constant product.",
+      "One factor vanishes at zero and the other is its own derivative.",
+      "The two terms resemble the expansion of a product rule.",
+      "Which antiderivative of the exponential vanishes at zero?",
+      "The second derivative at zero recovers twice the quadratic Taylor coefficient.",
+      "Multiplying an eigenfunction by a scalar preserves its differential equation.",
+      "The signs of both occurrences of the variable change together.",
+      "This function is unchanged by replacing X with \u2212X.",
+      "The even part must cancel.",
+      "The linear term suggests a derivative of a quadratic times a decay.",
+      "The function vanishes at zero. Its derivative has fewer terms.",
+      "Both the function and its first derivative vanish at zero.",
+      "Differentiation removes the offset and clears the fraction.",
+      "The forcing term already solves the homogeneous equation.",
+      "The coefficient of the square and the exponential rate are related.",
+      "Read the coefficients as a binomial expansion in a new variable.",
+      "Each differentiation of a polynomial times an exponential preserves its exponential factor.",
+      "Differentiating eliminates the constant and both denominators.",
+      "Divide the unknown by the growing exponential before differentiating.",
+      "The initial slope selects the even solution.",
+      "A repeated characteristic root adds a second independent solution.",
+      "Factor the characteristic polynomial, then use the two initial conditions."
+    ]
+  ];
+  var labLeads = [
+    "What remains after removing every complete group of ten?",
+    "Every pair contributes an even amount.",
+    "The leftover items cannot fill a crate.",
+    "Discard the rightmost digit before extracting the next one.",
+    "The two blue stations already provide all the operands.",
+    "Changing the sign of a difference does not change its square.",
+    "The result must lie between zero and Y \u2212 1 even when X is negative.",
+    "An incomplete final crate still needs its own space.",
+    "The low two bits are the last two digits in base two.",
+    "Both depots need different information from the same decimal representation.",
+    "An hour is a complete group of sixty minutes.",
+    "The two results satisfy X = qY + r with 0 \u2264 r < Y.",
+    "Euclid\u2019s algorithm preserves the GCD. Once the second value reaches zero, keep the first one unchanged."
+  ];
+  var labBuilds = [
+    "Build 10 as 3 \xD7 3 + 1. Send X to A and 10 to B of Remainder.",
+    "Feed X to A of Remainder and a constant 2 to B.",
+    "Use Quotient with X on A and a 3 source on B.",
+    "Split a stream of 10s. Divide X by 10 with Quotient, then take the remainder of that result modulo 10.",
+    "Feed X and Y to different sides of Add. Route its outlet directly to depot 1.",
+    "Subtract Y from X. Feed the difference into a Splitter and connect two outputs to Multiply.",
+    "Use Remainder with X on A and Y on B. Swap the inputs if the divisor is negative.",
+    "Subtract 1 from X. Send the result to A of Quotient and Y to B. Add 1 to the output.",
+    "Split X. Send X mod 2 to depot 1 and (X div 2) mod 2 to depot 2. Use Quotient for div.",
+    "Split X and a stream of 10s. Send (X div 10) mod 10 to depot 1 and X mod 10 to depot 2.",
+    "Build 60 as (3 \xD7 2) \xD7 (3 \xD7 3 + 1). Split both X and 60. Send the quotient to depot 1 and the remainder to depot 2.",
+    "Split both streams. Feed X to A and Y to B of both Quotient and Remainder. Route the quotient to depot 1 and the remainder to depot 2.",
+    inputOrders[12].hint
+  ];
+  var exportLeads = [
+    "Look for two independent streams built from powers of small primes.",
+    "Separate a power of a rational number from a small unit fraction.",
+    "Look for a Gaussian integer and a reflected copy that corrects one of its powers.",
+    "A translation explains the high-degree coefficients. Correct the linear term last.",
+    "Try taking a matrix root before decomposing the result into elementary transformations."
+  ];
+  var symbols2 = { add: "+", sub: "\u2212", mul: "\xD7", div: "\xF7", comp: "\u2218" };
+  var names = {
+    sum: "Running sum",
+    prod: "Running product",
+    rec: "Recurrence",
+    mat: "Assemble"
+  };
+  function construction(recipe) {
+    const stack = [];
+    for (const token of recipe.split(" ")) {
+      const info = catalog[token];
+      if (!info && token !== "prod") {
+        stack.push(token);
+        continue;
+      }
+      const binary = info?.[2] === 2;
+      const args = stack.splice(-1 - Number(binary));
+      const symbol = symbols2[token];
+      const label2 = names[token] ?? info?.[0];
+      stack.push(symbol ? "(" + args.join(" " + symbol + " ") + ")" : label2 + "(" + args.join(", ") + ")");
+    }
+    const route = stack[0];
+    return route.startsWith("(") ? route.slice(1, -1) : route;
+  }
+  function hintsFor(m2) {
+    if (m2.task) {
+      const j = inputOrders.indexOf(m2);
+      return [labLeads[j], labBuilds[j]];
+    }
+    if (m2.name === "Daily challenge") {
+      return [
+        [
+          "Subtract seven and factor the remaining integer.",
+          "Before reducing the fraction, look for a numerator just above a square.",
+          "Make the real and imaginary parts on separate lines.",
+          "Look for two linear factors with positive integer constants.",
+          "The determinant is one. Try composing an upper shear with a lower shear."
+        ][m2.d],
+        m2.hint
+      ];
+    }
+    if (m2.name.startsWith("Export ")) {
+      const j = Number(m2.name.slice(7)) - 1;
+      const extra = [
+        "Add the two powers.",
+        "Subtract the power of 2 from the power of 3.",
+        "Multiply the powers, then subtract 1.",
+        "Multiply the power of 2 by 5 before adding.",
+        "Add the powers, then multiply by 5.",
+        "Multiply the two powers and 10 together, then add 1."
+      ];
+      return [
+        exportLeads[m2.d],
+        m2.hint + (m2.d === 0 ? " " + extra[j] : m2.d === 1 ? " Use the reciprocal of the base denominator." : m2.d === 3 ? " The linear multiplier is " + [5, 8, 7, 11, 10, 13][j] + "." : "")
+      ];
+    }
+    const i = baseOrders.indexOf(m2);
+    const basic = leads[m2.d][i % 32];
+    if (i === 99)
+      return [
+        basic,
+        "Build U = 2X + 2. Split U and add X to one copy. Multiply the two streams to get U(U + X)."
+      ];
+    if (i === 100) return [basic, "Cube X and subtract a separate X. The roots are \u22121, 0 and 1."];
+    if (i === 65) return [basic, "Multiply 2 by i, then subtract that result from 3. Put 3 on A."];
+    if (!m2.recipe) return [basic, m2.hint];
+    const note = m2.recipe.includes("prod") ? " Set Accumulator to Product for running products." : m2.recipe.includes("sum") ? " Use Accumulator in Sum mode." : m2.recipe.includes("rec") ? " Set the recurrence inputs in the order shown." : m2.recipe.includes("comp") ? " Connect the outer function to A of Compose." : "";
+    return [basic, "Build from the inside out.\n" + construction(m2.recipe) + note];
+  }
+
+  // src/notation.ts
+  function entry([n, d]) {
+    const sign = n < 0n ? "\u2212" : "";
+    const mag = String(n < 0n ? -n : n);
+    const number = d === 1n ? mag : '<span class="ratio"><span>' + mag + "</span><span>" + d + "</span></span>";
+    return '<span class="coefficient">' + sign + number + "</span>";
+  }
+  function arrayFrame(content, label2) {
+    const paren = '<svg aria-hidden="true" viewBox="0 0 10 54" preserveAspectRatio="none"><path fill="currentColor" d="M10 0C3 5 0 15 0 27S3 49 10 54V52C5.4 47.6 3.2 39 3.2 27S5.4 6.4 10 2Z"/></svg>';
+    return '<span class="math-array"' + (label2 ? ' role="img" aria-label="' + label2 + '"' : "") + ">" + paren + '<span class="array-body">' + content + "</span>" + paren + "</span>";
+  }
+  function notation(v, expand2 = false) {
+    if (v.k !== "m" && v.k !== "row") return str(v);
+    const rows = v.k === "m" ? 2 : 1;
+    const cells = v.v.map(([n, d]) => String(n) + (d === 1n ? "" : "/" + d));
+    const description = (rows === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
+    const content = arrayFrame(v.v.map(entry).join(""), description);
+    if (!expand2) return content;
+    return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
+  }
+  function plot(f) {
+    if (f?.k !== "f") return "";
+    const points2 = samples(f, 160);
+    const low = Math.min(0, ...points2), high = Math.max(0, ...points2);
+    if (!Number.isFinite(high - low) || high === low) return "";
+    const y = (v) => 8 + 83 * (high - v) / (high - low);
+    const ticks = [0, 1, 2, 3, 4].map((i) => '<path d="M' + (54 + 57 * i) + " 8v83 M54 " + (8 + 20.75 * i) + 'h228"/>').join("");
+    const curve = points2.map((v, i) => (54 + i * 228 / 160).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
+    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y(points2[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
+  }
 
   // src/art.ts
   var ink = "#233139";
@@ -1881,7 +2216,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.1.1";
+  var version = "2.2.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1977,6 +2312,99 @@
       storageOK = false;
     }
   }
+  var purchases = {};
+  var solvedDays = /* @__PURE__ */ new Set();
+  var grant = () => earnings(tree, profile?.stars ?? 0, solvedDays.size);
+  var credits = () => balance(grant().total, purchases);
+  function walletButton(action = "wallet") {
+    const n = credits();
+    return btn(
+      action,
+      svg("bulb") + "<span>" + n + (n === 1 ? " hint credit" : " hint credits") + "</span>",
+      "",
+      "wallet-link"
+    );
+  }
+  function ledger() {
+    const g = grant(), spent = g.total - credits();
+    const line = (reason, value) => '<div class="row"><span>' + reason + "</span><b>" + value + "</b></div>";
+    const milestones = [];
+    function milestone(current, step, limit, unit) {
+      const remaining = step - current % step;
+      if (current + remaining <= limit)
+        milestones.push(remaining + " more " + unit + (remaining === 1 ? "" : "s"));
+    }
+    milestone(tree.total, 5, levels.length, "order");
+    milestone(profile.stars, 10, 3 * levels.length, "star");
+    show(
+      "Hint credits",
+      '<div class="wallet-total">' + svg("bulb") + credits() + ' available</div><div class="ledger">' + line("Starting credits", g.start) + line("Every 5 orders", g.orders) + line("Every 10 stars", g.medals) + line("Daily wins \xB7 1 each", g.days) + line("New worlds \xB7 2 each", g.unlocks) + line("Complete worlds \xB7 5 each", g.worlds) + line("Spent on hints", -spent) + "</div>" + (milestones.length ? "<p>Earn a credit for " + milestones.join(" or ") + ".</p>" : "") + '<p>Includes past results in this save. Campaign and Input Lab orders count once. Improving a record adds only the extra stars. Each daily win pays once per date.</p><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("hint", "Order details", "", "primary") + "</div>"
+    );
+  }
+  function hintBadge() {
+    const count = credits();
+    return btn(
+      "hint",
+      svg("bulb") + "<span>" + count + "</span>",
+      "Order details and hints \xB7 " + costText(count),
+      "hint-badge"
+    );
+  }
+  function updateBadge() {
+    const badge = $("order").querySelector(".hint-badge");
+    if (badge) badge.outerHTML = hintBadge();
+  }
+  var tierName = (t) => t === 1 ? "Hint" : "Advanced hint";
+  var costText = (n) => n === 1 ? "1 credit" : n + " credits";
+  var priced = () => id >= 0 || id === -2;
+  function option(t, m2) {
+    const owned = (purchases[slot] ?? 0) & t;
+    const title2 = tierName(t);
+    if (owned)
+      return '<section class="hint-owned" data-tier="' + t + '"><div class="row"><b>' + title2 + "</b><small>Unlocked</small></div><p>" + esc(hintsFor(m2)[t - 1]) + "</p></section>";
+    const affordable = credits() >= t;
+    return btn(
+      "offer" + t,
+      "<span>" + title2 + "<small>" + (t === 1 ? "A mathematical lead" : "A construction method") + "</small></span><b>" + costText(t) + "</b>",
+      "",
+      "hint-option"
+    ).replace("<button", affordable ? "<button" : "<button disabled");
+  }
+  function hintPanel() {
+    const current = mission.lanes?.[focusLane] ?? mission;
+    const caption = mission.lanes ? "Depot " + (focusLane + 1) + " \xB7 " + current.name : current.name;
+    const objective = current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current, true) + "</div>" + plot(current.target);
+    const target = mission.par ? '<p class="target-line">\u2605\u2605\u2605 \xB7 ' + mission.par + " machine" + (mission.par === 1 ? "" : "s") + " or fewer" + (mission.lanes ? " across all depots" : "") + "</p>" : "";
+    show(
+      caption,
+      objective + target + (mission.task ? btn("batch", "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+    );
+  }
+  function offer(t) {
+    if (!priced() || !buy(grant().total, purchases, slot, t)) return hintPanel();
+    show(
+      "Unlock this hint?",
+      '<div class="tag">' + esc(mission.name) + "</div><h3>" + tierName(t) + "</h3><p>Spend " + costText(t) + " to unlock this hint permanently for " + (mission.lanes ? "all depots in this order" : "this order") + ' in this save.</p><div class="wallet-total">' + svg("bulb") + credits() + " \u2192 " + costText(credits() - t) + '</div><div class="actions">' + btn("hint", "Cancel", "", "outline") + btn("buy" + t, "Spend " + costText(t), "", "primary") + "</div>"
+    );
+  }
+  function purchase(t) {
+    if (!priced() || !modal.querySelector('[data-a="buy' + t + '"]')) return;
+    try {
+      const current = JSON.parse(localStorage.getItem(prefix + "hints") ?? "{}");
+      const next = buy(grant().total, current, slot, t);
+      if (next) localStorage.setItem(prefix + "hints", JSON.stringify(next));
+      purchases = next ?? current;
+    } catch {
+      show(
+        "Purchase unavailable",
+        "<p>Could not save your hint. No credits were spent.</p>" + btn("hint", "Back", "", "outline")
+      );
+      return;
+    }
+    updateBadge();
+    hintPanel();
+    modal.querySelector('[data-tier="' + t + '"]')?.scrollIntoView?.({ block: "nearest" });
+  }
   function selectProfile(p2) {
     profile = p2;
     prefix = p2.key;
@@ -1990,6 +2418,13 @@
         p2.legacy = Math.max(p2.legacy, d + 1);
     p2.guided = true;
     tree = progressOf(records, p2.legacy);
+    p2.stars = records.reduce((s, b, i) => s + grade(b, levels[i].par), 0);
+    purchases = read("hints", {});
+    try {
+      solvedDays = dailyWins(localStorage, prefix);
+    } catch {
+      solvedDays = /* @__PURE__ */ new Set();
+    }
   }
   function newProfile(name2) {
     const key3 = "mf:save:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + ":";
@@ -2114,11 +2549,14 @@
       state.count = Math.min(...laneCounts);
     } else state.count++;
     if (mission.count && state.count >= mission.count) {
+      const before = grant().total;
+      if (id === -2) solvedDays.add(slot);
       state.done = true;
       state.finishedCost = machineCount();
       state.best = Math.min(state.best ?? Infinity, machineCount());
       save();
-      win();
+      updateBadge();
+      win(grant().total - before);
     } else if (!mission.lanes && !mission.stream && state.count % 5 === 0) save();
     progress();
   }
@@ -2157,6 +2595,7 @@
     slot = i === -2 ? "day" + today : i === -3 ? "build" + customCode : orderKey(i);
     const prior = read(slot, void 0);
     state = prior ?? fresh(i);
+    if (i >= 0 && state.done && records[i]) state.best ??= records[i];
     if (mission.task) state.seed ??= randomSeed();
     focusLane = (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.lanes && levels[i - 1]?.lanes) {
@@ -2193,7 +2632,7 @@
     const current = mission.lanes?.[focusLane] ?? mission;
     const header = mission.task ? "Lab " + String(id - baseOrders.length + 1).padStart(2, "0") : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + btn("hint", svg("bulb"), "Show hint") + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + hintBadge() + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.lanes)
       $("extra").innerHTML = btn("depots", "Depot " + (focusLane + 1) + " / " + mission.lanes.length, "", "outline") + btn("reuse", "Reuse", "", "outline");
@@ -2241,8 +2680,8 @@
     $("speed").innerHTML = btn("pause", svg(n ? "pause" : "play"), n ? "Pause (Space)" : "Resume (Space)", !n ? "active" : "") + [1, 2, 4].map((v) => btn("speed" + v, v + "\xD7", "", n === v ? "active" : "")).join("");
   }
   var toolIDs = ["pan", "belt", "src", "add", "mul", "more", "rotate", "erase"];
-  var names = { pan: "Move", more: "Machines", rotate: "Rotate", erase: "Remove" };
-  var name = (t) => names[t] || catalog[t][0];
+  var names2 = { pan: "Move", more: "Machines", rotate: "Rotate", erase: "Remove" };
+  var name = (t) => names2[t] || catalog[t][0];
   function tools() {
     $("tools").innerHTML = toolIDs.map((v, i) => {
       const t = v === "more" && !toolIDs.includes(tool) ? tool : v;
@@ -2274,13 +2713,13 @@
     const n = grade(records[i], levels[i].par);
     return n ? "\u2605".repeat(n) + "\u2606".repeat(3 - n) : "";
   }
-  function win() {
+  function win(reward = 0) {
     const total = state.finishedCost ?? machineCount(), d = mission.d;
     const next = mission.task ? id < levels.length - 1 : id >= 0 && id % 32 !== 31 && available(id + 1);
     const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (mission.task ? "<p>Input Lab \xB7 " + tree.extra + " / " + inputOrders.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (mission.task ? "<p>Input Lab \xB7 " + tree.extra + " / " + inputOrders.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
         next ? "next" : mission.task ? "lab" : "menu",
         next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
@@ -2312,7 +2751,7 @@
     );
     modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
   }
-  function showBatch(tip = false) {
+  function showBatch() {
     const b = sim.batch;
     if (!b) return;
     const task = b.task, fail2 = b.failure, pair = task.pair;
@@ -2320,7 +2759,7 @@
     const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 Depot " + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + b.rows[fail2.row].expected[fail2.lane] + ", got " + esc(b.rows[fail2.row].actual[fail2.lane]) + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (task.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div><p>Connect " + inputs + " on the left. " + task.outputs.map((name2, i) => "Depot " + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>" + explain + '<details class="lab-tip" ' + (tip ? "open" : "") + "><summary>Hint \xB7 \u2605\u2605\u2605 \u2264 " + mission.par + " machines</summary><p>" + esc(mission.hint) + '</p></details><table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
+      '<div class="tag">' + (task.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div><p>Connect " + inputs + " on the left. " + task.outputs.map((name2, i) => "Depot " + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>" + explain + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
         (r, j) => "<tr><td>" + (j + 1) + "</td>" + r.input.map((x) => '<td class="inlet">' + x + "</td>").join("") + r.expected.map(
           (v, i) => "<td>" + v + '</td><td class="' + (r.actual[i] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i ? "error" : "valid") + '">' + esc(r.actual[i] ?? "\xB7") + "</td>"
         ).join("") + "</tr>"
@@ -2330,7 +2769,7 @@
   function menu() {
     show(
       "Factory map",
-      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + tree.total + " / " + levels.length + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + ' tick(s)</p><div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
+      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + tree.total + " / " + levels.length + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + " tick(s)</p>" + walletButton() + '<div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
         const open = tree.open[d];
         return btn(
           "branch" + d,
@@ -2948,7 +3387,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
@@ -3142,18 +3581,20 @@
       case "dismiss":
         closeInspect();
         break;
-      case "hint": {
-        if (mission.task) {
-          showBatch(true);
-          return;
-        }
-        const current = mission.lanes?.[focusLane] ?? mission;
-        show(
-          current.name,
-          (current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current) + "</div>") + plot(current.target) + "<p>" + current.hint + "</p>" + (mission.lanes ? "<p>" + mission.hint + "</p>" : "") + (mission.par ? "<p>Efficiency target \xB7 " + mission.par + " machines, including sources.</p>" : "") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
-        );
+      case "hint":
+        hintPanel();
         break;
-      }
+      case "wallet":
+        ledger();
+        break;
+      case "offer1":
+      case "offer2":
+        offer(a === "offer1" ? 1 : 2);
+        break;
+      case "buy1":
+      case "buy2":
+        purchase(a === "buy1" ? 1 : 2);
+        break;
       case "guide":
         tool = "belt";
         dir = 0;

@@ -1,3 +1,4 @@
+import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
 import { inputOrders, isFixed } from './inputs';
 import { spacing, progressOf, grade, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
@@ -102,7 +103,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '2.1.1';
+const version = '2.2.0';
 let prefix = 'mf:1:';
 type Save = {
   seed?: number;
@@ -216,6 +217,185 @@ function scanProfiles() {
     storageOK = false;
   }
 }
+let purchases: Purchases = {},
+  solvedDays = new Set<string>();
+const grant = () => earnings(tree, profile?.stars ?? 0, solvedDays.size);
+const credits = () => balance(grant().total, purchases);
+function walletButton(action = 'wallet') {
+  const n = credits();
+  return btn(
+    action,
+    svg('bulb') + '<span>' + n + (n === 1 ? ' hint credit' : ' hint credits') + '</span>',
+    '',
+    'wallet-link',
+  );
+}
+function ledger() {
+  const g = grant(),
+    spent = g.total - credits();
+  const line = (reason: string, value: number) =>
+    '<div class="row"><span>' + reason + '</span><b>' + value + '</b></div>';
+  const milestones: string[] = [];
+  function milestone(current: number, step: number, limit: number, unit: string) {
+    const remaining = step - (current % step);
+    if (current + remaining <= limit)
+      milestones.push(remaining + ' more ' + unit + (remaining === 1 ? '' : 's'));
+  }
+  milestone(tree.total, 5, levels.length, 'order');
+  milestone(profile!.stars, 10, 3 * levels.length, 'star');
+  show(
+    'Hint credits',
+    '<div class="wallet-total">' +
+      svg('bulb') +
+      credits() +
+      ' available</div>' +
+      '<div class="ledger">' +
+      line('Starting credits', g.start) +
+      line('Every 5 orders', g.orders) +
+      line('Every 10 stars', g.medals) +
+      line('Daily wins · 1 each', g.days) +
+      line('New worlds · 2 each', g.unlocks) +
+      line('Complete worlds · 5 each', g.worlds) +
+      line('Spent on hints', -spent) +
+      '</div>' +
+      (milestones.length ? '<p>Earn a credit for ' + milestones.join(' or ') + '.</p>' : '') +
+      '<p>Includes past results in this save. Campaign and Input Lab orders count once. Improving a record adds only the extra stars. Each daily win pays once per date.</p>' +
+      '<div class="actions">' +
+      btn('menu', 'Factory map', '', 'outline') +
+      btn('hint', 'Order details', '', 'primary') +
+      '</div>',
+  );
+}
+function hintBadge() {
+  const count = credits();
+  return btn(
+    'hint',
+    svg('bulb') + '<span>' + count + '</span>',
+    'Order details and hints · ' + costText(count),
+    'hint-badge',
+  );
+}
+function updateBadge() {
+  const badge = $('order').querySelector('.hint-badge');
+  if (badge) badge.outerHTML = hintBadge();
+}
+const tierName = (t: Tier) => (t === 1 ? 'Hint' : 'Advanced hint');
+const costText = (n: number) => (n === 1 ? '1 credit' : n + ' credits');
+const priced = () => id >= 0 || id === -2;
+function option(t: Tier, m: Mission) {
+  const owned = (purchases[slot] ?? 0) & t;
+  const title = tierName(t);
+  if (owned)
+    return (
+      '<section class="hint-owned" data-tier="' +
+      t +
+      '"><div class="row"><b>' +
+      title +
+      '</b><small>Unlocked</small></div><p>' +
+      esc(hintsFor(m)[t - 1]) +
+      '</p></section>'
+    );
+  const affordable = credits() >= t;
+  return btn(
+    'offer' + t,
+    '<span>' +
+      title +
+      '<small>' +
+      (t === 1 ? 'A mathematical lead' : 'A construction method') +
+      '</small></span><b>' +
+      costText(t) +
+      '</b>',
+    '',
+    'hint-option',
+  ).replace('<button', affordable ? '<button' : '<button disabled');
+}
+function hintPanel() {
+  const current = mission.lanes?.[focusLane] ?? mission;
+  const caption = mission.lanes ? 'Depot ' + (focusLane + 1) + ' · ' + current.name : current.name;
+  const objective = current.stream
+    ? streamDetails(current)
+    : '<div class="output">' + goalHTML(current, true) + '</div>' + plot(current.target);
+  const target = mission.par
+    ? '<p class="target-line">★★★ · ' +
+      mission.par +
+      ' machine' +
+      (mission.par === 1 ? '' : 's') +
+      ' or fewer' +
+      (mission.lanes ? ' across all depots' : '') +
+      '</p>'
+    : '';
+  show(
+    caption,
+    objective +
+      target +
+      (mission.task ? btn('batch', 'Batch log', '', 'outline') : '') +
+      (mission.lanes ? btn('depots', 'All depots', '', 'outline') : '') +
+      (priced()
+        ? '<div class="row hint-head"><h3>Hints</h3>' +
+          walletButton() +
+          '</div>' +
+          option(1, current) +
+          option(2, current) +
+          '<p class="lab-note">' +
+          ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t)
+            ? 'Earn more credits to unlock more hints. '
+            : '') +
+          'Choose either hint independently. Purchased hints stay unlocked for this order' +
+          (mission.lanes ? ', including every depot' : '') +
+          '. Your stars are unaffected.</p>'
+        : '<p>' + esc(current.hint) + '</p>') +
+      '<div class="actions">' +
+      btn('help', 'How to play', '', 'outline') +
+      btn('close', 'Back to work', '', 'primary') +
+      '</div>',
+  );
+}
+function offer(t: Tier) {
+  if (!priced() || !buy(grant().total, purchases, slot, t)) return hintPanel();
+  show(
+    'Unlock this hint?',
+    '<div class="tag">' +
+      esc(mission.name) +
+      '</div><h3>' +
+      tierName(t) +
+      '</h3>' +
+      '<p>Spend ' +
+      costText(t) +
+      ' to unlock this hint permanently for ' +
+      (mission.lanes ? 'all depots in this order' : 'this order') +
+      ' in this save.</p>' +
+      '<div class="wallet-total">' +
+      svg('bulb') +
+      credits() +
+      ' → ' +
+      costText(credits() - t) +
+      '</div>' +
+      '<div class="actions">' +
+      btn('hint', 'Cancel', '', 'outline') +
+      btn('buy' + t, 'Spend ' + costText(t), '', 'primary') +
+      '</div>',
+  );
+}
+function purchase(t: Tier) {
+  if (!priced() || !modal.querySelector('[data-a="buy' + t + '"]')) return;
+  try {
+    // Re-read before committing. A second tap or a stale dialog cannot charge twice.
+    const current: Purchases = JSON.parse(localStorage.getItem(prefix + 'hints') ?? '{}');
+    const next = buy(grant().total, current, slot, t);
+    if (next) localStorage.setItem(prefix + 'hints', JSON.stringify(next));
+    purchases = next ?? current;
+  } catch {
+    show(
+      'Purchase unavailable',
+      '<p>Could not save your hint. No credits were spent.</p>' + btn('hint', 'Back', '', 'outline'),
+    );
+    return;
+  }
+  updateBadge();
+  hintPanel();
+  modal.querySelector('[data-tier="' + t + '"]')?.scrollIntoView?.({ block: 'nearest' });
+}
+
 function selectProfile(p: Profile) {
   profile = p;
   prefix = p.key;
@@ -230,6 +410,13 @@ function selectProfile(p: Profile) {
       p.legacy = Math.max(p.legacy, d + 1);
   p.guided = true;
   tree = progressOf(records, p.legacy);
+  p.stars = records.reduce<number>((s, b, i) => s + grade(b, levels[i].par), 0);
+  purchases = read<Purchases>('hints', {});
+  try {
+    solvedDays = dailyWins(localStorage, prefix);
+  } catch {
+    solvedDays = new Set();
+  }
 }
 function newProfile(name: string) {
   const key = 'mf:save:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + ':';
@@ -410,11 +597,14 @@ function deliver(ok: boolean, values: V[], lane: number) {
     state.count = Math.min(...laneCounts);
   } else state.count++;
   if (mission.count && state.count >= mission.count) {
+    const before = grant().total;
+    if (id === -2) solvedDays.add(slot);
     state.done = true;
     state.finishedCost = machineCount();
     state.best = Math.min(state.best ?? Infinity, machineCount());
     save();
-    win();
+    updateBadge();
+    win(grant().total - before);
   } else if (!mission.lanes && !mission.stream && state.count % 5 === 0) save();
   progress();
 }
@@ -453,6 +643,7 @@ function start(i: number) {
   slot = i === -2 ? 'day' + today : i === -3 ? 'build' + customCode : orderKey(i);
   const prior = read<Save | undefined>(slot, undefined);
   state = prior ?? fresh(i);
+  if (i >= 0 && state.done && records[i]) state.best ??= records[i];
   if (mission.task) state.seed ??= randomSeed();
   focusLane = (mission.lanes?.length ?? 1) - 1;
   if (!prior && mission.lanes && levels[i - 1]?.lanes) {
@@ -519,7 +710,7 @@ function order() {
     '</b> · ' +
     (id === -1 ? 'All tools' : domains[mission.d]) +
     '</div>' +
-    btn('hint', svg('bulb'), 'Show hint') +
+    hintBadge() +
     '</div><h1>' +
     esc(mission.name) +
     '</h1><div class="row"><div class="' +
@@ -644,7 +835,7 @@ function stars(i: number) {
   const n = grade(records[i], levels[i].par);
   return n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
 }
-function win() {
+function win(reward = 0) {
   const total = state.finishedCost ?? machineCount(),
     d = mission.d;
   const next = mission.task ? id < levels.length - 1 : id >= 0 && id % 32 !== 31 && available(id + 1);
@@ -656,6 +847,17 @@ function win() {
       esc(mission.name) +
       '</div>' +
       (id >= 0 ? '<div class="medals">' + stars(id) + '</div>' : '') +
+      (reward
+        ? '<div class="hint-earned">' +
+          svg('bulb') +
+          '+' +
+          reward +
+          ' hint credit' +
+          (reward === 1 ? '' : 's') +
+          ' · ' +
+          credits() +
+          ' available</div>'
+        : '') +
       '<p>' +
       mission.count +
       (mission.task
@@ -759,7 +961,7 @@ function labMenu() {
   );
   modal.querySelector<HTMLElement>('.level.chosen')?.scrollIntoView?.({ block: 'nearest' });
 }
-function showBatch(tip = false) {
+function showBatch() {
   const b = sim.batch;
   if (!b) return;
   const task = b.task,
@@ -791,13 +993,7 @@ function showBatch(tip = false) {
       (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
       '</p>' +
       explain +
-      '<details class="lab-tip" ' +
-      (tip ? 'open' : '') +
-      '><summary>Hint · ★★★ ≤ ' +
-      mission.par +
-      ' machines</summary><p>' +
-      esc(mission.hint) +
-      '</p></details>' +
+      btn('hint', '★★★ ≤ ' + mission.par + ' · Hints ' + svg('bulb') + credits(), '', 'batch-hints') +
       '<table class="batch"><thead><tr><th>#</th><th>X</th>' +
       (pair ? '<th>Y</th>' : '') +
       task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + '</th>').join('') +
@@ -858,6 +1054,7 @@ function menu() {
       ' · Sources every ' +
       tree.cadence +
       ' tick(s)</p>' +
+      walletButton() +
       '<div class="grid">' +
       btn('load-1', svg('box') + 'Sandbox') +
       btn('load-2', svg('daily') + 'Daily challenge') +
@@ -1753,7 +1950,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -1967,28 +2164,20 @@ function dispatch(a: string) {
     case 'dismiss':
       closeInspect();
       break;
-    case 'hint': {
-      if (mission.task) {
-        showBatch(true);
-        return;
-      }
-      const current = mission.lanes?.[focusLane] ?? mission;
-      show(
-        current.name,
-        (current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current) + '</div>') +
-          plot(current.target) +
-          '<p>' +
-          current.hint +
-          '</p>' +
-          (mission.lanes ? '<p>' + mission.hint + '</p>' : '') +
-          (mission.par ? '<p>Efficiency target · ' + mission.par + ' machines, including sources.</p>' : '') +
-          '<div class="actions">' +
-          btn('help', 'How to play', '', 'outline') +
-          btn('close', 'Back to work', '', 'primary') +
-          '</div>',
-      );
+    case 'hint':
+      hintPanel();
       break;
-    }
+    case 'wallet':
+      ledger();
+      break;
+    case 'offer1':
+    case 'offer2':
+      offer(a === 'offer1' ? 1 : 2);
+      break;
+    case 'buy1':
+    case 'buy2':
+      purchase(a === 'buy1' ? 1 : 2);
+      break;
     case 'guide':
       tool = 'belt';
       dir = 0;

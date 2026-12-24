@@ -597,3 +597,57 @@ for (let i = 0; i < 60; i++) rejected.step();
 assert.equal(rejected.batch!.failure?.row, 0);
 assert(!rejected.batch!.complete);
 console.log('All 78 GCD pairs, replay, crossed rows, constant bypass and stop on error passed.');
+
+import { balance, buy, earnings, hintsFor, dailyWins } from './src/hints';
+import { daily } from './src/game';
+const freshCredits = earnings(progressOf([]), 0, 0);
+assert.equal(freshCredits.total, 5);
+const oldRecords = Array(237).fill(undefined);
+oldRecords.fill(3, 0, 5);
+assert.equal(earnings(progressOf(oldRecords), 9, 0).total, 6);
+assert.equal(earnings(progressOf(oldRecords), 10, 0).total, 7);
+assert.equal(earnings(progressOf(oldRecords, 1), 10, 0).total, 9);
+oldRecords.fill(3, 0, 8);
+assert.equal(earnings(progressOf(oldRecords), 24, 2).total, 12);
+oldRecords.fill(3, 0, 32);
+assert.equal(earnings(progressOf(oldRecords), 96, 0).total, 27);
+oldRecords.fill(3, 0, 237);
+assert.equal(earnings(progressOf(oldRecords), 711, 0).total, 170);
+const days = {
+  'mf:1:day2026-11-30': '{"done":true}',
+  'mf:1:day2026-12-01': '{"best":11,"done":false}',
+  'mf:1:day2026-12-02': '{}',
+  'mf:2:day2026-12-01': '{"done":true}',
+  'mf:1:day2026-12-03': '?',
+  'mf:1:build2': '{"best":3}',
+};
+const storageFixture = { ...days, getItem: (k: string) => days[k as keyof typeof days] };
+assert.deepEqual(
+  [...dailyWins(storageFixture as unknown as Storage, 'mf:1:')],
+  ['day2026-11-30', 'day2026-12-01'],
+);
+const firstPurchase = buy(5, {}, 'contract224', 2)!;
+assert.equal(balance(5, firstPurchase), 3);
+assert.equal(buy(5, firstPurchase, 'contract224', 2), undefined);
+const both = buy(5, firstPurchase, 'contract224', 1)!;
+assert.equal(both.contract224, 3);
+assert.equal(balance(5, both), 2);
+const empty = buy(5, both, 'day2026-12-24', 2)!;
+assert.equal(balance(5, empty), 0);
+assert(!buy(5, empty, 'map0', 1));
+assert(!buy(5, {}, 'map-1', 1));
+assert(!buy(5, {}, 'build2', 1));
+assert(buy(6, empty, 'map0', 1));
+for (const [i, m] of levels.entries()) {
+  assert(buy(5, {}, orderKey(i), 2));
+  for (const item of m.lanes ?? [m]) {
+    const [basic, advanced] = hintsFor(item);
+    assert(basic && advanced && basic !== advanced, m.name);
+    assert(!/undefined|NaN/.test(basic + advanced), m.name);
+  }
+}
+for (let j = 1; j <= 31; j++) {
+  const [basic, advanced] = hintsFor(daily('2026-12-' + String(j).padStart(2, '0')));
+  assert(basic && advanced && basic !== advanced && !/undefined/.test(basic + advanced));
+}
+console.log('Hint coverage, retroactive grants, daily wins, stage costs, replay and balance checks passed.');

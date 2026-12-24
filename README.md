@@ -23,6 +23,14 @@ One star rewards completion, two reward a build within 125% of the machine targe
 
 - Functions support finite sums of polynomials times exp(kX), with rational coefficients, degree up to 16, integer rates from −32 to 32 and up to 64 terms. Exponential takes kX, Integral starts at zero and At zero evaluates the initial value. Compose accepts kX as the inner argument for exponential sums. The depot checks differential equations and initial values symbolically. The preview graph samples the curve only for display.
 
+## Hint credits
+
+Tap the light bulb to view the goal and three-star target for free. **Hint** gives a mathematical lead for 1 credit. **Advanced hint** gives a construction method for 2 credits. You can choose either directly. The game asks for confirmation before spending credits. Each purchase stays unlocked for that order across all its depots, even after a reset. Hints never reduce your stars.
+
+Each save starts with 5 credits. Earn 1 for every 5 different orders completed, 1 for every 10 stars, 1 per daily challenge won, 2 for each additional world unlocked and 5 for finishing all 32 orders in a world. Campaign and Input Lab orders both count. Only the best rating for each order and the first win on each daily challenge count.
+
+Open the credit counter to see the breakdown. Existing saves automatically receive credit for all results still stored in that browser.
+
 ## Input Lab
 
 Open **Factory map → Input Lab** or use the shortcut in Integers. Blue stations are fixed, free and send ten numbers each. For Last digit, deliver the units digit of each X to depot 1. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station or **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch.

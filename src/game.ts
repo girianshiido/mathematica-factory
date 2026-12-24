@@ -275,7 +275,13 @@ export function daily(date: string) {
     'Daily challenge',
     d,
     [num(a * b + 7), num(a * a + 1, b + 3), z(a, -b), p(a * b, a + b, 1), m(1 + a * b, a, b, 1)][d],
-    'Build the small constants first. In the matrix challenge, try multiplying two shears.',
+    [
+      'Multiply ' + a + ' by ' + b + ', then add 7. Build 7 as 2 × 3 + 1.',
+      'Square ' + a + ' and add 1. Divide the result by ' + (b + 3) + '.',
+      'Multiply i by ' + b + '. Subtract that stream from ' + a + '.',
+      'Multiply (X + ' + a + ') by (X + ' + b + ').',
+      'Build I + ' + a + 'E₁₂ on input A and I + ' + b + 'E₂₁ on B of Multiply. Keep this order.',
+    ][d],
     [7, 9, 7, 9, 11][d],
     10,
   );
