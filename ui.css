@@ -801,3 +801,227 @@ label {
     font-size: 0.68rem;
   }
 }
+/* Matrix notation. Each column takes the width of its largest coefficient. */
+.math-array {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  font:
+    600 1em/1.1 Mono,
+    monospace;
+  letter-spacing: 0;
+  white-space: nowrap;
+  width: max-content;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.math-array > svg {
+  width: 0.49em;
+  height: auto;
+  min-height: 1.45em;
+  align-self: stretch;
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+.math-array > svg:last-child {
+  transform: scaleX(-1);
+}
+.array-body {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0.25em 0.87em;
+  align-items: center;
+  justify-items: center;
+  padding: 0.13em 0.29em;
+}
+.coefficient {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0.64em;
+}
+.ratio {
+  display: inline-grid;
+  font-size: 0.84em;
+  text-align: center;
+  line-height: 1.08;
+  margin-left: 0.04em;
+}
+.ratio span {
+  padding: 0 0.12em;
+}
+.ratio span:first-child {
+  padding-bottom: 0.09em;
+  border-bottom: 0.09em solid currentColor;
+}
+.ratio span:last-child {
+  padding-top: 0.09em;
+}
+.view-array {
+  padding: 0.14em 0.19em;
+  min-height: 0;
+  min-width: 0;
+  font: inherit;
+  width: max-content;
+  display: inline-flex;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+.view-array:hover {
+  background: #eeb66d40;
+}
+.matrix-target {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.matrix-target #goal {
+  display: flex;
+  min-width: 0;
+  overflow: auto;
+  white-space: nowrap;
+  font-size: 1.04rem;
+  padding: 3px 6px;
+}
+#current {
+  white-space: normal;
+  padding: 7px 10px;
+}
+.reading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 3px 0;
+}
+.reading > span:first-child {
+  color: #4b5c5b;
+  font-size: 0.81rem;
+}
+.reading-value {
+  overflow: auto;
+  text-align: right;
+}
+.reading.result {
+  color: #116553;
+}
+.reading.result > span:first-child {
+  color: inherit;
+}
+.reading-status {
+  font-size: 0.86rem;
+  padding-top: 5px;
+}
+.arrays .reading {
+  padding: 5px 0;
+}
+.arrays .reading + .reading {
+  border-top: 1px solid #ccd3c9;
+}
+.arrays .reading-value {
+  font-size: 1.07rem;
+}
+#current .view-array {
+  white-space: nowrap;
+}
+.magnified,
+#matrix-preview {
+  background: #edf4ee;
+  border: 1px solid #d5e0d7;
+  border-radius: 10px;
+  overflow: auto;
+  padding: 20px;
+  text-align: center;
+  user-select: text;
+  white-space: nowrap;
+  font-size: clamp(1.55rem, 7vw, 2.25rem);
+}
+#matrix-preview {
+  margin-top: 12px;
+  padding: 11px;
+  font-size: 1rem;
+}
+#matrix-preview .math-array {
+  font-size: 1.32rem;
+}
+#matrix-fields {
+  text-align: center;
+}
+#matrix-fields label {
+  text-align: left;
+  margin-bottom: 12px;
+}
+#matrix-fields input {
+  font: 600 1rem Mono;
+  text-align: center;
+  width: min(26vw, 114px);
+  min-width: 0;
+}
+#matrix-fields .math-array {
+  font-size: 1.4rem;
+}
+#matrix-fields .array-body {
+  gap: 0.4em;
+  padding: 0.1em 0.32em;
+}
+.output:has(> .math-array) {
+  overflow: auto;
+  font-size: 1.2rem;
+  text-align: center;
+}
+.level small .math-array {
+  font-size: 0.97rem;
+  color: var(--ink);
+  margin-top: 4px;
+}
+.grid .basis {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+}
+.basis-name {
+  font:
+    italic 600 1.28rem Georgia,
+    serif;
+}
+.basis-name sub {
+  font: 600 0.68em Mono;
+}
+.basis .math-array {
+  justify-self: end;
+  font-size: 1.05rem;
+}
+@media (max-width: 580px) {
+  .grid .basis {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 4px;
+    padding: 10px 5px;
+  }
+  .grid .basis img {
+    display: none;
+  }
+  .matrix-target #goal {
+    font-size: 1rem;
+    padding: 2px 3px;
+  }
+  .matrix-target {
+    gap: 4px;
+  }
+  .arrays .reading-value {
+    font-size: 1rem;
+  }
+  #inspect:has(.arrays) {
+    top: calc(var(--top) + 10px);
+    max-height: calc(100dvh - var(--top) - 95px);
+  }
+}

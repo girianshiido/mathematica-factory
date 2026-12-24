@@ -255,6 +255,27 @@
     return b * b * c2 * c2 - 4n * f * c2 ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c2 * d > 0n;
   }
 
+  // src/notation.ts
+  function entry([n, d]) {
+    const sign = n < 0n ? "\u2212" : "";
+    const mag = String(n < 0n ? -n : n);
+    const number = d === 1n ? mag : '<span class="ratio"><span>' + mag + "</span><span>" + d + "</span></span>";
+    return '<span class="coefficient">' + sign + number + "</span>";
+  }
+  function arrayFrame(content, label2) {
+    const paren = '<svg aria-hidden="true" viewBox="0 0 10 54" preserveAspectRatio="none"><path fill="currentColor" d="M10 0C3 5 0 15 0 27S3 49 10 54V52C5.4 47.6 3.2 39 3.2 27S5.4 6.4 10 2Z"/></svg>';
+    return '<span class="math-array"' + (label2 ? ' role="img" aria-label="' + label2 + '"' : "") + ">" + paren + '<span class="array-body">' + content + "</span>" + paren + "</span>";
+  }
+  function notation(v, expand = false) {
+    if (v.k !== "m" && v.k !== "row") return str(v);
+    const rows = v.k === "m" ? 2 : 1;
+    const cells = v.v.map(([n, d]) => String(n) + (d === 1n ? "" : "/" + d));
+    const description = (rows === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
+    const content = arrayFrame(v.v.map(entry).join(""), description);
+    if (!expand) return content;
+    return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
+  }
+
   // src/game.ts
   var domains = ["Integers", "Rationals", "Complex numbers", "Polynomials", "Matrices"];
   var symbols = ["\u2124", "\u211A", "\u2102", "X", "M\u2082"];
@@ -760,7 +781,44 @@
     else block(n);
     return canvas.toDataURL();
   }
-  function chip(v, x, y) {
+  function arrayChip(v, x, y, zoom2) {
+    const rows = v.k === "m" ? 2 : 1;
+    const fraction = v.v.some(([, d]) => d !== 1n);
+    const cells = v.v.map(([n, d]) => [String(n).replace("-", "\u2212"), String(d)]);
+    const digits = Math.max(...cells.flat().map((n) => n.length));
+    const size = Math.min(fraction ? 13 : 19, 34 / digits);
+    const full = size * zoom2 >= 8 && size >= 10;
+    const rowHeight = full ? fraction ? 29 : 21 : 14;
+    const column = full ? Math.max(20, Math.ceil(digits * size * 0.62) + 5) : 14;
+    const w = 2 * column + 25, h = rows * rowHeight + 10;
+    c.save();
+    c.translate(x, y - 4);
+    rect(-w / 2, -h / 2 + 6, w, h, 7, "#16222665");
+    rect(-w / 2, -h / 2 + 3, w, h, 7, "#77ad9d", 2.4);
+    rect(-w / 2, -h / 2, w, h, 7, "#e1fff1", 2.4);
+    for (const sign of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(sign * (column + 2), -h / 2 + 5);
+      c.bezierCurveTo(sign * (column + 9), -h / 4, sign * (column + 9), h / 4, sign * (column + 2), h / 2 - 5);
+      c.strokeStyle = "#205950";
+      c.lineWidth = 2.2;
+      c.stroke();
+    }
+    cells.forEach(([a, b], i) => {
+      const px = (i % 2 - 0.5) * column, py = (Math.floor(i / 2) - (rows - 1) / 2) * rowHeight;
+      if (!full) rect(px - 3.8, py - 3.8, 7.6, 7.6, 1.3, ink);
+      else if (b === "1") label(a, px, py + 0.5, size, ink, column - 2, "Mono");
+      else {
+        const width = Math.max(a.length, b.length) * size * 0.32 + 1;
+        path([px - width, py, px + width, py], ink, 1.3);
+        label(a, px, py - 6.7, size, ink, column - 2, "Mono");
+        label(b, px, py + 7, size, ink, column - 2, "Mono");
+      }
+    });
+    c.restore();
+  }
+  function chip(v, x, y, zoom2) {
+    if (v.k === "m" || v.k === "row") return arrayChip(v, x, y, zoom2);
     const t = str(v), w = t.length <= 1 ? 38 : t.length === 2 ? 47 : 66;
     rect(x - w / 2, y - 14, w, 36, 7, "#16222680");
     rect(x - w / 2, y - 20, w, 37, 7, "#c2bb9d", 2.5);
@@ -833,8 +891,8 @@
     };
     const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
     for (const n of nodes) if (n.id === "belt") here(n, () => belt(n, f.ports(n), t * 6.25 % 1));
-    for (const m2 of f.moves) chip(m2.v, (m2.x + dx[m2.d] * t) * 100, (m2.y + dy[m2.d] * t) * 100);
-    for (const n of nodes) if (n.id === "belt" && n.out.size) chip(n.last, n.x * 100, n.y * 100);
+    for (const m2 of f.moves) chip(m2.v, (m2.x + dx[m2.d] * t) * 100, (m2.y + dy[m2.d] * t) * 100, s / 100);
+    for (const n of nodes) if (n.id === "belt" && n.out.size) chip(n.last, n.x * 100, n.y * 100, s / 100);
     for (const n of nodes)
       if (n.id !== "belt")
         here(n, () => {
@@ -923,7 +981,7 @@
   function hide() {
     modal.close();
   }
-  var version = "1.0.1";
+  var version = "1.0.2";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1020,9 +1078,12 @@
     if (state.cells.length === 1) toast("Choose Source to start a new line");
     if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
   }
+  function goalHTML(m2, expand = false) {
+    return m2.target ? notation(m2.target, expand) : esc(m2.goal);
+  }
   function order() {
     const header = id >= 0 ? "Order " + String(id + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + btn("hint", svg("bulb"), "Show hint") + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div>' + (mission.target ? "Deliver " : "") + '<span id="goal">' + esc(mission.goal) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + btn("hint", svg("bulb"), "Show hint") + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (mission.target?.k === "m" ? "matrix-target" : "") + '">' + (mission.target ? "Deliver " : "") + '<span id="goal">' + goalHTML(mission, true) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="done"></div>';
     progress();
   }
   function progress() {
@@ -1089,7 +1150,7 @@
           const s = read("map" + i, fresh(i));
           return btn(
             "load" + i,
-            "<b>" + String(i + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + m2.goal + "</small></span><em>" + (s.done ? "\u2713 " + s.best + " \u2699" : s.count ? s.count + " / " + m2.count : "") + "</em>",
+            "<b>" + String(i + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + goalHTML(m2) + "</small></span><em>" + (s.done ? "\u2713 " + s.best + " \u2699" : s.count ? s.count + " / " + m2.count : "") + "</em>",
             "",
             "level " + (id === i ? "chosen" : "")
           );
@@ -1118,9 +1179,9 @@
       "<p>" + (c2?.id === "register" ? "The seed is sent once each time the line starts." : "Place a source, then drag a belt from its outlet. Tap a placed source to change its value.") + '</p><div class="grid">' + resources(mission.d).map(
         (r) => btn(
           "raw-" + r,
-          img("src", r) + "<span>" + r + (r.startsWith("E") ? "<small>" + str(source(r)) + "</small>" : "") + "</span>",
+          img("src", r) + (r.startsWith("E") || r === "I" ? '<span class="basis-name">' + (r === "I" ? "I" : "E<sub>" + r.slice(1) + "</sub>") + "</span>" + notation(source(r)) : "<span>" + r + "</span>"),
           "",
-          r === (c2?.res ?? res) ? "chosen" : ""
+          (r.startsWith("E") || r === "I" ? "basis " : "") + (r === (c2?.res ?? res) ? "chosen" : "")
         )
       ).join("") + "</div>"
     );
@@ -1135,11 +1196,26 @@
     const n = sim.at(selected.x, selected.y);
     if (!n) return;
     const a = sim.ports(n), l = sim.arity(n);
-    const ports = a.map(
-      (d, i) => String.fromCharCode(65 + i) + " \xB7 " + ["right", "bottom", "left", "top"][d] + " " + (sim.near(n, d)?.last ? str(sim.near(n, d).last) : "\u2026")
-    ).join("\n");
-    $("current").textContent = (ports ? ports + "\n" : "") + (l > a.length ? "Connect " + (l - a.length) + " more input(s)" : n.id === "hub" ? "Received " + (n.received?.map(str).join(" & ") || "\u2014") : "Output " + (n.last ? str(n.last) : "\u2014")) + (n.err ? "\n" + n.err : n.out.size ? "\nOutput blocked" : "");
-    $("current").classList.toggle("error", !!n.err);
+    const current = $("current");
+    const inputs = a.map((d) => sim.near(n, d)?.last);
+    const arrayMode = [...inputs, n.last, ...n.received ?? []].some((v) => v?.k === "m" || v?.k === "row");
+    const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
+    const ports = inputs.map(
+      (v, i) => line(
+        String.fromCharCode(65 + i) + " \xB7 " + ["right", "bottom", "left", "top"][a[i]],
+        v ? notation(v, true) : "\u2026"
+      )
+    ).join("");
+    const summary = l > a.length ? "Connect " + (l - a.length) + " more input(s)" : n.id === "hub" ? n.received?.map(
+      (v, i) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i) : ""), notation(v, true), true)
+    ).join("") || "Waiting for delivery" : line("Output", n.last ? notation(n.last, true) : "\u2014", true);
+    const status = n.err || (n.out.size ? "Output blocked" : "");
+    const html = (n.id === "hub" && arrayMode && n.received && l === a.length ? "" : ports) + summary + (status ? '<div class="reading-status' + (n.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
+    if (current.dataset.last !== html) {
+      current.innerHTML = html;
+      current.dataset.last = html;
+    }
+    current.classList.toggle("arrays", arrayMode);
   }
   function inspect(c2) {
     selected = c2;
@@ -1408,12 +1484,42 @@
         "Complex \xB7 real, imaginary",
         "Polynomial \xB7 constant first",
         "Matrix \xB7 row by row"
-      ].map((s, i) => '<option value="' + i + '">' + s + "</option>").join("") + (v && v.k !== "row" ? '<option selected value="5">Capture \xB7 ' + esc(str(v)) + "</option>" : "") + '</select><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
+      ].map((s, i) => '<option value="' + i + '">' + s + "</option>").join("") + (v && v.k !== "row" ? '<option selected value="5">Capture \xB7 ' + (v.k === "m" ? "Delivered matrix" : esc(str(v))) + "</option>" : "") + '</select><div id="plain-values"><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
     );
     const select = $("type"), box = $("values");
+    const fields = $("matrix-fields"), preview = $("matrix-preview");
+    fields.innerHTML = "<label>Matrix entries \xB7 fractions allowed</label>" + arrayFrame(
+      ["1", "2", "0", "1"].map(
+        (value, i) => '<input aria-label="Row ' + (1 + (i >> 1)) + ", column " + (1 + i % 2) + '" maxlength="98" value="' + value + '" autocomplete="off" spellcheck="false">'
+      ).join("")
+    );
+    const updateEntries = () => {
+      const raw = Array.from(fields.querySelectorAll("input"), (el) => el.value.trim().replaceAll("\u2212", "-"));
+      box.value = raw.join(",");
+      $("link").innerHTML = "";
+      try {
+        const coeffs = raw.map((text) => {
+          if (!/^[-+]?\d{1,48}(\/\d{1,48})?$/.test(text)) throw Error();
+          const [n, d = "1"] = text.split("/");
+          return q(BigInt(n), BigInt(d));
+        });
+        preview.innerHTML = notation(make("m", ...coeffs));
+      } catch {
+        preview.textContent = "Enter four integers or fractions with nonzero denominators.";
+      }
+    };
+    fields.oninput = updateEntries;
     const refresh = () => {
+      const manual = select.value === "4", captured = select.value === "5" && v?.k === "m";
+      $("plain-values").hidden = manual || captured;
+      fields.hidden = !manual;
+      preview.hidden = !manual && !captured;
+      $("link").innerHTML = "";
+      $("validation").textContent = "";
       box.disabled = select.value === "5";
       box.value = ["11", "7/5", "3, -2", "4, 10, 6", "1, 2, 0, 1", v ? str(v) : ""][+select.value];
+      if (manual) updateEntries();
+      if (captured) preview.innerHTML = notation(v);
     };
     select.onchange = refresh;
     refresh();
@@ -1612,7 +1718,7 @@
       case "hint":
         show(
           mission.name,
-          '<div class="output">' + esc(mission.goal) + "</div><p>" + mission.hint + "</p>" + (mission.par ? "<p>Efficiency target \xB7 " + mission.par + " machines, including sources.</p>" : "") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+          '<div class="output">' + goalHTML(mission) + "</div><p>" + mission.hint + "</p>" + (mission.par ? "<p>Efficiency target \xB7 " + mission.par + " machines, including sources.</p>" : "") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
         );
         break;
       case "guide":
@@ -1683,6 +1789,14 @@
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
+    if (b?.dataset.a === "magnify") {
+      const value = b.querySelector(".math-array");
+      const title = value.querySelector(".array-body").childElementCount === 4 ? "Matrix" : "Row vector";
+      $("toast").hidden = true;
+      modal.innerHTML = '<div class="sectiontop"><h2>' + title + "</h2>" + btn("close", svg("close"), "Close", "close") + '</div><div class="magnified">' + value.outerHTML + "</div>";
+      modal.showModal();
+      return;
+    }
     if (b) dispatch(b.dataset.a || b.id);
     if (e.target === modal) {
       const r = modal.getBoundingClientRect();

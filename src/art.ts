@@ -180,7 +180,48 @@ export function icon(id: string, res = '2', dir = 0) {
   else block(n);
   return canvas.toDataURL();
 }
-function chip(v: V, x: number, y: number) {
+// Draw small values directly on the moving pallet. If there are too
+// many digits, use a 2×2 motif until the player inspects the belt.
+function arrayChip(v: V, x: number, y: number, zoom: number) {
+  const rows = v.k === 'm' ? 2 : 1;
+  const fraction = v.v.some(([, d]) => d !== 1n);
+  const cells = v.v.map(([n, d]) => [String(n).replace('-', '−'), String(d)]);
+  const digits = Math.max(...cells.flat().map((n) => n.length));
+  const size = Math.min(fraction ? 13 : 19, 34 / digits);
+  const full = size * zoom >= 8 && size >= 10;
+  const rowHeight = full ? (fraction ? 29 : 21) : 14;
+  const column = full ? Math.max(20, Math.ceil(digits * size * 0.62) + 5) : 14;
+  const w = 2 * column + 25,
+    h = rows * rowHeight + 10;
+  c.save();
+  c.translate(x, y - 4);
+  rect(-w / 2, -h / 2 + 6, w, h, 7, '#16222665');
+  rect(-w / 2, -h / 2 + 3, w, h, 7, '#77ad9d', 2.4);
+  rect(-w / 2, -h / 2, w, h, 7, '#e1fff1', 2.4);
+  for (const sign of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(sign * (column + 2), -h / 2 + 5);
+    c.bezierCurveTo(sign * (column + 9), -h / 4, sign * (column + 9), h / 4, sign * (column + 2), h / 2 - 5);
+    c.strokeStyle = '#205950';
+    c.lineWidth = 2.2;
+    c.stroke();
+  }
+  cells.forEach(([a, b], i) => {
+    const px = ((i % 2) - 0.5) * column,
+      py = (Math.floor(i / 2) - (rows - 1) / 2) * rowHeight;
+    if (!full) rect(px - 3.8, py - 3.8, 7.6, 7.6, 1.3, ink);
+    else if (b === '1') label(a, px, py + 0.5, size, ink, column - 2, 'Mono');
+    else {
+      const width = Math.max(a.length, b.length) * size * 0.32 + 1;
+      path([px - width, py, px + width, py], ink, 1.3);
+      label(a, px, py - 6.7, size, ink, column - 2, 'Mono');
+      label(b, px, py + 7, size, ink, column - 2, 'Mono');
+    }
+  });
+  c.restore();
+}
+function chip(v: V, x: number, y: number, zoom: number) {
+  if (v.k === 'm' || v.k === 'row') return arrayChip(v, x, y, zoom);
   const t = str(v),
     w = t.length <= 1 ? 38 : t.length === 2 ? 47 : 66;
   rect(x - w / 2, y - 14, w, 36, 7, '#16222680');
@@ -272,8 +313,8 @@ export function paint(
   };
   const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
   for (const n of nodes) if (n.id === 'belt') here(n, () => belt(n, f.ports(n), (t * 6.25) % 1));
-  for (const m of f.moves) chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100);
-  for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100);
+  for (const m of f.moves) chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100);
+  for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100, s / 100);
   for (const n of nodes)
     if (n.id !== 'belt')
       here(n, () => {

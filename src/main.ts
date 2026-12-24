@@ -1,3 +1,4 @@
+import { notation, arrayFrame } from './notation';
 import { type V, type Kind, make, q, str, source as simSource } from './math';
 import {
   type Cell,
@@ -97,7 +98,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '1.0.1',
+const version = '1.0.2',
   prefix = 'mf:1:';
 type Save = { cells: Cell[]; count: number; best?: number; done: boolean; finishedCost?: number };
 let storageOK = true;
@@ -200,6 +201,9 @@ function start(i: number) {
   if (state.cells.length === 1) toast('Choose Source to start a new line');
   if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
 }
+function goalHTML(m: Mission, expand = false) {
+  return m.target ? notation(m.target, expand) : esc(m.goal);
+}
 function order() {
   const header =
     id >= 0
@@ -220,10 +224,12 @@ function order() {
     btn('hint', svg('bulb'), 'Show hint') +
     '</div><h1>' +
     esc(mission.name) +
-    '</h1><div class="row"><div>' +
+    '</h1><div class="row"><div class="' +
+    (mission.target?.k === 'm' ? 'matrix-target' : '') +
+    '">' +
     (mission.target ? 'Deliver ' : '') +
     '<span id="goal">' +
-    esc(mission.goal) +
+    goalHTML(mission, true) +
     '</span></div><span class="count" id="counter"></span></div>' +
     (mission.count ? '<div class="track"><i id="bar"></i></div>' : '') +
     '<div id="done"></div>';
@@ -355,7 +361,7 @@ function menu() {
                     '</b><span>' +
                     m.name +
                     '<small>' +
-                    m.goal +
+                    goalHTML(m) +
                     '</small></span><em>' +
                     (s.done ? '✓ ' + s.best + ' ⚙' : s.count ? s.count + ' / ' + m.count : '') +
                     '</em>',
@@ -408,12 +414,14 @@ function sources(c?: Cell) {
           btn(
             'raw-' + r,
             img('src', r) +
-              '<span>' +
-              r +
-              (r.startsWith('E') ? '<small>' + str(simSource(r)) + '</small>' : '') +
-              '</span>',
+              (r.startsWith('E') || r === 'I'
+                ? '<span class="basis-name">' +
+                  (r === 'I' ? 'I' : 'E<sub>' + r.slice(1) + '</sub>') +
+                  '</span>' +
+                  notation(simSource(r))
+                : '<span>' + r + '</span>'),
             '',
-            '' + (r === (c?.res ?? res) ? 'chosen' : ''),
+            (r.startsWith('E') || r === 'I' ? 'basis ' : '') + (r === (c?.res ?? res) ? 'chosen' : ''),
           ),
         )
         .join('') +
@@ -432,25 +440,46 @@ function live() {
   if (!n) return;
   const a = sim.ports(n),
     l = sim.arity(n);
-  const ports = a
-    .map(
-      (d, i) =>
-        String.fromCharCode(65 + i) +
-        ' · ' +
-        ['right', 'bottom', 'left', 'top'][d] +
-        ' ' +
-        (sim.near(n, d)?.last ? str(sim.near(n, d)!.last!) : '…'),
+  const current = $('current');
+  const inputs = a.map((d) => sim.near(n, d)?.last);
+  const arrayMode = [...inputs, n.last, ...(n.received ?? [])].some((v) => v?.k === 'm' || v?.k === 'row');
+  const line = (caption: string, value: string, result = false) =>
+    '<div class="reading' +
+    (result ? ' result' : '') +
+    '"><span>' +
+    caption +
+    '</span><span class="reading-value">' +
+    value +
+    '</span></div>';
+  const ports = inputs
+    .map((v, i) =>
+      line(
+        String.fromCharCode(65 + i) + ' · ' + ['right', 'bottom', 'left', 'top'][a[i]],
+        v ? notation(v, true) : '…',
+      ),
     )
-    .join('\n');
-  $('current').textContent =
-    (ports ? ports + '\n' : '') +
-    (l > a.length
+    .join('');
+  const summary =
+    l > a.length
       ? 'Connect ' + (l - a.length) + ' more input(s)'
       : n.id === 'hub'
-        ? 'Received ' + (n.received?.map(str).join(' & ') || '—')
-        : 'Output ' + (n.last ? str(n.last) : '—')) +
-    (n.err ? '\n' + n.err : n.out.size ? '\nOutput blocked' : '');
-  $('current').classList.toggle('error', !!n.err);
+        ? n.received
+            ?.map((v, i) =>
+              line('Received' + (l > 1 ? ' ' + String.fromCharCode(65 + i) : ''), notation(v, true), true),
+            )
+            .join('') || 'Waiting for delivery'
+        : line('Output', n.last ? notation(n.last, true) : '—', true);
+  const status = n.err || (n.out.size ? 'Output blocked' : '');
+  const html =
+    (n.id === 'hub' && arrayMode && n.received && l === a.length ? '' : ports) +
+    summary +
+    (status ? '<div class="reading-status' + (n.err ? ' error' : '') + '">' + esc(status) + '</div>' : '');
+  // Do not replace a button under a finger as the next delivery comes in.
+  if (current.dataset.last !== html) {
+    current.innerHTML = html;
+    current.dataset.last = html;
+  }
+  current.classList.toggle('arrays', arrayMode);
 }
 function inspect(c: Cell) {
   selected = c;
@@ -788,17 +817,64 @@ function editor() {
       ]
         .map((s, i) => '<option value="' + i + '">' + s + '</option>')
         .join('') +
-      (v && v.k !== 'row' ? '<option selected value="5">Capture · ' + esc(str(v)) + '</option>' : '') +
-      '</select><label for="values">Values separated by commas · fractions allowed</label><input id="values" value="11" maxlength="160"><label for="copies">Batch size · 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target · 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' +
+      (v && v.k !== 'row'
+        ? '<option selected value="5">Capture · ' +
+          (v.k === 'm' ? 'Delivered matrix' : esc(str(v))) +
+          '</option>'
+        : '') +
+      '</select><div id="plain-values"><label for="values">Values separated by commas · fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size · 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target · 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' +
       btn('share', 'Create link', '', 'outline') +
       btn('build', 'Play order', '', 'primary') +
       '</div><div id="link"></div>',
   );
   const select = $('type') as HTMLSelectElement,
     box = $('values') as HTMLInputElement;
+  const fields = $('matrix-fields'),
+    preview = $('matrix-preview');
+  fields.innerHTML =
+    '<label>Matrix entries · fractions allowed</label>' +
+    arrayFrame(
+      ['1', '2', '0', '1']
+        .map(
+          (value, i) =>
+            '<input aria-label="Row ' +
+            (1 + (i >> 1)) +
+            ', column ' +
+            (1 + (i % 2)) +
+            '" maxlength="98" value="' +
+            value +
+            '" autocomplete="off" spellcheck="false">',
+        )
+        .join(''),
+    );
+  const updateEntries = () => {
+    const raw = Array.from(fields.querySelectorAll('input'), (el) => el.value.trim().replaceAll('−', '-'));
+    box.value = raw.join(',');
+    $('link').innerHTML = '';
+    try {
+      const coeffs = raw.map((text) => {
+        if (!/^[-+]?\d{1,48}(\/\d{1,48})?$/.test(text)) throw Error();
+        const [n, d = '1'] = text.split('/');
+        return q(BigInt(n), BigInt(d));
+      });
+      preview.innerHTML = notation(make('m', ...coeffs));
+    } catch {
+      preview.textContent = 'Enter four integers or fractions with nonzero denominators.';
+    }
+  };
+  fields.oninput = updateEntries;
   const refresh = () => {
+    const manual = select.value === '4',
+      captured = select.value === '5' && v?.k === 'm';
+    $('plain-values').hidden = manual || captured;
+    fields.hidden = !manual;
+    preview.hidden = !manual && !captured;
+    $('link').innerHTML = '';
+    $('validation').textContent = '';
     box.disabled = select.value === '5';
     box.value = ['11', '7/5', '3, -2', '4, 10, 6', '1, 2, 0, 1', v ? str(v) : ''][+select.value];
+    if (manual) updateEntries();
+    if (captured) preview.innerHTML = notation(v);
   };
   select.onchange = refresh;
   refresh();
@@ -1045,7 +1121,7 @@ function dispatch(a: string) {
       show(
         mission.name,
         '<div class="output">' +
-          esc(mission.goal) +
+          goalHTML(mission) +
           '</div><p>' +
           mission.hint +
           '</p>' +
@@ -1124,6 +1200,21 @@ function dispatch(a: string) {
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button');
+  if (b?.dataset.a === 'magnify') {
+    const value = b.querySelector('.math-array')!;
+    const title = value.querySelector('.array-body')!.childElementCount === 4 ? 'Matrix' : 'Row vector';
+    $('toast').hidden = true;
+    modal.innerHTML =
+      '<div class="sectiontop"><h2>' +
+      title +
+      '</h2>' +
+      btn('close', svg('close'), 'Close', 'close') +
+      '</div><div class="magnified">' +
+      value.outerHTML +
+      '</div>';
+    modal.showModal();
+    return;
+  }
   if (b) dispatch(b.dataset.a || b.id);
   if (e.target === modal) {
     const r = modal.getBoundingClientRect();

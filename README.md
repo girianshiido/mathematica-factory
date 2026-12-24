@@ -13,6 +13,7 @@ Open **Campaign** to choose any of the 25 orders, enter the sandbox, play the da
 - Complex numbers support a shared square-root factor. Division by an irrational modulus, conjugation, multiplication and comparison are exact. Addition and subtraction require a common radical up to rational scaling. Nonzero angles travel as symbolic results.
 - Polynomials use rational coefficients, with formal differentiation and composition up to degree 16.
 - Matrices are 2 × 2 over the rationals. Combine elementary matrices or pack two rows with Assemble. A scalar added to a matrix denotes a multiple of the identity.
+  Tap a matrix in the order or inspector to enlarge it. Belts show the coefficients when they fit and a small grid otherwise. The order editor accepts fractions in a 2 × 2 input grid.
 
 The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Source lines emit every three ticks. An unavailable output blocks a machine until the downstream tile accepts its item. A batch counts only items matching the exact target or order predicate.
 

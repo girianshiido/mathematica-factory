@@ -1,3 +1,4 @@
+import { notation } from './src/notation';
 import assert from 'node:assert/strict';
 import { type V, op, source, vec, num, make, eq, add, mul, q, cubic, str, zero, I } from './src/math';
 import { Factory, type Mission, type Cell, layout, levels, sandbox, exact, catalog } from './src/game';
@@ -210,3 +211,15 @@ for (let a = -10; a <= 10; a++)
 assert(!order15.test(vec('c', 1, 1), num(0)));
 assert(!order15.test(op('div', vec('c', 1, 1), make('sqrt', q(3))), num(0)));
 console.log('440 normalizations and axis checks passed.');
+
+const sampleMatrix = make('m', q(-2, 6), q(2), q(0), q(7, 5));
+const markup = notation(sampleMatrix, true);
+assert.match(markup, /Enlarge Matrix. Row one, -1\/3, 2. Row two, 0, 7\/5/);
+assert.equal(markup.match(/class="coefficient"/g)?.length, 4);
+assert.equal(markup.match(/class="ratio"/g)?.length, 2);
+assert.equal(markup.match(/<svg /g)?.length, 2);
+assert(!notation(I).includes('<button'));
+assert.equal(notation(op('row', num(1), num(2))).match(/class="coefficient"/g)?.length, 2);
+assert.equal(notation(num(3, 5)), str(num(3, 5)));
+assert.equal(notation(vec('c', 1, 2)), str(vec('c', 1, 2)));
+console.log('Matrix and row rendering passed.');
