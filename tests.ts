@@ -151,3 +151,62 @@ const chain: Cell[] = [
 ];
 run(chain, exact('Program test', 1, num(1, 64), '', 2), 40);
 console.log('Feedback register and custom programs passed.');
+
+// Order 15. Two sources, an adder, a splitter, Modulus, Divide.
+// The original z enters from the left and |z| enters from below.
+const diagonal: Cell[] = [
+  { id: 'src', x: -1, y: 0, dir: 0, res: '1' },
+  { id: 'src', x: 0, y: -1, dir: 1, res: 'i' },
+  { id: 'add', x: 0, y: 0, dir: 0 },
+  { id: 'split', x: 1, y: 0, dir: 0 },
+  { id: 'belt', x: 2, y: 0, dir: 0 },
+  { id: 'belt', x: 1, y: 1, dir: 0 },
+  { id: 'abs', x: 2, y: 1, dir: 0 },
+  { id: 'belt', x: 3, y: 1, dir: 3 },
+  { id: 'div', x: 3, y: 0, dir: 0 },
+  { id: 'hub', x: 4, y: 0, dir: 0 },
+];
+const unit = op('div', vec('c', 1, 1), make('sqrt', q(2)));
+assert.equal(str(unit), '(1 + i)/√(2)');
+check(op('sq', unit), source('i'));
+check(op('arg', unit), op('arg', vec('c', 1, 1)));
+check(op('re', unit), make('sqrt', q(1, 2)));
+check(op('im', unit), op('re', unit));
+check(op('sub', unit, unit), num(0));
+check(op('inv', unit), op('conj', unit));
+check(op('div', unit, unit), num(1));
+check(mul(unit, make('sqrt', q(2))), vec('c', 1, 1));
+check(op('div', make('sqrt', q(8)), make('sqrt', q(2))), num(2));
+check(op('div', vec('c', 2, 2), make('sqrt', q(8))), unit);
+check(op('div', num(0), make('sqrt', q(2))), num(0));
+assert.throws(() => op('div', unit, num(0)), /zero/);
+assert.throws(() => op('div', unit, make('sqrt', q(0))), /zero/);
+const order15 = levels[14];
+let accepted = 0;
+const line = new Factory(diagonal, order15, (ok, [value]) => {
+  assert.ok(ok);
+  check(value, unit);
+  accepted++;
+});
+assert.deepEqual(line.ports(line.at(3, 0)!), [2, 1]);
+for (let t = 0; t < 45 && accepted < order15.count; t++) line.step();
+assert.equal(accepted, 6);
+console.log('On the circle:', str(line.at(3, 0)!.last!), accepted + '/6 shipments accepted.');
+for (let a = -10; a <= 10; a++)
+  for (let b = -10; b <= 10; b++) {
+    if (!a && !b) continue;
+    const v = make('c', q(a, 3), q(b, 5)),
+      h = op('abs', v),
+      w = op('div', v, h);
+    check(op('abs', w), num(1));
+    check(op('arg', w), op('arg', v));
+    check(mul(w, h), v);
+    check(op('div', h, v), op('conj', w));
+    check(op('inv', w), op('conj', w));
+    check(mul(w, op('conj', w)), num(1));
+    check(add(op('re', w), mul(op('im', w), source('i'))), w);
+    assert.equal(order15.test(w, num(0)), !!a && !!b);
+  }
+assert(!order15.test(vec('c', 1, 1), num(0)));
+assert(!order15.test(op('div', vec('c', 1, 1), make('sqrt', q(3))), num(0)));
+console.log('440 normalizations and axis checks passed.');

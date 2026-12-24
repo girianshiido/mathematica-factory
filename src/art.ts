@@ -187,7 +187,7 @@ function chip(v: V, x: number, y: number) {
   rect(x - w / 2, y - 20, w, 37, 7, '#c2bb9d', 2.5);
   rect(x - w / 2, y - 22, w, 34, 6, '#fff7de', 2.5);
   label(
-    t.length > 6 ? { m: 'M', p: 'P', c: 'z', n: 'Q', row: 'Row', angle: 'θ', sqrt: '√' }[v.k] : t,
+    t.length > 6 ? { m: 'M', p: 'P', c: 'z', n: 'Q', row: 'Row', angle: 'θ', rad: 'z', sqrt: '√' }[v.k] : t,
     x,
     y - 4,
     t.length < 4 ? 24 : 19,

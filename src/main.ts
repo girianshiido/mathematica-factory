@@ -97,7 +97,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '1.0.0',
+const version = '1.0.1',
   prefix = 'mf:1:';
 type Save = { cells: Cell[]; count: number; best?: number; done: boolean; finishedCost?: number };
 let storageOK = true;
@@ -811,14 +811,14 @@ function parseCode(data: string) {
     d < 0 ||
     d > 4 ||
     !Array.isArray(raw) ||
-    !['n', 'c', 'p', 'm', 'sqrt', 'angle'].includes(k) ||
+    !['n', 'c', 'p', 'm', 'sqrt', 'rad', 'angle'].includes(k) ||
     ![count, par].every((x) => Number.isInteger(x) && x >= 1 && x <= 99)
   )
     throw Error();
   if (
     k === 'p'
       ? raw.length < 2 || raw.length > 17
-      : raw.length !== ({ n: 1, c: 2, m: 4, sqrt: 1, angle: 2 } as Record<string, number>)[k]
+      : raw.length !== ({ n: 1, c: 2, m: 4, sqrt: 1, rad: 3, angle: 2 } as Record<string, number>)[k]
   )
     throw Error();
   const v = make(
@@ -830,7 +830,7 @@ function parseCode(data: string) {
     }),
   );
   if (!d && v.v[0][1] !== 1n) throw Error();
-  if (d < ({ n: 0, c: 2, p: 3, m: 4, sqrt: 2, angle: 2 } as Record<string, number>)[k]) throw Error();
+  if (d < ({ n: 0, c: 2, p: 3, m: 4, sqrt: 2, rad: 2, angle: 2 } as Record<string, number>)[k]) throw Error();
   custom = exact(
     'Custom order',
     d,

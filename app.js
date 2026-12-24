@@ -26,6 +26,8 @@
   var minus = (a, b) => plus(a, opp(b));
   var fmt = ([a, b]) => String(a) + (b == 1n ? "" : "/" + b);
   function make(k, ...v) {
+    if (k === "rad") return normalized(make("c", v[0], v[1]), v[2]);
+    if (k === "sqrt") return exactLength(v[0]);
     if (k === "p") {
       while (v.length > 1 && !v.at(-1)[0]) v.pop();
       if (v.length > 17) fail("Polynomial degree exceeds 16");
@@ -55,6 +57,10 @@
     if (k === "m") return "[" + a + "  " + b + " ; " + c2 + "  " + d + "]";
     if (k === "row") return "(" + a + ", " + b + ")";
     if (k === "sqrt") return "\u221A(" + a + ")";
+    if (k === "rad") {
+      const numerator = str(make("c", v[0], v[1]));
+      return (v[0][0] && v[1][0] ? "(" + numerator + ")" : numerator) + "/\u221A(" + c2 + ")";
+    }
     if (k === "angle") {
       if (!v[0][0]) return v[1][0] > 0n ? "\u03C0/2" : "\u2212\u03C0/2";
       if (!v[1][0]) return "\u03C0";
@@ -77,10 +83,45 @@
   function scale(a, f) {
     return make(a.k, ...a.v.map((x) => times(x, f)));
   }
+  function rationalRoot(f) {
+    if (f[0] < 0n) fail("Expected a nonnegative radicand");
+    const r = root(f[0]), s = root(f[1]);
+    return r * r === f[0] && s * s === f[1] ? q(r, s) : void 0;
+  }
+  function exactLength(f) {
+    const r = rationalRoot(f);
+    return r ? make("n", r) : { k: "sqrt", v: [f] };
+  }
+  var radical = (a) => a.k === "sqrt" || a.k === "rad";
+  function unpack(a) {
+    if (a.k === "sqrt") return [num(1), inv(a.v[0])];
+    if (a.k === "rad") return [make("c", a.v[0], a.v[1]), a.v[2]];
+    if (a.k === "n" || a.k === "c") return [a, U];
+    fail("Root arithmetic requires real or complex inputs");
+  }
+  function normalized(a, d) {
+    if (d[0] <= 0n) fail("A radical denominator must be positive");
+    if (zero(a)) return num(0);
+    const r = rationalRoot(d);
+    if (r) return scale(a, inv(r));
+    const [x, y = Z] = a.v;
+    if (!y[0] && x[0] > 0n) return exactLength(times(times(x, x), inv(d)));
+    const u = x[0] * y[1], v = y[0] * x[1], g = gcd(u, v);
+    const factor = q(x[1] * y[1], g);
+    return { k: "rad", v: [q(u / g), q(v / g), times(d, times(factor, factor))] };
+  }
   function check(a) {
     if (["angle", "sqrt", "row"].includes(a.k)) fail("Route this result to a depot or compatible assembler");
   }
   function add(a, b) {
+    if (radical(a) || radical(b)) {
+      const [u, d] = unpack(a), [v, e] = unpack(b);
+      if (zero(u)) return b;
+      if (zero(v)) return a;
+      const ratio = rationalRoot(times(d, inv(e)));
+      if (!ratio) fail("Addition needs a shared square-root factor");
+      return normalized(add(u, scale(v, ratio)), d);
+    }
     check(a);
     check(b);
     if (a.k === "n" && b.k !== "n") return add(b, a);
@@ -91,7 +132,10 @@
   }
   var dot = (a, b, c2, d) => plus(times(a, b), times(c2, d));
   function mul(a, b) {
-    if (a.k === "sqrt" && eq(a, b)) return make("n", a.v[0]);
+    if (radical(a) || radical(b)) {
+      const [u2, d] = unpack(a), [v2, e] = unpack(b);
+      return normalized(mul(u2, v2), times(d, e));
+    }
     check(a);
     check(b);
     if (a.k === "n") return scale(b, a.v[0]);
@@ -121,12 +165,28 @@
     const complex = () => {
       if (a.k !== "c" && a.k !== "n") fail("Needs a complex number");
     };
+    if (radical(a)) {
+      const [u, d] = unpack(a);
+      switch (id2) {
+        case "inv":
+          return normalized(op("inv", u), inv(d));
+        case "conj":
+        case "re":
+        case "im":
+          return normalized(op(id2, u), d);
+        case "arg":
+          return op("arg", u);
+        case "abs": {
+          const [r, s = Z] = u.v;
+          return exactLength(times(dot(r, r, s, s), inv(d)));
+        }
+      }
+    }
     switch (id2) {
       case "add":
         return add(a, b);
       case "sub":
-        check(b);
-        return add(a, scale(b, q(-1)));
+        return add(a, mul(b, num(-1)));
       case "mul":
         return mul(a, b);
       case "sq":
@@ -155,8 +215,7 @@
         return rat(id2 === "re" ? x : y);
       case "abs": {
         complex();
-        const f = dot(x, x, y, y), r = root(f[0]), s = root(f[1]);
-        return r * r === f[0] && s * s === f[1] ? rat(q(r, s)) : make("sqrt", f);
+        return exactLength(dot(x, x, y, y));
       }
       case "arg": {
         complex();
@@ -232,7 +291,7 @@
     sq: ["Square", "a\xB2", 1, 1, "Multiply an item by itself."],
     cube: ["Cube", "a\xB3", 1, 1, "Raise an item to the third power."],
     conj: ["Conjugate", "z\u0304", 1, 2, "Reverse the sign of the imaginary part."],
-    abs: ["Modulus", "|z|", 1, 2, "Exact length. Irrational roots can be shipped or squared."],
+    abs: ["Modulus", "|z|", 1, 2, "Exact length. Use it as divisor B to normalize a nonzero complex number."],
     arg: ["Argument", "arg", 1, 2, "Principal angle in (\u2212\u03C0, \u03C0]. Symbolic angles ship directly."],
     re: ["Real part", "Re", 1, 2, "Extract the real component."],
     im: ["Imaginary", "Im", 1, 2, "Extract the imaginary coefficient."],
@@ -257,7 +316,7 @@
     const [x, y] = v.v[0];
     switch (f) {
       case 1:
-        return v.k === "n" && x > 0n;
+        return v.k === "sqrt" || v.k === "n" && x > 0n;
       case 2:
         return v.k === "n" && y === 1n && x % 2n === 0n;
       case 3:
@@ -338,10 +397,10 @@
       name: "On the circle",
       d: 2,
       goal: "|z| = 1, Re(z) \xB7 Im(z) \u2260 0",
-      hint: "Divide 2 + i by its conjugate. Use a splitter to copy the flow.",
+      hint: "Split 1 + i into two streams. Divide the original by its modulus, or divide 2 + i by its conjugate.",
       par: 6,
       count: 6,
-      test: (a) => a.k === "c" && !!a.v[0][0] && eq(op("abs", a), num(1))
+      test: (a) => (a.k === "c" || a.k === "rad") && !!a.v[0][0] && !!a.v[1][0] && eq(op("abs", a), num(1))
     },
     exact("Variable supply", 3, p(1, 1), "X is a raw resource. Add the constant 1.", 3),
     exact("Perfect square", 3, p(1, 2, 1), "Route X + 1 through Square.", 4),
@@ -707,7 +766,7 @@
     rect(x - w / 2, y - 20, w, 37, 7, "#c2bb9d", 2.5);
     rect(x - w / 2, y - 22, w, 34, 6, "#fff7de", 2.5);
     label(
-      t.length > 6 ? { m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", sqrt: "\u221A" }[v.k] : t,
+      t.length > 6 ? { m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v.k] : t,
       x,
       y - 4,
       t.length < 4 ? 24 : 19,
@@ -864,7 +923,7 @@
   function hide() {
     modal.close();
   }
-  var version = "1.0.0";
+  var version = "1.0.1";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1362,9 +1421,9 @@
   function parseCode(data) {
     if (data.length > 1800) throw Error();
     const [d, k, raw, count, par] = JSON.parse(data);
-    if (!Number.isInteger(d) || d < 0 || d > 4 || !Array.isArray(raw) || !["n", "c", "p", "m", "sqrt", "angle"].includes(k) || ![count, par].every((x) => Number.isInteger(x) && x >= 1 && x <= 99))
+    if (!Number.isInteger(d) || d < 0 || d > 4 || !Array.isArray(raw) || !["n", "c", "p", "m", "sqrt", "rad", "angle"].includes(k) || ![count, par].every((x) => Number.isInteger(x) && x >= 1 && x <= 99))
       throw Error();
-    if (k === "p" ? raw.length < 2 || raw.length > 17 : raw.length !== { n: 1, c: 2, m: 4, sqrt: 1, angle: 2 }[k])
+    if (k === "p" ? raw.length < 2 || raw.length > 17 : raw.length !== { n: 1, c: 2, m: 4, sqrt: 1, rad: 3, angle: 2 }[k])
       throw Error();
     const v = make(
       k,
@@ -1375,7 +1434,7 @@
       })
     );
     if (!d && v.v[0][1] !== 1n) throw Error();
-    if (d < { n: 0, c: 2, p: 3, m: 4, sqrt: 2, angle: 2 }[k]) throw Error();
+    if (d < { n: 0, c: 2, p: 3, m: 4, sqrt: 2, rad: 2, angle: 2 }[k]) throw Error();
     custom = exact(
       "Custom order",
       d,

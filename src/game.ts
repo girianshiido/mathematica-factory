@@ -35,7 +35,7 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   sq: ['Square', 'a²', 1, 1, 'Multiply an item by itself.'],
   cube: ['Cube', 'a³', 1, 1, 'Raise an item to the third power.'],
   conj: ['Conjugate', 'z̄', 1, 2, 'Reverse the sign of the imaginary part.'],
-  abs: ['Modulus', '|z|', 1, 2, 'Exact length. Irrational roots can be shipped or squared.'],
+  abs: ['Modulus', '|z|', 1, 2, 'Exact length. Use it as divisor B to normalize a nonzero complex number.'],
   arg: ['Argument', 'arg', 1, 2, 'Principal angle in (−π, π]. Symbolic angles ship directly.'],
   re: ['Real part', 'Re', 1, 2, 'Extract the real component.'],
   im: ['Imaginary', 'Im', 1, 2, 'Extract the imaginary coefficient.'],
@@ -60,7 +60,7 @@ function accept(v: V, f: number) {
   const [x, y] = v.v[0];
   switch (f) {
     case 1:
-      return v.k === 'n' && x > 0n;
+      return v.k === 'sqrt' || (v.k === 'n' && x > 0n);
     case 2:
       return v.k === 'n' && y === 1n && x % 2n === 0n;
     case 3:
@@ -152,10 +152,10 @@ export const levels: Mission[] = [
     name: 'On the circle',
     d: 2,
     goal: '|z| = 1, Re(z) · Im(z) ≠ 0',
-    hint: 'Divide 2 + i by its conjugate. Use a splitter to copy the flow.',
+    hint: 'Split 1 + i into two streams. Divide the original by its modulus, or divide 2 + i by its conjugate.',
     par: 6,
     count: 6,
-    test: (a) => a.k === 'c' && !!a.v[0][0] && eq(op('abs', a), num(1)),
+    test: (a) => (a.k === 'c' || a.k === 'rad') && !!a.v[0][0] && !!a.v[1][0] && eq(op('abs', a), num(1)),
   },
   exact('Variable supply', 3, p(1, 1), 'X is a raw resource. Add the constant 1.', 3),
   exact('Perfect square', 3, p(1, 2, 1), 'Route X + 1 through Square.', 4),

@@ -10,7 +10,7 @@ Open **Campaign** to choose any of the 25 orders, enter the sandbox, play the da
 
 - Integers include Euclidean quotient and remainder.
 - Rationals use exact reduced fractions.
-- Complex numbers use rational real and imaginary parts. Irrational lengths and nonzero angles travel as symbolic results. Irrational lengths can also be squared.
+- Complex numbers support a shared square-root factor. Division by an irrational modulus, conjugation, multiplication and comparison are exact. Addition and subtraction require a common radical up to rational scaling. Nonzero angles travel as symbolic results.
 - Polynomials use rational coefficients, with formal differentiation and composition up to degree 16.
 - Matrices are 2 × 2 over the rationals. Combine elementary matrices or pack two rows with Assemble. A scalar added to a matrix denotes a multiple of the identity.
 

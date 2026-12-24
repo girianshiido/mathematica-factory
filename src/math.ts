@@ -1,6 +1,6 @@
-// Exact Q, Q(i), Q[X], M₂(Q). Coefficients in increasing order for polynomials.
+// Exact Q, Q(i) with a shared square-root factor, Q[X], M₂(Q). Coefficients in increasing order for polynomials.
 export type Q = [bigint, bigint];
-export type Kind = 'n' | 'c' | 'p' | 'm' | 'row' | 'sqrt' | 'angle';
+export type Kind = 'n' | 'c' | 'p' | 'm' | 'row' | 'sqrt' | 'rad' | 'angle';
 export type V = { k: Kind; v: Q[] };
 export function fail(s: string): never {
   throw new Error(s);
@@ -28,6 +28,8 @@ const inv = ([a, b]: Q) => q(b, a);
 const minus = (a: Q, b: Q) => plus(a, opp(b));
 const fmt = ([a, b]: Q) => String(a) + (b == 1n ? '' : '/' + b);
 export function make(k: Kind, ...v: Q[]): V {
+  if (k === 'rad') return normalized(make('c', v[0], v[1]), v[2]);
+  if (k === 'sqrt') return exactLength(v[0]);
   if (k === 'p') {
     while (v.length > 1 && !v.at(-1)![0]) v.pop();
     if (v.length > 17) fail('Polynomial degree exceeds 16');
@@ -59,12 +61,16 @@ const supers = (n: number) =>
     .split('')
     .map((a) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+a])
     .join('');
-export function str({ k, v }: V) {
+export function str({ k, v }: V): string {
   const [a, b, c, d] = v.map(fmt);
   if (k === 'n') return a;
   if (k === 'm') return '[' + a + '  ' + b + ' ; ' + c + '  ' + d + ']';
   if (k === 'row') return '(' + a + ', ' + b + ')';
   if (k === 'sqrt') return '√(' + a + ')';
+  if (k === 'rad') {
+    const numerator = str(make('c', v[0], v[1]));
+    return (v[0][0] && v[1][0] ? '(' + numerator + ')' : numerator) + '/√(' + c + ')';
+  }
   if (k === 'angle') {
     if (!v[0][0]) return v[1][0] > 0n ? 'π/2' : '−π/2';
     if (!v[1][0]) return 'π';
@@ -89,10 +95,52 @@ const scalar = (a: V) => (a.k === 'n' ? a.v[0] : fail('Needs a rational scalar')
 function scale(a: V, f: Q) {
   return make(a.k, ...a.v.map((x) => times(x, f)));
 }
+// A rad value stores (x + iy) / √d. Use a primitive integer pair for the
+// numerator so equivalent directions and lengths compare exactly, without
+// factoring any radicands. Positive real roots retain the original sqrt format.
+function rationalRoot(f: Q): Q | undefined {
+  if (f[0] < 0n) fail('Expected a nonnegative radicand');
+  const r = root(f[0]),
+    s = root(f[1]);
+  return r * r === f[0] && s * s === f[1] ? q(r, s) : undefined;
+}
+function exactLength(f: Q): V {
+  const r = rationalRoot(f);
+  return r ? make('n', r) : { k: 'sqrt', v: [f] };
+}
+const radical = (a: V) => a.k === 'sqrt' || a.k === 'rad';
+function unpack(a: V): [V, Q] {
+  if (a.k === 'sqrt') return [num(1), inv(a.v[0])];
+  if (a.k === 'rad') return [make('c', a.v[0], a.v[1]), a.v[2]];
+  if (a.k === 'n' || a.k === 'c') return [a, U];
+  fail('Root arithmetic requires real or complex inputs');
+}
+function normalized(a: V, d: Q): V {
+  if (d[0] <= 0n) fail('A radical denominator must be positive');
+  if (zero(a)) return num(0);
+  const r = rationalRoot(d);
+  if (r) return scale(a, inv(r));
+  const [x, y = Z] = a.v;
+  if (!y[0] && x[0] > 0n) return exactLength(times(times(x, x), inv(d)));
+  const u = x[0] * y[1],
+    v = y[0] * x[1],
+    g = gcd(u, v);
+  const factor = q(x[1] * y[1], g);
+  return { k: 'rad', v: [q(u / g), q(v / g), times(d, times(factor, factor))] };
+}
 function check(a: V) {
   if (['angle', 'sqrt', 'row'].includes(a.k)) fail('Route this result to a depot or compatible assembler');
 }
 export function add(a: V, b: V): V {
+  if (radical(a) || radical(b)) {
+    const [u, d] = unpack(a),
+      [v, e] = unpack(b);
+    if (zero(u)) return b;
+    if (zero(v)) return a;
+    const ratio = rationalRoot(times(d, inv(e)));
+    if (!ratio) fail('Addition needs a shared square-root factor');
+    return normalized(add(u, scale(v, ratio)), d);
+  }
   check(a);
   check(b);
   if (a.k === 'n' && b.k !== 'n') return add(b, a);
@@ -103,7 +151,11 @@ export function add(a: V, b: V): V {
 }
 const dot = (a: Q, b: Q, c: Q, d: Q) => plus(times(a, b), times(c, d));
 export function mul(a: V, b: V): V {
-  if (a.k === 'sqrt' && eq(a, b)) return make('n', a.v[0]);
+  if (radical(a) || radical(b)) {
+    const [u, d] = unpack(a),
+      [v, e] = unpack(b);
+    return normalized(mul(u, v), times(d, e));
+  }
   check(a);
   check(b);
   if (a.k === 'n') return scale(b, a.v[0]);
@@ -136,12 +188,28 @@ export function op(id: string, a: V, b: V = num(0)): V {
   const complex = () => {
     if (a.k !== 'c' && a.k !== 'n') fail('Needs a complex number');
   };
+  if (radical(a)) {
+    const [u, d] = unpack(a);
+    switch (id) {
+      case 'inv':
+        return normalized(op('inv', u), inv(d));
+      case 'conj':
+      case 're':
+      case 'im':
+        return normalized(op(id, u), d);
+      case 'arg':
+        return op('arg', u);
+      case 'abs': {
+        const [r, s = Z] = u.v;
+        return exactLength(times(dot(r, r, s, s), inv(d)));
+      }
+    }
+  }
   switch (id) {
     case 'add':
       return add(a, b);
     case 'sub':
-      check(b);
-      return add(a, scale(b, q(-1)));
+      return add(a, mul(b, num(-1)));
     case 'mul':
       return mul(a, b);
     case 'sq':
@@ -172,10 +240,7 @@ export function op(id: string, a: V, b: V = num(0)): V {
       return rat(id === 're' ? x : y);
     case 'abs': {
       complex();
-      const f = dot(x, x, y, y),
-        r = root(f[0]),
-        s = root(f[1]);
-      return r * r === f[0] && s * s === f[1] ? rat(q(r, s)) : make('sqrt', f);
+      return exactLength(dot(x, x, y, y));
     }
     case 'arg': {
       complex();
