@@ -184,17 +184,27 @@ type Tag = { row: number; mask: number };
 export class Batch {
   rows: { input: number[]; expected: number[]; actual: string[] }[];
   private tags = new WeakMap<V, Tag>();
-  failure?: { lane: number; row: number; reason: string };
+  failure?: { lane: number; row: number; reason: string; actual?: string };
   next: number[];
   constructor(
     public task: Task,
     seed: number,
+    scenario?: [number, number][],
   ) {
     const roll = (max: number) => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return Math.floor((seed / 4294967296) * max);
     };
     this.next = task.outputs.map(() => 0);
+    if (scenario) {
+      const history: {input: number[]}[] = [];
+      this.rows = scenario.map(([x,y]) => {
+        const input = task.pair ? [x,y] : [x];
+        history.push({input});
+        return {input,expected:task.evaluate(x,y,history),actual:[]};
+      });
+      return;
+    }
     const history: { input: number[] }[] = [];
     // Sample without replacement for independent rows. Streams allow repeated values.
     const drawn = new Set<string>();
@@ -254,6 +264,10 @@ export class Batch {
     return result;
   }
   receive(lane: number, v: V) {
+    if(this.next[lane] >= this.rows.length) {
+      this.failure={lane,row:this.rows.length-1,reason:'Extra shipment after the final row.',actual:str(v)};
+      return false;
+    }
     const row = this.next[lane],
       entry = this.rows[row],
       tag = this.tags.get(v);

@@ -73,3 +73,24 @@ export function extendPlant(previous: Cell[], floor: Cell[], automatic = true): 
   }
   return cells;
 }
+
+// Move the complete selected rectangle as one edit. Overlap with the original
+// rectangle is allowed; collision with any unselected tile rejects the move.
+export function blockCells(cells: Cell[], a: Point, b: Point, includeTerminals: boolean) {
+  return cells.filter(c =>
+    (includeTerminals || (c.id !== 'hub' && c.id !== 'feed')) &&
+    c.x >= Math.min(a.x,b.x) && c.x <= Math.max(a.x,b.x) &&
+    c.y >= Math.min(a.y,b.y) && c.y <= Math.max(a.y,b.y));
+}
+export function translateBlock(cells: Cell[], selection: Cell[], offset: Point): Cell[] | undefined {
+  if (!selection.length || !Number.isSafeInteger(offset.x) || !Number.isSafeInteger(offset.y)) return;
+  const keys = new Set(selection.map(tileKey));
+  const occupied = new Set(cells.map(tileKey));
+  if (keys.size !== selection.length || selection.some(c => !occupied.has(tileKey(c)))) return;
+  const others = new Set(cells.filter(c => !keys.has(tileKey(c))).map(tileKey));
+  if (selection.some(c => {
+    const p = {x:c.x+offset.x,y:c.y+offset.y};
+    return !Number.isSafeInteger(p.x) || !Number.isSafeInteger(p.y) || others.has(tileKey(p));
+  })) return;
+  return cells.map(c => keys.has(tileKey(c)) ? {...c,x:c.x+offset.x,y:c.y+offset.y} : c);
+}

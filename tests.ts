@@ -723,3 +723,6 @@ assert.deepEqual(relocateCell([programCell], programCell, { x: 10, y: 11 }), [
 console.log(
   'Compact defaults, relocation, identity preservation, collisions, expansion and shifted line imports passed.',
 );
+
+import { runCertificationTests } from './cert-tests';
+runCertificationTests();

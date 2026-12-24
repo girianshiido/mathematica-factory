@@ -417,7 +417,7 @@ function box(
       String(spec.history ? number - 12 : number).padStart(2, '0'),
     goal: spec.history ? 'Infer the sequence' : 'Infer the rule',
     brief: spec.history
-      ? 'Build a line that reproduces every output in order. Each probe starts with empty memory. The factory must pass a hidden sequence of 24 values.'
+      ? 'Build a line that reproduces every output in order. Each probe starts with empty memory. The factory must pass a hidden sequence of 24 values and additional independent 24-row histories.'
       : 'Reproduce this rule for all ' + spec.domain.length + ' possible inputs. Each row is independent.',
   });
 }
@@ -636,7 +636,7 @@ export const sections = [
   {
     name: 'Mystery Streams',
     ids: seq(69, 72),
-    intro: 'Probe with a sequence of up to six values. Reproduce the rule on a longer hidden stream.',
+    intro: 'Probe with a sequence of up to six values. Reproduce the rule on independent longer hidden streams.',
   },
 ];
 export const labIds = sections.flatMap((s) => s.ids);

@@ -1,4 +1,6 @@
-import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit } from './floor';
+import { Certification } from './certification';
+import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, type SavedPlan } from './plans';
+import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock } from './floor';
 import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
 import { isFixed, terminals } from './inputs';
 import {
@@ -59,6 +61,7 @@ const paths: Record<string, string> = {
   erase: 'M3 6h18M9 6V3h6v3m-10 0 2 15h10l2-15M10 10v7m4-7v7',
   rotate: 'M4 11a8 8 0 118 9q-5 0-7-4M4 4v7h7',
   duplicate: 'M8 8h13v13H8zM15 5V3H3v12h2',
+  moveBlock: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
   undo: 'M9 5l-6 6 6 6M3 11h11q7 0 7 8',
   redo: 'M15 5l6 6-6 6m6-6H10q-7 0-7 8',
   plus: 'M4 12h16M12 4v16',
@@ -102,6 +105,7 @@ function toast(s: string) {
   toastId = window.setTimeout(() => ($('toast').hidden = true), 2700);
 }
 function show(title: string, s: string) {
+  cancelCopy();
   cancelRelocation();
   closeInspect();
   $('toast').hidden = true;
@@ -118,10 +122,11 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '3.2.0';
+const version = '3.3.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
+  plan?: SavedPlan;
   probes?: number[][];
   cells: Cell[];
   count: number;
@@ -166,8 +171,7 @@ let custom: Mission,
   customCode = '';
 const cam = { x: 0, y: 0, s: 80 };
 const base = 80;
-const machineCount = () =>
-  state.cells.filter((c) => c.id !== 'belt' && c.id !== 'cross' && !isFixed(c)).length;
+const machineCount = () => costOf(state.cells);
 type Profile = ScoreSummary & {
   key: string;
   name: string;
@@ -361,6 +365,7 @@ function hintPanel() {
     caption,
     objective +
       target +
+      (state.plan ? btn('bestFactory','Best factory · ' + state.plan.cost,'','outline') : '') +
       (mission.task?.brief
         ? '<p>' + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range!) + '</p>'
         : '') +
@@ -465,6 +470,7 @@ function newProfile(name: string) {
 }
 function title() {
   if (!home) save();
+  certification = undefined;
   cancelCopy();
   cancelRelocation();
   home = true;
@@ -605,7 +611,7 @@ function profileAction(a: string) {
 }
 function save() {
   if (home || !slot || !profile || !state) return;
-  write(slot, state);
+  write(slot, compactSave(state));
   if (state.best && id >= 0) {
     records[id] = state.best;
     tree = progressOf(records, profile.legacy);
@@ -620,7 +626,7 @@ function save() {
 }
 function deliver(ok: boolean, values: V[], lane: number) {
   lastOutput = values;
-  if (state.done) {
+  if (state.done || certification) {
     if (ok) times.push(sim.time);
     return;
   }
@@ -649,18 +655,32 @@ function deliver(ok: boolean, values: V[], lane: number) {
     state.count = Math.min(...laneCounts);
   } else state.count++;
   if (mission.count && state.count >= mission.count) {
-    const before = grant().total;
-    if (id === -2) solvedDays.add('day' + slot.slice(-10));
-    state.done = true;
-    state.finishedCost = machineCount();
-    state.best = Math.min(state.best ?? Infinity, machineCount());
-    save();
-    updateBadge();
-    win(grant().total - before);
+    if (mission.task) {
+      fastTicks = 0;
+      certification = new Certification(state.cells, mission, sim.cadence, id === -2 ? (dayOffset(slot.slice(-10)) ^ 0x6ba7735d) : randomSeed());
+      phase = 0;
+      toast('Practice passed · Validating factory');
+    } else finishOrder(false);
   } else if (!mission.lanes && !mission.stream && state.count % 5 === 0) save();
   progress();
 }
+let certification: Certification | undefined;
+function finishOrder(certified: boolean) {
+  const before = grant().total;
+  if (id === -2) solvedDays.add('day' + slot.slice(-10));
+  state.done = true;
+  state.cleared = true;
+  state.count = mission.count;
+  state.finishedCost = machineCount();
+  state.best = Math.min(state.best ?? Infinity, state.finishedCost);
+  archivePlan(state, certified);
+  save();
+  updateBadge();
+  progress();
+  win(grant().total - before);
+}
 function rebuild() {
+  certification = undefined;
   fastTicks = 0;
   laneCounts = mission.lanes?.map(() => (state.done ? mission.count : 0)) ?? [];
   if (
@@ -707,7 +727,7 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
           ? (isClassic(key) ? classicDaily : daily)(key.slice(-10))
           : custom;
   const prior = read<Save | undefined>(slot, undefined);
-  state = prior ?? fresh(i);
+  state = materialize(prior ?? fresh(i));
   if (i >= 0 || i === -2) {
     const best = recordOf(prior);
     if (best === Infinity) state.cleared = true;
@@ -724,7 +744,7 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   if (!prior && mission.lanes && levels[i - 1]?.lanes) {
     const prev = read<Save | undefined>(orderKey(i - 1), undefined);
     if (prev?.best) {
-      state.cells = extendPlant(prev.cells, state.cells) ?? state.cells;
+      state.cells = extendPlant(savedLayout(prev) ?? prev.cells, state.cells) ?? state.cells;
     }
   }
   undo = [];
@@ -813,27 +833,30 @@ function progress() {
   const count = laneCounts[focusLane] ?? state.count;
   if (sim.batch) {
     const failure = sim.batch.failure;
-    const label = mission.task?.box
-      ? failure
-        ? 'Test failed'
-        : 'Ask the box'
-      : failure
-        ? 'Error #' + (failure.row + 1) + ' · D' + (failure.lane + 1)
-        : 'Batch log';
+    const c = certification;
+    const testing = c && !c.issue && !state.done;
+    const invalid = !!failure || !!c?.issue;
+    const label = c?.issue
+      ? 'Validation failed'
+      : testing
+        ? 'Validating…'
+        : mission.task?.box
+          ? failure ? 'Test failed' : 'Ask the box'
+          : failure ? 'Error #' + (failure.row + 1) + ' · D' + (failure.lane + 1) : 'Batch log';
     const extra = $('extra');
     if (extra.dataset.label !== label) {
       extra.dataset.label = label;
       extra.innerHTML =
-        btn('batch', label, '', failure ? 'wrong' : 'outline') +
-        (failure
-          ? btn('rerun', 'Retry', '', 'outline')
-          : id === -2
-            ? dailyButton()
-            : btn('lab', 'Input Lab', '', 'outline'));
+        btn('batch', label, '', invalid ? 'wrong' : 'outline') +
+        (invalid ? btn('rerun', 'Retry', '', 'outline') : testing ? '' : id === -2 ? dailyButton() : btn('lab', 'Input Lab', '', 'outline'));
     }
-    $('counter').textContent = state.count + ' / ' + mission.count;
-    $('bar').style.width = (100 * state.count) / mission.count + '%';
-    $('done').innerHTML = state.done ? btn('win', '✓ Order complete · Review', '', 'dark') : '';
+    const showTest=c && !state.done;
+    $('counter').textContent = showTest
+      ? c.processed + ' / ' + c.suite.total
+      : state.count + ' / ' + mission.count;
+    $('bar').style.width = (showTest ? 100 * c.processed / c.suite.total : 100 * state.count / mission.count) + '%';
+    $('bar').style.background = c?.issue ? '#aa3e2d' : '';
+    $('done').innerHTML = state.done ? btn('win','✓ Order complete · Review','','dark') : '';
     return;
   }
   if (current.stream)
@@ -899,7 +922,8 @@ function tools() {
   $('edits').innerHTML =
     ib('undo', 'Undo (Ctrl+Z)') +
     ib('redo', 'Redo (Ctrl+Shift+Z)') +
-    btn('duplicate', svg('duplicate'), 'Copy block (C)', copyMode ? 'dark' : '');
+    btn('duplicate', svg('duplicate'), 'Copy block (C)', copyMode && !movingBlock ? 'dark' : '') +
+    btn('moveBlock', svg('moveBlock'), 'Move block (T)', copyMode && movingBlock ? 'dark' : '');
   ($('edits').children[0] as HTMLButtonElement).disabled = !undo.length;
   ($('edits').children[1] as HTMLButtonElement).disabled = !redo.length;
   world.style.cursor = relocating || tool !== 'pan' ? 'crosshair' : 'grab';
@@ -966,7 +990,7 @@ function win(reward = 0) {
             : mission.stream
               ? ' terms'
               : ' items') +
-      ' delivered. ' +
+      (mission.task && certification?.complete ? ' delivered. Independent validation passed. ' : ' delivered. ') +
       (!total
         ? 'Replay to set a machine record.'
         : total <= mission.par
@@ -999,6 +1023,7 @@ function win(reward = 0) {
       (id >= 0 && [8, 24].includes(tree.total)
         ? '<p>Source upgrade active from your next line. One item every ' + tree.cadence + ' tick(s).</p>'
         : '') +
+      (state.plan ? '<div class="actions">' + btn('bestFactory', 'Best factory · ' + state.plan.cost + ' machines', '', 'outline') + '</div>' : '') +
       '<div class="actions order-actions">' +
       btn('close', 'Keep building', '', 'outline') +
       btn('opt', 'Optimize', '', 'outline') +
@@ -1098,6 +1123,31 @@ function labMenu(tab?: number) {
     modal.querySelector<HTMLElement>('.level.chosen')?.scrollIntoView?.({ block: 'nearest' });
 }
 
+function validationPanel() {
+  const c=certification, task=mission.task;
+  if(!task) return '';
+  if(state.done) return state.plan?.certified
+    ? '<p class="lab-note">✓ Independent validation passed.</p>'
+    : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
+  if(c?.issue) {
+    const e=c.issue;
+    return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test +
+      ' · row ' + e.row + ' · D' + e.lane + '<br>' + esc(e.reason) +
+      '<br>Input: ' + e.input.join(', ') +
+      (e.actual!==undefined ? ' · Got: ' + esc(e.actual) : '') +
+      (task.box ? '' : ' · Need: ' + e.expected) +
+      (e.prefix ? '<br>History: ' + esc(e.prefix.map(r=>r.join(',')).join(' / ')) : '') +
+      '</div><p>Edit the factory or retry. This attempt earns no new stars.</p>';
+  }
+  if(c) return '<div class="output">Validating · ' + c.processed + ' / ' + c.suite.total +
+    '<br>' + esc(c.suite.description) + '</div><p>Close this panel to continue testing.</p>' +
+    (task.box ? '' : btn('runBatch','Continue validation','','primary'));
+  return '<p class="lab-note">Complete this practice batch to start independent validation. ' +
+    (task.history ? 'Several fresh histories, including repeats and extremes, must pass.'
+     : task.domain || task.euclid || !task.pair ? 'Every value in the supported finite input domain must pass.'
+     : '320 additional boundary and sampled input pairs must pass.') +
+    ' Stars are awarded only after validation.</p>';
+}
 function mysteryPanel() {
   const t = mission.task!,
     b = sim.batch!;
@@ -1119,7 +1169,7 @@ function mysteryPanel() {
       ' Input ' +
       b.rows[error.row].input.join(', ') +
       ' gave ' +
-      esc(b.rows[error.row].actual[error.lane]) +
+      esc(error.actual ?? b.rows[error.row].actual[error.lane]) +
       '.</p>'
     : '';
   const field = (k: string) =>
@@ -1164,11 +1214,12 @@ function mysteryPanel() {
       esc(t.brief!) +
       '</p>' +
       result +
+      validationPanel() +
       '<div class="actions">' +
       btn('hint', 'Hints', '', 'outline') +
       (state.done
         ? btn('win', 'Review', '', 'dark')
-        : btn('runBatch', error ? 'Retry test' : 'Test factory', '', 'dark')) +
+        : btn('runBatch', error || certification?.issue ? 'Retry test' : certification ? 'Continue validation' : 'Test factory', '', 'dark')) +
       btn('close', 'Build', '', 'primary') +
       '</div>',
   );
@@ -1211,7 +1262,7 @@ function showBatch() {
       ' Expected ' +
       b.rows[fail.row].expected[fail.lane] +
       ', got ' +
-      esc(b.rows[fail.row].actual[fail.lane]) +
+      esc(fail.actual ?? b.rows[fail.row].actual[fail.lane]) +
       '.</div>'
     : '';
   show(
@@ -1228,7 +1279,8 @@ function showBatch() {
           (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
           '</p>') +
       explain +
-      (task.brief && !fail && !b.complete
+      validationPanel() +
+      (!fail && !b.complete
         ? btn('runBatch', 'Fast-forward batch', '', 'dark fast-forward')
         : '') +
       btn('hint', '★★★ ≤ ' + mission.par + ' · Hints ' + svg('bulb') + credits(), '', 'batch-hints') +
@@ -1271,7 +1323,7 @@ function showBatch() {
       (task.fixed || id === -2 ? '' : btn('reroll', 'New batch', '', 'outline')) +
       btn('close', 'Back to work', '', 'primary') +
       '</div>' +
-      '<p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>',
+      '<p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings and belts are free. Your best score is saved.</p>',
   );
 }
 
@@ -1616,7 +1668,7 @@ function jump(lane: number) {
 function carry() {
   const prev = read<Save | undefined>(orderKey(id - 1), undefined);
   if (!mission.lanes || !levels[id - 1]?.lanes || !prev?.best) return;
-  const combined = extendPlant(prev.cells, state.cells, false);
+  const combined = extendPlant(savedLayout(prev) ?? prev.cells, state.cells, false);
   if (!combined) {
     show(
       'No free space',
@@ -1670,21 +1722,23 @@ function reuse() {
   const choices = levels
     .map((m, i) => {
       if (m.task || m.lanes || m.d > mission.d || !records[i] || i === id) return '';
-      return btn('import' + i, '<span>' + m.name + '<small>' + goalHTML(m) + '</small></span>', '', 'level');
+      const prior=read<Save|undefined>(orderKey(i),undefined);
+      return btn('import' + i, '<span>' + m.name + '<small>' + goalHTML(m) +
+        ' · ' + (prior?.plan ? 'Best factory · ' + prior.plan.cost : 'Legacy layout · unverified') + '</small></span>', '', 'level');
     })
     .join('');
   show(
     'Reuse a line',
-    '<p>Copy a completed layout to ' +
+    '<p>Copy the archived best successful layout to ' +
       (mission.lanes ? 'D' + (focusLane + 1) : 'this floor') +
-      '. Existing machines stay in place. You can undo the copy.</p>' +
+      '. Existing machines stay in place. Legacy saves without an archived plan use their last layout. You can undo the copy.</p>' +
       (choices || '<p>Complete a compatible single-depot order first.</p>'),
   );
 }
 function importLine(i: number) {
   const source = read<Save | undefined>(orderKey(i), undefined);
   if (!source || levels[i].task || levels[i].d > mission.d || levels[i].lanes) return;
-  const add = alignLine(source.cells, currentDepot());
+  const add = alignLine(savedLayout(source) ?? source.cells, currentDepot());
   if (!add.length || add.some((c) => find(c)) || state.cells.length + add.length > constructionLimit) {
     show(
       'Cannot copy line',
@@ -1926,7 +1980,7 @@ function program(c: Cell) {
   replacing = c;
 }
 function snapshot() {
-  return state.cells.map((c) => ({ ...c }));
+  return cloneCells(state.cells);
 }
 function updateMap(before: Cell[]) {
   if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
@@ -1936,8 +1990,9 @@ function updateMap(before: Cell[]) {
   changed();
 }
 function changed() {
-  if (mission.task) state.done = false;
-  if (mission.count && !state.done && state.count) {
+  if (state.done) state.cleared = true;
+  state.done = false;
+  if (mission.count && state.count) {
     state.count = 0;
     progress();
     toast('Line changed · New batch started');
@@ -1949,6 +2004,7 @@ function changed() {
 }
 function replay(from: Cell[][], to: Cell[][]) {
   cancelRelocation();
+  cancelCopy();
   if (!from.length) return;
   state.done = false;
   state.count = 0;
@@ -2148,67 +2204,82 @@ function relocationOverlay() {
   if (hover && !sameTile(relocating, hover)) draw(hover, !!find(hover));
 }
 let copyMode = false,
+  movingBlock = false,
   corner: Point | undefined,
+  blockOrigin: Point | undefined,
+  blockSelection: Cell[] = [],
   clipboard: Cell[] = [];
 function cancelCopy() {
   copyMode = false;
+  movingBlock = false;
   corner = undefined;
+  blockOrigin = undefined;
+  blockSelection = [];
   clipboard = [];
   $('copyHint').hidden = true;
+  for(const a of ['duplicate','moveBlock']) $('edits').querySelector('[data-a='+a+']')?.classList.remove('dark');
 }
 function copyAction(p: Point) {
   if (clipboard.length) {
-    const next = clipboard.map((c) => ({ ...c, x: c.x + p.x, y: c.y + p.y }));
-    if (next.some((c) => sim.at(c.x, c.y)) || next.length + state.cells.length > constructionLimit) {
+    const before = snapshot();
+    if (movingBlock) {
+      const offset = {x:p.x-blockOrigin!.x,y:p.y-blockOrigin!.y};
+      const next = translateBlock(state.cells,blockSelection,offset);
+      if (!next) { hover={...p,id:'pan',dir:0}; toast('Block collides with another tile'); return; }
+      state.cells = next;
+      cancelCopy();
+      updateMap(before);
+      tools();
+      toast('Block moved · Batch restarted');
+      scaleUI();
+      return;
+    }
+    const next = clipboard.map(c => ({...c,x:c.x+p.x,y:c.y+p.y}));
+    if (next.some(c => sim.at(c.x,c.y)) || next.length + state.cells.length > constructionLimit) {
       toast('Block does not fit. Choose a free area.');
       return;
     }
-    const before = snapshot();
     state.cells.push(...next);
     updateMap(before);
     return;
   }
   if (!corner) {
     corner = p;
-    $('copyHint').textContent = 'Tap the opposite corner';
+    $('copyHint').textContent = 'Tap the opposite corner · Cancel';
     return;
   }
-  const x = Math.min(p.x, corner.x),
-    y = Math.min(p.y, corner.y),
-    right = Math.max(p.x, corner.x),
-    bottom = Math.max(p.y, corner.y);
-  clipboard = state.cells
-    .filter((c) => !isFixed(c) && c.x >= x && c.y >= y && c.x <= right && c.y <= bottom)
-    .map((c) => ({ ...c, x: c.x - x, y: c.y - y }));
+  const x = Math.min(p.x,corner.x),y=Math.min(p.y,corner.y);
+  blockOrigin = {x,y};
+  blockSelection = blockCells(state.cells,corner,p,movingBlock);
+  clipboard = blockSelection.map(c=>({...c,x:c.x-x,y:c.y-y}));
   corner = undefined;
   $('copyHint').textContent = clipboard.length
-    ? 'Tap to paste · ' + clipboard.length + ' tiles · Done'
-    : 'Empty area · Choose a new corner';
+    ? (movingBlock ? 'Tap new top-left · ' : 'Tap to paste · ') + clipboard.length + ' tiles · Cancel'
+    : 'Empty area · Choose a new corner · Cancel';
 }
 function copyOverlay() {
   if (!copyMode) return;
   const p = hover ?? corner;
-  if (!p) return;
   const s = cam.s;
-  const draw = (x: number, y: number, w: number, h: number, bad = false) => {
-    const left = cam.x + (x - 0.5) * s,
-      top = cam.y + (y - 0.5) * s;
-    ctx.fillStyle = bad ? '#d64c4144' : '#13896545';
-    ctx.strokeStyle = bad ? '#b3322b' : '#087b60';
-    ctx.lineWidth = 2;
-    ctx.fillRect(left, top, w * s, h * s);
-    ctx.strokeRect(left, top, w * s, h * s);
+  const draw = (x:number,y:number,w:number,h:number,bad=false) => {
+    const left=cam.x+(x-0.5)*s,top=cam.y+(y-0.5)*s;
+    ctx.fillStyle=bad?'#d64c4144':'#13896545';
+    ctx.strokeStyle=bad?'#b3322b':'#087b60';
+    ctx.lineWidth=2;
+    ctx.fillRect(left,top,w*s,h*s);
+    ctx.strokeRect(left,top,w*s,h*s);
   };
-  if (corner)
-    draw(
-      Math.min(p.x, corner.x),
-      Math.min(p.y, corner.y),
-      1 + Math.abs(p.x - corner.x),
-      1 + Math.abs(p.y - corner.y),
-    );
-  else if (clipboard.length)
-    for (const c of clipboard) draw(c.x + p.x, c.y + p.y, 1, 1, !!sim.at(c.x + p.x, c.y + p.y));
-  else draw(p.x, p.y, 1, 1);
+  if(movingBlock && blockSelection.length)
+    for(const c of blockSelection) draw(c.x,c.y,1,1);
+  if (!p) return;
+  if(corner) draw(Math.min(p.x,corner.x),Math.min(p.y,corner.y),1+Math.abs(p.x-corner.x),1+Math.abs(p.y-corner.y));
+  else if(clipboard.length) {
+    const allowed = movingBlock ? new Set(blockSelection.map(c=>key(c.x,c.y))) : new Set<string>();
+    for(const c of clipboard) {
+      const x=c.x+p.x,y=c.y+p.y;
+      draw(x,y,1,1,!!sim.at(x,y)&&!allowed.has(key(x,y)));
+    }
+  } else draw(p.x,p.y,1,1);
 }
 function tap(p: Point) {
   if (relocating) {
@@ -2365,7 +2436,7 @@ world.onpointerup = (e) => {
   }
   if (copyMode) {
     if (e.button === 2) {
-      dispatch('duplicate');
+      dispatch('cancelBlock');
       return;
     }
     if (!g.drag || (!clipboard.length && !e.shiftKey)) copyAction(grid({ x: e.clientX, y: e.clientY }));
@@ -2561,7 +2632,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots and inputs can be moved but cannot be removed or duplicated. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts and its best successful factory per order in this browser. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -2574,7 +2645,12 @@ function settings() {
       '</p><div class="actions">' +
       btn('labels', 'Labels · ' + (labels ? 'On' : 'Off'), '', 'outline') +
       btn('manual', 'Save now', '', 'outline') +
-      '</div><h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' +
+      '</div><h3>Best factory</h3>' +
+      (state.plan ? '<p>Saved successful layout · ' + state.plan.cost + ' machines' +
+        (state.plan.certified ? ' · Lab certified' : '') + '.</p>' +
+        btn('bestFactory','Restore best factory','','outline') :
+        '<p>' + (state.best ? 'Your historical score is preserved. Complete the order again to archive a verified factory.' : 'Complete this order to save its best factory automatically.') + '</p>') +
+      '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' +
       btn('reset', 'Reset layout', '', 'outline') +
       btn('clear', 'Clear floor', '', 'outline') +
       '</div><div class="actions">' +
@@ -2665,7 +2741,12 @@ function dispatch(a: string) {
       labMenu();
       return;
     case 'runBatch':
-      if (sim.batch?.failure && mission.task?.box) rebuild();
+      if (certification?.issue || (sim.batch?.failure && mission.task?.box)) rebuild();
+      if (certification && !certification.issue && !state.done) {
+        hide();
+        if (!speed) setSpeed(lastSpeed);
+        return;
+      }
       if (!sim.batch || sim.batch.complete || sim.batch.failure) return;
       hide();
       fastTicks = state.cells.length * 2 + Math.max(120, mission.count * 6);
@@ -2691,18 +2772,26 @@ function dispatch(a: string) {
     case 'cancelRelocation':
       cancelRelocation();
       break;
-    case 'duplicate':
+    case 'cancelBlock':
+      cancelCopy();
+      tools();
+      break;
+    case 'moveBlock':
+    case 'duplicate': {
       cancelRelocation();
-      if (copyMode) cancelCopy();
-      else {
+      const move = a === 'moveBlock', active=copyMode && movingBlock===move;
+      cancelCopy();
+      if (!active) {
         closeInspect();
         tool = 'pan';
         copyMode = true;
+        movingBlock = move;
         $('copyHint').hidden = false;
-        $('copyHint').textContent = 'Drag a rectangle or tap two corners';
+        $('copyHint').textContent = (move?'Move block':'Copy block') + ' · Drag or tap corners · Cancel';
       }
       tools();
       break;
+    }
     case 'menu':
       menu();
       break;
@@ -2722,6 +2811,27 @@ function dispatch(a: string) {
       hide();
       toast(storageOK ? 'Workshop saved' : 'Local storage unavailable');
       break;
+    case 'bestFactory':
+      if (!state.plan) return;
+      show('Restore best factory?',
+        '<p>Load the saved successful layout of ' + state.plan.cost +
+        ' machines, including its depot and input positions. The current floor will be replaced; Undo can restore it. A new batch starts.</p><div class="actions">' +
+        btn('close','Cancel','','outline') + btn('restoreBest','Restore','','primary') + '</div>');
+      return;
+    case 'restoreBest': {
+      const cells = savedLayout(state);
+      if (!cells) return;
+      const before = snapshot();
+      state.cells = cells;
+      cancelCopy();
+      cancelRelocation();
+      hide();
+      if(JSON.stringify(before)!==JSON.stringify(cells)) updateMap(before);
+      else { state.done=false; state.count=0; rebuild(); order(); save(); }
+      fit();
+      toast('Best factory restored · Batch restarted');
+      break;
+    }
     case 'reset':
     case 'clear':
       show(
@@ -2936,6 +3046,7 @@ window.addEventListener('keydown', (e) => {
   const a = (
     {
       c: 'duplicate',
+      t: 'moveBlock',
       g: 'relocate',
       v: 'pan',
       s: 'src',
@@ -3137,6 +3248,15 @@ function render(now: number) {
       stats();
       live();
     }
+  }
+  if (certification && !certification.complete && !certification.issue && speed &&
+      !modal.open && !gesture && !pinching && !relocating && !copyMode && !document.hidden) {
+    const test=certification, stop=performance.now()+8;
+    let budget=120;
+    do { test.step(); } while(--budget && !test.complete && !test.issue && performance.now()<stop);
+    progress();
+    if(test.complete) finishOrder(true);
+    else if(test.issue) { toast('Independent validation failed'); showBatch(); }
   }
   if (gap() !== lastGap) {
     scaleUI();

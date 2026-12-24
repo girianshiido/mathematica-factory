@@ -374,8 +374,9 @@ export class Factory {
     public deliver: (ok: boolean, v: V[], lane: number) => void,
     public cadence = 3,
     seed = 1,
+    scenario?: [number, number][],
   ) {
-    if (mission.task) this.batch = new Batch(mission.task, seed);
+    if (mission.task) this.batch = new Batch(mission.task, seed, scenario);
     for (const c of cells)
       this.nodes.set(key(c.x, c.y), {
         ...c,
@@ -409,10 +410,10 @@ export class Factory {
   arity(n: Cell) {
     return n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];
   }
-  step() {
+  step(drain = false) {
     this.moves = [];
     const batch = this.batch;
-    if (batch?.failure || batch?.complete) return;
+    if (batch?.failure || (batch?.complete && !drain)) return;
     this.time++;
     for (const n of this.nodes.values()) {
       if (n.id === 'cross') {
@@ -456,7 +457,6 @@ export class Factory {
           const lane = n.lane ?? 0,
             order = this.mission.lanes?.[lane] ?? this.mission;
           if (batch) {
-            if (batch.next[lane] >= batch.rows.length) continue;
             const ok = batch.receive(lane, a);
             if (!ok) n.err = batch.failure!.reason;
             this.deliver(ok, args, lane);
