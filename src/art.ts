@@ -1,5 +1,6 @@
 import { type Cell, type Node, Factory, catalog, dx, dy } from './game';
 import { type V, str } from './math';
+import { controlIds, comparisons } from './control';
 type C = CanvasRenderingContext2D;
 const ink = '#233139',
   white = '#fffcf0';
@@ -82,7 +83,7 @@ function block(n: Cell, hot = false, error = false) {
   }
   const hub = id === 'hub',
     src = id === 'src' || id === 'feed',
-    logic = ['filter', 'sum', 'split'].includes(id);
+    logic = ['filter', 'sum', 'split', ...controlIds].includes(id);
   const [base, dark, hi] = hub
     ? ['#ffc63d', '#d28228', '#ffea84']
     : id === 'feed'
@@ -130,14 +131,16 @@ function block(n: Cell, hot = false, error = false) {
         'Mono',
       );
     } else {
-      const t = id === 'sum' && n.mode ? 'Π' : catalog[id][1];
-      if (id === 'split') {
+      const t = id === 'sum' && n.mode ? 'Π' : id === 'compare' ? comparisons[n.mode??0] : catalog[id][1];
+      if (id === 'split' || id === 'merger' || id === 'switch') {
         c.save();
         c.translate(0, -7);
         c.rotate((dir * Math.PI) / 2);
-        path([-16, 0, 16, 0], ink, 5);
-        path([-6, 0, 5, -11, 14, -11], ink, 5);
-        path([-6, 0, 5, 11, 14, 11], ink, 5);
+        if(id==='merger')c.rotate(Math.PI);
+        path([-16, 0, 16, 0], ink, 4);
+        if(id!=='switch')path([-6, 0, 5, -11, 14, -11], ink, 4);
+        path([-6, 0, 5, 11, 14, 11], ink, 4);
+        if(id==='switch')path([-6, -13, -6, -5], '#208675', 4);
         c.restore();
       } else if (['add', 'mul', 'sub'].includes(id)) {
         c.save();
@@ -156,6 +159,11 @@ function block(n: Cell, hot = false, error = false) {
     c.rotate((dir * Math.PI) / 2);
     rect(37, -16, 13, 32, 3, '#697980', 2.8);
     path([40, -9, 48, 0, 40, 9], white);
+    if(id==='switch'){
+      c.rotate(Math.PI/2);
+      rect(37,-16,13,32,3,'#697980',2.8);
+      path([40,-9,48,0,40,9],white);
+    }
   }
   c.restore();
 }

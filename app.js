@@ -1,253 +1,383 @@
 "use strict";
 (() => {
-  // src/storage.ts
-  var profileIndex = "mf:profiles:v2";
-  var migrationFlag = "mf:storage:v1";
-  var schema = "@schema";
-  var database = "mathematica-factory";
-  var table = "entries";
-  var FactoryStorage = class {
-    mode = "loading";
-    error = "";
-    values = /* @__PURE__ */ new Map();
-    baseline = /* @__PURE__ */ new Map();
-    pending = /* @__PURE__ */ new Map();
-    db;
-    fallback;
-    flight;
-    onChange = () => {
+  // src/math.ts
+  function fail(s) {
+    throw new Error(s);
+  }
+  function gcd(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a < 0n ? -a : a;
+  }
+  function q(a, b = 1) {
+    let x = BigInt(a), y = BigInt(b);
+    if (!y) fail("Undefined division by zero");
+    let d = gcd(x, y) * (y < 0n ? -1n : 1n);
+    x /= d;
+    y /= d;
+    if (x.toString().length > 48 || y.toString().length > 48) fail("Number exceeds the 48-digit limit");
+    return [x, y];
+  }
+  var Z = q(0);
+  var U = q(1);
+  var plus = ([a, b], [c2, d]) => q(a * d + c2 * b, b * d);
+  var times = ([a, b], [c2, d]) => q(a * c2, b * d);
+  var opp = ([a, b]) => q(-a, b);
+  var inv = ([a, b]) => q(b, a);
+  var minus = (a, b) => plus(a, opp(b));
+  var fmt = ([a, b]) => String(a) + (b == 1n ? "" : "/" + b);
+  function make(k, ...v) {
+    if (k === "rad") return normalized(make("c", v[0], v[1]), v[2]);
+    if (k === "sqrt") return exactLength(v[0]);
+    if (k === "p") {
+      while (v.length > 1 && !v.at(-1)[0]) v.pop();
+      if (v.length > 17) fail("Polynomial degree exceeds 16");
+      if (v.length === 1) k = "n";
+    }
+    if (k === "c" && !v[1][0]) return make("n", v[0]);
+    return { k, v };
+  }
+  var num = (a, b = 1) => make("n", q(a, b));
+  var vec = (k, ...v) => make(k, ...v.map((x) => q(x)));
+  var I = vec("m", 1, 0, 0, 1);
+  function source(t) {
+    return {
+      i: vec("c", 0, 1),
+      X: vec("p", 0, 1),
+      I,
+      E11: vec("m", 1, 0, 0, 0),
+      E12: vec("m", 0, 1, 0, 0),
+      E21: vec("m", 0, 0, 1, 0),
+      E22: vec("m", 0, 0, 0, 1)
+    }[t] ?? num(Number(t));
+  }
+  var supers = (n) => String(n).split("").map((a) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[+a]).join("");
+  function str({ k, v }) {
+    if (k === "f") return describeFunction({ k, v });
+    const [a, b, c2, d] = v.map(fmt);
+    if (k === "n") return a;
+    if (k === "m") return "[" + a + "  " + b + " ; " + c2 + "  " + d + "]";
+    if (k === "row") return "(" + a + ", " + b + ")";
+    if (k === "sqrt") return "\u221A(" + a + ")";
+    if (k === "rad") {
+      const numerator = str(make("c", v[0], v[1]));
+      return (v[0][0] && v[1][0] ? "(" + numerator + ")" : numerator) + "/\u221A(" + c2 + ")";
+    }
+    if (k === "angle") {
+      if (!v[0][0]) return v[1][0] > 0n ? "\u03C0/2" : "\u2212\u03C0/2";
+      if (!v[1][0]) return "\u03C0";
+      if (a === b || a === fmt(opp(v[1]))) return (v[1][0] < 0n ? "\u2212" : "") + (v[0][0] < 0n ? "3" : "") + "\u03C0/4";
+      return "atan2(" + b + ", " + a + ")";
+    }
+    let out = "";
+    for (let i = 0; i < v.length; i++) {
+      const j = k === "p" ? v.length - 1 - i : i, [x, y] = v[j];
+      if (!x) continue;
+      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
+      if (j) out += k === "c" ? "i" : "X" + (j > 1 ? supers(j) : "");
+    }
+    return out || "0";
+  }
+  var eq = (a, b) => a.k === b.k && a.v.length === b.v.length && a.v.every(([x, y], i) => x === b.v[i][0] && y === b.v[i][1]);
+  var zero = (a) => a.v.every((x) => !x[0]);
+  var scalar = (a) => a.k === "n" ? a.v[0] : fail("Needs a rational scalar");
+  function scale(a, f) {
+    return make(a.k, ...a.v.map((x) => times(x, f)));
+  }
+  function rationalRoot(f) {
+    if (f[0] < 0n) fail("Expected a nonnegative radicand");
+    const r = root(f[0]), s = root(f[1]);
+    return r * r === f[0] && s * s === f[1] ? q(r, s) : void 0;
+  }
+  function exactLength(f) {
+    const r = rationalRoot(f);
+    return r ? make("n", r) : { k: "sqrt", v: [f] };
+  }
+  var radical = (a) => a.k === "sqrt" || a.k === "rad";
+  function unpack(a) {
+    if (a.k === "sqrt") return [num(1), inv(a.v[0])];
+    if (a.k === "rad") return [make("c", a.v[0], a.v[1]), a.v[2]];
+    if (a.k === "n" || a.k === "c") return [a, U];
+    fail("Root arithmetic requires real or complex inputs");
+  }
+  function normalized(a, d) {
+    if (d[0] <= 0n) fail("A radical denominator must be positive");
+    if (zero(a)) return num(0);
+    const r = rationalRoot(d);
+    if (r) return scale(a, inv(r));
+    const [x, y = Z] = a.v;
+    if (!y[0] && x[0] > 0n) return exactLength(times(times(x, x), inv(d)));
+    const u = x[0] * y[1], v = y[0] * x[1], g = gcd(u, v);
+    const factor = q(x[1] * y[1], g);
+    return { k: "rad", v: [q(u / g), q(v / g), times(d, times(factor, factor))] };
+  }
+  function check(a) {
+    if (["angle", "sqrt", "row"].includes(a.k)) fail("Route this result to a depot or compatible assembler");
+  }
+  function terms(a) {
+    if (a.k === "p" || a.k === "n") return a.v.map((c2, j) => [0, j, c2]).filter((t) => t[2][0]);
+    if (a.k !== "f") fail("Needs a function, polynomial or rational number");
+    const list = [];
+    for (let i = 0; i < a.v.length; i += 3) list.push([Number(a.v[i][0]), Number(a.v[i + 1][0]), a.v[i + 2]]);
+    return list;
+  }
+  function canonical(list) {
+    const sum = /* @__PURE__ */ new Map();
+    for (const [k, j, c2] of list) {
+      if (!c2[0]) continue;
+      if (j > 16 || Math.abs(k) > 32) fail("Limit of degree 16 and exponential rate \xB132");
+      const key2 = k * 32 + j;
+      sum.set(key2, [k, j, plus(sum.get(key2)?.[2] ?? Z, c2)]);
+    }
+    const clean = [...sum.values()].filter((t) => t[2][0]).sort(([k, j], [h, l]) => h - k || l - j);
+    if (!clean.length) return num(0);
+    if (!clean.some(([k]) => k)) {
+      const p2 = Array(clean[0][1] + 1).fill(Z);
+      for (const [, j, c2] of clean) p2[j] = c2;
+      return make("p", ...p2);
+    }
+    if (clean.length > 64) fail("Function exceeds 64 terms");
+    return { k: "f", v: clean.flatMap(([k, j, c2]) => [q(k), q(j), c2]) };
+  }
+  function describeFunction(a) {
+    let out = "";
+    for (const [k, j, [x, y]] of terms(a)) {
+      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!k && !j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
+      if (j) out += "X" + (j > 1 ? supers(j) : "");
+      if (k) out += "e" + (k < 0 ? "\u207B" : "") + (Math.abs(k) === 1 ? "" : supers(Math.abs(k))) + "\u02E3";
+    }
+    return out;
+  }
+  function rate(a) {
+    if (zero(a) && a.k === "n") return 0;
+    if (a.k !== "p" || a.v.length !== 2 || a.v[0][0] || a.v[1][1] !== 1n || a.v[1][0] < -32n || a.v[1][0] > 32n)
+      fail("Use kX with an integer k from \u221232 to 32");
+    return Number(a.v[1][0]);
+  }
+  function integrate(a) {
+    const out = [];
+    for (const [k, j, c2] of terms(a)) {
+      if (!k) {
+        out.push([0, j + 1, times(c2, q(1, j + 1))]);
+        continue;
+      }
+      let v = times(c2, q(1, k));
+      for (let i = j; i >= 0; i--) {
+        out.push([k, i, v]);
+        if (i) v = times(v, q(-i, k));
+      }
+    }
+    const constant = out.reduce((s, [, j, c2]) => j ? s : minus(s, c2), Z);
+    return canonical([...out, [0, 0, constant]]);
+  }
+  function add(a, b) {
+    if (a.k === "f" || b.k === "f") return canonical([...terms(a), ...terms(b)]);
+    if (radical(a) || radical(b)) {
+      const [u, d] = unpack(a), [v, e] = unpack(b);
+      if (zero(u)) return b;
+      if (zero(v)) return a;
+      const ratio = rationalRoot(times(d, inv(e)));
+      if (!ratio) fail("Addition needs a shared square-root factor");
+      return normalized(add(u, scale(v, ratio)), d);
+    }
+    check(a);
+    check(b);
+    if (a.k === "n" && b.k !== "n") return add(b, a);
+    if (b.k === "n" && a.k === "m") b = scale(I, b.v[0]);
+    if (a.k !== b.k && b.k !== "n") fail("Incompatible inputs");
+    if (a.v.length < b.v.length) return add(b, a);
+    return make(a.k, ...a.v.map((x, i) => plus(x, b.v[i] ?? Z)));
+  }
+  var dot = (a, b, c2, d) => plus(times(a, b), times(c2, d));
+  function mul(a, b) {
+    if (a.k === "f" || b.k === "f") {
+      const right = terms(b);
+      return canonical(
+        terms(a).flatMap(([k, j, c2]) => right.map(([h, l, d]) => [k + h, j + l, times(c2, d)]))
+      );
+    }
+    if (radical(a) || radical(b)) {
+      const [u2, d] = unpack(a), [v2, e] = unpack(b);
+      return normalized(mul(u2, v2), times(d, e));
+    }
+    check(a);
+    check(b);
+    if (a.k === "n") return scale(b, a.v[0]);
+    if (b.k === "n") return scale(a, b.v[0]);
+    if (a.k !== b.k) fail("Incompatible inputs");
+    const [x, y, z2, w] = a.v, [r, s, t, u] = b.v;
+    if (a.k === "m") return make("m", dot(x, r, y, t), dot(x, s, y, u), dot(z2, r, w, t), dot(z2, s, w, u));
+    if (a.k === "c") return make("c", dot(x, r, opp(y), s), dot(x, s, y, r));
+    const v = Array(a.v.length + b.v.length - 1).fill(Z);
+    a.v.forEach((f, i) => b.v.forEach((g, j) => v[i + j] = plus(v[i + j], times(f, g))));
+    return make("p", ...v);
+  }
+  function root(x) {
+    if (x < 2n) return x;
+    let a = x, b = (x + 1n) / 2n;
+    while (b < a) {
+      a = b;
+      b = (a + x / a) / 2n;
+    }
+    return a;
+  }
+  function op(id2, a, b = num(0)) {
+    const [x, y = Z, z2, w] = a.v, rat = (f) => make("n", f);
+    const matrix2 = () => {
+      if (a.k !== "m") fail("Needs a 2 \xD7 2 matrix");
     };
-    get dirty() {
-      return this.pending.size > 0 || !!this.flight;
+    const complex = () => {
+      if (a.k !== "c" && a.k !== "n") fail("Needs a complex number");
+    };
+    if (radical(a)) {
+      const [u, d] = unpack(a);
+      switch (id2) {
+        case "inv":
+          return normalized(op("inv", u), inv(d));
+        case "conj":
+        case "re":
+        case "im":
+          return normalized(op(id2, u), d);
+        case "arg":
+          return op("arg", u);
+        case "abs": {
+          const [r, s = Z] = u.v;
+          return exactLength(times(dot(r, r, s, s), inv(d)));
+        }
+      }
     }
-    getItem(key2) {
-      return this.values.get(key2) ?? null;
-    }
-    keys() {
-      return [...this.values.keys()];
-    }
-    entries(prefix2) {
-      return [...this.values].filter(([k]) => k.startsWith(prefix2));
-    }
-    get bytes() {
-      return [...this.values].reduce((n, [k, v]) => n + 2 * (k.length + v.length), 0);
-    }
-    get status() {
-      if (this.mode === "loading") return "Opening save database\u2026";
-      if (this.mode === "blocked") return "Save database unavailable";
-      if (this.error) return this.error;
-      if (this.mode === "memory") return "Temporary session \xB7 Export a backup";
-      if (this.dirty) return "Saving\u2026";
-      return this.mode === "indexeddb" ? "Saved on this device" : "Saved \xB7 limited browser storage";
-    }
-    async open(idb, legacy) {
-      this.fallback = legacy;
-      const old = /* @__PURE__ */ new Map();
-      let migrated = false;
-      try {
-        migrated = legacy?.getItem(migrationFlag) === "1";
-        if (legacy) for (let i = 0; i < legacy.length; i++) {
-          const key2 = legacy.key(i);
-          if (key2?.startsWith("mf:") && key2 !== migrationFlag) {
-            const v = legacy.getItem(key2);
-            if (v !== null) old.set(key2, v);
+    switch (id2) {
+      case "add":
+        return add(a, b);
+      case "sub":
+        return add(a, mul(b, num(-1)));
+      case "mul":
+        return mul(a, b);
+      case "sq":
+        return mul(a, a);
+      case "cube":
+        return mul(mul(a, a), a);
+      case "mod":
+      case "quo": {
+        const [m2, n] = scalar(a), [r, s] = scalar(b);
+        if (n !== 1n || s !== 1n || !r) fail("Needs integers and a nonzero divisor");
+        const d = r < 0n ? -r : r, h = (m2 % d + d) % d;
+        return rat(q(id2 === "mod" ? h : (m2 - h) / r));
+      }
+      case "inv":
+        if (a.k === "f") {
+          const t = terms(a);
+          if (t.length !== 1 || t[0][1]) fail("Only a single pure exponential can be inverted");
+          return canonical([[-t[0][0], 0, inv(t[0][2])]]);
+        }
+        if (a.k === "m") return scale(make("m", w, opp(y), opp(z2), x), inv(op("det", a).v[0]));
+        complex();
+        return scale(op("conj", a), inv(dot(x, x, y, y)));
+      case "div":
+        return mul(a, op("inv", b));
+      case "conj":
+        complex();
+        return make("c", x, opp(y));
+      case "re":
+      case "im":
+        complex();
+        return rat(id2 === "re" ? x : y);
+      case "abs": {
+        complex();
+        return exactLength(dot(x, x, y, y));
+      }
+      case "arg": {
+        complex();
+        if (zero(a)) fail("Zero has no argument");
+        if (!y[0] && x[0] > 0n) return num(0);
+        const d = inv(x[0] ? x : y), pos = d[0] < 0n ? opp(d) : d;
+        return make("angle", times(x, pos), times(y, pos));
+      }
+      case "exp":
+        return canonical([[rate(a), 0, U]]);
+      case "integrate":
+        return integrate(a);
+      case "origin":
+        return rat(terms(a).reduce((s, [, j, c2]) => j ? s : plus(s, c2), Z));
+      case "diff":
+        if (a.k === "f") {
+          const out = [];
+          for (const [k, j, c2] of terms(a)) {
+            if (j) out.push([k, j - 1, times(q(j), c2)]);
+            if (k) out.push([k, j, times(q(k), c2)]);
           }
+          return canonical(out);
         }
-      } catch {
-        this.fallback = void 0;
-      }
-      try {
-        if (!idb) throw Error("IndexedDB unavailable");
-        const db = await new Promise((ok, fail2) => {
-          const req = idb.open(database, 1);
-          let ended = false;
-          const timer = setTimeout(() => {
-            ended = true;
-            fail2(Error("Database opening timed out"));
-          }, 5e3);
-          req.onupgradeneeded = () => {
-            if (!req.result.objectStoreNames.contains(table)) req.result.createObjectStore(table);
-          };
-          req.onerror = () => {
-            clearTimeout(timer);
-            ended = true;
-            fail2(req.error ?? Error("Database blocked"));
-          };
-          req.onblocked = () => {
-            clearTimeout(timer);
-            ended = true;
-            fail2(Error("Database blocked"));
-          };
-          req.onsuccess = () => {
-            clearTimeout(timer);
-            if (ended) req.result.close();
-            else ok(req.result);
-          };
-        });
-        const values = await new Promise((ok, fail2) => {
-          const tx = db.transaction(table, "readwrite"), store = tx.objectStore(table);
-          const keys = store.getAllKeys(), records2 = store.getAll();
-          const data = /* @__PURE__ */ new Map();
-          records2.onsuccess = () => {
-            if (keys.readyState !== "done") return;
-            for (let i = 0; i < keys.result.length; i++) {
-              const k = keys.result[i], v = records2.result[i];
-              if (typeof k === "string" && typeof v === "string") data.set(k, v);
-            }
-            if (!data.has(schema)) {
-              if (migrated) {
-                tx.abort();
-                return;
-              }
-              for (const [k, v] of old) if (!data.has(k)) {
-                store.put(v, k);
-                data.set(k, v);
-              }
-              store.put("1", schema);
-              data.set(schema, "1");
-            }
-          };
-          tx.oncomplete = () => ok(data);
-          tx.onabort = tx.onerror = () => fail2(tx.error ?? Error("Migration failed"));
-        });
-        if (!values.has(schema)) {
-          db.close();
-          throw Error("Database initialization failed");
+        if (a.k === "n") return num(0);
+        if (a.k !== "p") fail("Needs a polynomial");
+        return make("p", ...a.v.slice(1).map((f, i) => times(f, q(i + 1))));
+      case "comp":
+        if (a.k === "f") {
+          const h = rate(b);
+          return canonical(terms(a).map(([k, j, c2]) => [k * h, j, times(c2, q(BigInt(h) ** BigInt(j)))]));
         }
-        values.delete(schema);
-        this.db = db;
-        this.values = values;
-        this.baseline = new Map(values);
-        this.mode = "indexeddb";
-        db.onversionchange = () => {
-          db.close();
-          this.db = void 0;
-          this.error = "Save database changed \xB7 Export before reloading";
-          this.onChange();
-        };
-        try {
-          legacy?.setItem(migrationFlag, "1");
-        } catch {
-        }
-      } catch {
-        if (migrated) {
-          this.mode = "blocked";
-          this.error = "Save database unavailable \xB7 Please retry";
-        } else {
-          this.values = old;
-          this.baseline = new Map(old);
-          this.mode = this.fallback ? "local" : "memory";
-        }
-      }
-      this.onChange();
+        if (a.k !== "p" && a.k !== "n") fail("Input A must be a polynomial");
+        return a.v.reduceRight((s, f) => add(mul(s, b), rat(f)), num(0));
+      case "row":
+        return make("row", scalar(a), scalar(b));
+      case "mat":
+        if (a.k !== "row" || b.k !== "row") fail("Connect two Row machines");
+        return make("m", ...a.v, ...b.v);
+      case "det":
+        matrix2();
+        return rat(minus(times(x, w), times(y, z2)));
+      case "tr":
+        matrix2();
+        return rat(plus(x, w));
+      case "trans":
+        matrix2();
+        return make("m", x, z2, y, w);
+      default:
+        fail("Unknown operation");
     }
-    setMany(entries) {
-      if (this.mode === "blocked" || this.mode === "loading") return;
-      for (const [key2, value] of entries) {
-        if (this.getItem(key2) === value) continue;
-        if (value === null) this.values.delete(key2);
-        else this.values.set(key2, value);
-        this.pending.set(key2, value);
-      }
-      if (this.pending.size && !this.error) void this.kick();
-      this.onChange();
-    }
-    kick() {
-      if (this.flight) return this.flight;
-      if (!this.pending.size) return Promise.resolve(!this.error && this.mode !== "memory" && this.mode !== "blocked");
-      if (this.mode === "memory" || this.mode === "blocked") {
-        this.error = "Not saved \xB7 Export a backup";
-        this.onChange();
-        return Promise.resolve(false);
-      }
-      const writes = [...this.pending];
-      let conflict = false;
-      const task2 = async () => {
-        try {
-          if (this.mode === "indexeddb") {
-            if (!this.db) throw Error("Database closed");
-            await new Promise((ok, fail2) => {
-              const tx = this.db.transaction(table, "readwrite"), store = tx.objectStore(table);
-              let left = writes.length;
-              for (const [key2] of writes) {
-                const req = store.get(key2);
-                req.onsuccess = () => {
-                  if ((req.result ?? null) !== (this.baseline.get(key2) ?? null)) {
-                    conflict = true;
-                    tx.abort();
-                    return;
-                  }
-                  if (--left === 0) for (const [k, v] of writes) if (v === null) store.delete(k);
-                  else store.put(v, k);
-                };
-              }
-              tx.oncomplete = () => ok();
-              tx.onabort = tx.onerror = () => fail2(tx.error ?? Error("Commit aborted"));
-            });
-          } else {
-            const storage = this.fallback;
-            if (!storage) throw Error("Local storage unavailable");
-            for (const [k] of writes) if (storage.getItem(k) !== (this.baseline.get(k) ?? null)) {
-              conflict = true;
-              throw Error("Conflict");
-            }
-            const applied = [];
-            try {
-              for (const [k, v] of writes) {
-                applied.push([k, storage.getItem(k)]);
-                if (v === null) storage.removeItem(k);
-                else storage.setItem(k, v);
-              }
-            } catch (e) {
-              for (const [k, v] of applied.reverse()) try {
-                if (v === null) storage.removeItem(k);
-                else storage.setItem(k, v);
-              } catch {
-              }
-              throw e;
-            }
-          }
-          for (const [k, v] of writes) {
-            if (v === null) this.baseline.delete(k);
-            else this.baseline.set(k, v);
-            if (this.pending.get(k) === v) this.pending.delete(k);
-          }
-          this.error = "";
-          return true;
-        } catch {
-          this.error = conflict ? "Another tab changed these saves \xB7 Export before reloading" : "Save failed \xB7 Export a backup";
-          return false;
-        }
-      };
-      this.flight = task2().then((ok) => {
-        this.flight = void 0;
-        this.onChange();
-        if (ok && this.pending.size) void this.kick();
-        return ok;
-      });
-      this.onChange();
-      return this.flight;
-    }
-    async flush() {
-      if (this.mode === "memory" || this.mode === "blocked" || this.mode === "loading") return false;
-      while (this.pending.size || this.flight) {
-        if (!await this.kick()) return false;
-      }
-      return !this.error;
-    }
-    // Old records were retained for recovery; an explicitly deleted profile
-    // should not be left in the legacy store after its primary delete commits.
-    removeLegacy(prefix2) {
-      if (this.mode !== "indexeddb" || !this.fallback) return;
-      try {
-        const keys = Array.from({ length: this.fallback.length }, (_, i) => this.fallback.key(i));
-        for (const k of keys) if (k?.startsWith(prefix2)) this.fallback.removeItem(k);
-        const old = JSON.parse(this.fallback.getItem(profileIndex) ?? "null");
-        if (Array.isArray(old)) this.fallback.setItem(profileIndex, JSON.stringify(old.filter((p2) => p2?.key !== prefix2)));
-      } catch {
-      }
-    }
-  };
+  }
+  function cubic(a) {
+    if (a.k !== "p" || a.v.length !== 4) return false;
+    const [d, c2, b, f] = a.v.map(([x, y]) => x * a.v.reduce((s, t) => s * t[1], 1n) / y);
+    return b * b * c2 * c2 - 4n * f * c2 ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c2 * d > 0n;
+  }
+  function samples(f, steps) {
+    const values = terms(f).map(([k, j, [x, y]]) => [k, j, Number(x) / Number(y)]);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const x = 2 * i / steps - 1;
+      return values.reduce((y, [k, j, c2]) => y + c2 * x ** j * Math.exp(k * x), 0);
+    });
+  }
+
+  // src/control.ts
+  var controlGroups = [
+    { title: "Routing", wins: 4, ids: ["merger", "compare"] },
+    { title: "Conditional logic", wins: 8, ids: ["selector", "switch"] },
+    { title: "Timing & memory", wins: 16, ids: ["buffer", "delay", "counter"] }
+  ];
+  var controlIds = controlGroups.flatMap((g) => [...g.ids]);
+  var statefulIds = ["sum", "lag", "delta", "rec", "register", "buffer", "delay", "counter", "merger"];
+  var comparisons = ["=", "\u2260", "<", "\u2264", ">", "\u2265"];
+  var capacities = [4, 8, 16, 32];
+  var delays = [1, 2, 4, 8];
+  var modeCount = (id2) => id2 === "compare" ? comparisons.length : id2 === "buffer" ? capacities.length : id2 === "delay" ? delays.length : void 0;
+  var controlSetting = (id2, mode = 0) => id2 === "compare" ? "A " + comparisons[mode] + " B" : id2 === "buffer" ? capacities[mode] + " slots" : id2 === "delay" ? delays[mode] + " extra ticks" : "";
+  function compare(a, b, mode = 0) {
+    if (mode < 2) return num(Number(mode === 0 ? eq(a, b) : !eq(a, b)));
+    if (a.k !== "n" || b.k !== "n") throw Error("Ordered comparison needs rational scalars");
+    const [x, y] = a.v[0], [u, v] = b.v[0], d = x * v - u * y;
+    return num(Number(mode === 2 ? d < 0n : mode === 3 ? d <= 0n : mode === 4 ? d > 0n : d >= 0n));
+  }
+  function flag(v) {
+    if (eq(v, num(1))) return true;
+    if (eq(v, num(0))) return false;
+    throw Error("Condition must be 0 or 1");
+  }
+  var counterValue = (n) => make("n", q(n));
+  function controlUnlocked(id2, wins, unrestricted) {
+    return unrestricted || !controlIds.includes(id2) || controlGroups.some((g) => g.wins <= wins && g.ids.includes(id2));
+  }
 
   // src/budgets.ts
   var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
@@ -1312,356 +1442,6 @@
       }
     }
   ];
-
-  // src/math.ts
-  function fail(s) {
-    throw new Error(s);
-  }
-  function gcd(a, b) {
-    while (b) [a, b] = [b, a % b];
-    return a < 0n ? -a : a;
-  }
-  function q(a, b = 1) {
-    let x = BigInt(a), y = BigInt(b);
-    if (!y) fail("Undefined division by zero");
-    let d = gcd(x, y) * (y < 0n ? -1n : 1n);
-    x /= d;
-    y /= d;
-    if (x.toString().length > 48 || y.toString().length > 48) fail("Number exceeds the 48-digit limit");
-    return [x, y];
-  }
-  var Z = q(0);
-  var U = q(1);
-  var plus = ([a, b], [c2, d]) => q(a * d + c2 * b, b * d);
-  var times = ([a, b], [c2, d]) => q(a * c2, b * d);
-  var opp = ([a, b]) => q(-a, b);
-  var inv = ([a, b]) => q(b, a);
-  var minus = (a, b) => plus(a, opp(b));
-  var fmt = ([a, b]) => String(a) + (b == 1n ? "" : "/" + b);
-  function make(k, ...v) {
-    if (k === "rad") return normalized(make("c", v[0], v[1]), v[2]);
-    if (k === "sqrt") return exactLength(v[0]);
-    if (k === "p") {
-      while (v.length > 1 && !v.at(-1)[0]) v.pop();
-      if (v.length > 17) fail("Polynomial degree exceeds 16");
-      if (v.length === 1) k = "n";
-    }
-    if (k === "c" && !v[1][0]) return make("n", v[0]);
-    return { k, v };
-  }
-  var num = (a, b = 1) => make("n", q(a, b));
-  var vec = (k, ...v) => make(k, ...v.map((x) => q(x)));
-  var I = vec("m", 1, 0, 0, 1);
-  function source(t) {
-    return {
-      i: vec("c", 0, 1),
-      X: vec("p", 0, 1),
-      I,
-      E11: vec("m", 1, 0, 0, 0),
-      E12: vec("m", 0, 1, 0, 0),
-      E21: vec("m", 0, 0, 1, 0),
-      E22: vec("m", 0, 0, 0, 1)
-    }[t] ?? num(Number(t));
-  }
-  var supers = (n) => String(n).split("").map((a) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[+a]).join("");
-  function str({ k, v }) {
-    if (k === "f") return describeFunction({ k, v });
-    const [a, b, c2, d] = v.map(fmt);
-    if (k === "n") return a;
-    if (k === "m") return "[" + a + "  " + b + " ; " + c2 + "  " + d + "]";
-    if (k === "row") return "(" + a + ", " + b + ")";
-    if (k === "sqrt") return "\u221A(" + a + ")";
-    if (k === "rad") {
-      const numerator = str(make("c", v[0], v[1]));
-      return (v[0][0] && v[1][0] ? "(" + numerator + ")" : numerator) + "/\u221A(" + c2 + ")";
-    }
-    if (k === "angle") {
-      if (!v[0][0]) return v[1][0] > 0n ? "\u03C0/2" : "\u2212\u03C0/2";
-      if (!v[1][0]) return "\u03C0";
-      if (a === b || a === fmt(opp(v[1]))) return (v[1][0] < 0n ? "\u2212" : "") + (v[0][0] < 0n ? "3" : "") + "\u03C0/4";
-      return "atan2(" + b + ", " + a + ")";
-    }
-    let out = "";
-    for (let i = 0; i < v.length; i++) {
-      const j = k === "p" ? v.length - 1 - i : i, [x, y] = v[j];
-      if (!x) continue;
-      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
-      if (!j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
-      if (j) out += k === "c" ? "i" : "X" + (j > 1 ? supers(j) : "");
-    }
-    return out || "0";
-  }
-  var eq = (a, b) => a.k === b.k && a.v.length === b.v.length && a.v.every(([x, y], i) => x === b.v[i][0] && y === b.v[i][1]);
-  var zero = (a) => a.v.every((x) => !x[0]);
-  var scalar = (a) => a.k === "n" ? a.v[0] : fail("Needs a rational scalar");
-  function scale(a, f) {
-    return make(a.k, ...a.v.map((x) => times(x, f)));
-  }
-  function rationalRoot(f) {
-    if (f[0] < 0n) fail("Expected a nonnegative radicand");
-    const r = root(f[0]), s = root(f[1]);
-    return r * r === f[0] && s * s === f[1] ? q(r, s) : void 0;
-  }
-  function exactLength(f) {
-    const r = rationalRoot(f);
-    return r ? make("n", r) : { k: "sqrt", v: [f] };
-  }
-  var radical = (a) => a.k === "sqrt" || a.k === "rad";
-  function unpack(a) {
-    if (a.k === "sqrt") return [num(1), inv(a.v[0])];
-    if (a.k === "rad") return [make("c", a.v[0], a.v[1]), a.v[2]];
-    if (a.k === "n" || a.k === "c") return [a, U];
-    fail("Root arithmetic requires real or complex inputs");
-  }
-  function normalized(a, d) {
-    if (d[0] <= 0n) fail("A radical denominator must be positive");
-    if (zero(a)) return num(0);
-    const r = rationalRoot(d);
-    if (r) return scale(a, inv(r));
-    const [x, y = Z] = a.v;
-    if (!y[0] && x[0] > 0n) return exactLength(times(times(x, x), inv(d)));
-    const u = x[0] * y[1], v = y[0] * x[1], g = gcd(u, v);
-    const factor = q(x[1] * y[1], g);
-    return { k: "rad", v: [q(u / g), q(v / g), times(d, times(factor, factor))] };
-  }
-  function check(a) {
-    if (["angle", "sqrt", "row"].includes(a.k)) fail("Route this result to a depot or compatible assembler");
-  }
-  function terms(a) {
-    if (a.k === "p" || a.k === "n") return a.v.map((c2, j) => [0, j, c2]).filter((t) => t[2][0]);
-    if (a.k !== "f") fail("Needs a function, polynomial or rational number");
-    const list = [];
-    for (let i = 0; i < a.v.length; i += 3) list.push([Number(a.v[i][0]), Number(a.v[i + 1][0]), a.v[i + 2]]);
-    return list;
-  }
-  function canonical(list) {
-    const sum = /* @__PURE__ */ new Map();
-    for (const [k, j, c2] of list) {
-      if (!c2[0]) continue;
-      if (j > 16 || Math.abs(k) > 32) fail("Limit of degree 16 and exponential rate \xB132");
-      const key2 = k * 32 + j;
-      sum.set(key2, [k, j, plus(sum.get(key2)?.[2] ?? Z, c2)]);
-    }
-    const clean = [...sum.values()].filter((t) => t[2][0]).sort(([k, j], [h, l]) => h - k || l - j);
-    if (!clean.length) return num(0);
-    if (!clean.some(([k]) => k)) {
-      const p2 = Array(clean[0][1] + 1).fill(Z);
-      for (const [, j, c2] of clean) p2[j] = c2;
-      return make("p", ...p2);
-    }
-    if (clean.length > 64) fail("Function exceeds 64 terms");
-    return { k: "f", v: clean.flatMap(([k, j, c2]) => [q(k), q(j), c2]) };
-  }
-  function describeFunction(a) {
-    let out = "";
-    for (const [k, j, [x, y]] of terms(a)) {
-      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
-      if (!k && !j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
-      if (j) out += "X" + (j > 1 ? supers(j) : "");
-      if (k) out += "e" + (k < 0 ? "\u207B" : "") + (Math.abs(k) === 1 ? "" : supers(Math.abs(k))) + "\u02E3";
-    }
-    return out;
-  }
-  function rate(a) {
-    if (zero(a) && a.k === "n") return 0;
-    if (a.k !== "p" || a.v.length !== 2 || a.v[0][0] || a.v[1][1] !== 1n || a.v[1][0] < -32n || a.v[1][0] > 32n)
-      fail("Use kX with an integer k from \u221232 to 32");
-    return Number(a.v[1][0]);
-  }
-  function integrate(a) {
-    const out = [];
-    for (const [k, j, c2] of terms(a)) {
-      if (!k) {
-        out.push([0, j + 1, times(c2, q(1, j + 1))]);
-        continue;
-      }
-      let v = times(c2, q(1, k));
-      for (let i = j; i >= 0; i--) {
-        out.push([k, i, v]);
-        if (i) v = times(v, q(-i, k));
-      }
-    }
-    const constant = out.reduce((s, [, j, c2]) => j ? s : minus(s, c2), Z);
-    return canonical([...out, [0, 0, constant]]);
-  }
-  function add(a, b) {
-    if (a.k === "f" || b.k === "f") return canonical([...terms(a), ...terms(b)]);
-    if (radical(a) || radical(b)) {
-      const [u, d] = unpack(a), [v, e] = unpack(b);
-      if (zero(u)) return b;
-      if (zero(v)) return a;
-      const ratio = rationalRoot(times(d, inv(e)));
-      if (!ratio) fail("Addition needs a shared square-root factor");
-      return normalized(add(u, scale(v, ratio)), d);
-    }
-    check(a);
-    check(b);
-    if (a.k === "n" && b.k !== "n") return add(b, a);
-    if (b.k === "n" && a.k === "m") b = scale(I, b.v[0]);
-    if (a.k !== b.k && b.k !== "n") fail("Incompatible inputs");
-    if (a.v.length < b.v.length) return add(b, a);
-    return make(a.k, ...a.v.map((x, i) => plus(x, b.v[i] ?? Z)));
-  }
-  var dot = (a, b, c2, d) => plus(times(a, b), times(c2, d));
-  function mul(a, b) {
-    if (a.k === "f" || b.k === "f") {
-      const right = terms(b);
-      return canonical(
-        terms(a).flatMap(([k, j, c2]) => right.map(([h, l, d]) => [k + h, j + l, times(c2, d)]))
-      );
-    }
-    if (radical(a) || radical(b)) {
-      const [u2, d] = unpack(a), [v2, e] = unpack(b);
-      return normalized(mul(u2, v2), times(d, e));
-    }
-    check(a);
-    check(b);
-    if (a.k === "n") return scale(b, a.v[0]);
-    if (b.k === "n") return scale(a, b.v[0]);
-    if (a.k !== b.k) fail("Incompatible inputs");
-    const [x, y, z2, w] = a.v, [r, s, t, u] = b.v;
-    if (a.k === "m") return make("m", dot(x, r, y, t), dot(x, s, y, u), dot(z2, r, w, t), dot(z2, s, w, u));
-    if (a.k === "c") return make("c", dot(x, r, opp(y), s), dot(x, s, y, r));
-    const v = Array(a.v.length + b.v.length - 1).fill(Z);
-    a.v.forEach((f, i) => b.v.forEach((g, j) => v[i + j] = plus(v[i + j], times(f, g))));
-    return make("p", ...v);
-  }
-  function root(x) {
-    if (x < 2n) return x;
-    let a = x, b = (x + 1n) / 2n;
-    while (b < a) {
-      a = b;
-      b = (a + x / a) / 2n;
-    }
-    return a;
-  }
-  function op(id2, a, b = num(0)) {
-    const [x, y = Z, z2, w] = a.v, rat = (f) => make("n", f);
-    const matrix2 = () => {
-      if (a.k !== "m") fail("Needs a 2 \xD7 2 matrix");
-    };
-    const complex = () => {
-      if (a.k !== "c" && a.k !== "n") fail("Needs a complex number");
-    };
-    if (radical(a)) {
-      const [u, d] = unpack(a);
-      switch (id2) {
-        case "inv":
-          return normalized(op("inv", u), inv(d));
-        case "conj":
-        case "re":
-        case "im":
-          return normalized(op(id2, u), d);
-        case "arg":
-          return op("arg", u);
-        case "abs": {
-          const [r, s = Z] = u.v;
-          return exactLength(times(dot(r, r, s, s), inv(d)));
-        }
-      }
-    }
-    switch (id2) {
-      case "add":
-        return add(a, b);
-      case "sub":
-        return add(a, mul(b, num(-1)));
-      case "mul":
-        return mul(a, b);
-      case "sq":
-        return mul(a, a);
-      case "cube":
-        return mul(mul(a, a), a);
-      case "mod":
-      case "quo": {
-        const [m2, n] = scalar(a), [r, s] = scalar(b);
-        if (n !== 1n || s !== 1n || !r) fail("Needs integers and a nonzero divisor");
-        const d = r < 0n ? -r : r, h = (m2 % d + d) % d;
-        return rat(q(id2 === "mod" ? h : (m2 - h) / r));
-      }
-      case "inv":
-        if (a.k === "f") {
-          const t = terms(a);
-          if (t.length !== 1 || t[0][1]) fail("Only a single pure exponential can be inverted");
-          return canonical([[-t[0][0], 0, inv(t[0][2])]]);
-        }
-        if (a.k === "m") return scale(make("m", w, opp(y), opp(z2), x), inv(op("det", a).v[0]));
-        complex();
-        return scale(op("conj", a), inv(dot(x, x, y, y)));
-      case "div":
-        return mul(a, op("inv", b));
-      case "conj":
-        complex();
-        return make("c", x, opp(y));
-      case "re":
-      case "im":
-        complex();
-        return rat(id2 === "re" ? x : y);
-      case "abs": {
-        complex();
-        return exactLength(dot(x, x, y, y));
-      }
-      case "arg": {
-        complex();
-        if (zero(a)) fail("Zero has no argument");
-        if (!y[0] && x[0] > 0n) return num(0);
-        const d = inv(x[0] ? x : y), pos = d[0] < 0n ? opp(d) : d;
-        return make("angle", times(x, pos), times(y, pos));
-      }
-      case "exp":
-        return canonical([[rate(a), 0, U]]);
-      case "integrate":
-        return integrate(a);
-      case "origin":
-        return rat(terms(a).reduce((s, [, j, c2]) => j ? s : plus(s, c2), Z));
-      case "diff":
-        if (a.k === "f") {
-          const out = [];
-          for (const [k, j, c2] of terms(a)) {
-            if (j) out.push([k, j - 1, times(q(j), c2)]);
-            if (k) out.push([k, j, times(q(k), c2)]);
-          }
-          return canonical(out);
-        }
-        if (a.k === "n") return num(0);
-        if (a.k !== "p") fail("Needs a polynomial");
-        return make("p", ...a.v.slice(1).map((f, i) => times(f, q(i + 1))));
-      case "comp":
-        if (a.k === "f") {
-          const h = rate(b);
-          return canonical(terms(a).map(([k, j, c2]) => [k * h, j, times(c2, q(BigInt(h) ** BigInt(j)))]));
-        }
-        if (a.k !== "p" && a.k !== "n") fail("Input A must be a polynomial");
-        return a.v.reduceRight((s, f) => add(mul(s, b), rat(f)), num(0));
-      case "row":
-        return make("row", scalar(a), scalar(b));
-      case "mat":
-        if (a.k !== "row" || b.k !== "row") fail("Connect two Row machines");
-        return make("m", ...a.v, ...b.v);
-      case "det":
-        matrix2();
-        return rat(minus(times(x, w), times(y, z2)));
-      case "tr":
-        matrix2();
-        return rat(plus(x, w));
-      case "trans":
-        matrix2();
-        return make("m", x, z2, y, w);
-      default:
-        fail("Unknown operation");
-    }
-  }
-  function cubic(a) {
-    if (a.k !== "p" || a.v.length !== 4) return false;
-    const [d, c2, b, f] = a.v.map(([x, y]) => x * a.v.reduce((s, t) => s * t[1], 1n) / y);
-    return b * b * c2 * c2 - 4n * f * c2 ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c2 * d > 0n;
-  }
-  function samples(f, steps) {
-    const values = terms(f).map(([k, j, [x, y]]) => [k, j, Number(x) / Number(y)]);
-    return Array.from({ length: steps + 1 }, (_, i) => {
-      const x = 2 * i / steps - 1;
-      return values.reduce((y, [k, j, c2]) => y + c2 * x ** j * Math.exp(k * x), 0);
-    });
-  }
 
   // src/inputs.ts
   function gcd2(a, b) {
@@ -2950,6 +2730,13 @@
       0,
       "Emits a seed once, then forwards input. Loop back through a splitter to generate a recurrence."
     ],
+    merger: ["Merger", "\u21C9", 1, 0, "Combine up to three input streams into one. Round-robin arbitration; waits only when every input is empty."],
+    compare: ["Comparator", "\u2264", 2, 0, "Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars."],
+    selector: ["Selector", "?", 3, 0, "Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0."],
+    switch: ["Switch", "\u21B3", 2, 0, "Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block."],
+    buffer: ["Buffer", "\u25A4", 1, 0, "FIFO storage. Absorb bursts and release them in input order. Tap to set capacity."],
+    delay: ["Delay", "\u231B", 1, 0, "FIFO delay. Add a configurable number of ticks to each item without changing its value."],
+    counter: ["Counter", "#", 1, 0, "Output 1, 2, 3\u2026 on successive input items. Restarts at zero when the factory resets."],
     test: ["Tester", "=", 2, 0, "Compare A and B exactly. Output 1 if equal or 0 otherwise."],
     program: ["Program", "\u0192", 1, 1, "Run a chain of up to four unary operations. Tap to program."],
     filter: ["Filter", "\u22C8", 1, 0, "Pass only matching items. Tap to configure."],
@@ -3237,7 +3024,7 @@
       return this.at(n.x + dx[d], n.y + dy[d]);
     }
     outputs(n) {
-      if (n.id === "cross") return [n.dir, (n.dir + 1) % 4];
+      if (n.id === "cross" || n.id === "switch") return [n.dir, (n.dir + 1) % 4];
       return n.id === "hub" ? [] : n.id === "split" ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
     }
     ports(n) {
@@ -3245,6 +3032,8 @@
         const other = this.near(n, d);
         return other && !this.outputs(n).includes(d) && this.outputs(other).includes((d + 2) % 4);
       });
+      if (n.id === "switch") return [(n.dir + 2) % 4, (n.dir + 3) % 4].filter((d) => ds.includes(d));
+      if (n.id === "selector") return ds;
       return n.flip ? ds.reverse() : ds;
     }
     arity(n) {
@@ -3267,7 +3056,49 @@
           }
           continue;
         }
+        if (n.id === "buffer" || n.id === "delay") {
+          const ports2 = n.inlets;
+          if (ports2.length > 1) {
+            n.err = "Too many inputs";
+            continue;
+          }
+          const queue = n.queue ??= [];
+          if (!n.out.size && queue.length && queue[0].ready <= this.time) {
+            const { v } = queue.shift();
+            n.out.set(n.dir, v);
+            n.last = v;
+            n.tick = this.time;
+          }
+          const item = n.input.get(ports2[0]);
+          const lag = n.id === "delay" ? delays[n.mode ?? 0] ?? 1 : 0;
+          const capacity = n.id === "delay" ? lag + 1 : capacities[n.mode ?? 0] ?? 4;
+          if (item && queue.length < capacity) {
+            n.receivedPorts = /* @__PURE__ */ new Map([[ports2[0], item]]);
+            n.input.delete(ports2[0]);
+            if (!lag && !queue.length && !n.out.size) {
+              n.out.set(n.dir, item);
+              n.last = item;
+              n.tick = this.time;
+            } else queue.push({ v: item, ready: this.time + lag });
+          }
+          continue;
+        }
         if (n.out.size) continue;
+        if (n.id === "merger") {
+          const ports2 = n.inlets;
+          for (let i = 0; i < ports2.length; i++) {
+            const j = ((n.turn ?? 0) + i) % ports2.length, d = ports2[j], v = n.input.get(d);
+            if (!v) continue;
+            n.input.delete(d);
+            n.receivedPorts = /* @__PURE__ */ new Map([[d, v]]);
+            n.out.set(n.dir, v);
+            n.last = v;
+            n.tick = this.time;
+            n.turn = (j + 1) % ports2.length;
+            break;
+          }
+          continue;
+        }
         if (n.id === "register" && !n.last) {
           n.last = source(n.res || "1");
           n.out.set(n.dir, n.last);
@@ -3286,7 +3117,7 @@
         n.input.clear();
         n.err = void 0;
         n.tick = this.time;
-        const [a, b] = args;
+        const [a, b, condition] = args;
         try {
           if (n.id === "hub") {
             n.last = a;
@@ -3329,6 +3160,15 @@
             seq2.push(v);
             if (seq2.length > 2) seq2.shift();
           } else if (n.id === "test") v = num(eq(a, b) ? 1 : 0);
+          else if (n.id === "compare") v = compare(a, b, n.mode ?? 0);
+          else if (n.id === "selector") v = flag(condition) ? a : b;
+          else if (n.id === "switch") {
+            const side = flag(b) ? n.dir : (n.dir + 1) % 4;
+            v = batch ? batch.trace(a, args) : a;
+            n.last = v;
+            n.out.set(side, v);
+            continue;
+          } else if (n.id === "counter") v = counterValue(n.sent = (n.sent ?? 0) + 1);
           else if (n.id === "program") {
             for (const k of n.program || ["sq"]) v = op(k, v);
           } else if (n.id === "filter") {
@@ -3348,10 +3188,356 @@
         for (const [d, v] of n.out) {
           const t = this.near(n, d), back = (d + 2) % 4;
           if (!t || t.id === "src" || t.id === "feed" || t.input.has(back) || t.exits.includes(back)) continue;
+          if (t.id === "switch" && !t.inlets.includes(back)) continue;
           t.input.set(back, v);
           n.out.delete(d);
           this.moves.push({ x: n.x, y: n.y, d, v });
         }
+    }
+  };
+
+  // src/plans.ts
+  var cloneCells = (cells) => cells.map((c2) => ({ ...c2, ...c2.program ? { program: [...c2.program] } : {} }));
+  var costOf = (cells) => cells.filter((c2) => !["belt", "cross", "hub", "feed"].includes(c2.id)).length;
+  function pack(cells) {
+    return cells.map((c2) => {
+      const tile = [c2.x, c2.y, c2.id, c2.dir];
+      if (c2.res !== void 0) tile[4] = c2.res;
+      if (c2.lane !== void 0) tile[5] = c2.lane;
+      if (c2.flip !== void 0) tile[6] = c2.flip;
+      if (c2.mode !== void 0) tile[7] = c2.mode;
+      if (c2.program) tile[8] = [...c2.program];
+      return tile;
+    });
+  }
+  function unpack2(tiles) {
+    return tiles.map(([x, y, id2, dir2, res2, lane, flip, mode, program2]) => ({
+      x,
+      y,
+      id: id2,
+      dir: dir2,
+      ...res2 != null ? { res: res2 } : {},
+      ...lane != null ? { lane } : {},
+      ...flip != null ? { flip } : {},
+      ...mode != null ? { mode } : {},
+      ...program2 ? { program: [...program2] } : {}
+    }));
+  }
+  function savedLayout(s) {
+    return s?.plan ? s.plan.tiles ? unpack2(s.plan.tiles) : cloneCells(s.cells) : void 0;
+  }
+  function materialize(s) {
+    if (s.plan && !s.plan.tiles) s.plan = { ...s.plan, tiles: pack(s.cells) };
+    return s;
+  }
+  function archivePlan(s, certified = false) {
+    const cost2 = costOf(s.cells), prior = s.plan;
+    const length = prior?.tiles?.length ?? s.cells.length;
+    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s.cells.length)) return false;
+    s.plan = { cost: cost2, tiles: pack(s.cells), ...certified ? { certified: true } : {} };
+    return true;
+  }
+  function compactSave(s) {
+    if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
+    return { ...s, plan: { ...s.plan, tiles: void 0 } };
+  }
+
+  // src/production.ts
+  var sampleTicks = 180;
+  var speedRate = (count) => Math.round(count * 6e4 / (350 * sampleTicks));
+  function supportsBenchmark(m2) {
+    return !!m2.count && !m2.task && !m2.stream && !m2.lanes?.some((l) => l.stream);
+  }
+  var minCount = (counts) => Math.min(...counts);
+  var speedTier = (counts) => Math.min(3, Math.floor(minCount(counts) / 60));
+  var compactTarget = (m2, terminals2) => m2.par * 2 + terminals2;
+  function isBetterProduction(a, b) {
+    if (!b) return true;
+    const min = minCount(a.counts) - minCount(b.counts);
+    if (min) return min > 0;
+    const sum = a.counts.reduce((x, y) => x + y, 0) - b.counts.reduce((x, y) => x + y, 0);
+    return sum ? sum > 0 : a.plan.cost < b.plan.cost || a.plan.cost === b.plan.cost && a.footprint < b.footprint;
+  }
+  var ProductionTest = class {
+    constructor(cells, mission2) {
+      this.cells = cells;
+      this.mission = mission2;
+      if (!supportsBenchmark(mission2)) throw Error("This order has no continuous production benchmark");
+      this.counts = Array.from({ length: mission2.lanes?.length ?? 1 }, () => 0);
+      this.warmup = Math.max(60, cells.length * 2 + 30);
+      this.factory = new Factory(cells, mission2, (ok, _v, lane) => {
+        if (!ok) this.rejected++;
+        else if (this.factory.time > this.warmup) this.counts[lane]++;
+      }, 1);
+    }
+    factory;
+    counts;
+    warmup;
+    rejected = 0;
+    done = false;
+    get progress() {
+      return this.factory.time / (this.warmup + sampleTicks);
+    }
+    step() {
+      if (this.done) return;
+      this.factory.step();
+      this.done = this.factory.time >= this.warmup + sampleTicks;
+    }
+    get qualified() {
+      return this.done && this.rejected === 0 && minCount(this.counts) >= this.mission.count;
+    }
+    record() {
+      if (!this.qualified) return;
+      return { counts: [...this.counts], footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
+    }
+  };
+
+  // src/storage.ts
+  var profileIndex = "mf:profiles:v2";
+  var migrationFlag = "mf:storage:v1";
+  var schema = "@schema";
+  var database = "mathematica-factory";
+  var table = "entries";
+  var FactoryStorage = class {
+    mode = "loading";
+    error = "";
+    values = /* @__PURE__ */ new Map();
+    baseline = /* @__PURE__ */ new Map();
+    pending = /* @__PURE__ */ new Map();
+    db;
+    fallback;
+    flight;
+    onChange = () => {
+    };
+    get dirty() {
+      return this.pending.size > 0 || !!this.flight;
+    }
+    getItem(key2) {
+      return this.values.get(key2) ?? null;
+    }
+    keys() {
+      return [...this.values.keys()];
+    }
+    entries(prefix2) {
+      return [...this.values].filter(([k]) => k.startsWith(prefix2));
+    }
+    get bytes() {
+      return [...this.values].reduce((n, [k, v]) => n + 2 * (k.length + v.length), 0);
+    }
+    get status() {
+      if (this.mode === "loading") return "Opening save database\u2026";
+      if (this.mode === "blocked") return "Save database unavailable";
+      if (this.error) return this.error;
+      if (this.mode === "memory") return "Temporary session \xB7 Export a backup";
+      if (this.dirty) return "Saving\u2026";
+      return this.mode === "indexeddb" ? "Saved on this device" : "Saved \xB7 limited browser storage";
+    }
+    async open(idb, legacy) {
+      this.fallback = legacy;
+      const old = /* @__PURE__ */ new Map();
+      let migrated = false;
+      try {
+        migrated = legacy?.getItem(migrationFlag) === "1";
+        if (legacy) for (let i = 0; i < legacy.length; i++) {
+          const key2 = legacy.key(i);
+          if (key2?.startsWith("mf:") && key2 !== migrationFlag) {
+            const v = legacy.getItem(key2);
+            if (v !== null) old.set(key2, v);
+          }
+        }
+      } catch {
+        this.fallback = void 0;
+      }
+      try {
+        if (!idb) throw Error("IndexedDB unavailable");
+        const db = await new Promise((ok, fail2) => {
+          const req = idb.open(database, 1);
+          let ended = false;
+          const timer = setTimeout(() => {
+            ended = true;
+            fail2(Error("Database opening timed out"));
+          }, 5e3);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(table)) req.result.createObjectStore(table);
+          };
+          req.onerror = () => {
+            clearTimeout(timer);
+            ended = true;
+            fail2(req.error ?? Error("Database blocked"));
+          };
+          req.onblocked = () => {
+            clearTimeout(timer);
+            ended = true;
+            fail2(Error("Database blocked"));
+          };
+          req.onsuccess = () => {
+            clearTimeout(timer);
+            if (ended) req.result.close();
+            else ok(req.result);
+          };
+        });
+        const values = await new Promise((ok, fail2) => {
+          const tx = db.transaction(table, "readwrite"), store = tx.objectStore(table);
+          const keys = store.getAllKeys(), records2 = store.getAll();
+          const data = /* @__PURE__ */ new Map();
+          records2.onsuccess = () => {
+            if (keys.readyState !== "done") return;
+            for (let i = 0; i < keys.result.length; i++) {
+              const k = keys.result[i], v = records2.result[i];
+              if (typeof k === "string" && typeof v === "string") data.set(k, v);
+            }
+            if (!data.has(schema)) {
+              if (migrated) {
+                tx.abort();
+                return;
+              }
+              for (const [k, v] of old) if (!data.has(k)) {
+                store.put(v, k);
+                data.set(k, v);
+              }
+              store.put("1", schema);
+              data.set(schema, "1");
+            }
+          };
+          tx.oncomplete = () => ok(data);
+          tx.onabort = tx.onerror = () => fail2(tx.error ?? Error("Migration failed"));
+        });
+        if (!values.has(schema)) {
+          db.close();
+          throw Error("Database initialization failed");
+        }
+        values.delete(schema);
+        this.db = db;
+        this.values = values;
+        this.baseline = new Map(values);
+        this.mode = "indexeddb";
+        db.onversionchange = () => {
+          db.close();
+          this.db = void 0;
+          this.error = "Save database changed \xB7 Export before reloading";
+          this.onChange();
+        };
+        try {
+          legacy?.setItem(migrationFlag, "1");
+        } catch {
+        }
+      } catch {
+        if (migrated) {
+          this.mode = "blocked";
+          this.error = "Save database unavailable \xB7 Please retry";
+        } else {
+          this.values = old;
+          this.baseline = new Map(old);
+          this.mode = this.fallback ? "local" : "memory";
+        }
+      }
+      this.onChange();
+    }
+    setMany(entries) {
+      if (this.mode === "blocked" || this.mode === "loading") return;
+      for (const [key2, value] of entries) {
+        if (this.getItem(key2) === value) continue;
+        if (value === null) this.values.delete(key2);
+        else this.values.set(key2, value);
+        this.pending.set(key2, value);
+      }
+      if (this.pending.size && !this.error) void this.kick();
+      this.onChange();
+    }
+    kick() {
+      if (this.flight) return this.flight;
+      if (!this.pending.size) return Promise.resolve(!this.error && this.mode !== "memory" && this.mode !== "blocked");
+      if (this.mode === "memory" || this.mode === "blocked") {
+        this.error = "Not saved \xB7 Export a backup";
+        this.onChange();
+        return Promise.resolve(false);
+      }
+      const writes = [...this.pending];
+      let conflict = false;
+      const task2 = async () => {
+        try {
+          if (this.mode === "indexeddb") {
+            if (!this.db) throw Error("Database closed");
+            await new Promise((ok, fail2) => {
+              const tx = this.db.transaction(table, "readwrite"), store = tx.objectStore(table);
+              let left = writes.length;
+              for (const [key2] of writes) {
+                const req = store.get(key2);
+                req.onsuccess = () => {
+                  if ((req.result ?? null) !== (this.baseline.get(key2) ?? null)) {
+                    conflict = true;
+                    tx.abort();
+                    return;
+                  }
+                  if (--left === 0) for (const [k, v] of writes) if (v === null) store.delete(k);
+                  else store.put(v, k);
+                };
+              }
+              tx.oncomplete = () => ok();
+              tx.onabort = tx.onerror = () => fail2(tx.error ?? Error("Commit aborted"));
+            });
+          } else {
+            const storage = this.fallback;
+            if (!storage) throw Error("Local storage unavailable");
+            for (const [k] of writes) if (storage.getItem(k) !== (this.baseline.get(k) ?? null)) {
+              conflict = true;
+              throw Error("Conflict");
+            }
+            const applied = [];
+            try {
+              for (const [k, v] of writes) {
+                applied.push([k, storage.getItem(k)]);
+                if (v === null) storage.removeItem(k);
+                else storage.setItem(k, v);
+              }
+            } catch (e) {
+              for (const [k, v] of applied.reverse()) try {
+                if (v === null) storage.removeItem(k);
+                else storage.setItem(k, v);
+              } catch {
+              }
+              throw e;
+            }
+          }
+          for (const [k, v] of writes) {
+            if (v === null) this.baseline.delete(k);
+            else this.baseline.set(k, v);
+            if (this.pending.get(k) === v) this.pending.delete(k);
+          }
+          this.error = "";
+          return true;
+        } catch {
+          this.error = conflict ? "Another tab changed these saves \xB7 Export before reloading" : "Save failed \xB7 Export a backup";
+          return false;
+        }
+      };
+      this.flight = task2().then((ok) => {
+        this.flight = void 0;
+        this.onChange();
+        if (ok && this.pending.size) void this.kick();
+        return ok;
+      });
+      this.onChange();
+      return this.flight;
+    }
+    async flush() {
+      if (this.mode === "memory" || this.mode === "blocked" || this.mode === "loading") return false;
+      while (this.pending.size || this.flight) {
+        if (!await this.kick()) return false;
+      }
+      return !this.error;
+    }
+    // Old records were retained for recovery; an explicitly deleted profile
+    // should not be left in the legacy store after its primary delete commits.
+    removeLegacy(prefix2) {
+      if (this.mode !== "indexeddb" || !this.fallback) return;
+      try {
+        const keys = Array.from({ length: this.fallback.length }, (_, i) => this.fallback.key(i));
+        for (const k of keys) if (k?.startsWith(prefix2)) this.fallback.removeItem(k);
+        const old = JSON.parse(this.fallback.getItem(profileIndex) ?? "null");
+        if (Array.isArray(old)) this.fallback.setItem(profileIndex, JSON.stringify(old.filter((p2) => p2?.key !== prefix2)));
+      } catch {
+      }
     }
   };
 
@@ -3420,52 +3606,6 @@
       return !Number.isSafeInteger(p2.x) || !Number.isSafeInteger(p2.y) || others2.has(tileKey(p2));
     })) return;
     return cells.map((c2) => keys.has(tileKey(c2)) ? { ...c2, x: c2.x + offset.x, y: c2.y + offset.y } : c2);
-  }
-
-  // src/plans.ts
-  var cloneCells = (cells) => cells.map((c2) => ({ ...c2, ...c2.program ? { program: [...c2.program] } : {} }));
-  var costOf = (cells) => cells.filter((c2) => !["belt", "cross", "hub", "feed"].includes(c2.id)).length;
-  function pack(cells) {
-    return cells.map((c2) => {
-      const tile = [c2.x, c2.y, c2.id, c2.dir];
-      if (c2.res !== void 0) tile[4] = c2.res;
-      if (c2.lane !== void 0) tile[5] = c2.lane;
-      if (c2.flip !== void 0) tile[6] = c2.flip;
-      if (c2.mode !== void 0) tile[7] = c2.mode;
-      if (c2.program) tile[8] = [...c2.program];
-      return tile;
-    });
-  }
-  function unpack2(tiles) {
-    return tiles.map(([x, y, id2, dir2, res2, lane, flip, mode, program2]) => ({
-      x,
-      y,
-      id: id2,
-      dir: dir2,
-      ...res2 != null ? { res: res2 } : {},
-      ...lane != null ? { lane } : {},
-      ...flip != null ? { flip } : {},
-      ...mode != null ? { mode } : {},
-      ...program2 ? { program: [...program2] } : {}
-    }));
-  }
-  function savedLayout(s) {
-    return s?.plan ? s.plan.tiles ? unpack2(s.plan.tiles) : cloneCells(s.cells) : void 0;
-  }
-  function materialize(s) {
-    if (s.plan && !s.plan.tiles) s.plan = { ...s.plan, tiles: pack(s.cells) };
-    return s;
-  }
-  function archivePlan(s, certified = false) {
-    const cost2 = costOf(s.cells), prior = s.plan;
-    const length = prior?.tiles?.length ?? s.cells.length;
-    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s.cells.length)) return false;
-    s.plan = { cost: cost2, tiles: pack(s.cells), ...certified ? { certified: true } : {} };
-    return true;
-  }
-  function compactSave(s) {
-    if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
-    return { ...s, plan: { ...s.plan, tiles: void 0 } };
   }
 
   // src/minimap.ts
@@ -3557,7 +3697,7 @@
     if (!Array.isArray(cells) || !cells.length || cells.length > constructionLimit) return false;
     const keys = /* @__PURE__ */ new Set(), hubs = /* @__PURE__ */ new Set(), feeds = /* @__PURE__ */ new Set();
     for (const c2 of cells) {
-      if (!object(c2) || !int(c2.x, -1e9, 1e9) || !int(c2.y, -1e9, 1e9) || typeof c2.id !== "string" || !Object.hasOwn(catalog, c2.id) || !int(c2.dir, 0, 3) || !numberField(c2, "lane", 0, 11) || !numberField(c2, "mode", 0, filters.length - 1) || c2.flip !== void 0 && typeof c2.flip !== "boolean") return false;
+      if (!object(c2) || !int(c2.x, -1e9, 1e9) || !int(c2.y, -1e9, 1e9) || typeof c2.id !== "string" || !Object.hasOwn(catalog, c2.id) || !int(c2.dir, 0, 3) || !numberField(c2, "lane", 0, 11) || !numberField(c2, "mode", 0, (modeCount(c2.id) ?? filters.length) - 1) || c2.flip !== void 0 && typeof c2.flip !== "boolean") return false;
       if ((c2.id === "src" || c2.id === "register") && c2.res !== void 0 && !resources(6).includes(c2.res) && !/^[-+]?\d{1,9}$/.test(String(c2.res))) return false;
       if (c2.id === "src" && typeof c2.res !== "string") return false;
       if (c2.id === "feed") {
@@ -3569,7 +3709,7 @@
         if (hubs.has(lane)) return false;
         hubs.add(lane);
       }
-      if (c2.program !== void 0 && (!Array.isArray(c2.program) || c2.program.length > 4 || c2.program.some((id2) => typeof id2 !== "string" || !Object.hasOwn(catalog, id2) || catalog[id2][2] !== 1 || ["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub"].includes(id2)))) return false;
+      if (c2.program !== void 0 && (!Array.isArray(c2.program) || c2.program.length > 4 || c2.program.some((id2) => typeof id2 !== "string" || !Object.hasOwn(catalog, id2) || catalog[id2][2] !== 1 || ["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub", ...controlIds].includes(id2)))) return false;
       const k = c2.x + "," + c2.y;
       if (keys.has(k)) return false;
       keys.add(k);
@@ -3592,7 +3732,7 @@
     return !expected || cells.filter((c2) => c2.id === "hub").length === expected.hubs && cells.filter((c2) => c2.id === "feed").length === expected.feeds;
   }
   function validWorkshop(v, slot2) {
-    if (!object(v) || !validCells(v.cells) || !int(v.count ?? 0, 0, 1e9) || v.done !== void 0 && typeof v.done !== "boolean" || v.cleared !== void 0 && typeof v.cleared !== "boolean" || !numberField(v, "best", 0, 2500) || !numberField(v, "finishedCost", 0, 2500) || !numberField(v, "seed", 0, 4294967295) || v.view !== void 0 && !validView(v.view)) return false;
+    if (!object(v) || !validCells(v.cells) || !int(v.count ?? 0, 0, 1e9) || v.done !== void 0 && typeof v.done !== "boolean" || v.cleared !== void 0 && typeof v.cleared !== "boolean" || !numberField(v, "best", 0, 2500) || !numberField(v, "finishedCost", 0, 2500) || !numberField(v, "seed", 0, 4294967295) || !numberField(v, "compactBest", 1, constructionLimit) || v.view !== void 0 && !validView(v.view)) return false;
     const expected = expectedTerminals(slot2);
     if (!topology(v.cells, expected)) return false;
     if (v.probes !== void 0 && (!Array.isArray(v.probes) || v.probes.length > 5 || v.probes.some((a) => !Array.isArray(a) || a.length < 1 || a.length > 6 || a.some((n) => !int(n, -1e9, 1e9))))) return false;
@@ -3602,6 +3742,16 @@
       try {
         const cells = v.plan.tiles ? unpack2(v.plan.tiles) : v.cells;
         if (!validCells(cells) || !topology(cells, expected) || costOf(cells) !== v.plan.cost) return false;
+      } catch {
+        return false;
+      }
+    }
+    if (v.production !== void 0) {
+      const r = v.production;
+      if (!object(r) || !Array.isArray(r.counts) || r.counts.length !== (expected?.hubs ?? 1) || r.counts.some((n) => !int(n, 1, sampleTicks)) || !object(r.plan) || !int(r.plan.cost, 0, constructionLimit) || !Array.isArray(r.plan.tiles) || !int(r.footprint, 1, constructionLimit) || r.plan.tiles.length !== r.footprint || r.plan.tiles.some((a) => !Array.isArray(a) || a.length < 4 || a.length > 9)) return false;
+      try {
+        const c2 = unpack2(r.plan.tiles);
+        if (!validCells(c2) || !topology(c2, expected) || costOf(c2) !== r.plan.cost) return false;
       } catch {
         return false;
       }
@@ -4267,7 +4417,7 @@
       c.restore();
       return;
     }
-    const hub = id2 === "hub", src = id2 === "src" || id2 === "feed", logic = ["filter", "sum", "split"].includes(id2);
+    const hub = id2 === "hub", src = id2 === "src" || id2 === "feed", logic = ["filter", "sum", "split", ...controlIds].includes(id2);
     const [base2, dark, hi] = hub ? ["#ffc63d", "#d28228", "#ffea84"] : id2 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
     c.save();
     if (hub) c.scale(1.13, 1.13);
@@ -4307,14 +4457,16 @@
           "Mono"
         );
       } else {
-        const t = id2 === "sum" && n.mode ? "\u03A0" : catalog[id2][1];
-        if (id2 === "split") {
+        const t = id2 === "sum" && n.mode ? "\u03A0" : id2 === "compare" ? comparisons[n.mode ?? 0] : catalog[id2][1];
+        if (id2 === "split" || id2 === "merger" || id2 === "switch") {
           c.save();
           c.translate(0, -7);
           c.rotate(dir2 * Math.PI / 2);
-          path([-16, 0, 16, 0], ink, 5);
-          path([-6, 0, 5, -11, 14, -11], ink, 5);
-          path([-6, 0, 5, 11, 14, 11], ink, 5);
+          if (id2 === "merger") c.rotate(Math.PI);
+          path([-16, 0, 16, 0], ink, 4);
+          if (id2 !== "switch") path([-6, 0, 5, -11, 14, -11], ink, 4);
+          path([-6, 0, 5, 11, 14, 11], ink, 4);
+          if (id2 === "switch") path([-6, -13, -6, -5], "#208675", 4);
           c.restore();
         } else if (["add", "mul", "sub"].includes(id2)) {
           c.save();
@@ -4333,6 +4485,11 @@
       c.rotate(dir2 * Math.PI / 2);
       rect(37, -16, 13, 32, 3, "#697980", 2.8);
       path([40, -9, 48, 0, 40, 9], white);
+      if (id2 === "switch") {
+        c.rotate(Math.PI / 2);
+        rect(37, -16, 13, 32, 3, "#697980", 2.8);
+        path([40, -9, 48, 0, 40, 9], white);
+      }
     }
     c.restore();
   }
@@ -4630,7 +4787,7 @@
   function hide() {
     modal.close();
   }
-  var version = "3.4.0";
+  var version = "4.0.0";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
@@ -5094,6 +5251,7 @@
     state.count = mission.count;
     state.finishedCost = machineCount();
     state.best = Math.min(state.best ?? Infinity, state.finishedCost);
+    state.compactBest = Math.min(state.compactBest ?? (savedLayout(state)?.length ?? Infinity), state.cells.length);
     archivePlan(state, certified);
     save();
     updateBadge();
@@ -5101,10 +5259,12 @@
     win(grant().total - before);
   }
   function rebuild() {
+    benchmarkRun++;
+    latestProduction = void 0;
     certification = void 0;
     fastTicks = 0;
     laneCounts = mission.lanes?.map(() => state.done ? mission.count : 0) ?? [];
-    if (!state.done && (mission.task || mission.lanes || mission.stream || state.cells.some((c2) => ["sum", "lag", "delta", "rec", "register"].includes(c2.id)))) state.count = 0;
+    if (!state.done && (mission.task || mission.lanes || mission.stream || state.cells.some((c2) => statefulIds.includes(c2.id)))) state.count = 0;
     badLane = -1;
     sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3, state.seed);
     if (state.done && sim.batch) {
@@ -5232,10 +5392,53 @@
   var oldStats = "";
   function stats() {
     times2 = times2.filter((t) => sim.time - t < 30);
-    const statKey = times2.length + "|" + machineCount();
+    const statKey = times2.length + "|" + machineCount() + "|" + slot;
     if (statKey === oldStats) return;
     oldStats = statKey;
-    $("stats").innerHTML = '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' + svg("machine") + machineCount() + "</span>";
+    $("stats").innerHTML = '<button data-a="production" class="stat-button" aria-label="Production report" title="Production report \xB7 accepted shipments per simulated minute"><span id="rate">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' + svg("machine") + machineCount() + "</span></button>";
+  }
+  var latestProduction;
+  var benchmarkRun = 0;
+  function productionReport(test) {
+    const continuous = supportsBenchmark(mission), fixed = state.cells.filter(isFixed).length;
+    const compact2 = state.compactBest ?? savedLayout(state)?.length;
+    const record = state.production;
+    const rate2 = (c2) => speedRate(c2) + "/min";
+    const tiers = ["Unranked", "Bronze", "Silver", "Gold"];
+    const goal = id === -2 ? Math.min(3, Math.max(1, Math.ceil((mission.difficulty ?? 1) * 3 / 5))) : id >= 0 ? id % 32 >= 29 ? 3 : id % 32 >= 16 ? 2 : 1 : 1;
+    const lineSummary = (counts) => counts.length < 2 ? "" : '<details class="depot-rates"><summary>Rates by depot</summary>' + counts.map((n, i) => '<div class="reading"><span>D' + (i + 1) + "</span><b>" + rate2(n) + "</b></div>").join("") + "</details>";
+    const sameResult = !!(test?.qualified && record && test.counts.every((n, i) => n === record.counts[i]) && test.cells.length === record.footprint && costOf(test.cells) === record.plan.cost);
+    show(
+      "Production report",
+      '<div class="metric-cards"><div><small>Machines</small><b>' + machineCount() + "</b></div><div><small>Occupied tiles</small><b>" + state.cells.length + "</b></div></div>" + (continuous ? "<h3>Speed & reliability</h3>" + (record ? '<div class="production-result"><strong>Best benchmark \xB7 ' + tiers[speedTier(record.counts)] + "</strong><b>" + rate2(minCount(record.counts)) + "</b><small>Slowest depot \xB7 Reliable \u2713" + (speedTier(record.counts) >= goal ? " \xB7 Target reached" : "") + "</small><small>" + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + lineSummary(record.counts) + "</div>" : "<p>No qualified benchmark yet.</p>") + (test && !sameResult ? '<div class="output">Latest \xB7 ' + (test.qualified ? "Reliable \u2713 \xB7 " + tiers[speedTier(test.counts)] : "Not qualified") + " \xB7 " + test.rejected + " rejected<br>Slowest depot \xB7 " + rate2(minCount(test.counts)) + lineSummary(test.counts) + "</div>" : "") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + (record ? btn("restoreProductionAsk", "Restore fastest", "", "outline") : "") + '</div><p class="lab-note">Order speed target \xB7 ' + tiers[goal] + " \xB7 " + rate2(goal * 60) + ' per depot</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>All sources run at full speed. After warm-up, an independent simulation measures 180 ticks. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot. Only the slowest depot determines the award.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>") + (mission.count ? '<h3>Compact</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, fixed) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, fixed) ? " \xB7 \u2713 Earned" : "") + '</div><p class="lab-note">Includes conveyors and fixed stations. Separate from machine-count stars.</p>' : "")
+    );
+  }
+  function runBenchmark() {
+    if (!supportsBenchmark(mission)) return;
+    const serial = ++benchmarkRun, test = new ProductionTest(cloneCells(state.cells), mission), key2 = slot;
+    show("Benchmark running", '<p>Testing an independent copy. Your current floor and score will not change.</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
+    const work = () => {
+      if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("benchProgress")) return;
+      const stop = performance.now() + 9;
+      do {
+        test.step();
+      } while (!test.done && performance.now() < stop);
+      $("benchProgress").value = test.progress;
+      $("benchText").textContent = test.factory.time <= test.warmup ? "Warming up \xB7 " + test.factory.time + " / " + test.warmup : "Measuring \xB7 " + (test.factory.time - test.warmup) + " / " + sampleTicks;
+      if (!test.done) {
+        requestAnimationFrame(work);
+        return;
+      }
+      latestProduction = { slot: key2, test };
+      const record = test.record();
+      if (record) {
+        if (isBetterProduction(record, state.production)) state.production = record;
+        state.compactBest = Math.min(state.compactBest ?? (savedLayout(state)?.length ?? Infinity), record.footprint);
+        save();
+      }
+      productionReport(test);
+    };
+    requestAnimationFrame(work);
   }
   function setSpeed(n) {
     speed = n;
@@ -5287,7 +5490,7 @@
     const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ") + (!total ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ") + (!total ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id >= 0 && !mission.task && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("production", "Production report", "", "outline") + "</div>" + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
         id === -2 ? "calendar" : next ? "next" : mission.task ? "lab" : "menu",
         id === -2 ? "Calendar" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
@@ -5575,7 +5778,7 @@
   function upgrades() {
     show(
       "Campaign upgrades",
-      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Stay within 125% of the target, rounded up. Expansions also allow the cost of optimized independent lines if higher.<br>\u2605\u2605\u2605 Match or beat the tested machine count</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Open the light bulb to see both limits for free. Scores use your best machine count under the current limits. Earned hint credits are permanent.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
+      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Stay within 125% of the target, rounded up. Expansions also allow the cost of optimized independent lines if higher.<br>\u2605\u2605\u2605 Match or beat the tested machine count</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Open the light bulb to see both limits for free. Scores use your best machine count under the current limits. Earned hint credits are permanent.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p><h3>Engineering licences</h3><p>" + engineeringWins() + " campaign orders completed. New machines unlock at 4, 8 and 16 wins. Buffer capacity upgrades to 16 slots at 24 wins and 32 slots at 32 wins. Input Lab, daily orders and Sandbox grant all control machines, independent of campaign progress.</p>" + controlGroups.map((g) => '<div class="reading"><span>' + g.wins + " wins \xB7 " + g.title + "</span><b>" + (engineeringWins() >= g.wins ? "Unlocked" : "Locked") + "</b></div>").join("") + '<h3>World mastery</h3><div class="output">' + tree.totals.filter((n) => n === 32).length + " / " + domains.length + " branches completed \xB7 5 hint credits per completed branch</div>" + btn("menu", "Factory map", "", "outline")
     );
   }
   function currentDepot(lane = focusLane) {
@@ -5654,12 +5857,16 @@
   function streamDetails(m2) {
     return '<div class="terms">' + m2.stream.map((v, i) => "<div><small>" + (i + 1) + "</small>" + notation(v) + "</div>").join("") + "</div>";
   }
+  var engineeringWins = () => tree.total - tree.extra;
+  var allControl = () => id < 0 || !!mission.task;
+  var canBuildControl = (k) => controlUnlocked(k, engineeringWins(), allControl());
+  var controlLibrary = () => "<h3>Control & logistics</h3>" + controlGroups.map((g) => "<h4>" + g.title + (allControl() || engineeringWins() >= g.wins ? "" : " \xB7 Complete " + g.wins + " campaign orders") + '</h4><div class="grid">' + g.ids.map((k) => btn("pick-" + k, img(k) + "<span>" + catalog[k][0] + "<small>" + catalog[k][4] + "</small></span>").replace("<button", "<button " + (!canBuildControl(k) ? "disabled" : ""))).join("") + "</div>").join("");
   function library(replace) {
     show(
       replace ? "Replace machine" : "Machine library",
-      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox gives you every machine.</p>") + domains.map(
+      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox gives you every machine.</p>") + '<div class="actions">' + btn("controlLibrary", "Control & logistics", "", "dark") + "</div>" + domains.map(
         (d, i) => "<h3>" + d + (mission.d < i ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(
-          ([k, v]) => v[3] === i && !["feed", "src", "hub", "belt"].includes(k) && (k !== "lag" || mission.task?.history || id === -1)
+          ([k, v]) => v[3] === i && !["feed", "src", "hub", "belt", ...controlIds].includes(k) && (k !== "lag" || mission.task?.history || id === -1)
         ).map(
           ([k, v]) => btn(
             "pick-" + k,
@@ -5696,28 +5903,32 @@
     const a = sim.ports(n), l = sim.arity(n);
     const current = $("current");
     if (n.id === "cross") {
-      const sides = ["right", "bottom", "left", "top"];
+      const sides2 = ["right", "bottom", "left", "top"];
       current.innerHTML = sim.outputs(n).map((d) => {
         const back = (d + 2) % 4;
         const item = n.out.get(d) ?? n.input.get(back) ?? n.receivedPorts?.get(back);
-        return '<div class="reading"><span>' + sides[back] + " \u2192 " + sides[d] + "</span><b>" + (item ? notation(item, true) : "\u2026") + "</b></div>";
+        return '<div class="reading"><span>' + sides2[back] + " \u2192 " + sides2[d] + "</span><b>" + (item ? notation(item, true) : "\u2026") + "</b></div>";
       }).join("");
       return;
     }
-    const inputs = a.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
+    const sides = ["right", "bottom", "left", "top"];
+    const onSwitch = n.id === "switch", onSelector = n.id === "selector";
+    const displayPorts = onSwitch ? [(n.dir + 2) % 4, (n.dir + 3) % 4] : onSelector ? [(n.dir + 3) % 4, (n.dir + 2) % 4, (n.dir + 1) % 4] : a;
+    const inputs = displayPorts.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
     const arrayMode = [...inputs, n.last, ...n.received ?? []].some((v) => v?.k === "m" || v?.k === "row");
     const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
     const ports = inputs.map(
       (v, i) => line(
-        String.fromCharCode(65 + i) + " \xB7 " + ["right", "bottom", "left", "top"][a[i]],
+        (onSwitch ? i === 0 ? "Data" : "C" : String.fromCharCode(65 + i)) + " \xB7 " + sides[displayPorts[i]],
         v ? notation(v, true) : "\u2026"
       )
     ).join("");
     const summary = l > a.length ? "Connect " + (l - a.length) + " more input(s)" : n.id === "hub" ? n.received?.map(
       (v, i) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i) : ""), notation(v, true), true)
     ).join("") || "Waiting for delivery" : line("Output", n.last ? notation(n.last, true) : "\u2014", true);
+    const extra = onSwitch ? line("C=1 \u2192 " + sides[n.dir] + " \xB7 C=0 \u2192 " + sides[(n.dir + 1) % 4], "") : n.id === "buffer" || n.id === "delay" ? line("Queued", String(n.queue?.length ?? 0)) : n.id === "counter" ? line("Items counted", String(n.sent ?? 0)) : "";
     const status = n.err || (n.out.size ? "Output blocked" : "");
-    const html = (n.id === "hub" && arrayMode && n.received && l === a.length ? "" : ports) + summary + plot(n.last) + (status ? '<div class="reading-status' + (n.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
+    const html = (n.id === "hub" && arrayMode && n.received && l === a.length ? "" : ports) + summary + extra + plot(n.last) + (status ? '<div class="reading-status' + (n.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
     if (current.dataset.last !== html) {
       current.innerHTML = html;
       current.dataset.last = html;
@@ -5728,13 +5939,13 @@
     selected = c2;
     const n = sim.at(c2.x, c2.y), k = c2.id;
     const act = (a, t) => btn(a, t, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c2.lane !== void 0 ? "Depot D" + (c2.lane + 1) : k === "feed" ? "Input " + c2.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.task ? "batch" : "editor", mission.task ? "Batch log" : "Create order") : k === "feed" ? act("batch", "Batch log") : act("replace", "Replace")) + act("relocate", "Move") + (k !== "hub" ? act("turn", "Rotate") : "") + (!isFixed(c2) ? act("remove", "Remove") : "") + (k !== "cross" && sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c2.lane !== void 0 ? "Depot D" + (c2.lane + 1) : k === "feed" ? "Input " + c2.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : modeCount(k) ? act("mode", controlSetting(k, c2.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.task ? "batch" : "editor", mission.task ? "Batch log" : "Create order") : k === "feed" ? act("batch", "Batch log") : act("replace", "Replace")) + act("relocate", "Move") + (k !== "hub" ? act("turn", "Rotate") : "") + (!isFixed(c2) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
   function program(c2) {
     const options = Object.keys(catalog).filter(
-      (k) => catalog[k][2] === 1 && catalog[k][3] <= mission.d && !["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub"].includes(k)
+      (k) => catalog[k][2] === 1 && catalog[k][3] <= mission.d && !["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub", ...controlIds].includes(k)
     );
     const steps = c2.program || ["sq"];
     show(
@@ -6394,13 +6605,13 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. Speed is measured on the slowest depot, with separate reliability and compactness distinctions.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("mapMode", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("mapMode", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Production report", "", "outline") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a) {
@@ -6441,6 +6652,7 @@
     }
     if (a.startsWith("pick-") || a.startsWith("raw-")) {
       const raw = a.startsWith("raw-"), v = a.split("-")[1];
+      if (!raw && !canBuildControl(v)) return;
       if (replacing)
         edit(replacing, raw ? { res: v } : { id: v, mode: 0, flip: false, program: void 0, res: void 0 });
       else {
@@ -6651,6 +6863,25 @@
       case "next":
         start(mission.task ? labIndex(labIds[labNumber()]) : id + 1);
         break;
+      case "production":
+        benchmarkRun++;
+        productionReport(latestProduction?.slot === slot ? latestProduction.test : void 0);
+        return;
+      case "benchmark":
+        runBenchmark();
+        return;
+      case "restoreProductionAsk":
+        if (state.production) show("Restore fastest factory", '<p>Restore the archived benchmark layout. Undo restores the previous floor. Your machine-count record and stars stay unchanged.</p><div class="actions">' + btn("production", "Cancel", "", "outline") + btn("restoreProduction", "Restore", "", "primary") + "</div>");
+        return;
+      case "restoreProduction":
+        if (state.production?.plan.tiles) {
+          const prior = snapshot();
+          state.cells = unpack2(state.production.plan.tiles);
+          hide();
+          updateMap(prior);
+          fit();
+        }
+        return;
       case "scores":
         upgrades();
         break;
@@ -6715,6 +6946,12 @@
       case "more":
         library();
         break;
+      case "controlLibrary":
+        show("Control & logistics", btn("backLibrary", "All machines", "", "outline") + controlLibrary().replace("<h3>Control & logistics</h3>", ""));
+        return;
+      case "backLibrary":
+        library(replacing);
+        return;
       case "program":
         program(c2);
         break;
@@ -6743,7 +6980,10 @@
         edit(c2, { flip: !c2.flip }, true);
         break;
       case "mode":
-        edit(c2, { mode: ((c2.mode || 0) + 1) % (c2.id === "sum" ? 2 : filters.length) }, true);
+        {
+          const modes = c2.id === "buffer" && !allControl() ? engineeringWins() >= 32 ? 4 : engineeringWins() >= 24 ? 3 : 2 : modeCount(c2.id) ?? (c2.id === "sum" ? 2 : filters.length);
+          edit(c2, { mode: ((c2.mode || 0) + 1) % modes }, true);
+        }
         break;
       case "resetAcc": {
         if (!mission.count) {

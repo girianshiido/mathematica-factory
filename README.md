@@ -79,6 +79,30 @@ Choose **Crossing** from the machine library to run two straight belts through o
 
 The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Campaign sources initially emit every three ticks, then every two ticks after eight completed orders and every tick after 24. An unavailable output blocks a machine until the downstream tile accepts its item. Ordinary orders require consecutive correct deliveries to each depot. A wrong shipment resets that depot’s streak. Manually restarting an accumulator restarts the entire scored batch.
 
+## Production engineering (4.0)
+
+Choose **Machine library → Control & logistics**. These machines each count as one machine for the existing three-star score. Their port descriptions refer to a right-facing machine; rotating the machine rotates those ports. The inspector names the actual sides.
+
+| Machine | Behavior |
+| --- | --- |
+| Comparator | Two inputs; exact equality or inequality for all supported objects, and <, ≤, >, ≥ for rational scalars. Returns 0 or 1. Tap the mode button to cycle. |
+| Selector | A at top, B at rear, C at bottom. Consumes all three items. Outputs A if C=1, B if C=0. |
+| Switch | Data at rear and C at top. Sends data forward if C=1 or clockwise (down) if C=0. An unconnected selected outlet blocks; no copy is emitted on the other outlet. |
+| Merger | Accepts one, two or three incoming lines, selecting a ready input in round-robin order. Does not wait for empty inputs. |
+| Buffer | FIFO queue with 4, 8, 16 or 32 internal slots; absorbs bursts and preserves order. Its ordinary input/output ports add their usual staging slots. |
+| Delay | FIFO pipeline with an extra 1, 2, 4 or 8 simulation ticks per item. Backpressure may increase the delay. |
+| Counter | Emits the number of items consumed since the last factory reset, starting with 1. |
+
+Selector and Switch require an exact Boolean condition, 0 or 1. Data and control remain row-tagged in Input Lab. Routing that reorders rows or combines distinct rows fails validation. Merger arbitration and machine queues reset whenever the floor restarts.
+
+**Engineering licences.** Four campaign wins unlock Comparator and Merger; eight unlock Selector and Switch; sixteen unlock Buffer, Delay and Counter. Buffer capacity increases from 4/8 to 16 at 24 campaign wins, and to 32 at 32 wins. These licences are retroactive; existing source speed upgrades and completion rewards remain in effect. Daily orders, Input Lab, the custom editor and Sandbox grant all control machines and capacities so their results are independent of campaign progress.
+
+**Production report.** Tap the rate / machine panel (or use Settings or Order complete). Compact records track the fewest occupied tiles in a verified successful layout. The compact distinction requires at most twice the three-star machine target plus the fixed stations, independent of stars.
+
+On continuous orders, **Run benchmark** copies the current floor into an independent simulator with all sources at full speed. It warms up for at least 60 ticks (or twice the occupied cells plus 30, if longer), then measures 180 ticks. Each depot must deliver at least a complete order-sized batch, with no rejected shipments anywhere in the test. The slowest depot determines the Speed distinction: Bronze (60 accepted items, about 57/min), Silver (120, about 114/min), Gold (180, about 171/min). Campaign targets increase from Bronze through Silver to Gold on later expansions; daily targets use the difficulty rating. A reliable benchmark is a bounded production test, not a proof of indefinite correctness. Sequence orders use their existing finite-term check; Input Lab uses independent certification instead.
+
+The best benchmark is archived separately from the lowest-machine factory and can be restored or exported with the save. Ties prefer greater total throughput, then fewer machines and occupied tiles. The benchmark does not mark the ordinary mission complete or alter its three-star record. No stars or hint credits are removed from existing saves. Existing thresholds remain valid upper bounds from the previous tested constructions; the new control machines create further optimization opportunities.
+
 ## Controls
 
 | Action | Mouse, keyboard and touch |
@@ -115,7 +139,7 @@ Choose **Install** to launch the browser prompt or see platform instructions. Th
 
 Use Node.js 22 or later. Run `npm ci`, `npm test` and `npm run build`. Serve the repository root over localhost or HTTPS. GitHub Pages serves the root of `main`. Commit the rebuilt `app.js` and bump the version in both `src/main.ts` and `sw.js` for a release.
 
-The tests cover exact arithmetic, matrix identities, polynomial evaluation, every campaign order on a wired factory layout, splitter behavior, feedback and programmable machines. Input Lab tests use real belts, splitters and crossings to verify all 78 GCD pairs, 10,686 individual cases for advanced layouts and 1,058 stream batches including all 1,024 binary histories. The release validation tests run every one of the 72 Lab and archive reference circuits through the independent certification suites at the slowest source cadence. Storage tests cover fallback writes, rollback, stale-tab conflicts, validation of imported backups, map coordinates and rotation. Machine targets come from working layouts and may be improved.
+The tests cover exact arithmetic, matrix identities, polynomial evaluation, every campaign order on a wired factory layout, splitter behavior, feedback and programmable machines. Input Lab tests use real belts, splitters and crossings to verify all 78 GCD pairs, 10,686 individual cases for advanced layouts and 1,058 stream batches including all 1,024 binary histories. The release validation tests run every one of the 72 Lab and archive reference circuits through the independent certification suites at the slowest source cadence. Control tests cover orientation, conditional routing, exact comparisons, fair merging, FIFO delay and backpressure, Input Lab provenance, speed ranking, backup validation and restoration. Storage tests cover fallback writes, rollback, stale-tab conflicts, validation of imported backups, map coordinates and rotation. Machine targets come from working layouts and may be improved.
 
 Daily tests cover the full 3,840-day cycle and exercise the reference circuits in the simulator. The frozen parameter choices in `src/daily-index.ts` are generated by `build-daily.ts`. Preserve them when updating the game so earlier dates retain their objectives.
 

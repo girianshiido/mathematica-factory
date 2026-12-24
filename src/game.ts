@@ -1,4 +1,5 @@
 import { budgets } from './budgets';
+import { capacities, delays, compare, flag, counterValue } from './control';
 import { Batch, inputOrders, terminals } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
@@ -41,6 +42,13 @@ export const catalog: Record<string, [string, string, number, number, string]> =
     0,
     'Emits a seed once, then forwards input. Loop back through a splitter to generate a recurrence.',
   ],
+  merger: ['Merger', '⇉', 1, 0, 'Combine up to three input streams into one. Round-robin arbitration; waits only when every input is empty.'],
+  compare: ['Comparator', '≤', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars.'],
+  selector: ['Selector', '?', 3, 0, 'Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0.'],
+  switch: ['Switch', '↳', 2, 0, 'Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block.'],
+  buffer: ['Buffer', '▤', 1, 0, 'FIFO storage. Absorb bursts and release them in input order. Tap to set capacity.'],
+  delay: ['Delay', '⌛', 1, 0, 'FIFO delay. Add a configurable number of ticks to each item without changing its value.'],
+  counter: ['Counter', '#', 1, 0, 'Output 1, 2, 3… on successive input items. Restarts at zero when the factory resets.'],
   test: ['Tester', '=', 2, 0, 'Compare A and B exactly. Output 1 if equal or 0 otherwise.'],
   program: ['Program', 'ƒ', 1, 1, 'Run a chain of up to four unary operations. Tap to program.'],
   filter: ['Filter', '⋈', 1, 0, 'Pass only matching items. Tap to configure.'],
@@ -327,6 +335,8 @@ export type Node = Cell & {
   previous?: V;
   seq?: V[];
   sent?: number;
+  queue?: {v: V; ready: number}[];
+  turn?: number;
 };
 export const dx = [1, 0, -1, 0],
   dy = [0, 1, 0, -1],
@@ -395,7 +405,7 @@ export class Factory {
     return this.at(n.x + dx[d], n.y + dy[d]);
   }
   outputs(n: Cell) {
-    if (n.id === 'cross') return [n.dir, (n.dir + 1) % 4];
+    if (n.id === 'cross' || n.id === 'switch') return [n.dir, (n.dir + 1) % 4];
     return n.id === 'hub' ? [] : n.id === 'split' ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
   }
   ports(n: Cell) {
@@ -405,6 +415,8 @@ export class Factory {
         const other = this.near(n, d);
         return other && !this.outputs(n).includes(d) && this.outputs(other).includes((d + 2) % 4);
       });
+    if(n.id==='switch') return [(n.dir+2)%4,(n.dir+3)%4].filter(d=>ds.includes(d));
+    if(n.id==='selector') return ds;
     return n.flip ? ds.reverse() : ds;
   }
   arity(n: Cell) {
@@ -429,7 +441,39 @@ export class Factory {
         }
         continue;
       }
+      if (n.id === 'buffer' || n.id === 'delay') {
+        const ports=n.inlets;
+        if(ports.length>1){n.err='Too many inputs';continue;}
+        const queue=n.queue??=[];
+        // Release before enqueueing: ordinary Buffer adds one pipeline tick;
+        // Delay adds exactly the configured number on top of a belt.
+        if(!n.out.size&&queue.length&&queue[0].ready<=this.time){
+          const {v}=queue.shift()!;n.out.set(n.dir,v);n.last=v;n.tick=this.time;
+        }
+        const item=n.input.get(ports[0]);
+        const lag=n.id==='delay'?delays[n.mode??0]??1:0;
+        const capacity=n.id==='delay'?lag+1:capacities[n.mode??0]??4;
+        if(item&&queue.length<capacity){
+          n.receivedPorts=new Map([[ports[0],item]]);
+          n.input.delete(ports[0]);
+          // With zero extra delay an empty buffer passes like a normal belt.
+          if(!lag&&!queue.length&&!n.out.size){n.out.set(n.dir,item);n.last=item;n.tick=this.time;}
+          else queue.push({v:item,ready:this.time+lag});
+        }
+        continue;
+      }
       if (n.out.size) continue;
+      if(n.id==='merger'){
+        const ports=n.inlets;
+        for(let i=0;i<ports.length;i++){
+          const j=((n.turn??0)+i)%ports.length,d=ports[j],v=n.input.get(d);
+          if(!v)continue;
+          n.input.delete(d);n.receivedPorts=new Map([[d,v]]);
+          n.out.set(n.dir,v);n.last=v;n.tick=this.time;n.turn=(j+1)%ports.length;
+          break;
+        }
+        continue;
+      }
       if (n.id === 'register' && !n.last) {
         n.last = source(n.res || '1');
         n.out.set(n.dir, n.last);
@@ -449,7 +493,7 @@ export class Factory {
       n.input.clear();
       n.err = undefined;
       n.tick = this.time;
-      const [a, b] = args;
+      const [a, b, condition] = args;
       try {
         if (n.id === 'hub') {
           n.last = a;
@@ -493,6 +537,15 @@ export class Factory {
           seq.push(v);
           if (seq.length > 2) seq.shift();
         } else if (n.id === 'test') v = num(eq(a, b) ? 1 : 0);
+        else if(n.id==='compare')v=compare(a,b,n.mode??0);
+        else if(n.id==='selector')v=flag(condition)?a:b;
+        else if(n.id==='switch'){
+          const side=flag(b)?n.dir:(n.dir+1)%4;
+          v=batch?batch.trace(a,args):a;
+          n.last=v;n.out.set(side,v);
+          continue;
+        }
+        else if(n.id==='counter')v=counterValue(n.sent=(n.sent??0)+1);
         else if (n.id === 'program') {
           for (const k of n.program || ['sq']) v = op(k, v);
         } else if (n.id === 'filter') {
@@ -513,6 +566,7 @@ export class Factory {
         const t = this.near(n, d),
           back = (d + 2) % 4;
         if (!t || t.id === 'src' || t.id === 'feed' || t.input.has(back) || t.exits.includes(back)) continue;
+        if(t.id==='switch'&&!t.inlets.includes(back))continue;
         t.input.set(back, v);
         n.out.delete(d);
         this.moves.push({ x: n.x, y: n.y, d, v });

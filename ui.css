@@ -2086,3 +2086,33 @@ table.batch {
   #miniCanvas {width:125px;height:77px;}
   #miniLegend {font-size:8px;}
 }
+
+/* Production engineering */
+#stats .stat-button {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: inherit;
+  padding: 0;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+}
+#stats .stat-button:hover { color: #167d70; }
+.metric-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.metric-cards > div { background:#eaeee6; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:4px; }
+.metric-cards b { font-size:1.45rem; font-family:Mono,monospace; }
+.metric-cards small { color:#43524f; font-size:.8rem; }
+#benchProgress { width:100%; height:18px; accent-color:#208675; }
+dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
+#stats .stat-button { display:flex; align-items:center; gap:inherit; font:inherit; }
+@media (max-width:760px){#stats .stat-button{flex-direction:column;align-items:flex-start;}}
+.production-result { background:#e9f1e8; border:1px solid #c5d6c9; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:5px; }
+.production-result > b { font:700 1.65rem Mono,monospace; color:#17695e; }
+.production-result small { color:#415752; }
+.depot-rates,.benchmark-info { margin:6px 0; font-size:.86rem; }
+.depot-rates summary,.benchmark-info summary { cursor:pointer; font-weight:600; color:#42615b; }
+.benchmark-info p { font-size:.88rem; }
+.benchmark-actions { margin-top:10px; }
+@media(max-width:480px){ .benchmark-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; } .benchmark-actions button { min-width:0; white-space:normal; } .benchmark-actions button:only-child{grid-column:1/-1;} }

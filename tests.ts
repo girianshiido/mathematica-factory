@@ -1,3 +1,5 @@
+import { runControlTests } from "./control-tests";
+runControlTests();
 import { wired } from './lab-tests';
 import { machineCount } from './wiring';
 import { prove, solution } from './optimizer';

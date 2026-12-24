@@ -1,5 +1,5 @@
 const prefix = 'mathematica-factory-',
-  cacheName = prefix + '3.4.0';
+  cacheName = prefix + '4.0.0';
 const files = [
   './',
   './index.html',

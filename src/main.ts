@@ -1,8 +1,10 @@
+import { controlGroups, controlIds, controlUnlocked, controlSetting, modeCount, statefulIds } from './control';
+import { ProductionTest, type ProductionRecord, supportsBenchmark, speedRate, minCount, speedTier, compactTarget, isBetterProduction, sampleTicks } from './production';
 import { FactoryStorage, profileIndex, type Entry } from './storage';
 import { makeBackup, parseBackup, type Backup } from './backups';
 import { mapProjection, mapPoint, drawMinimap, cameraView, cameraFromView, validView, type View, type MapProjection } from './minimap';
 import { Certification } from './certification';
-import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, type SavedPlan } from './plans';
+import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, unpack, type SavedPlan } from './plans';
 import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock } from './floor';
 import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
 import { isFixed, terminals } from './inputs';
@@ -125,12 +127,14 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '3.4.0';
+const version = '4.0.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
   view?: View;
   plan?: SavedPlan;
+  compactBest?: number;
+  production?: ProductionRecord;
   probes?: number[][];
   cells: Cell[];
   count: number;
@@ -709,6 +713,7 @@ function finishOrder(certified: boolean) {
   state.count = mission.count;
   state.finishedCost = machineCount();
   state.best = Math.min(state.best ?? Infinity, state.finishedCost);
+  state.compactBest=Math.min(state.compactBest??(savedLayout(state)?.length??Infinity),state.cells.length);
   archivePlan(state, certified);
   save();
   updateBadge();
@@ -716,13 +721,14 @@ function finishOrder(certified: boolean) {
   win(grant().total - before);
 }
 function rebuild() {
+  benchmarkRun++; latestProduction=undefined;
   certification = undefined;
   fastTicks = 0;
   laneCounts = mission.lanes?.map(() => (state.done ? mission.count : 0)) ?? [];
   if (
     !state.done &&
     (mission.task || mission.lanes || mission.stream ||
-      state.cells.some((c) => ['sum', 'lag', 'delta', 'rec', 'register'].includes(c.id)))
+      state.cells.some((c) => statefulIds.includes(c.id)))
   ) state.count = 0;
   badLane = -1;
   sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3, state.seed);
@@ -917,17 +923,68 @@ function progress() {
 let oldStats = '';
 function stats() {
   times = times.filter((t) => sim.time - t < 30);
-  const statKey = times.length + '|' + machineCount();
+  const statKey = times.length + '|' + machineCount() + '|' + slot;
   if (statKey === oldStats) return;
   oldStats = statKey;
   $('stats').innerHTML =
-    '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' +
+    '<button data-a="production" class="stat-button" aria-label="Production report" title="Production report · accepted shipments per simulated minute"><span id="rate">' +
     svg('speed') +
     Math.round((times.length * 60000) / (350 * 30)) +
     '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' +
     svg('machine') +
     machineCount() +
-    '</span>';
+    '</span></button>';
+}
+let latestProduction: {slot:string;test:ProductionTest}|undefined;
+let benchmarkRun=0;
+function productionReport(test?:ProductionTest) {
+  const continuous=supportsBenchmark(mission), fixed=state.cells.filter(isFixed).length;
+  const compact=state.compactBest??savedLayout(state)?.length;
+  const record=state.production;
+  const rate=(c:number)=>speedRate(c)+'/min';
+  const tiers=['Unranked','Bronze','Silver','Gold'];
+  const goal=id===-2?Math.min(3,Math.max(1,Math.ceil((mission.difficulty??1)*3/5))):
+    id>=0?(id%32>=29?3:id%32>=16?2:1):1;
+  const lineSummary=(counts:number[])=>counts.length<2?'':'<details class="depot-rates"><summary>Rates by depot</summary>'+
+    counts.map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+rate(n)+'</b></div>').join('')+'</details>';
+  const sameResult=!!(test?.qualified&&record&&test.counts.every((n,i)=>n===record.counts[i])&&test.cells.length===record.footprint&&costOf(test.cells)===record.plan.cost);
+  show('Production report',
+    '<div class="metric-cards"><div><small>Machines</small><b>'+machineCount()+'</b></div><div><small>Occupied tiles</small><b>'+state.cells.length+'</b></div></div>'+
+    (continuous?'<h3>Speed & reliability</h3>'+
+      (record?'<div class="production-result"><strong>Best benchmark · '+tiers[speedTier(record.counts)]+'</strong><b>'+rate(minCount(record.counts))+'</b><small>Slowest depot · Reliable ✓'+(speedTier(record.counts)>=goal?' · Target reached':'')+'</small><small>'+record.plan.cost+' machines · '+record.footprint+' tiles</small>'+lineSummary(record.counts)+'</div>':'<p>No qualified benchmark yet.</p>')+
+      (test&&!sameResult?'<div class="output">Latest · '+(test.qualified?'Reliable ✓ · '+tiers[speedTier(test.counts)]:'Not qualified')+' · '+test.rejected+' rejected<br>Slowest depot · '+rate(minCount(test.counts))+lineSummary(test.counts)+'</div>':'')+
+      '<div class="actions benchmark-actions">'+btn('benchmark','Run benchmark','','primary')+(record?btn('restoreProductionAsk','Restore fastest','','outline'):'')+'</div>'+
+      '<p class="lab-note">Order speed target · '+tiers[goal]+' · '+rate(goal*60)+' per depot</p>'+
+      '<details class="benchmark-info"><summary>Benchmark rules</summary><p>All sources run at full speed. After warm-up, an independent simulation measures 180 ticks. Each depot must deliver a full batch, with zero rejections. Bronze ≥ '+rate(60)+' · Silver ≥ '+rate(120)+' · Gold ≥ '+rate(180)+' per depot. Only the slowest depot determines the award.</p></details>':
+      mission.task?'<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test.'+
+      (state.plan?.certified?' Your archived factory is certified.':'')+'</p>':
+      '<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>')+
+    (mission.count?'<h3>Compact</h3><div class="output">Best verified footprint · '+(compact??'—')+' tiles<br>Compact target · ≤ '+compactTarget(mission,fixed)+' tiles'+
+      (compact!==undefined&&compact<=compactTarget(mission,fixed)?' · ✓ Earned':'')+'</div><p class="lab-note">Includes conveyors and fixed stations. Separate from machine-count stars.</p>':''));
+}
+function runBenchmark(){
+  if(!supportsBenchmark(mission))return;
+  const serial=++benchmarkRun,test=new ProductionTest(cloneCells(state.cells),mission),key=slot;
+  show('Benchmark running','<p>Testing an independent copy. Your current floor and score will not change.</p>'+
+    '<progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up…</p>'+
+    '<div class="actions">'+btn('production','Cancel','','outline')+'</div>');
+  const work=()=>{
+    if(serial!==benchmarkRun||slot!==key||!modal.open||!$('benchProgress'))return;
+    const stop=performance.now()+9;
+    do{test.step();}while(!test.done&&performance.now()<stop);
+    ($('benchProgress') as HTMLProgressElement).value=test.progress;
+    $('benchText').textContent=test.factory.time<=test.warmup?'Warming up · '+test.factory.time+' / '+test.warmup:'Measuring · '+(test.factory.time-test.warmup)+' / '+sampleTicks;
+    if(!test.done){requestAnimationFrame(work);return;}
+    latestProduction={slot:key,test};
+    const record=test.record();
+    if(record){
+      if(isBetterProduction(record,state.production))state.production=record;
+      state.compactBest=Math.min(state.compactBest??(savedLayout(state)?.length??Infinity),record.footprint);
+      save();
+    }
+    productionReport(test);
+  };
+  requestAnimationFrame(work);
 }
 function setSpeed(n: number) {
   speed = n;
@@ -1064,6 +1121,9 @@ function win(reward = 0) {
       (id >= 0 && [8, 24].includes(tree.total)
         ? '<p>Source upgrade active from your next line. One item every ' + tree.cadence + ' tick(s).</p>'
         : '') +
+      (id>=0&&!mission.task&&[4,8,16,24,32].includes(engineeringWins())?
+        '<p>Engineering milestone · '+({4:'Comparator and Merger',8:'Selector and Switch',16:'Buffer, Delay and Counter',24:'16-slot Buffer',32:'32-slot Buffer'}[engineeringWins()]??'')+'</p>':'')+
+      '<div class="actions">' + btn('production','Production report','','outline') + '</div>' +
       (state.plan ? '<div class="actions">' + btn('bestFactory', 'Best factory · ' + state.plan.cost + ' machines', '', 'outline') + '</div>' : '') +
       '<div class="actions order-actions">' +
       btn('close', 'Keep building', '', 'outline') +
@@ -1689,6 +1749,9 @@ function upgrades() {
       ' orders · one item every ' +
       tree.cadence +
       ' tick(s)</div><h3>Stars</h3><p>★ Finish the order<br>★★ Stay within 125% of the target, rounded up. Expansions also allow the cost of optimized independent lines if higher.<br>★★★ Match or beat the tested machine count</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Open the light bulb to see both limits for free. Scores use your best machine count under the current limits. Earned hint credits are permanent.</p><h3>Industrial expansion</h3><p>Orders 25–32 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>' +
+      '<h3>Engineering licences</h3><p>'+engineeringWins()+' campaign orders completed. New machines unlock at 4, 8 and 16 wins. Buffer capacity upgrades to 16 slots at 24 wins and 32 slots at 32 wins. Input Lab, daily orders and Sandbox grant all control machines, independent of campaign progress.</p>'+
+      controlGroups.map(g=>'<div class="reading"><span>'+g.wins+' wins · '+g.title+'</span><b>'+(engineeringWins()>=g.wins?'Unlocked':'Locked')+'</b></div>').join('')+
+      '<h3>World mastery</h3><div class="output">'+tree.totals.filter(n=>n===32).length+' / '+domains.length+' branches completed · 5 hint credits per completed branch</div>'+
       btn('menu', 'Factory map', '', 'outline'),
   );
 }
@@ -1804,12 +1867,20 @@ function streamDetails(m: Mission) {
   );
 }
 
+const engineeringWins = () => tree.total - tree.extra;
+const allControl = () => id<0||!!mission.task;
+const canBuildControl = (k:string) => controlUnlocked(k,engineeringWins(),allControl());
+const controlLibrary = () => '<h3>Control & logistics</h3>'+controlGroups.map(g=>
+  '<h4>'+g.title+(allControl()||engineeringWins()>=g.wins?'':' · Complete '+g.wins+' campaign orders')+'</h4><div class="grid">'+
+  g.ids.map(k=>btn('pick-'+k,img(k)+'<span>'+catalog[k][0]+'<small>'+catalog[k][4]+'</small></span>')
+    .replace('<button','<button '+(!canBuildControl(k)?'disabled':''))).join('')+'</div>').join('');
 function library(replace?: Cell) {
   show(
     replace ? 'Replace machine' : 'Machine library',
     (mission.task
       ? '<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>'
       : '<p>New tools unlock by domain. Sandbox gives you every machine.</p>') +
+      '<div class="actions">'+btn('controlLibrary','Control & logistics','','dark')+'</div>'+
       domains
         .map(
           (d, i) =>
@@ -1821,7 +1892,7 @@ function library(replace?: Cell) {
               .filter(
                 ([k, v]) =>
                   v[3] === i &&
-                  !['feed', 'src', 'hub', 'belt'].includes(k) &&
+                  !['feed', 'src', 'hub', 'belt', ...controlIds].includes(k) &&
                   (k !== 'lag' || mission.task?.history || id === -1),
               )
               .map(([k, v]) =>
@@ -1893,7 +1964,10 @@ function live() {
       .join('');
     return;
   }
-  const inputs = a.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
+  const sides=['right','bottom','left','top'];
+  const onSwitch=n.id==='switch',onSelector=n.id==='selector';
+  const displayPorts=onSwitch?[(n.dir+2)%4,(n.dir+3)%4]:onSelector?[(n.dir+3)%4,(n.dir+2)%4,(n.dir+1)%4]:a;
+  const inputs = displayPorts.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
   const arrayMode = [...inputs, n.last, ...(n.received ?? [])].some((v) => v?.k === 'm' || v?.k === 'row');
   const line = (caption: string, value: string, result = false) =>
     '<div class="reading' +
@@ -1906,7 +1980,7 @@ function live() {
   const ports = inputs
     .map((v, i) =>
       line(
-        String.fromCharCode(65 + i) + ' · ' + ['right', 'bottom', 'left', 'top'][a[i]],
+        (onSwitch?(i===0?'Data':'C'):String.fromCharCode(65+i))+' · '+sides[displayPorts[i]],
         v ? notation(v, true) : '…',
       ),
     )
@@ -1921,10 +1995,13 @@ function live() {
             )
             .join('') || 'Waiting for delivery'
         : line('Output', n.last ? notation(n.last, true) : '—', true);
+  const extra = onSwitch ? line('C=1 → '+sides[n.dir]+' · C=0 → '+sides[(n.dir+1)%4], '') :
+    n.id==='buffer'||n.id==='delay'?line('Queued',String(n.queue?.length??0)):
+    n.id==='counter'?line('Items counted',String(n.sent??0)):'';
   const status = n.err || (n.out.size ? 'Output blocked' : '');
   const html =
     (n.id === 'hub' && arrayMode && n.received && l === a.length ? '' : ports) +
-    summary +
+    summary + extra +
     plot(n.last) +
     (status ? '<div class="reading-status' + (n.err ? ' error' : '') + '">' + esc(status) + '</div>' : '');
   // Do not replace a button under a finger as the next delivery comes in.
@@ -1953,14 +2030,19 @@ function inspect(c: Cell) {
       ? 'Feed from the ' +
         ['left', 'top', 'right', 'bottom'][c.dir] +
         '. Each connected output receives a copy.'
+      : k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
+      : k==='selector'?'Select A if C=1, B if C=0. Each operation consumes A, B and C.'
       : catalog[k][4]) +
-    '</p><div class="output" id="current"></div><div class="row">' +
+    '</p><div class="output" id="current"></div>'+ 
+    (k==='buffer'&&!allControl()&&engineeringWins()<32?'<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>':'')+'<div class="row">' +
     (k === 'src'
       ? act('change', 'Change value')
       : k === 'register'
         ? act('change', 'Seed · ' + (c.res || '1'))
         : k === 'program'
           ? act('program', 'Edit · ' + (c.program || ['sq']).map((t) => catalog[t][1]).join(' › '))
+          : modeCount(k)
+            ? act('mode',controlSetting(k,c.mode??0))+act('replace','Replace')
           : k === 'filter'
             ? act('mode', filters[c.mode || 0])
             : k === 'sum'
@@ -1973,7 +2055,7 @@ function inspect(c: Cell) {
     act('relocate', 'Move') +
     (k !== 'hub' ? act('turn', 'Rotate') : '') +
     (!isFixed(c) ? act('remove', 'Remove') : '') +
-    (k !== 'cross' && sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
+    (!['cross','switch'].includes(k) && sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
     '</div>';
   $('inspect').hidden = false;
   live();
@@ -1983,7 +2065,7 @@ function program(c: Cell) {
     (k) =>
       catalog[k][2] === 1 &&
       catalog[k][3] <= mission.d &&
-      !['program', 'belt', 'split', 'lag', 'sum', 'filter', 'register', 'delta', 'hub'].includes(k),
+      !['program', 'belt', 'split', 'lag', 'sum', 'filter', 'register', 'delta', 'hub', ...controlIds].includes(k),
   );
   const steps = c.program || ['sq'];
   show(
@@ -2738,7 +2820,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. Speed is measured on the slowest depot, with separate reliability and compactness distinctions.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -2759,6 +2841,7 @@ function settings() {
         (state.plan.certified ? ' · Lab certified' : '') + '.</p>' +
         btn('bestFactory','Restore best factory','','outline') :
         '<p>' + (state.best ? 'Your historical score is preserved. Complete the order again to archive a verified factory.' : 'Complete this order to save its best factory automatically.') + '</p>') +
+      '<h3>Production</h3>'+btn('production','Production report','','outline')+
       '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' +
       btn('reset', 'Reset layout', '', 'outline') +
       btn('clear', 'Clear floor', '', 'outline') +
@@ -2807,6 +2890,7 @@ function dispatch(a: string) {
   if (a.startsWith('pick-') || a.startsWith('raw-')) {
     const raw = a.startsWith('raw-'),
       v = a.split('-')[1];
+    if(!raw&&!canBuildControl(v))return;
     if (replacing)
       edit(replacing, raw ? { res: v } : { id: v, mode: 0, flip: false, program: undefined, res: undefined });
     else {
@@ -3006,6 +3090,20 @@ function dispatch(a: string) {
     case 'next':
       start(mission.task ? labIndex(labIds[labNumber()]) : id + 1);
       break;
+    case 'production':
+      benchmarkRun++;productionReport(latestProduction?.slot===slot?latestProduction.test:undefined);
+      return;
+    case 'benchmark':
+      runBenchmark();
+      return;
+    case 'restoreProductionAsk':
+      if(state.production)show('Restore fastest factory','<p>Restore the archived benchmark layout. Undo restores the previous floor. Your machine-count record and stars stay unchanged.</p><div class="actions">'+btn('production','Cancel','','outline')+btn('restoreProduction','Restore','','primary')+'</div>');
+      return;
+    case 'restoreProduction':
+      if(state.production?.plan.tiles){
+        const prior=snapshot();state.cells=unpack(state.production.plan.tiles);hide();updateMap(prior);fit();
+      }
+      return;
     case 'scores':
       upgrades();
       break;
@@ -3073,6 +3171,12 @@ function dispatch(a: string) {
     case 'more':
       library();
       break;
+    case 'controlLibrary':
+      show('Control & logistics',btn('backLibrary','All machines','','outline')+controlLibrary().replace('<h3>Control & logistics</h3>',''));
+      return;
+    case 'backLibrary':
+      library(replacing);
+      return;
     case 'program':
       program(c);
       break;
@@ -3101,7 +3205,11 @@ function dispatch(a: string) {
       edit(c, { flip: !c.flip }, true);
       break;
     case 'mode':
-      edit(c, { mode: ((c.mode || 0) + 1) % (c.id === 'sum' ? 2 : filters.length) }, true);
+      {
+        const modes=c.id==='buffer'&&!allControl()?(engineeringWins()>=32?4:engineeringWins()>=24?3:2):
+          (modeCount(c.id)??(c.id==='sum'?2:filters.length));
+        edit(c,{mode:((c.mode||0)+1)%modes},true);
+      }
       break;
     case 'resetAcc': {
       if (!mission.count) {
