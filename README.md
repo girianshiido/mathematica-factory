@@ -6,7 +6,11 @@ A browser game about building production lines. Turn a handful of raw materials 
 
 ## Game modes
 
-Open **Campaign** to choose any of the 25 orders, enter the sandbox, play the daily challenge, compare efficiency scores or create an order. Each layout is stored in this browser on this device. Changing the layout flushes the conveyors and restarts an unfinished batch. The best completed machine count is retained.
+Choose **New Game** to create a named local save, **Load Game** to resume or manage saved games, or **Continue** to open the most recent one. Existing 1.x saves appear under Original factory. Each game is stored in this browser on this device. Choose Save & quit from the factory map to return to the title.
+
+The campaign includes 192 orders in six branches. Complete any eight orders in one branch to open the next. The first 24 orders of each branch explore individual challenges. Orders 25–32 expand a plant from two depots to twelve. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch.
+
+One star rewards completion, two reward a build within 125% of the machine target rounded up, and three reward meeting the target. Belts and depots are free. The best machine count is retained. Sandbox, Daily challenge and the order editor remain available from the factory map.
 
 - Integers include Euclidean quotient and remainder.
 - Rationals use exact reduced fractions.
@@ -15,7 +19,9 @@ Open **Campaign** to choose any of the 25 orders, enter the sandbox, play the da
 - Matrices are 2 × 2 over the rationals. Combine elementary matrices or pack two rows with Assemble. A scalar added to a matrix denotes a multiple of the identity.
   Tap a matrix in the order or inspector to enlarge it. Belts show the coefficients when they fit and a small grid otherwise. The order editor accepts fractions in a 2 × 2 input grid.
 
-The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Source lines emit every three ticks. An unavailable output blocks a machine until the downstream tile accepts its item. A batch counts only items matching the exact target or order predicate.
+- Sequences use the first twelve consecutive outputs of a production line. Difference computes forward differences. Recurrence starts with 0 and 1 and takes two multipliers for the last two terms. Tap View sequence for the full list.
+
+The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Campaign sources initially emit every three ticks, then every two ticks after eight completed orders and every tick after 24. An unavailable output blocks a machine until the downstream tile accepts its item. A batch counts only items matching the exact target or order predicate.
 
 ## Controls
 
@@ -29,11 +35,12 @@ The engine uses BigInt with up to 48 digits per reduced numerator or denominator
 | Fit the whole line | 0 or the frame icon |
 | Rotate output | R |
 | Machine library | E |
+| Copy a block | C or the copy icon, drag a rectangle or tap two corners, then tap a free destination. Use C to finish. |
 | Remove | X or right-click |
 | Pause | Space |
 | Undo / redo | Ctrl or Command + Z / Shift + Z |
 
-Feed the sides of each machine other than its outlet. Tap a machine to check A and B or swap them. The last campaign order needs two independent feeds to the same depot. Splitters copy items arriving at the rear to connected front and side outlets. Use a register to start a feedback loop with a seed value. The Program machine applies up to four unary operations.
+Feed the sides of each machine other than its outlet. Tap a machine to check A and B or swap them. The fifth matrix order needs two independent feeds to the same depot. Splitters copy items arriving at the rear to connected front and side outlets. Use a register to start a feedback loop with a seed value. The Program machine applies up to four unary operations.
 
 ## Install and update
 

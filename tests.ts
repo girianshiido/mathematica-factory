@@ -1,7 +1,17 @@
 import { notation } from './src/notation';
 import assert from 'node:assert/strict';
 import { type V, op, source, vec, num, make, eq, add, mul, q, cubic, str, zero, I } from './src/math';
-import { Factory, type Mission, type Cell, layout, levels, sandbox, exact, catalog } from './src/game';
+import {
+  Factory,
+  type Mission,
+  type Cell,
+  layout,
+  classic,
+  levels,
+  sandbox,
+  exact,
+  catalog,
+} from './src/game';
 const check = (a: V, b: V) => assert.ok(eq(a, b), str(a) + ' ≠ ' + str(b));
 check(op('div', num(-10), num(-15)), num(2, 3));
 check(op('inv', vec('c', 1, 1)), make('c', q(1, 2), q(-1, 2)));
@@ -101,7 +111,7 @@ function run(c: Cell[], m: Mission, n = 200) {
   assert(count >= m.count, m.name + ' insufficient deliveries');
   return f;
 }
-for (const [i, m] of levels.entries()) {
+for (const [i, m] of classic.entries()) {
   const cells: Cell[] = [{ x: 0, y: 0, id: 'hub', dir: 0 }];
   wire(examples[i], -1, 0, 16, cells);
   if (m.paired) {
@@ -182,7 +192,7 @@ check(op('div', vec('c', 2, 2), make('sqrt', q(8))), unit);
 check(op('div', num(0), make('sqrt', q(2))), num(0));
 assert.throws(() => op('div', unit, num(0)), /zero/);
 assert.throws(() => op('div', unit, make('sqrt', q(0))), /zero/);
-const order15 = levels[14];
+const order15 = classic[14];
 let accepted = 0;
 const line = new Factory(diagonal, order15, (ok, [value]) => {
   assert.ok(ok);
@@ -223,3 +233,98 @@ assert.equal(notation(op('row', num(1), num(2))).match(/class="coefficient"/g)?.
 assert.equal(notation(num(3, 5)), str(num(3, 5)));
 assert.equal(notation(vec('c', 1, 2)), str(vec('c', 1, 2)));
 console.log('Matrix and row rendering passed.');
+
+import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
+import { resources } from './src/game';
+assert.equal(levels.length, 192);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 192);
+for (let d = 0; d < 6; d++) {
+  const scores = Array(192).fill(undefined);
+  scores.fill(3, d * 32, d * 32 + 7);
+  if (d < 5) assert.equal(progressOf(scores).open[d + 1], false);
+  scores[d * 32 + 23] = 7;
+  if (d < 5) assert.ok(progressOf(scores).open[d + 1]);
+  assert.equal(progressOf(scores).cadence, 2);
+}
+assert.equal(progressOf(Array(24).fill(3)).cadence, 1);
+assert.deepEqual(
+  [undefined, 11, 10, 8].map((n) => grade(n, 8)),
+  [0, 1, 2, 3],
+);
+assert.equal(legacyIndex(128), 20);
+type Tree = { id: string; leaves: number; children: Tree[] };
+function assemble(m: Mission, x: number, y: number, cells: Cell[]) {
+  const stack: Tree[] = [];
+  for (const k of m.recipe!.split(' ')) {
+    const id = k === 'prod' ? 'sum' : k;
+    const arity = resources(m.d).includes(k) ? 0 : catalog[id][2];
+    if (arity) assert.ok(catalog[id][3] <= m.d, k);
+    const children = stack.splice(stack.length - arity);
+    assert.equal(children.length, arity);
+    stack.push({ id: k, children, leaves: children.reduce((n, t) => n + t.leaves, 0) || 1 });
+  }
+  assert.equal(stack.length, 1);
+  const tree = stack[0];
+  function axis(t: Tree): number {
+    return t.children.length === 1
+      ? axis(t.children[0])
+      : t.children.length === 2
+        ? t.children[0].leaves * 2 - 1
+        : 0;
+  }
+  function lay(t: Tree, x: number, top: number) {
+    const y = top + axis(t);
+    const [a, b] = t.children;
+    cells.push({
+      x,
+      y,
+      id: !a ? 'src' : t.id === 'prod' ? 'sum' : t.id,
+      res: !a ? t.id : undefined,
+      dir: 0,
+      mode: t.id === 'prod' ? 1 : 0,
+    });
+    if (a) lay(a, x - 1, top);
+    if (b) {
+      lay(b, x - 1, y + 1);
+      for (let i = top + axis(a); i < y; i++) cells.push({ x, y: i, id: 'belt', dir: 1 });
+      for (let i = y + 1 + axis(b); i > y; i--) cells.push({ x, y: i, id: 'belt', dir: 3 });
+    }
+  }
+  lay(tree, x, y - axis(tree));
+}
+let tested = 0;
+for (const [i, m] of levels.entries()) {
+  if (!m.recipe && !m.lanes) continue;
+  const lanes = m.lanes ?? [m];
+  const hubs = m.lanes ? layout(i) : layout(-1);
+  const cells = hubs.slice();
+  hubs.forEach((h, j) => assemble(lanes[j], h.x - 1, h.y, cells));
+  assert.ok(cells.length < 2500);
+  const counts = lanes.map(() => 0);
+  const f = new Factory(
+    cells,
+    m,
+    (ok, args, lane) => {
+      assert(ok, m.name + ' ' + lanes[lane].name + ' rejected ' + str(args[0]));
+      counts[lane]++;
+    },
+    i % 2 ? 1 : 3,
+  );
+  assert.equal(cells.length, f.nodes.size, m.name);
+  for (let tick = 0; tick < 280 && counts.some((n) => n < m.count); tick++) f.step();
+  assert(
+    counts.every((n) => n >= m.count),
+    m.name + ' failed ' + counts,
+  );
+  if (i % 32 === 31)
+    console.log(
+      m.name,
+      cells.filter((c) => c.id !== 'hub' && c.id !== 'belt').length,
+      'machines,',
+      f.nodes.size,
+      'tiles',
+    );
+  tested++;
+}
+assert.equal(tested, 167);
+console.log('All 167 additional orders passed, including all 48 industrial batches.');

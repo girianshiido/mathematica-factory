@@ -1,6 +1,7 @@
+import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
-export const domains = ['Integers', 'Rationals', 'Complex numbers', 'Polynomials', 'Matrices'];
-export const symbols = ['ℤ', 'ℚ', 'ℂ', 'X', 'M₂'];
+export const domains = ['Integers', 'Rationals', 'Complex numbers', 'Polynomials', 'Matrices', 'Sequences'];
+export const symbols = ['ℤ', 'ℚ', 'ℂ', 'X', 'M₂', 'uₙ'];
 export const resources = (d: number) => [
   '1',
   '2',
@@ -46,6 +47,20 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   trans: ['Transpose', 'Aᵀ', 1, 4, 'Exchange rows and columns.'],
   det: ['Determinant', 'det', 1, 4, 'Compute ad − bc.'],
   tr: ['Trace', 'tr', 1, 4, 'Add the two diagonal entries.'],
+  delta: [
+    'Difference',
+    'Δ',
+    1,
+    5,
+    'Outputs each term minus the previous one. The first input initializes the machine.',
+  ],
+  rec: [
+    'Recurrence',
+    'uₙ',
+    2,
+    5,
+    'Starts at 0, 1. Each next term is A times the last plus B times the one before.',
+  ],
   hub: ['Depot', '', 1, 0, 'Each correct shipment counts toward the order.'],
 };
 export const filters = [
@@ -83,6 +98,9 @@ export type Mission = {
   count: number;
   paired?: boolean;
   target?: V;
+  recipe?: string;
+  stream?: V[];
+  lanes?: Mission[];
 };
 export const exact = (name: string, d: number, target: V, hint: string, par: number, count = 8): Mission => ({
   name,
@@ -97,7 +115,7 @@ export const exact = (name: string, d: number, target: V, hint: string, par: num
 const z = (...v: number[]) => vec('c', ...v),
   p = (...v: number[]) => vec('p', ...v),
   m = (...v: number[]) => vec('m', ...v);
-export const levels: Mission[] = [
+export const classic: Mission[] = [
   exact(
     'First shipment',
     0,
@@ -223,9 +241,10 @@ export const levels: Mission[] = [
       !eq(mul(a, b), mul(b, a)),
   },
 ];
+export const levels = expand(classic);
 export const sandbox: Mission = {
   name: 'Open workshop',
-  d: 4,
+  d: 5,
   goal: 'Any output',
   hint: 'All machines are available. Tap the depot to inspect the last delivery or turn it into a challenge.',
   par: 0,
@@ -255,6 +274,7 @@ export type Cell = {
   flip?: boolean;
   mode?: number;
   program?: string[];
+  lane?: number;
 };
 export type Node = Cell & {
   input: Map<number, V>;
@@ -264,14 +284,20 @@ export type Node = Cell & {
   acc?: V;
   received?: V[];
   tick?: number;
+  previous?: V;
+  seq?: V[];
+  sent?: number;
 };
 export const dx = [1, 0, -1, 0],
   dy = [0, 1, 0, -1],
   key = (x: number, y: number) => x + ',' + y;
-export function layout(i: number) {
+export function layout(i: number): Cell[] {
   const cells: Cell[] = [];
   const put = (x: number, y: number, id = 'belt', dir = 0, res?: string) =>
     cells.push({ x, y, id, dir, res });
+  if (levels[i]?.lanes)
+    return levels[i].lanes!.map((_, lane) => ({ x: 5, y: lane * spacing, id: 'hub', dir: 0, lane }));
+  i = legacyIndex(i);
   put(5, 0, 'hub');
   if ((i >= 0 && i < 6) || i === 10 || i === 15 || i === 20) {
     for (const s of [-1, 1]) {
@@ -293,7 +319,8 @@ export class Factory {
   constructor(
     public cells: Cell[],
     public mission: Mission,
-    public deliver: (ok: boolean, v: V[]) => void,
+    public deliver: (ok: boolean, v: V[], lane: number) => void,
+    public cadence = 3,
   ) {
     for (const c of cells) this.nodes.set(key(c.x, c.y), { ...c, input: new Map(), out: new Map() });
   }
@@ -336,7 +363,7 @@ export class Factory {
         continue;
       }
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
-      if (!l && this.time % 3 !== 1) continue;
+      if (!l && (this.time - 1) % this.cadence !== 0) continue;
       const args = ports.map((d) => n.input.get(d)!);
       n.input.clear();
       n.err = undefined;
@@ -346,14 +373,30 @@ export class Factory {
         if (n.id === 'hub') {
           n.last = a;
           n.received = args;
-          const ok = this.mission.test(a, b);
-          if (!ok) n.err = 'Rejected';
-          this.deliver(ok, args);
+          const lane = n.lane ?? 0,
+            order = this.mission.lanes?.[lane] ?? this.mission;
+          const index = n.sent ?? 0;
+          if (order.stream && index >= order.stream.length) continue;
+          const ok = order.stream ? eq(a, order.stream[index]) : order.test(a, b);
+          if (!ok) n.err = order.stream ? 'Wrong term. Edit or restart the line.' : 'Rejected';
+          if (order.stream && !ok) n.sent = order.stream.length;
+          else if (ok) n.sent = index + 1;
+          this.deliver(ok, args, lane);
           continue;
         }
         let v = a;
         if (n.id === 'src') v = source(n.res!);
-        else if (n.id === 'test') v = num(eq(a, b) ? 1 : 0);
+        else if (n.id === 'delta') {
+          const prev = n.previous;
+          n.previous = a;
+          if (!prev) continue;
+          v = op('sub', a, prev);
+        } else if (n.id === 'rec') {
+          const seq = (n.seq ??= []);
+          v = seq.length < 2 ? num(seq.length) : add(mul(a, seq[1]), mul(b, seq[0]));
+          seq.push(v);
+          if (seq.length > 2) seq.shift();
+        } else if (n.id === 'test') v = num(eq(a, b) ? 1 : 0);
         else if (n.id === 'program') {
           for (const k of n.program || ['sq']) v = op(k, v);
         } else if (n.id === 'filter') {

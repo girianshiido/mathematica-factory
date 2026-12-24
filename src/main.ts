@@ -1,3 +1,4 @@
+import { spacing, progressOf, grade, orderKey } from './contracts';
 import { notation, arrayFrame } from './notation';
 import { type V, type Kind, make, q, str, source as simSource } from './math';
 import {
@@ -40,6 +41,7 @@ const paths: Record<string, string> = {
   more: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3v7',
   erase: 'M3 6h18M9 6V3h6v3m-10 0 2 15h10l2-15M10 10v7m4-7v7',
   rotate: 'M4 11a8 8 0 118 9q-5 0-7-4M4 4v7h7',
+  duplicate: 'M8 8h13v13H8zM15 5V3H3v12h2',
   undo: 'M9 5l-6 6 6 6M3 11h11q7 0 7 8',
   redo: 'M15 5l6 6-6 6m6-6H10q-7 0-7 8',
   plus: 'M4 12h16M12 4v16',
@@ -98,8 +100,8 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '1.0.3',
-  prefix = 'mf:1:';
+const version = '2.0.0';
+let prefix = 'mf:1:';
 type Save = { cells: Cell[]; count: number; best?: number; done: boolean; finishedCost?: number };
 let storageOK = true;
 function read<T>(id: string, def: T): T {
@@ -141,27 +143,270 @@ let custom: Mission,
 const cam = { x: 0, y: 0, s: 80 };
 const base = 80;
 const machineCount = () => state.cells.filter((c) => c.id !== 'belt' && c.id !== 'hub').length;
-function save() {
-  write(slot, state);
+type Profile = {
+  key: string;
+  name: string;
+  last: number;
+  completed: number;
+  stars: number;
+  active: number;
+  legacy: number;
+};
+const indexKey = 'mf:profiles:v2';
+let profiles: Profile[] = [],
+  profile: Profile | undefined,
+  home = true;
+let records: (number | undefined)[] = [],
+  tree = progressOf([]);
+let focusLane = 0,
+  laneCounts: number[] = [],
+  badLane = -1;
+const introCells = layout(0);
+introCells.push({ x: 2, y: 0, id: 'belt', dir: 0 });
+const intro = new Factory(introCells, levels[0], () => {}, 3);
+for (let i = 0; i < 15; i++) intro.step();
+function writeIndex() {
+  try {
+    localStorage.setItem(indexKey, JSON.stringify(profiles));
+  } catch {
+    storageOK = false;
+    toast('Storage full. Your changes are temporary.');
+  }
 }
-function deliver(ok: boolean, values: V[]) {
+function scanProfiles() {
+  try {
+    const raw = localStorage.getItem(indexKey);
+    if (raw) {
+      profiles = JSON.parse(raw);
+      return;
+    }
+    const keys = Object.keys(localStorage);
+    if (keys.some((k) => k.startsWith('mf:1:'))) {
+      const old = read('active', 0),
+        current = old < 0 ? old : Math.floor(old / 5) * 32 + (old % 5);
+      const has = Array.from({ length: 25 }, (_, i) => read<Save | undefined>('map' + i, undefined));
+      const legacy = Math.max(0, Math.floor(current / 32), ...has.map((s, i) => (s ? Math.floor(i / 5) : 0)));
+      profiles = [
+        {
+          name: 'Original factory',
+          key: prefix,
+          last: Date.now(),
+          completed: has.filter((s) => s?.best || s?.done).length,
+          active: current,
+          legacy,
+          stars: has.reduce(
+            (sum, s, i) => sum + grade(s?.best, levels[Math.floor(i / 5) * 32 + (i % 5)].par),
+            0,
+          ),
+        },
+      ];
+      writeIndex();
+    }
+  } catch {
+    storageOK = false;
+  }
+}
+function selectProfile(p: Profile) {
+  profile = p;
+  prefix = p.key;
+  labels = read('labels', true);
+  records = levels.map((m, i) => {
+    const s = read<Save | undefined>(orderKey(i), undefined);
+    return s?.best ?? (s?.done ? s.finishedCost || m.par + 10 : undefined);
+  });
+  tree = progressOf(records, p.legacy);
+}
+function newProfile(name: string) {
+  const key = 'mf:save:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + ':';
+  const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0 };
+  profiles.unshift(p);
+  writeIndex();
+  selectProfile(p);
+}
+function title() {
+  if (!home) save();
+  cancelCopy();
+  home = true;
+  hide();
+  closeInspect();
+  slot = '';
+  hover = undefined;
+  phase = 0;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  document.body.classList.add('home');
+  const last = [...profiles].sort((a, b) => b.last - a.last)[0];
+  $('landing').innerHTML =
+    '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' +
+    version +
+    '</div><h1>Mathematica <em>Factory</em></h1></div><div class="title-actions">' +
+    (last
+      ? btn(
+          'resume:' + last.key,
+          '<span>Continue <small>' +
+            esc(last.name) +
+            ' · ' +
+            last.completed +
+            ' / ' +
+            levels.length +
+            '</small></span>',
+          '',
+          'primary',
+        )
+      : '') +
+    '<div>' +
+    btn('new', 'New Game', '', last ? 'outline' : 'primary') +
+    btn('saves', 'Load Game', '', 'outline') +
+    '</div></div>';
+}
+function saveList() {
+  show(
+    'Load Game',
+    '<p>Games are saved automatically in this browser.</p>' +
+      profiles
+        .map(
+          (p) =>
+            '<section class="save-entry">' +
+            btn(
+              'resume:' + p.key,
+              '<span>' +
+                esc(p.name) +
+                '<small>' +
+                p.completed +
+                ' / ' +
+                levels.length +
+                ' orders · ★ ' +
+                p.stars +
+                ' · ' +
+                new Date(p.last).toLocaleDateString('en-GB') +
+                '</small></span>',
+              '',
+              'level',
+            ) +
+            '<div>' +
+            btn('rename:' + p.key, 'Rename') +
+            btn('delete:' + p.key, 'Delete') +
+            '</div></section>',
+        )
+        .join('') +
+      (!profiles.length ? '<p>No saved games yet.</p>' : '') +
+      '<div class="actions">' +
+      btn('new', 'New Game', '', 'primary') +
+      '</div>',
+  );
+}
+function nameForm(p?: Profile) {
+  show(
+    p ? 'Rename game' : 'New Game',
+    '<label for="profileName">Factory name</label><input id="profileName" maxlength="28" value="' +
+      esc(p?.name || 'Factory ' + (profiles.length + 1)) +
+      '">' +
+      '<p>' +
+      (p
+        ? 'Your orders and records will be kept.'
+        : 'Your other games will be kept. Complete eight orders in each branch to unlock the next one.') +
+      '</p><div class="actions">' +
+      btn('confirmName:' + (p?.key || ''), p ? 'Save name' : 'Start campaign', '', 'primary') +
+      '</div>',
+  );
+  const field = $('profileName') as HTMLInputElement;
+  field.focus();
+  field.select();
+  field.onkeydown = (e) => {
+    if (e.key === 'Enter') dispatch('confirmName:' + (p?.key || ''));
+  };
+}
+function profileAction(a: string) {
+  const j = a.indexOf(':'),
+    action = a.slice(0, j),
+    key = a.slice(j + 1),
+    p = profiles.find((r) => r.key === key);
+  if (action === 'confirmName') {
+    const name = ($('profileName') as HTMLInputElement).value.trim();
+    if (!name) {
+      $('profileName').focus();
+      return;
+    }
+    if (p) {
+      p.name = name;
+      writeIndex();
+      title();
+      saveList();
+    } else {
+      newProfile(name);
+      start(0);
+    }
+  } else if (p) {
+    if (action === 'resume') {
+      selectProfile(p);
+      start(p.active);
+    }
+    if (action === 'rename') nameForm(p);
+    if (action === 'delete')
+      show(
+        'Delete game?',
+        '<p>Delete “' +
+          esc(p.name) +
+          '” and all its saved factories from this browser? This cannot be undone.</p><div class="actions">' +
+          btn('saves', 'Cancel', '', 'outline') +
+          btn('eraseProfile:' + key, 'Delete game', '', 'dark') +
+          '</div>',
+      );
+    if (action === 'eraseProfile' && /^(mf:1:|mf:save:[a-z0-9]+:)$/.test(key)) {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(key)) localStorage.removeItem(k);
+      profiles = profiles.filter((r) => r !== p);
+      if (profile === p) profile = undefined;
+      writeIndex();
+      title();
+      saveList();
+    }
+  }
+}
+function save() {
+  if (home || !slot || !profile || !state) return;
+  write(slot, state);
+  if (state.best && id >= 0) {
+    records[id] = state.best;
+    tree = progressOf(records, profile.legacy);
+  }
+  profile.completed = tree.total;
+  profile.stars = records.reduce<number>((s, b, i) => s + grade(b, levels[i].par), 0);
+  if (id !== -3) profile.active = id;
+  profile.last = Date.now();
+  writeIndex();
+}
+function deliver(ok: boolean, values: V[], lane: number) {
   lastOutput = values;
-  if (!ok) return;
+  if (state.done) {
+    if (ok) times.push(sim.time);
+    return;
+  }
+  if (!ok) {
+    if (mission.stream || mission.lanes?.[lane]?.stream) {
+      badLane = lane;
+      progress();
+    }
+    return;
+  }
   times.push(sim.time);
-  if (state.done) return;
-  if (!state.done || !mission.count) state.count++;
-  if (mission.count && state.count >= mission.count && !state.done) {
+  if (mission.lanes) {
+    if (laneCounts[lane] >= mission.count) return;
+    laneCounts[lane]++;
+    state.count = Math.min(...laneCounts);
+  } else state.count++;
+  if (mission.count && state.count >= mission.count) {
     state.done = true;
     state.finishedCost = machineCount();
     state.best = Math.min(state.best ?? Infinity, machineCount());
     save();
     win();
-  }
-  if (!state.done && (mission.count || state.count % 10 === 0)) save();
+  } else if (!mission.lanes && !mission.stream && state.count % 5 === 0) save();
   progress();
 }
 function rebuild() {
-  sim = new Factory(state.cells, mission, deliver);
+  laneCounts = mission.lanes?.map(() => (state.done ? mission.count : 0)) ?? [];
+  if ((mission.lanes || mission.stream) && !state.done) state.count = 0;
+  badLane = -1;
+  sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3);
   phase = 0;
   times = [];
   lastOutput = [];
@@ -170,6 +415,11 @@ function rebuild() {
   stats();
 }
 function start(i: number) {
+  if (i >= 0 && (!levels[i] || !tree.open[levels[i].d])) return;
+  if (!home) save();
+  cancelCopy();
+  home = false;
+  document.body.classList.remove('home');
   hide();
   id = i;
   if (i !== -3 && location.hash.startsWith('#order='))
@@ -177,12 +427,23 @@ function start(i: number) {
   if (i === -3) history.replaceState(null, '', '#order=' + encodeURIComponent(customCode));
   const today = new Date().toLocaleDateString('sv-SE');
   mission = i >= 0 ? levels[i] : i === -1 ? sandbox : i === -2 ? daily(today) : custom;
-  slot = i === -2 ? 'day' + today : i === -3 ? 'build' + customCode : 'map' + i;
-  state = read(slot, fresh(i));
+  slot = i === -2 ? 'day' + today : i === -3 ? 'build' + customCode : orderKey(i);
+  const prior = read<Save | undefined>(slot, undefined);
+  state = prior ?? fresh(i);
+  focusLane = (mission.lanes?.length ?? 1) - 1;
+  if (!prior && mission.lanes && levels[i - 1]?.lanes) {
+    const prev = read<Save | undefined>(orderKey(i - 1), undefined);
+    if (prev?.best) {
+      const additions = state.cells.slice(levels[i - 1].lanes!.length);
+      if (
+        prev.cells.length + additions.length <= 2500 &&
+        !additions.some((h) => prev.cells.some((c) => c.x === h.x && c.y === h.y))
+      )
+        state.cells = [...prev.cells, ...additions];
+    }
+  }
   undo = [];
   redo = [];
-  if (i !== -3) write('active', i);
-  if (i >= 0) write('level', i);
   tool = i === 0 ? 'belt' : 'pan';
   dir = 0;
   res = '2';
@@ -198,16 +459,27 @@ function start(i: number) {
   tools();
   setSpeed(1);
   fit();
+  if (mission.lanes) jump(focusLane);
   if (state.cells.length === 1) toast('Choose Source to start a new line');
   if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
+  save();
 }
+
 function goalHTML(m: Mission, expand = false) {
+  if (m.stream?.[0].k === 'm')
+    return (
+      m.stream
+        .slice(0, 2)
+        .map((v) => notation(v))
+        .join(' , ') + ' …'
+    );
   return m.target ? notation(m.target, expand) : esc(m.goal);
 }
 function order() {
+  const current = mission.lanes?.[focusLane] ?? mission;
   const header =
     id >= 0
-      ? 'Order ' + String(id + 1).padStart(2, '0')
+      ? 'Order ' + String((id % 32) + 1).padStart(2, '0')
       : id === -1
         ? 'Sandbox'
         : id === -2
@@ -225,19 +497,39 @@ function order() {
     '</div><h1>' +
     esc(mission.name) +
     '</h1><div class="row"><div class="' +
-    (mission.target?.k === 'm' ? 'matrix-target' : '') +
+    (current.target?.k === 'm' ? 'matrix-target' : '') +
     '">' +
-    (mission.target ? 'Deliver ' : '') +
+    (current.target ? 'Deliver ' : '') +
     '<span id="goal">' +
-    goalHTML(mission, true) +
+    (current.stream ? 'Next term' : goalHTML(current, true)) +
     '</span></div><span class="count" id="counter"></span></div>' +
     (mission.count ? '<div class="track"><i id="bar"></i></div>' : '') +
-    '<div id="done"></div>';
+    '<div id="extra"></div><div id="done"></div>';
+  if (mission.lanes)
+    $('extra').innerHTML =
+      btn('depots', 'Depot ' + (focusLane + 1) + ' / ' + mission.lanes.length, '', 'outline') +
+      btn('reuse', 'Reuse', '', 'outline');
+  else if (current.stream) $('extra').innerHTML = btn('hint', 'View sequence', '', 'outline');
+  else if (id >= 0 && id % 32 >= 3 && !state.done)
+    $('extra').innerHTML = btn('reuse', 'Reuse a line', '', 'outline');
+
   progress();
 }
 function progress() {
-  $('counter').textContent = String(state.count) + (mission.count ? ' / ' + mission.count : ' sent');
-  if ($('bar')) $('bar').style.width = (100 * state.count) / mission.count + '%';
+  const current = mission.lanes?.[focusLane] ?? mission;
+  const count = laneCounts[focusLane] ?? state.count;
+  if (current.stream)
+    $('goal').innerHTML =
+      count === mission.count
+        ? 'Complete'
+        : '#' + (count + 1) + ' · ' + notation(current.stream[count], true);
+  $('counter').textContent = String(count) + (mission.count ? ' / ' + mission.count : ' sent');
+  if ($('bar')) $('bar').style.width = (100 * count) / mission.count + '%';
+  if (badLane >= 0)
+    $('extra').innerHTML =
+      btn('retryStream', 'Restart · line ' + (badLane + 1), '', 'outline') +
+      (mission.lanes ? btn('depots', 'Depots', '', 'outline') : '');
+  if (state.done && !mission.lanes) $('extra').innerHTML = '';
   $('done').innerHTML = state.done ? btn('win', '✓ Order complete · Review', '', 'dark') : '';
 }
 let oldStats = '';
@@ -286,12 +578,16 @@ function tools() {
       );
     })
     .join('');
-  $('edits').innerHTML = ib('undo', 'Undo (Ctrl+Z)') + ib('redo', 'Redo (Ctrl+Shift+Z)');
+  $('edits').innerHTML =
+    ib('undo', 'Undo (Ctrl+Z)') +
+    ib('redo', 'Redo (Ctrl+Shift+Z)') +
+    btn('duplicate', svg('duplicate'), 'Copy block (C)', copyMode ? 'dark' : '');
   ($('edits').children[0] as HTMLButtonElement).disabled = !undo.length;
   ($('edits').children[1] as HTMLButtonElement).disabled = !redo.length;
   world.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
 }
 function choose(t: string) {
+  cancelCopy();
   hide();
   closeInspect();
   tool = t;
@@ -302,78 +598,275 @@ function choose(t: string) {
   else if (t === 'erase') toast('Tap or drag across machines to remove them');
   else toast(name(t) + ' · Output ' + ['right', 'down', 'left', 'up'][dir]);
 }
+function stars(i: number) {
+  const n = grade(records[i], levels[i].par);
+  return n ? '★'.repeat(n) + '☆'.repeat(3) : '';
+}
 function win() {
   const total = state.finishedCost ?? machineCount(),
-    last = id === levels.length - 1;
+    d = mission.d;
+  const next = id >= 0 && id % 32 !== 31;
+  const unlock = id >= 0 && tree.totals[d] >= 8 && d < domains.length - 1;
   show(
     'Order complete',
     '<div class="tag">' +
       svg('flag') +
       esc(mission.name) +
-      '</div><p>' +
+      '</div>' +
+      (id >= 0 ? '<div class="medals">' + stars(id) + '</div>' : '') +
+      '<p>' +
       mission.count +
-      (mission.paired ? ' pairs' : ' items') +
+      (mission.lanes ? ' per depot' : mission.paired ? ' pairs' : mission.stream ? ' terms' : ' items') +
       ' delivered. ' +
-      (total <= mission.par ? 'You met the efficiency target.' : 'Can you do it with fewer machines?') +
-      '</p><div class="output">Machines  ' +
+      (total <= mission.par ? 'Efficiency target reached.' : 'Use fewer machines to improve your score.') +
+      '</p>' +
+      '<div class="output">Machines ' +
       total +
-      '    Target  ' +
+      ' · Target ' +
       mission.par +
-      '    Best  ' +
+      ' · Best ' +
       state.best +
-      '</div><div class="actions">' +
+      '</div>' +
+      (id >= 0
+        ? '<p>' +
+          domains[d] +
+          ' · ' +
+          tree.totals[d] +
+          ' / 32 complete. ' +
+          (tree.totals[d] < 8 && d < 5
+            ? 8 - tree.totals[d] + ' more to unlock ' + domains[d + 1] + '.'
+            : '') +
+          '</p>'
+        : '') +
+      (id >= 0 && [8, 24].includes(tree.total)
+        ? '<p>Source upgrade active from your next line. One item every ' + tree.cadence + ' tick(s).</p>'
+        : '') +
+      '<div class="actions">' +
       btn('close', 'Keep building', '', 'outline') +
       btn('opt', 'Optimize', '', 'outline') +
-      btn(id >= 0 && !last ? 'next' : 'menu', id >= 0 && !last ? 'Next order' : 'All orders', '', 'primary') +
+      (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
+      btn(next ? 'next' : 'menu', next ? 'Next order' : 'Factory map', '', 'primary') +
       '</div>',
   );
 }
 function menu() {
-  const n = levels.filter((_, i) => read('map' + i, fresh(i)).done).length;
   show(
     'Factory map',
-    '<div class="grid">' +
+    '<div class="row"><b>' +
+      esc(profile!.name) +
+      '</b>' +
+      btn('title', 'Save & quit', '', 'outline') +
+      '</div>' +
+      '<p>' +
+      tree.total +
+      ' / ' +
+      levels.length +
+      ' orders · ★ ' +
+      profile!.stars +
+      ' · Sources every ' +
+      tree.cadence +
+      ' tick(s)</p>' +
+      '<div class="grid">' +
       btn('load-1', svg('box') + 'Sandbox') +
       btn('load-2', svg('daily') + 'Daily challenge') +
       btn('editor', svg('edit') + 'Order editor') +
-      btn('scores', svg('speed') + 'Optimization') +
-      '</div><h3>Campaign · ' +
-      n +
-      ' / ' +
-      levels.length +
-      '</h3>' +
+      btn('scores', svg('speed') + 'Upgrades') +
+      '</div>' +
+      '<h3>Campaign</h3>' +
       domains
-        .map(
-          (d, k) =>
-            '<h3>' +
-            symbols[k] +
-            ' &nbsp; ' +
-            d +
-            '</h3>' +
-            levels
-              .map((m, i) => {
-                if (m.d !== k) return '';
-                const s = read('map' + i, fresh(i));
-                return btn(
-                  'load' + i,
-                  '<b>' +
-                    String(i + 1).padStart(2, '0') +
-                    '</b><span>' +
-                    m.name +
-                    '<small>' +
-                    goalHTML(m) +
-                    '</small></span><em>' +
-                    (s.done ? '✓ ' + s.best + ' ⚙' : s.count ? s.count + ' / ' + m.count : '') +
-                    '</em>',
-                  '',
-                  'level ' + (id === i ? 'chosen' : ''),
-                );
-              })
-              .join(''),
-        )
-        .join(''),
+        .map((name, d) => {
+          const open = tree.open[d];
+          return btn(
+            'branch' + d,
+            '<b>' +
+              symbols[d] +
+              '</b><span>' +
+              name +
+              '<small>' +
+              (open
+                ? tree.totals[d] + ' / 32 complete'
+                : domains[d - 1] + ' · ' + tree.totals[d - 1] + ' / 8 required') +
+              '</small></span><em>' +
+              (open
+                ? '★ ' +
+                  records
+                    .slice(d * 32, d * 32 + 32)
+                    .reduce<number>((s, b, i) => s + grade(b, levels[d * 32 + i].par), 0)
+                : 'Locked') +
+              '</em>',
+            '',
+            'level ' + (id >= 0 && mission.d === d ? 'chosen' : ''),
+          ).replace('<button', '<button ' + (!open ? 'disabled' : ''));
+        })
+        .join('') +
+      '<div class="actions">' +
+      btn('reuse', 'Reuse a line', '', 'outline') +
+      btn('settings', 'Settings', '', 'outline') +
+      '</div>',
   );
 }
+function branch(d: number) {
+  if (!tree.open[d]) return;
+  show(
+    domains[d],
+    '<div class="row">' +
+      btn('menu', 'Factory map', '', 'outline') +
+      '<b>' +
+      tree.totals[d] +
+      ' / 32</b></div><p>' +
+      (d < 5
+        ? tree.open[d + 1]
+          ? domains[d + 1] + ' unlocked.'
+          : 'Complete any eight orders to unlock ' + domains[d + 1] + '.'
+        : 'Deliver the first twelve terms of each sequence in order.') +
+      '</p>' +
+      levels
+        .slice(d * 32, d * 32 + 32)
+        .map((m, j) => {
+          const i = d * 32 + j;
+          return (
+            (j % 8 === 0
+              ? '<h3>' + ['Foundations', 'Techniques', 'Mastery', 'Industrial expansion'][j / 8] + '</h3>'
+              : '') +
+            btn(
+              'load' + i,
+              '<b>' +
+                String(j + 1).padStart(2, '0') +
+                '</b><span>' +
+                m.name +
+                '<small>' +
+                goalHTML(m) +
+                '</small></span><em>' +
+                stars(i) +
+                '</em>',
+              '',
+              'level ' + (i === id ? 'chosen' : ''),
+            )
+          );
+        })
+        .join(''),
+  );
+  const active = modal.querySelector('.level.chosen') as HTMLElement;
+  if (active && active.offsetTop > modal.clientHeight - 85) modal.scrollTop = active.offsetTop - 120;
+}
+function upgrades() {
+  show(
+    'Campaign upgrades',
+    '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' +
+      tree.total +
+      ' orders · one item every ' +
+      tree.cadence +
+      ' tick(s)</div><h3>Stars</h3><p>★ Finish the order<br>★★ Use no more than 125% of the target, rounded up<br>★★★ Meet the machine target</p><p>Belts and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25–32 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>' +
+      btn('menu', 'Factory map', '', 'outline'),
+  );
+}
+function jump(lane: number) {
+  focusLane = lane;
+  hide();
+  closeInspect();
+  cam.s = Math.min(88, Math.max(40, innerWidth / 14));
+  cam.x = Math.min(innerWidth * 0.5, innerWidth * 0.84 - 5 * cam.s);
+  cam.y = innerHeight * 0.56 - spacing * lane * cam.s;
+  order();
+  scaleUI();
+}
+function carry() {
+  const prev = read<Save | undefined>(orderKey(id - 1), undefined);
+  if (!mission.lanes || !levels[id - 1]?.lanes || !prev?.best) return;
+  const incoming = prev.cells.filter((c) => c.id !== 'hub');
+  if (incoming.some((c) => find(c)) || state.cells.length + incoming.length > 2500) {
+    show(
+      'No free space',
+      '<p>Some tiles are occupied. Clear the destination first or import individual lines.</p>' +
+        btn('depots', 'Back to depots', '', 'outline'),
+    );
+    return;
+  }
+  const before = snapshot();
+  state.cells.push(...incoming);
+  updateMap(before);
+  jump(focusLane);
+}
+function depots() {
+  show(
+    'Production lines',
+    '<p>Each depot needs ' +
+      mission.count +
+      ' deliveries. Select a target to center its depot. Changes restart the batch for all lines.</p>' +
+      mission
+        .lanes!.map((m, i) =>
+          btn(
+            'jump' + i,
+            '<b>' +
+              (i + 1) +
+              '</b><span>' +
+              m.name +
+              '<small>' +
+              goalHTML(m) +
+              '</small></span><em>' +
+              laneCounts[i] +
+              '/' +
+              mission.count +
+              '</em>',
+            '',
+            'level ' + (focusLane === i ? 'chosen' : ''),
+          ),
+        )
+        .join('') +
+      '<div class="actions">' +
+      btn('reuse', 'Reuse a line', '', 'outline') +
+      btn('hint', 'Current hint', '', 'outline') +
+      (levels[id - 1]?.lanes && records[id - 1]
+        ? btn('importPrevious', 'Copy previous plant', '', 'outline')
+        : '') +
+      '</div>',
+  );
+}
+function reuse() {
+  const choices = levels
+    .map((m, i) => {
+      if (m.lanes || m.d > mission.d || !records[i] || i === id) return '';
+      return btn('import' + i, '<span>' + m.name + '<small>' + goalHTML(m) + '</small></span>', '', 'level');
+    })
+    .join('');
+  show(
+    'Reuse a line',
+    '<p>Copy a completed layout to ' +
+      (mission.lanes ? 'depot ' + (focusLane + 1) : 'this floor') +
+      '. Existing machines stay in place. You can undo the copy.</p>' +
+      (choices || '<p>Complete a compatible single-depot order first.</p>'),
+  );
+}
+function importLine(i: number) {
+  const source = read<Save | undefined>(orderKey(i), undefined);
+  if (!source || levels[i].d > mission.d || levels[i].lanes) return;
+  const oldHub = source.cells.find((c) => c.id === 'hub')!;
+  const add = source.cells
+    .filter((c) => c.id !== 'hub')
+    .map((c) => ({ ...c, x: c.x + 5 - oldHub.x, y: c.y + spacing * focusLane - oldHub.y }));
+  if (!add.length || add.some((c) => find(c)) || state.cells.length + add.length > 2500) {
+    show(
+      'Cannot copy line',
+      '<p>Choose a nonempty layout that fits. Clear the destination area or choose another depot.</p>' +
+        btn('reuse', 'Other lines', '', 'outline'),
+    );
+    return;
+  }
+  const before = snapshot();
+  state.cells.push(...add);
+  updateMap(before);
+  hide();
+  if (mission.lanes) jump(focusLane);
+  else fit();
+}
+function streamDetails(m: Mission) {
+  return (
+    '<div class="terms">' +
+    m.stream!.map((v, i) => '<div><small>' + (i + 1) + '</small>' + notation(v) + '</div>').join('') +
+    '</div>'
+  );
+}
+
 function library(replace?: Cell) {
   show(
     replace ? 'Replace machine' : 'Machine library',
@@ -414,13 +907,8 @@ function sources(c?: Cell) {
           btn(
             'raw-' + r,
             img('src', r) +
-              (r.startsWith('E') || r === 'I'
-                ? '<span class="basis-name">' +
-                  (r === 'I' ? 'I' : 'E<sub>' + r.slice(1) + '</sub>') +
-                  '</span>' +
-                  notation(simSource(r))
-                : '<span>' + r + '</span>'),
-            '',
+              (r.startsWith('E') || r === 'I' ? notation(simSource(r)) : '<span>' + r + '</span>'),
+            r === 'I' || r.startsWith('E') ? r : '',
             (r.startsWith('E') || r === 'I' ? 'basis ' : '') + (r === (c?.res ?? res) ? 'chosen' : ''),
           ),
         )
@@ -518,7 +1006,7 @@ function program(c: Cell) {
     (k) =>
       catalog[k][2] === 1 &&
       catalog[k][3] <= mission.d &&
-      !['program', 'belt', 'split', 'sum', 'filter', 'register', 'hub'].includes(k),
+      !['program', 'belt', 'split', 'sum', 'filter', 'register', 'delta', 'hub'].includes(k),
   );
   const steps = c.program || ['sq'];
   show(
@@ -573,6 +1061,7 @@ function changed() {
     toast('Line changed · New batch started');
   }
   rebuild();
+  order();
   save();
   tools();
 }
@@ -598,6 +1087,7 @@ function resize() {
   fit();
 }
 function scaleUI() {
+  if (home) return;
   $('percent').textContent = Math.round((cam.s / base) * 100) + '%';
   const guide = $('guide');
   const x = cam.x + 2 * cam.s,
@@ -618,6 +1108,7 @@ function zoom(f: number, x = innerWidth / 2, y = innerHeight / 2) {
   scaleUI();
 }
 function fit() {
+  if (home) return;
   let x1 = -5,
     x2 = 5,
     y1 = -2,
@@ -663,8 +1154,79 @@ function place(p: Point, t: string, d = dir) {
   }
   state.cells.push({ ...p, id: t, dir: d, res: t === 'src' ? res : undefined });
 }
+let copyMode = false,
+  corner: Point | undefined,
+  clipboard: Cell[] = [];
+function cancelCopy() {
+  copyMode = false;
+  corner = undefined;
+  clipboard = [];
+  $('copyHint').hidden = true;
+}
+function copyAction(p: Point) {
+  if (clipboard.length) {
+    const next = clipboard.map((c) => ({ ...c, x: c.x + p.x, y: c.y + p.y }));
+    if (next.some((c) => sim.at(c.x, c.y)) || next.length + state.cells.length > 2500) {
+      toast('Block does not fit. Choose a free area.');
+      return;
+    }
+    const before = snapshot();
+    state.cells.push(...next);
+    updateMap(before);
+    return;
+  }
+  if (!corner) {
+    corner = p;
+    $('copyHint').textContent = 'Tap the opposite corner';
+    return;
+  }
+  const x = Math.min(p.x, corner.x),
+    y = Math.min(p.y, corner.y),
+    right = Math.max(p.x, corner.x),
+    bottom = Math.max(p.y, corner.y);
+  clipboard = state.cells
+    .filter((c) => c.id !== 'hub' && c.x >= x && c.y >= y && c.x <= right && c.y <= bottom)
+    .map((c) => ({ ...c, x: c.x - x, y: c.y - y }));
+  corner = undefined;
+  $('copyHint').textContent = clipboard.length
+    ? 'Tap to paste · ' + clipboard.length + ' tiles · Done'
+    : 'Empty area · Choose a new corner';
+}
+function copyOverlay() {
+  if (!copyMode) return;
+  const p = hover ?? corner;
+  if (!p) return;
+  const s = cam.s;
+  const draw = (x: number, y: number, w: number, h: number, bad = false) => {
+    const left = cam.x + (x - 0.5) * s,
+      top = cam.y + (y - 0.5) * s;
+    ctx.fillStyle = bad ? '#d64c4144' : '#13896545';
+    ctx.strokeStyle = bad ? '#b3322b' : '#087b60';
+    ctx.lineWidth = 2;
+    ctx.fillRect(left, top, w * s, h * s);
+    ctx.strokeRect(left, top, w * s, h * s);
+  };
+  if (corner)
+    draw(
+      Math.min(p.x, corner.x),
+      Math.min(p.y, corner.y),
+      1 + Math.abs(p.x - corner.x),
+      1 + Math.abs(p.y - corner.y),
+    );
+  else if (clipboard.length)
+    for (const c of clipboard) draw(c.x + p.x, c.y + p.y, 1, 1, !!sim.at(c.x + p.x, c.y + p.y));
+  else draw(p.x, p.y, 1, 1);
+}
 function tap(p: Point) {
+  if (copyMode) {
+    copyAction(p);
+    return;
+  }
   const c = find(p);
+  if (c?.id === 'hub' && mission.lanes) {
+    focusLane = c.lane ?? 0;
+    order();
+  }
   if (c && tool !== 'erase') {
     inspect(c);
     scaleUI();
@@ -699,7 +1261,7 @@ world.onpointerdown = (e) => {
   points.set(e.pointerId, p);
   hover = undefined;
   if (points.size > 1) {
-    if (gesture?.drag && !gesture.pan) {
+    if (!copyMode && gesture?.drag && !gesture.pan && (gesture.del || tool === 'belt')) {
       state.cells = gesture.before;
       rebuild();
     }
@@ -746,7 +1308,10 @@ world.onpointermove = (e) => {
   if (Math.hypot(p.x - g.start.x, p.y - g.start.y) > 6) g.drag = true;
   if (g.drag) {
     closeInspect();
-    if (g.pan || (!g.del && tool !== 'belt')) {
+    if (copyMode && !clipboard.length && !e.shiftKey) {
+      if (!corner) corner = grid(g.start);
+      hover = { ...cell, id: 'pan', dir: 0 };
+    } else if (copyMode || g.pan || (!g.del && tool !== 'belt')) {
       cam.x += p.x - g.prev.x;
       cam.y += p.y - g.prev.y;
       scaleUI();
@@ -765,6 +1330,14 @@ world.onpointerup = (e) => {
   if (!points.size) pinching = false;
   gesture = undefined;
   if (!g) return;
+  if (copyMode) {
+    if (e.button === 2) {
+      dispatch('duplicate');
+      return;
+    }
+    if (!g.drag || (!clipboard.length && !e.shiftKey)) copyAction(grid({ x: e.clientX, y: e.clientY }));
+    return;
+  }
   if (g.drag) {
     updateMap(g.before);
     return;
@@ -926,7 +1499,7 @@ function createShare(play: boolean) {
     if (d === 5) {
       const v = lastOutput[0];
       k = v.k;
-      d = mission.d;
+      d = Math.min(4, mission.d);
       raw = v.v.map(([x, y]) => x + '/' + y);
     }
     parseCode(JSON.stringify([d, k, raw, +val('copies'), +val('par')]));
@@ -948,7 +1521,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources produce one item every three ticks. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each order has its own local save. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -972,6 +1545,30 @@ function settings() {
 }
 function dispatch(a: string) {
   const c = selected!;
+  if (a === 'guide' && copyMode) {
+    cancelCopy();
+    tools();
+  }
+  if (a === 'importPrevious') {
+    carry();
+    return;
+  }
+  if (a.includes(':')) {
+    profileAction(a);
+    return;
+  }
+  if (a.startsWith('branch')) {
+    branch(+a.slice(6));
+    return;
+  }
+  if (a.startsWith('jump')) {
+    jump(+a.slice(4));
+    return;
+  }
+  if (a.startsWith('import')) {
+    importLine(+a.slice(6));
+    return;
+  }
   if (a.startsWith('load')) {
     start(+a.slice(4));
     return;
@@ -993,6 +1590,36 @@ function dispatch(a: string) {
     return;
   }
   switch (a) {
+    case 'title':
+      title();
+      return;
+    case 'new':
+      nameForm();
+      return;
+    case 'saves':
+      saveList();
+      return;
+    case 'reuse':
+      reuse();
+      return;
+    case 'depots':
+      depots();
+      return;
+    case 'retryStream':
+      rebuild();
+      order();
+      return;
+    case 'duplicate':
+      if (copyMode) cancelCopy();
+      else {
+        closeInspect();
+        tool = 'pan';
+        copyMode = true;
+        $('copyHint').hidden = false;
+        $('copyHint').textContent = 'Drag a rectangle or tap two corners';
+      }
+      tools();
+      break;
     case 'menu':
       menu();
       break;
@@ -1025,7 +1652,7 @@ function dispatch(a: string) {
     case 'resetYes':
     case 'clearYes': {
       const before = snapshot();
-      state.cells = layout(a === 'clearYes' ? -1 : id);
+      state.cells = layout(a === 'clearYes' && !mission.lanes ? -1 : id);
       state.done = false;
       state.count = 0;
       updateMap(before);
@@ -1052,28 +1679,7 @@ function dispatch(a: string) {
       start(id + 1);
       break;
     case 'scores':
-      show(
-        'Optimization',
-        '<p>Finish a batch at or below the machine target. Belts and the depot are free. Choose an order to improve your record.</p>' +
-          levels
-            .map((m, i) => {
-              const best = read('map' + i, fresh(i)).best;
-              return btn(
-                'load' + i,
-                '<span>' +
-                  m.name +
-                  '</span><em>' +
-                  (best && best <= m.par ? '★ ' : '') +
-                  (best || '—') +
-                  ' / ' +
-                  m.par +
-                  '</em>',
-                '',
-                'level',
-              );
-            })
-            .join(''),
-      );
+      upgrades();
       break;
     case 'editor':
       editor();
@@ -1117,14 +1723,15 @@ function dispatch(a: string) {
     case 'dismiss':
       closeInspect();
       break;
-    case 'hint':
+    case 'hint': {
+      const current = mission.lanes?.[focusLane] ?? mission;
       show(
-        mission.name,
-        '<div class="output">' +
-          goalHTML(mission) +
-          '</div><p>' +
-          mission.hint +
+        current.name,
+        (current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current) + '</div>') +
+          '<p>' +
+          current.hint +
           '</p>' +
+          (mission.lanes ? '<p>' + mission.hint + '</p>' : '') +
           (mission.par ? '<p>Efficiency target · ' + mission.par + ' machines, including sources.</p>' : '') +
           '<div class="actions">' +
           btn('help', 'How to play', '', 'outline') +
@@ -1132,6 +1739,7 @@ function dispatch(a: string) {
           '</div>',
       );
       break;
+    }
     case 'guide':
       tool = 'belt';
       dir = 0;
@@ -1222,7 +1830,7 @@ document.addEventListener('click', (e) => {
   }
 });
 window.addEventListener('keydown', (e) => {
-  if (modal.open) return;
+  if (modal.open || home) return;
   const k = e.key.toLowerCase();
   if (e.metaKey || e.ctrlKey) {
     if (k === 'z') {
@@ -1233,6 +1841,7 @@ window.addEventListener('keydown', (e) => {
   }
   const a = (
     {
+      c: 'duplicate',
       v: 'pan',
       s: 'src',
       b: 'belt',
@@ -1346,14 +1955,19 @@ const init = () => {
   if (location.hash.startsWith('#order=')) {
     try {
       parseCode(decodeURIComponent(location.hash.slice(7)));
+      if (!profile) {
+        if (profiles.length) selectProfile(profiles[0]);
+        else newProfile('Factory 1');
+      }
       start(-3);
       return;
     } catch {
       toast('Invalid order link');
     }
   }
-  start(read('active', 0));
+  title();
 };
+scanProfiles();
 init();
 resize();
 document.fonts.ready.then(() => {
@@ -1373,6 +1987,29 @@ let then = performance.now(),
 function render(now: number) {
   const elapsed = Math.min(250, now - then);
   then = now;
+  if (home) {
+    if (!modal.open) {
+      phase += elapsed / 425;
+      while (phase >= 1) {
+        phase--;
+        intro.step();
+      }
+      const s = Math.max(15, Math.min(83, innerWidth / 13, innerHeight * 0.057));
+      paint(
+        ctx,
+        innerWidth,
+        innerHeight,
+        { x: innerWidth / 2, y: innerHeight * 0.521, s },
+        intro,
+        phase,
+        undefined,
+        false,
+        false,
+      );
+    }
+    requestAnimationFrame(render);
+    return;
+  }
   if (speed && !modal.open && !gesture?.drag && !pinching && !document.hidden) {
     phase += (speed * elapsed) / 350;
     while (phase >= 1 && !modal.open) {
@@ -1386,7 +2023,8 @@ function render(now: number) {
     scaleUI();
     lastGap = gap();
   }
-  paint(ctx, innerWidth, innerHeight, cam, sim, phase, hover, gap(), labels);
+  paint(ctx, innerWidth, innerHeight, cam, sim, phase, copyMode ? undefined : hover, gap(), labels);
+  copyOverlay();
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);

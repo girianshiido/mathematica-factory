@@ -59,6 +59,7 @@ const colors = [
   ['#b59bf6', '#7661a4', '#dccaff'],
   ['#efa1b4', '#b05978', '#ffcdde'],
   ['#73d3ba', '#358b83', '#b0f3db'],
+  ['#92cfef', '#467699', '#cfedff'],
 ];
 function block(n: Cell, hot = false, error = false) {
   const { id, dir } = n;
@@ -89,7 +90,8 @@ function block(n: Cell, hot = false, error = false) {
     stripes(-40, 58);
     stripes(20, 58);
     rect(-31, -28, 62, 45, 6, '#465055', 3);
-    crate(0, -6, 0.88, '#fff6d5');
+    if (n.lane !== undefined) label(String(n.lane + 1), 0, -5, 32, white, 50, 'Mono');
+    else crate(0, -6, 0.88, '#fff6d5');
   } else {
     rect(-26, -40, 52, 7, 3, dark);
     for (let i = -19; i <= 19; i += 7) rect(i, -39, 4, 5, 1.5, ink);
@@ -312,8 +314,26 @@ export function paint(
     c.restore();
   };
   const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
+  if (s < 14) {
+    for (const n of nodes) {
+      c.fillStyle = n.err
+        ? '#be4927'
+        : n.id === 'belt'
+          ? '#798385'
+          : n.id === 'src'
+            ? '#158068'
+            : n.id === 'hub'
+              ? '#d68215'
+              : '#38414b';
+      c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
+    }
+    c.restore();
+    return;
+  }
   for (const n of nodes) if (n.id === 'belt') here(n, () => belt(n, f.ports(n), (t * 6.25) % 1));
-  for (const m of f.moves) chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100);
+  for (const m of f.moves)
+    if (m.x >= x0 - 1 && m.x <= x1 + 1 && m.y >= y0 - 1 && m.y <= y1 + 1)
+      chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100);
   for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100, s / 100);
   for (const n of nodes)
     if (n.id !== 'belt')
@@ -329,6 +349,20 @@ export function paint(
           label(n.err ? '!' : '✓', 39, -43, 26, white);
         }
       });
+  if (s >= 46)
+    for (const n of nodes)
+      if (f.arity(n) === 2) {
+        const ports = f.ports(n);
+        if (ports.length !== 2) continue;
+        here(n, () =>
+          ports.forEach((side, i) => {
+            const x = dx[side] * 46,
+              y = dy[side] * 46;
+            rect(x - 12, y - 12, 24, 24, 6, i ? '#6c4a99' : '#175e80', 2, white);
+            label(i ? 'B' : 'A', x, y + 1, 19, white, 20, 'Mono');
+          }),
+        );
+      }
   if (hover) {
     const n = hover;
     here(n, () => {

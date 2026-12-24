@@ -11,7 +11,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="stylesheet" href="ui.css" />
   </head>
-  <body>
+  <body class="home">
+    <main id="landing"></main>
     <canvas id="world" aria-label="Factory floor. Select a tool and tap a grid cell to build."></canvas>
     <header>
       <div class="brand">
@@ -33,6 +34,7 @@
     </div>
     <div id="tools" class="panel"></div>
     <div id="inspect" class="panel" hidden></div>
+    <button id="copyHint" data-a="duplicate" hidden></button>
     <div id="toast" role="status" hidden></div>
     <dialog id="modal"></dialog>
     <script src="app.js" defer></script>
