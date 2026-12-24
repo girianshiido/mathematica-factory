@@ -13,6 +13,7 @@ function circuit(index: number) {
     if (n === 0) return sub(c(1), c(1));
     if (n <= 3) return { id: 'src', args: [], res: String(n) };
     if (n === 10) return add(c(9), c(1));
+    if (n === 13) return add(c(12), c(1));
     if (n === 7) return add(c(6), c(1));
     if (n === 5) return add(c(3), c(2));
     if (n === 25) return sq(c(5));
@@ -33,6 +34,7 @@ function circuit(index: number) {
     mod = (a: Wire, b: Wire) => node('mod', a, b),
     eq = (a: Wire, b: Wire) => node('test', a, b),
     sum = (a: Wire) => node('sum', a),
+    lag = (v: Wire) => node('lag', v),
     count = () => sum(c(1));
   switch (index) {
     case 14: {
@@ -165,6 +167,172 @@ function circuit(index: number) {
         ),
       ];
     }
+    case 33:
+      return [sub(add(c(1), mod(sub(x, c(1)), c(9))), mul(c(9), eq(x, c(0))))];
+    case 34:
+    case 58: {
+      let d = c(2);
+      const parts: Wire[] = [],
+        z = c(0);
+      for (let j = 0; j < 5; j++) {
+        parts.push(eq(mod(x, d), z));
+        d = mul(d, c(2));
+      }
+      return [parts.reduce(add)];
+    }
+    case 35: {
+      const five = c(5),
+        a = quo(x, five),
+        b = quo(a, five);
+      return [add(add(a, b), quo(b, five))];
+    }
+    case 36:
+    case 66: {
+      const n = index === 36 ? 6 : 10,
+        z = c(0);
+      let t = c(1);
+      for (let i = 2; i <= n; i++) t = add(t, eq(mod(x, c(i)), z));
+      return [add(t, quo(add(x, c(n)), c(2 * n + 1)))];
+    }
+    case 37:
+    case 63: {
+      let a = y,
+        b = mod(x, y);
+      const z = c(0);
+      for (let i = 0; i < (index === 37 ? 3 : 4); i++) {
+        const d = add(b, mul(a, eq(b, z)));
+        [a, b] = [d, mod(a, d)];
+      }
+      return [index === 37 ? quo(mul(x, y), a) : a];
+    }
+    case 38: {
+      const s = (d: Wire) => {
+        const a = quo(x, d);
+        return mul(d, quo(mul(a, add(a, c(1))), c(2)));
+      };
+      const three = c(3),
+        five = c(5);
+      return [sub(add(s(three), s(five)), s(mul(three, five)))];
+    }
+    case 39: {
+      let a = x;
+      for (const n of [16, 4, 2]) {
+        const d = c(n);
+        a = quo(a, add(c(1), mul(sub(d, c(1)), eq(mod(a, d), c(0)))));
+      }
+      return [a];
+    }
+    case 40:
+      return [sub(c(15), x)];
+    case 41:
+    case 42:
+    case 43:
+    case 44:
+    case 45:
+    case 46:
+    case 47:
+    case 48:
+    case 50:
+    case 64:
+    case 65: {
+      const width = [41, 42, 50, 65].includes(index) ? 3 : [47, 48].includes(index) ? 5 : 4;
+      function bits(v: Wire) {
+        let a = v;
+        const out: Wire[] = [];
+        for (let i = 0; i < width - 1; i++) {
+          out.push(mod(a, c(2)));
+          a = quo(a, c(2));
+        }
+        return [...out, a];
+      }
+      const a = bits(x),
+        b = bits(y);
+      const pack = (ws: Wire[]) => ws.reduce((s, n) => add(mul(c(2), s), n));
+      if (index === 45) return [pack(a)];
+      if (index === 50) return [pack(a.flatMap((v, i) => [b[i], v]).reverse())];
+      const xor = (u: Wire, v: Wire) => sub(c(1), eq(u, v));
+      if (index === 47 || index === 48) {
+        const g = a.reverse(),
+          result = [g[0]];
+        for (let j = 1; j < width; j++) result.push(xor(g[j], index === 47 ? g[j - 1] : result[j - 1]));
+        return [pack(result)];
+      }
+      if (index === 65) {
+        const flags: Wire[] = [];
+        for (let i = 0; i < 3; i++) {
+          let s = add(a[i], b[i]);
+          if (i) s = add(s, flags[i - 1]);
+          flags.push(quo(s, c(2)));
+        }
+        return [flags.reduce(add)];
+      }
+      if (index === 46 || index === 64) return [a.map((v, i) => xor(v, b[i])).reduce(add)];
+      const mask = pack(a.map((v, i) => (index === 43 ? xor(v, b[i]) : mul(v, b[i]))).reverse());
+      return [index === 42 ? sub(add(x, y), mask) : index === 44 ? sub(c(15), mask) : mask];
+    }
+    case 49: {
+      const a = add(x, y),
+        d = c(16);
+      return [mod(a, d), quo(a, d)];
+    }
+    case 51: {
+      const d = c(12),
+        a = mod(sub(x, y), d),
+        b = sub(d, a),
+        u = sub(a, b);
+      return [sub(b, mul(u, quo(u, c(16))))];
+    }
+    case 52:
+      return [add(quo(add(x, c(3)), c(4)), eq(x, c(2)))];
+    case 53: {
+      const ten = c(10),
+        p = quo(x, ten),
+        a = quo(p, ten),
+        z = c(0);
+      return [eq(mod(x, ten), add(a, mul(eq(a, z), add(p, mul(x, eq(p, z))))))];
+    }
+    case 54: {
+      const p = lag(x),
+        q = lag(p),
+        d = c(10);
+      return [mul(mul(quo(sub(x, p), d), quo(sub(q, p), d)), lag(lag(c(1))))];
+    }
+    case 55: {
+      const p = lag(x),
+        q = lag(p);
+      return [sub(mul(c(3), add(add(sq(x), sq(p)), sq(q))), sq(add(add(x, p), q)))];
+    }
+    case 56:
+      return [sum(sum(x))];
+    case 57:
+    case 60: {
+      const d = c(10),
+        a = quo(x, d),
+        b = mod(x, d);
+      return [index === 57 ? add(a, b) : add(sq(a), sq(b))];
+    }
+    case 59: {
+      const d = c(10);
+      return [sub(quo(sub(x, y), d), quo(sub(y, x), d))];
+    }
+    case 61:
+      return [mod(sub(y, x), c(12))];
+    case 62:
+      return [sub(c(1), eq([4, 9, 25].map((d) => mod(x, c(d))).reduce(mul), c(0)))];
+    case 67: {
+      const h = quo(x, c(2));
+      return [add(h, mul(mod(x, c(2)), add(add(mul(c(2), x), h), c(2))))];
+    }
+    case 68:
+      return [mod(add(sq(x), sq(y)), c(7))];
+    case 69:
+      return [add(x, lag(x))];
+    case 70:
+      return [sum(sq(sub(x, lag(x))))];
+    case 71:
+      return [sum(mul(count(), x))];
+    case 72:
+      return [sum(mul(x, lag(sum(x))))];
     default:
       throw Error('Missing circuit');
   }
@@ -285,7 +453,7 @@ export function runLab() {
     assert.equal(shipped, 18);
   }
 
-  for (let i = 14; i <= 32; i++) {
+  for (let i = 14; i <= 72; i++) {
     const m = inputOrders[i - 1],
       t = m.task!,
       cells = wired(i);
@@ -293,7 +461,7 @@ export function runLab() {
     console.log(i, m.name, cost, 'machines /', cells.length, 'tiles');
     assert(cost <= m.par, m.name + ' exceeds target');
     const domain = t.domain!;
-    if (t.history) {
+    if (t.history && !t.box) {
       // Exhaust all ten-bit histories. For the other streams, exercise each
       // possible input in context and include repetitions and reversed paths.
       const batches = i === 28 ? 1024 : Math.ceil(domain.length / 10) + 2;

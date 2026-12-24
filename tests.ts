@@ -254,8 +254,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 256);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 256);
+assert.equal(levels.length, 296);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 296);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -654,3 +654,66 @@ console.log('Hint coverage, retroactive grants, daily wins, stage costs, replay 
 
 import { runLab } from './lab-tests';
 runLab();
+import { archive, sections, labIds, probeError, query } from './src/laboratory';
+assert.deepEqual(
+  sections.map((s) => s.ids.length),
+  [4, 12, 12, 12, 8, 12, 4],
+);
+assert.equal(labIds.length, 64);
+assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length);
+assert(!labIds.includes(5) && !labIds.includes(6));
+assert.equal(inputOrders.filter((m) => m.task?.box).length, 16);
+assert.deepEqual(
+  layout(24).map((c) => c.y),
+  [0, 12],
+);
+for (let i = 24; i < 32; i++)
+  assert.deepEqual(
+    layout(i)
+      .slice(0, 2)
+      .map((c) => c.y),
+    [0, 12],
+  );
+for (const id of labIds) {
+  const m = inputOrders[id - 1],
+    t = m.task!;
+  if (!t.box) continue;
+  const b = new Batch(t, 31);
+  assert.equal(b.rows.length, m.count);
+  if (!t.history) {
+    assert.equal(new Set(b.rows.map((row) => String(row.input))).size, t.domain!.length);
+    assert.deepEqual(
+      new Set(b.rows.map((row) => String(row.input))),
+      new Set(t.domain!.map(([x, y]) => (t.pair ? [x, y].join(',') : String(x)))),
+    );
+  }
+  for (const v of t.box) {
+    assert(probeError(t, [], v).includes('Already'));
+    assert(query(t, v).every(Number.isSafeInteger));
+  }
+}
+const box = inputOrders[63].task!;
+assert.deepEqual(query(box, [7, 8]), [4]);
+assert(probeError(box, [], [1, 16]));
+assert(probeError(box, [], [1, -1]));
+assert(probeError(box, [], [NaN, 2]));
+assert.equal(probeError(box, [], [1, 1]), '');
+assert(probeError(box, [[1, 1]], [1, 1]));
+assert(
+  probeError(
+    box,
+    [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+      [1, 5],
+    ],
+    [1, 7],
+  ),
+);
+const historyBox = inputOrders[68].task!;
+assert.deepEqual(query(historyBox, [4, 7, 2, 8, 3, 6]), [4, 11, 9, 10, 11, 9]);
+assert.deepEqual(query(historyBox, [1, 1]), [1, 2]);
+assert(probeError(historyBox, [], [1, 2, 3, 4, 5, 6, 7]));
+console.log('64 Lab orders, archive IDs, independent probes and full hidden domains passed.');

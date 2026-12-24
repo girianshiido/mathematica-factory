@@ -8,7 +8,9 @@ A browser game about building production lines. Turn a handful of raw materials 
 
 Choose **New Game** to create a named local save, **Load Game** to resume or manage saved games, or **Continue** to open the most recent one. Existing 1.x saves appear under Original factory. Each game is stored in this browser on this device. Choose Save & quit from the factory map to return to the title.
 
-The campaign includes 224 orders in seven branches plus 32 Input Lab challenges. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. Previously started orders remain playable. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch.
+The campaign includes 224 orders in seven branches plus 64 Input Lab challenges. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. Previously started orders remain playable. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch.
+
+In **Foundry 1**, use the same floor to deliver twelve 16s to D1 and twelve 36s to D2. The two lines can run at different speeds. The depot selector opens **Production lines**. Select a depot to zoom in or choose **Show all depots**. The eight expansions have 2, 3, 4, 5, 6, 8, 10 and 12 depots respectively. On new integer floors, D1 through D6 are spaced 12 tiles apart. Later lines have more room. Existing builds keep their original positions.
 
 One star rewards completion, two reward a build within 125% of the machine target rounded up, and three reward meeting the target. Belts, crossings and fixed stations are free. The best machine count is retained. Sandbox, Daily challenge and the order editor remain available from the factory map.
 
@@ -33,19 +35,23 @@ Open the credit counter to see the breakdown. Existing saves automatically recei
 
 ## Input Lab
 
-Open **Factory map → Input Lab** or use the shortcut in Integers. Blue stations are fixed, free and send ten numbers each. For Last digit, deliver the units digit of each X to depot 1. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station or **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch.
-
-Choose any section immediately. Each challenge has two optional hints, a saved record and a three-star machine target. Open **Batch log** to see the full rules and input bounds for free. On orders 14–32, **Fast-forward batch** advances the running factory until the first error, a win or a time limit. Press pause to stop early.
+Open **Factory map → Input Lab** or use the shortcut in Integers. Choose any section immediately. Each challenge has two optional hints, a saved record and a three-star machine target. Eight retired warm-ups remain available under **Basics → Earlier exercises**. Their layouts, stars and hint credits are preserved separately from the 64-order completion count.
 
 | Lab | Section | Challenges |
 | --- | --- | --- |
-| 01–12 | Basics | Digit extraction, Euclidean division, routing to two depots |
-| 13–17 | Number theory | GCD, lowest terms, simultaneous congruences, primality, trailing zeros of binomial coefficients |
-| 18–22 | Decisions | Sort signed pairs, round ties to even, iterate Collatz, minimize postage, solve the Josephus problem |
-| 23–27 | Digits & roots | Count set bits, find the next palindrome, perform a Kaprekar step, extract the integer square root, invert Cantor pairing |
-| 28–32 | Streams | Count inversions, sum squared gaps, track signed area, sum squared parallelogram areas, track triangles |
+| 01–04 | Basics | Digit extraction, rounding up, splitting time, quotient and remainder |
+| 05–16 | Arithmetic | Digital roots, divisors, GCD, LCM, congruences, primality, factorials and binomial coefficients |
+| 17–28 | Binary Logic | AND, OR, XOR, NAND, bit counts, Hamming distance, Gray code and interleaving with integer machines |
+| 29–40 | Algorithms | Signed comparisons, rounding ties to even, change-making, palindromes, square roots and Cantor pairing |
+| 41–48 | Streams | Inversions, local peaks, sliding variance, signed area and triangle counts |
+| 49–60 | Mystery Lab | Infer twelve rules from examples and your own experiments |
+| 61–64 | Mystery Streams | Infer four rules that depend on the input history |
 
-In **Streams**, send an updated answer after each row, including the first one. Each batch starts with empty accumulators. In **Triangle census**, for instance, the last answer includes all 120 triples of the ten points. Repeated coordinates still represent different rows.
+**Regular batches.** Blue input stations are fixed, free and send ten numbers each. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station or **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch. Where available, **Fast-forward batch** advances the simulation until an error, a win or a time limit. Press pause to stop early.
+
+**Streams.** Send an updated answer after each row, including the first one. Each batch starts with empty accumulators. Lag returns the previous value, starting at zero. In **Triangle census**, the last answer includes all 120 triples of the ten points. Repeated coordinates still represent different rows.
+
+**Black boxes.** Open **Ask the box** to examine six examples and choose up to five free probes per puzzle. Each probe in Mystery Streams accepts a sequence of one to six digits separated by spaces and starts with empty memory. Duplicate or invalid probes cost nothing. Your probes stay in the save, even after resetting the floor. Choose **Test factory** to check every possible input in shuffled order for Mystery Lab or a hidden sequence of 24 values for Mystery Streams.
 
 Choose **Crossing** from the machine library to run two straight belts through one tile. Rotate until both arrows point along the intended routes. A jam on one lane leaves the other lane running.
 
@@ -78,7 +84,6 @@ Choose **Install** to launch the browser prompt or see platform instructions. Th
 
 Use Node.js 22 or later. Run `npm ci`, `npm test` and `npm run build`. Serve the repository root over localhost or HTTPS. GitHub Pages serves the root of `main`. Commit the rebuilt `app.js` and bump the version in both `src/main.ts` and `sw.js` for a release.
 
-The tests cover exact arithmetic, matrix identities, polynomial evaluation, every campaign order on a wired factory layout, splitter behavior, feedback and programmable machines. Input Lab tests use real belts, splitters and crossings to verify all 78 GCD pairs, all 5,266 cases for Lab 14–27 and a suite of 1,049 stream batches including all 1,024 binary histories. Machine targets come from working layouts and may be improved.
+The tests cover exact arithmetic, matrix identities, polynomial evaluation, every campaign order on a wired factory layout, splitter behavior, feedback and programmable machines. Input Lab tests use real belts, splitters and crossings to verify all 78 GCD pairs, 10,686 individual cases for advanced layouts and 1,058 stream batches including all 1,024 binary histories. Machine targets come from working layouts and may be improved.
 
 Space Grotesk and IBM Plex Mono are distributed under their respective SIL Open Font Licenses included in this repository.
-

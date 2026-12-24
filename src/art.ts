@@ -108,8 +108,10 @@ function block(n: Cell, hot = false, error = false) {
   if (hub) {
     stripes(-40, 58);
     stripes(20, 58);
-    rect(-31, -28, 62, 45, 6, '#465055', 3);
-    if (n.lane !== undefined) label(String(n.lane + 1), 0, -5, 32, white, 50, 'Mono');
+    const wide = n.lane !== undefined && n.lane >= 9;
+    const width = wide ? 76 : 62;
+    rect(-width / 2, -28, width, 45, 6, '#293b43', 3);
+    if (n.lane !== undefined) label('D' + (n.lane + 1), 0, -5, 34, white, width - 10, 'Mono');
     else crate(0, -6, 0.88, '#fff6d5');
   } else {
     rect(-26, -40, 52, 7, 3, dark);
@@ -340,6 +342,15 @@ export function paint(
     c.restore();
   };
   const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
+  function marker(n: Cell) {
+    if (n.id !== 'hub' || n.lane === undefined) return;
+    here(n, () => {
+      c.scale(100 / s, 100 / s);
+      const width = n.lane! >= 9 ? 30 : 24;
+      rect(-width / 2, -9, width, 18, 4, ink, 2, '#ffc63d');
+      label('D' + (n.lane! + 1), 0, 0, 12, white, width - 3, 'Mono');
+    });
+  }
   if (s < 14) {
     for (const n of nodes) {
       c.fillStyle = n.err
@@ -355,6 +366,12 @@ export function paint(
                 : '#38414b';
       c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
     }
+    let last = -Infinity;
+    for (const n of nodes)
+      if (n.id === 'hub' && n.lane !== undefined && n.y * s - last >= 21) {
+        marker(n);
+        last = n.y * s;
+      }
     c.restore();
     return;
   }
@@ -377,6 +394,7 @@ export function paint(
           label(n.err ? '!' : '✓', 39, -43, 26, white);
         }
       });
+  if (s < 30) for (const n of nodes) marker(n);
   if (s >= 46)
     for (const n of nodes)
       if (n.id !== 'cross' && f.arity(n) === 2) {

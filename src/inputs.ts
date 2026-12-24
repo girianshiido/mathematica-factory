@@ -1,8 +1,10 @@
+import { additions } from './laboratory';
 import { advanced } from './advanced';
 import { type V, num, str, eq } from './math';
 import type { Cell, Mission } from './game';
 
 export type Task = {
+  box?: number[][];
   lead?: string;
   brief?: string;
   range?: string;
@@ -141,6 +143,7 @@ const tasks: Task[] = [
     evaluate: (x, y) => [gcd(x, y)],
   },
   ...advanced,
+  ...additions,
 ];
 export const inputOrders: Mission[] = tasks.map((task) => ({
   name: task.name,
@@ -148,7 +151,7 @@ export const inputOrders: Mission[] = tasks.map((task) => ({
   par: task.par,
   hint: task.hint,
   d: 0,
-  count: 10,
+  count: task.box ? (task.history ? 24 : task.domain!.length) : 10,
   task,
   test: () => false,
 }));
@@ -191,7 +194,15 @@ export class Batch {
     const history: { input: number[] }[] = [];
     // Sample without replacement for independent rows. Streams allow repeated values.
     const drawn = new Set<string>();
-    this.rows = Array.from({ length: 10 }, (_, i) => {
+    // A black box validates its full domain in a shuffled order. The clue
+    // table and the player's probes never change the validation inputs.
+    const hidden = task.box && !task.history ? task.domain!.slice() : undefined;
+    if (hidden)
+      for (let i = hidden.length - 1; i > 0; i--) {
+        const j = roll(i + 1);
+        [hidden[i], hidden[j]] = [hidden[j], hidden[i]];
+      }
+    this.rows = Array.from({ length: hidden?.length ?? (task.box ? 24 : 10) }, (_, i) => {
       let x =
         task.fixed?.[i] ??
         (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1000));
@@ -206,7 +217,7 @@ export class Batch {
         if (x < y) [x, y] = [y, x];
       }
       if (task.domain) {
-        let pick = task.cases?.[i];
+        let pick = hidden?.[i] ?? task.cases?.[i];
         if (!pick) {
           let index = roll(task.domain.length);
           while (!task.history && drawn.has(task.domain[index].join(',')))

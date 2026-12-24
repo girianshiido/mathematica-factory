@@ -1,5 +1,616 @@
 "use strict";
 (() => {
+  // src/laboratory.ts
+  var seq = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => i + lo);
+  function scope(hi, pair = false, lo = 0) {
+    const xs = seq(lo, hi);
+    const domain = xs.flatMap((x) => (pair ? xs : [0]).map((y) => [x, y]));
+    return { domain, pair, range: lo + " \u2264 " + (pair ? "X, Y" : "X") + " \u2264 " + hi + "." };
+  }
+  var one = (xs) => xs.map((x) => [x, 0]);
+  var wt = (x) => x.toString(2).split("1").length - 1;
+  function valuation(x) {
+    let n = 0;
+    while (x % 2 === 0) {
+      n++;
+      x /= 2;
+    }
+    return n;
+  }
+  function factors(x) {
+    return seq(1, x).filter((d) => x % d === 0).length;
+  }
+  var stream = { ...scope(9), history: true };
+  var word = scope(15, true);
+  var short = scope(7, true);
+  var pairs = [
+    [0, 0],
+    [7, 7],
+    [5, 2],
+    [4, 6]
+  ];
+  var words = [
+    [3, 5],
+    [7, 8],
+    [13, 9],
+    [15, 0],
+    [8, 8]
+  ];
+  function task(s, name2, goal, par, brief, lead, hint, evaluate, cases, outputs = ["Result"]) {
+    return { ...s, name: name2, goal, par, brief, lead, hint, evaluate, cases, outputs };
+  }
+  var gray = (x) => x ^ x >> 1;
+  var binaryLead = "Isolate each bit with a remainder by 2, then pass the quotient by 2 to the next stage.";
+  var bitHint = "Read bits from high to low. Rebuild the word by doubling the running result and adding the next bit.";
+  var weighted = "A source of 1s feeding an Accumulator gives the row number, starting at 1.";
+  var bitInput = scope(31);
+  var ordered = { ...scope(12, true, 1), range: "1 \u2264 Y \u2264 X \u2264 12." };
+  ordered.domain = ordered.domain.filter(([x, y]) => y <= x);
+  var easy = [
+    task(
+      scope(999),
+      "Digital root",
+      "Repeat digit sums",
+      18,
+      "Keep summing the decimal digits of X until one digit remains. Zero stays zero.",
+      "Digit sums preserve one residue class modulo 9.",
+      "Use 1 + ((X \u2212 1) mod 9) for positive inputs. Subtract 9 \xD7 Tester(X,0) to fix zero.",
+      (x) => {
+        while (x > 9) x = [...String(x)].reduce((s, d) => s + Number(d), 0);
+        return [x];
+      },
+      one([0, 9, 10, 99, 999])
+    ),
+    task(
+      scope(63, false, 1),
+      "Power of two",
+      "Largest k with 2\u1D4F | X",
+      38,
+      "Count the factors of 2 in X, including multiplicity. For example, 40 gives 3.",
+      "Count the successive powers of 2 that divide X.",
+      "Sum Tester(X mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.",
+      (x) => [valuation(x)],
+      one([1, 3, 8, 32, 48])
+    ),
+    task(
+      scope(199),
+      "Factorial press",
+      "Trailing zeros of X!",
+      12,
+      "Find the number of trailing decimal zeros of X factorial. Include 0! = 1.",
+      "The factors of 5 are scarcer than the factors of 2.",
+      "Chain three quotients by 5. Add all three outputs to count the multiples of 5, 25 and 125.",
+      (x) => {
+        let n = 1n;
+        for (let i = 2; i <= x; i++) n *= BigInt(i);
+        return [String(n).match(/0*$/)[0].length];
+      },
+      one([0, 5, 24, 25, 125])
+    ),
+    task(
+      scope(12, false, 1),
+      "Divisor register",
+      "Count positive divisors",
+      52,
+      "Count all positive divisors of X, including 1 and X once each if they coincide.",
+      "Every positive divisor except X is at most X/2.",
+      "Count divisors 1 to 6 using zero remainders. Add 1 for X itself only when X \u2265 7, using (X + 6) div 13.",
+      (x) => [factors(x)],
+      one([1, 2, 4, 9, 12])
+    ),
+    task(
+      ordered,
+      "Common cycle",
+      "LCM of X and Y",
+      29,
+      "Send the smallest positive multiple shared by both inputs.",
+      "Relate the common multiple to the common divisor.",
+      "Branch both inputs before Euclid\u2019s workshop. Divide the product XY by the GCD using Quotient.",
+      (x, y) => {
+        let n = x;
+        while (n % y) n += x;
+        return [n];
+      },
+      [
+        [8, 5],
+        [10, 6],
+        [9, 9],
+        [12, 4]
+      ]
+    ),
+    task(
+      scope(99),
+      "Combined payroll",
+      "Sum multiples of 3 or 5",
+      38,
+      "Sum all positive integers at most X that are divisible by 3 or 5. Count each integer only once.",
+      "Whole arithmetic progressions can be summed in a few operations. Which terms overlap?",
+      "For d = 3, 5 and 15 set n = X div d and S(d) = dn(n+1) div 2. Send S(3) + S(5) \u2212 S(15).",
+      (x) => [seq(1, x).reduce((s, k) => s + (k % 3 && k % 5 ? 0 : k), 0)],
+      one([0, 3, 5, 15, 30])
+    ),
+    task(
+      scope(63),
+      "Odd core",
+      "Largest odd divisor",
+      48,
+      "Strip every factor of two from X. Send 0 for X = 0.",
+      "Remove factors of 16, 4 and 2 in descending order when possible.",
+      "For d = 16, 4, 2 use n div (1 + (d \u2212 1) \xD7 Tester(n mod d,0)). Chain the stages.",
+      (x) => {
+        while (x && x % 2 === 0) x /= 2;
+        return [x];
+      },
+      one([0, 1, 16, 32, 48])
+    )
+  ];
+  var bits = [
+    task(
+      scope(15),
+      "Complement",
+      "NOT X \xB7 4 bits",
+      6,
+      "Flip all four bits, including leading zeros. Send the resulting unsigned integer.",
+      "Which four-bit word has every bit set?",
+      "Subtract X from 15. Build 15 as 3 \xD7 (2 + 3).",
+      (x) => [15 ^ x],
+      one([0, 1, 7, 8, 15])
+    ),
+    task(
+      short,
+      "Intersection",
+      "X AND Y \xB7 3 bits",
+      29,
+      "Set a bit precisely when both corresponding input bits are 1.",
+      binaryLead,
+      "Multiply each matching bit pair. " + bitHint,
+      (x, y) => [x & y],
+      pairs
+    ),
+    task(
+      short,
+      "Union",
+      "X OR Y \xB7 3 bits",
+      33,
+      "Set a bit if either input has it set, including when both do.",
+      "An ordinary sum overcounts the common bits.",
+      "Compute W = X AND Y by multiplying corresponding bits and recombining. Deliver X + Y \u2212 W.",
+      (x, y) => [x | y],
+      pairs
+    ),
+    task(
+      word,
+      "Exclusive choice",
+      "X XOR Y \xB7 4 bits",
+      51,
+      "Set a bit exactly when the two input bits differ.",
+      "What is the parity of the sum of two bits?",
+      "Use (a+b) mod 2 at each bit. " + bitHint,
+      (x, y) => [x ^ y],
+      words
+    ),
+    task(
+      word,
+      "Rejection",
+      "X NAND Y \xB7 4 bits",
+      49,
+      "Flip the four bits of the bitwise AND. Keep leading zeros before flipping.",
+      "First find which positions must be zero.",
+      "Build X AND Y by multiplying bit pairs. Subtract this four-bit word from 15.",
+      (x, y) => [15 ^ x & y],
+      words
+    ),
+    task(
+      scope(15),
+      "Mirror bus",
+      "Reverse 4 bits",
+      24,
+      "Read the four-bit word backwards. For example, 3 is 0011 and gives 1100, or 12.",
+      binaryLead,
+      "Start with the low bit. Double the result and add the next bit, three times.",
+      (x) => [parseInt(x.toString(2).padStart(4, "0").split("").reverse().join(""), 2)],
+      one([0, 1, 3, 8, 15])
+    ),
+    task(
+      word,
+      "Mismatch",
+      "Hamming distance",
+      45,
+      "Count positions where the four-bit representations differ.",
+      "Give each disagreement the same weight.",
+      "Add the four values (a+b) mod 2 for matching pairs of bits.",
+      (x, y) => [wt(x ^ y)],
+      words
+    ),
+    task(
+      bitInput,
+      "Gray encoder",
+      "Binary \u2192 Gray \xB7 5 bits",
+      48,
+      "Produce the reflected Gray code of X. Start with 0,1. To add a bit, prefix the list with 0 and its reverse with 1, then concatenate. Index from zero.",
+      "Adjacent binary digits determine a Gray digit.",
+      "The top bit stays unchanged. For each lower bit, use the parity of that bit plus its immediate higher neighbour. " + bitHint,
+      (x) => [gray(x)],
+      one([0, 1, 2, 7, 16, 31])
+    ),
+    task(
+      bitInput,
+      "Gray decoder",
+      "Gray \u2192 binary \xB7 5 bits",
+      48,
+      "Treat X as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
+      "Start from the most significant bit. Each 1 in the Gray word toggles the decoded bit.",
+      "Copy the first bit. Each next decoded bit is the sum of the preceding decoded bit and the incoming Gray bit modulo 2. " + bitHint,
+      (x) => [seq(0, 31).find((n) => gray(n) === x)],
+      one([0, 1, 3, 7, 16, 31])
+    ),
+    task(
+      word,
+      "Overflow",
+      "4-bit sum and carry",
+      10,
+      "Send the low four bits of X + Y to depot 1 and the carry out of the word to depot 2.",
+      "Which modulus discards the overflow?",
+      "Split X + Y. Use Remainder and Quotient with a shared 16.",
+      (x, y) => [x + y & 15, x + y >> 4],
+      [
+        [0, 0],
+        [7, 8],
+        [9, 7],
+        [15, 15]
+      ],
+      ["Sum", "Carry"]
+    ),
+    task(
+      short,
+      "Interleave",
+      "Weave X and Y \xB7 3 bits",
+      35,
+      "Build a six-bit word. From most significant to least significant, use X\u2082 Y\u2082 X\u2081 Y\u2081 X\u2080 Y\u2080.",
+      "Each pair of digits forms one base-four digit.",
+      "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating X and Y.",
+      (x, y) => [seq(0, 2).reduce((s, i) => s + ((x >> i & 1) * 2 + (y >> i & 1)) * 4 ** i, 0)],
+      pairs
+    )
+  ];
+  var others = [
+    task(
+      scope(11, true),
+      "Clockwise race",
+      "Shortest clock distance",
+      21,
+      "Return the smaller number of steps between X and Y around a twelve-position dial. Either direction is allowed.",
+      "Compute both directed distances, then take the minimum.",
+      "Use a = (X\u2212Y) mod 12, b = 12\u2212a and d = a\u2212b. Send b \u2212 d \xD7 (d div 16).",
+      (x, y) => [Math.min(Math.abs(x - y), 12 - Math.abs(x - y))],
+      [
+        [11, 0],
+        [0, 11],
+        [1, 7],
+        [5, 5]
+      ]
+    ),
+    task(
+      scope(99),
+      "Change machine",
+      "Fewest 1, 3 and 4 coins",
+      10,
+      "Pay X with the fewest coins of values 1, 3 and 4. Unlimited supplies.",
+      "For 6, two threes beat a four and two ones. Which totals cannot be paid with the theoretical minimum?",
+      "Start from (X + 3) div 4. Add Tester(X,2) for the single exception.",
+      (x) => {
+        const dp = [0];
+        for (let i = 1; i <= x; i++)
+          dp.push(1 + Math.min(...[1, 3, 4].filter((d) => d <= i).map((d) => dp[i - d])));
+        return [dp[x]];
+      },
+      one([0, 2, 5, 6, 9, 10])
+    ),
+    task(
+      scope(999),
+      "Decimal lock",
+      "Palindrome within 3 digits",
+      26,
+      "Send 1 if the decimal writing of X is a palindrome, otherwise 0. No leading zeros.",
+      "The matching test depends on the number of digits.",
+      "Let p = X div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise X. Switch with Tester flags.",
+      (x) => [Number(String(x) === String(x).split("").reverse().join(""))],
+      one([0, 7, 10, 11, 101, 110, 999])
+    ),
+    task(
+      stream,
+      "Peak watch",
+      "Strict local peaks",
+      20,
+      "For each new value, send 1 if the preceding value is strictly higher than both neighbours. Send 0 for the first two rows.",
+      "Delay a copy twice to compare three consecutive values.",
+      "Use Lag for the previous value p and another Lag for q. Multiply the quotients (X\u2212p) div 10 and (q\u2212p) div 10. Suppress row two with a delayed stream of ones delayed twice.",
+      (x, y, r) => [Number(r.length > 2 && r.at(-2).input[0] > Math.max(x, r.at(-3).input[0]))],
+      one([6, 1, 7, 7, 2, 8, 0])
+    ),
+    task(
+      stream,
+      "Moving window",
+      "Last three \xB7 variance \xD7 9",
+      22,
+      "Send nine times the population variance of the last three values, padding missing values with zero on the left.",
+      "Three times the sum of squares differs from the square of the sum.",
+      "Use X, Lag(X), Lag(Lag(X)). Send 3 times their sum of squares minus the square of their sum.",
+      (x, y, r) => {
+        const a = [0, 0, ...r.map((v) => v.input[0])].slice(-3);
+        return [a.reduce((s, n, j) => s + (n - a[(j + 1) % 3]) ** 2, 0)];
+      },
+      one([3, 3, 3, 0, 9])
+    ),
+    task(
+      stream,
+      "Convoy",
+      "Weighted prefixes",
+      2,
+      "After n rows, send nX\u2081 + (n\u22121)X\u2082 + \u2026 + X\u2099. The oldest value has the largest weight.",
+      "How much does the answer increase when the next value arrives?",
+      "Chain two Sum accumulators. The second keeps adding each prefix sum.",
+      (x, y, r) => [r.reduce((s, a, i) => s + (r.length - i) * a.input[0], 0)],
+      one([2, 0, 1, 3])
+    )
+  ];
+  var PROBES = 5;
+  function query(task2, values) {
+    const rows = [];
+    const samples2 = task2.history ? values.map((x) => [x]) : [values];
+    return samples2.map((input) => {
+      rows.push({ input });
+      return task2.evaluate(input[0], input[1] ?? 0, rows)[0];
+    });
+  }
+  function probeError(task2, history2, values) {
+    if (!task2.box) return "Choose a black box.";
+    if (task2.history ? values.length < 1 || values.length > 6 : values.length !== (task2.pair ? 2 : 1))
+      return task2.history ? "Enter one to six values." : "Enter each input.";
+    if (!values.every(Number.isSafeInteger) || !values.every(
+      (x, i) => task2.history || i === 0 ? task2.domain.some((d) => d[0] === x) : task2.domain.some((d) => d[0] === values[0] && d[1] === x)
+    ))
+      return "Use whole numbers in the range shown.";
+    if (history2.concat(task2.box).some((row) => row.join(",") === values.join(",")))
+      return "Already tested. Choose another input.";
+    if (history2.length >= PROBES) return "All five probes used.";
+    return "";
+  }
+  var boxes = [];
+  function box(spec, examples, par, lead, hint, fn) {
+    const number = boxes.length + 1;
+    boxes.push({
+      ...spec,
+      box: examples,
+      par,
+      lead,
+      hint,
+      evaluate: fn,
+      outputs: ["Result"],
+      name: (spec.history ? "Silent stream " : "Black box ") + String(spec.history ? number - 12 : number).padStart(2, "0"),
+      goal: spec.history ? "Infer the sequence" : "Infer the rule",
+      brief: spec.history ? "Build a line that reproduces every output in order. Each probe starts with empty memory. The factory must pass a hidden sequence of 24 values." : "Reproduce this rule for all " + spec.domain.length + " possible inputs. Each row is independent."
+    });
+  }
+  var single = (...xs) => xs.map((n) => [n]);
+  box(
+    scope(99),
+    single(7, 15, 20, 46, 73, 99),
+    10,
+    "Pay attention to decimal positions.",
+    "Add X div 10 to X mod 10.",
+    (x) => [Math.floor(x / 10) + x % 10]
+  );
+  box(
+    scope(63, false, 1),
+    single(3, 6, 12, 16, 24, 40),
+    38,
+    "All odd inputs produce zero.",
+    "Count the powers 2,4,8,16,32 dividing X. Use Tester on each remainder.",
+    (x) => [valuation(x)]
+  );
+  box(
+    scope(9, true),
+    [
+      [1, 4],
+      [5, 2],
+      [3, 3],
+      [8, 7],
+      [0, 9],
+      [9, 9]
+    ],
+    13,
+    "The order of the two inputs matters more than their size.",
+    "Return the sign of X\u2212Y using ((X\u2212Y) div 10) \u2212 ((Y\u2212X) div 10).",
+    (x, y) => [Math.sign(x - y)]
+  );
+  box(
+    scope(99),
+    single(3, 10, 12, 34, 43, 99),
+    14,
+    "Exchanging digits changes nothing. Look at one-digit examples.",
+    "Split the tens and units streams. Square each digit and add.",
+    (x) => [Math.floor(x / 10) ** 2 + (x % 10) ** 2]
+  );
+  box(
+    scope(11, true),
+    [
+      [1, 8],
+      [11, 1],
+      [9, 9],
+      [0, 6],
+      [3, 11],
+      [2, 1]
+    ],
+    7,
+    "Lay the inputs out on a dial. Direction matters.",
+    "Send (Y \u2212 X) mod 12. Use a positive divisor.",
+    (x, y) => [(y - x + 12) % 12]
+  );
+  box(
+    scope(36, false, 1),
+    single(1, 8, 10, 18, 25, 30),
+    24,
+    "Some composites pass and some fail. Look for repeated prime factors.",
+    "The answer is 1 for square-free integers. Multiply the remainders modulo 4, 9 and 25. Subtract Tester(product,0) from 1.",
+    (x) => [Number(![4, 9, 25].some((d) => x % d === 0))]
+  );
+  box(
+    scope(12, true, 1),
+    [
+      [2, 8],
+      [8, 5],
+      [12, 9],
+      [6, 9],
+      [8, 12],
+      [7, 7]
+    ],
+    33,
+    "The output divides both inputs.",
+    "Use Euclid\u2019s workshop with four protected stages after the initial remainder, since either input may be larger.",
+    (x, y) => {
+      while (y) [x, y] = [y, x % y];
+      return [x];
+    }
+  );
+  box(
+    word,
+    [
+      [3, 5],
+      [7, 8],
+      [13, 9],
+      [15, 0],
+      [10, 5],
+      [6, 6]
+    ],
+    45,
+    "Compare the corresponding positions of four-bit words.",
+    "Count the differing bits. Sum (a + b) mod 2 for the four bit pairs.",
+    (x, y) => [wt(x ^ y)]
+  );
+  box(
+    short,
+    [
+      [1, 1],
+      [3, 1],
+      [7, 1],
+      [5, 2],
+      [4, 4],
+      [6, 5]
+    ],
+    35,
+    "Write out a column addition in base two. Watch what passes to the next column.",
+    "Count the carries. Start with (X\u2080 + Y\u2080) div 2. Add each carry to the next pair of bits before dividing by 2. Sum all three carries.",
+    (x, y) => [wt(x) + wt(y) - wt(x + y)]
+  );
+  box(
+    scope(20, false, 1),
+    single(1, 2, 4, 7, 12, 16),
+    92,
+    "Primes have the same output. Squares have an odd output.",
+    "Count positive divisors. Test 1 through 10, and add (X + 10) div 21 to count X itself when it exceeds 10.",
+    (x) => [factors(x)]
+  );
+  box(
+    scope(63),
+    single(1, 2, 5, 8, 11, 18),
+    14,
+    "Separate the even and odd inputs before fitting the two patterns.",
+    "Set h = X div 2. Send h + (X mod 2) \xD7 (2X + h + 2).",
+    (x) => [x % 2 ? 3 * x + 1 : x / 2]
+  );
+  box(
+    word,
+    [
+      [1, 0],
+      [0, 2],
+      [3, 4],
+      [4, 3],
+      [7, 7],
+      [9, 10]
+    ],
+    11,
+    "The inputs are interchangeable. Increasing either by 7 preserves the output.",
+    "Square both inputs, add the results and take the remainder modulo 7.",
+    (x, y) => [(x * x + y * y) % 7]
+  );
+  box(
+    stream,
+    [[4, 7, 2, 8, 3, 6]],
+    3,
+    "Only one earlier value is needed.",
+    "Add X and Lag(X). Each sequence starts with a previous value of zero.",
+    (x, y, r) => [x + (r.at(-2)?.input[0] ?? 0)]
+  );
+  box(
+    stream,
+    [[2, 5, 5, 1, 3, 6]],
+    6,
+    "Repeated inputs leave the total unchanged. Compare successive outputs.",
+    "Subtract Lag(X) from X. Square the difference and accumulate. The previous value starts at zero.",
+    (x, y, r) => [r.reduce((s, v, i) => s + (v.input[0] - (r[i - 1]?.input[0] ?? 0)) ** 2, 0)]
+  );
+  box(
+    stream,
+    [[2, 0, 1, 4, 1, 2]],
+    4,
+    "The change in output depends on the position of the new input.",
+    weighted + " Multiply by X and accumulate.",
+    (x, y, r) => [r.reduce((s, v, i) => s + (i + 1) * v.input[0], 0)]
+  );
+  box(
+    stream,
+    [[2, 3, 1, 0, 4, 2]],
+    5,
+    "Each new value interacts with every earlier value once.",
+    "Sum all pair products. Multiply X by the previous prefix sum using Lag(Sum(X)), then accumulate the products.",
+    (x, y, r) => {
+      let s = 0;
+      for (let i = 1; i < r.length; i++) for (let j = 0; j < i; j++) s += r[i].input[0] * r[j].input[0];
+      return [s];
+    }
+  );
+  var additions = [...easy, ...bits, ...others, ...boxes];
+  var sections = [
+    {
+      name: "Basics",
+      ids: [1, 8, 11, 12],
+      intro: "Four warm-ups. Blue stations send ten numbers each. Choose any section to skip ahead."
+    },
+    {
+      name: "Arithmetic",
+      ids: [33, 34, 35, 36, 13, 14, 37, 15, 16, 38, 39, 17],
+      intro: "Build one circuit for every input. Check bounds and edge cases in the batch log."
+    },
+    {
+      name: "Binary Logic",
+      ids: [40, 49, 23, 41, 42, 43, 44, 45, 46, 47, 48, 50],
+      intro: "Use integer machines to process bits. All words are unsigned, including leading zeros."
+    },
+    {
+      name: "Algorithms",
+      ids: [18, 19, 51, 52, 53, 20, 21, 22, 24, 25, 26, 27],
+      intro: "Test extreme cases and build reusable stages. Crossings are free."
+    },
+    {
+      name: "Streams",
+      ids: [56, 28, 54, 55, 29, 30, 31, 32],
+      intro: "Each answer depends on earlier rows. Lag returns the previous value, starting at zero."
+    },
+    {
+      name: "Mystery Lab",
+      ids: seq(57, 68),
+      intro: "Study six examples. Choose five more inputs yourself. Your factory must pass every possible case."
+    },
+    {
+      name: "Mystery Streams",
+      ids: seq(69, 72),
+      intro: "Probe with a sequence of up to six values. Reproduce the rule on a longer hidden stream."
+    }
+  ];
+  var labIds = sections.flatMap((s) => s.ids);
+  var archive = [2, 3, 4, 5, 6, 7, 9, 10];
+
   // src/advanced.ts
   function range(start2, end) {
     return Array.from({ length: end - start2 + 1 }, (_, i) => start2 + i);
@@ -13,7 +624,7 @@
   function twiceArea(a, b, c2 = [0, 0]) {
     return (a[0] - c2[0]) * (b[1] - c2[1]) - (a[1] - c2[1]) * (b[0] - c2[0]);
   }
-  function pairs(rows, f) {
+  function pairs2(rows, f) {
     let answer = 0;
     for (let j = 1; j < rows.length; j++) for (let i = 0; i < j; i++) answer += f(rows[i].input, rows[j].input);
     return answer;
@@ -362,7 +973,7 @@
       brief: "After each row, count all index pairs i < j seen so far with X\u1D62 = 1 and X\u2C7C = 0. Include the current row. Restart at zero for each batch.",
       lead: "A new 1 never creates an inversion. How many new pairs does a 0 create?",
       hint: "Split X. Use Accumulator in Sum mode to count the ones. Multiply that count by 1 \u2212 X, then accumulate this product on a second machine.",
-      evaluate: (_x, _y, rows) => [pairs(rows, (a, b) => Number(a[0] > b[0]))]
+      evaluate: (_x, _y, rows) => [pairs2(rows, (a, b) => Number(a[0] > b[0]))]
     },
     {
       name: "Spread meter",
@@ -380,7 +991,7 @@
       brief: "After every row, sum (X\u1D62 \u2212 X\u2C7C)\xB2 over all pairs i < j seen so far. The first result is zero. Include repeated values as separate rows.",
       lead: "Expand the squares and collect equal terms. Three running totals suffice.",
       hint: "Use Sum accumulators for n = \u03A31, S = \u03A3X and Q = \u03A3(X\xB2). Send nQ \u2212 S\xB2. The counter can come from an ordinary source of 1s.",
-      evaluate: (_x, _y, rows) => [pairs(rows, (a, b) => (a[0] - b[0]) ** 2)]
+      evaluate: (_x, _y, rows) => [pairs2(rows, (a, b) => (a[0] - b[0]) ** 2)]
     },
     {
       name: "Surveyor",
@@ -424,7 +1035,7 @@
       brief: "Treat each row as a vector. For all pairs i < j received so far, sum the squares of the areas of their parallelograms. Send the new total after every row.",
       lead: "Expand (X\u1D62Y\u2C7C \u2212 X\u2C7CY\u1D62)\xB2. A determinant of order two collects all the pairs at once.",
       hint: "Accumulate A = \u03A3X\xB2, B = \u03A3XY and C = \u03A3Y\xB2 on three lines. Send AC \u2212 B\xB2. Do not square a sum in place of summing the squares.",
-      evaluate: (_x, _y, rows) => [pairs(rows, (a, b) => twiceArea(a, b) ** 2)]
+      evaluate: (_x, _y, rows) => [pairs2(rows, (a, b) => twiceArea(a, b) ** 2)]
     },
     {
       name: "Triangle census",
@@ -444,7 +1055,7 @@
       evaluate: (_x, _y, rows) => {
         let s = 0;
         for (let k = 2; k < rows.length; k++)
-          s += pairs(rows.slice(0, k), (a, b) => twiceArea(a, b, rows[k].input) ** 2);
+          s += pairs2(rows.slice(0, k), (a, b) => twiceArea(a, b, rows[k].input) ** 2);
         return [s];
       }
     }
@@ -921,21 +1532,22 @@
       outputs: ["Greatest common divisor"],
       evaluate: (x, y) => [gcd2(x, y)]
     },
-    ...advanced
+    ...advanced,
+    ...additions
   ];
-  var inputOrders = tasks.map((task) => ({
-    name: task.name,
-    goal: task.goal,
-    par: task.par,
-    hint: task.hint,
+  var inputOrders = tasks.map((task2) => ({
+    name: task2.name,
+    goal: task2.goal,
+    par: task2.par,
+    hint: task2.hint,
     d: 0,
-    count: 10,
-    task,
+    count: task2.box ? task2.history ? 24 : task2.domain.length : 10,
+    task: task2,
     test: () => false
   }));
   var isFixed = (c2) => c2.id === "feed" || c2.id === "hub";
-  function terminals(task) {
-    const count = task.pair ? 2 : 1;
+  function terminals(task2) {
+    const count = task2.pair ? 2 : 1;
     return [
       ...Array.from({ length: count }, (_, lane) => ({
         id: "feed",
@@ -945,29 +1557,35 @@
         lane,
         res: lane ? "Y" : "X"
       })),
-      ...task.outputs.map((_, lane) => ({
+      ...task2.outputs.map((_, lane) => ({
         id: "hub",
         dir: 0,
         x: 5,
-        y: task.outputs.length === 1 ? 0 : lane ? 2 : -2,
+        y: task2.outputs.length === 1 ? 0 : lane ? 2 : -2,
         lane
       }))
     ];
   }
   var Batch = class {
-    constructor(task, seed) {
-      this.task = task;
+    constructor(task2, seed) {
+      this.task = task2;
       const roll = (max) => {
         seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
         return Math.floor(seed / 4294967296 * max);
       };
-      this.next = task.outputs.map(() => 0);
+      this.next = task2.outputs.map(() => 0);
       const history2 = [];
       const drawn = /* @__PURE__ */ new Set();
-      this.rows = Array.from({ length: 10 }, (_, i) => {
-        let x = task.fixed?.[i] ?? (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1e3));
-        let y = task.pair ? 2 + roll(38) : 0;
-        if (task.euclid) {
+      const hidden = task2.box && !task2.history ? task2.domain.slice() : void 0;
+      if (hidden)
+        for (let i = hidden.length - 1; i > 0; i--) {
+          const j = roll(i + 1);
+          [hidden[i], hidden[j]] = [hidden[j], hidden[i]];
+        }
+      this.rows = Array.from({ length: hidden?.length ?? (task2.box ? 24 : 10) }, (_, i) => {
+        let x = task2.fixed?.[i] ?? (task2.signed && i % 2 === 0 ? -(1 + roll(999)) : task2.pair ? 1 + roll(999) : roll(1e3));
+        let y = task2.pair ? 2 + roll(38) : 0;
+        if (task2.euclid) {
           [x, y] = [
             [8, 5],
             [12, 4],
@@ -976,20 +1594,20 @@
           ][i] ?? [1 + roll(12), 1 + roll(12)];
           if (x < y) [x, y] = [y, x];
         }
-        if (task.domain) {
-          let pick = task.cases?.[i];
+        if (task2.domain) {
+          let pick = hidden?.[i] ?? task2.cases?.[i];
           if (!pick) {
-            let index = roll(task.domain.length);
-            while (!task.history && drawn.has(task.domain[index].join(",")))
-              index = (index + 1) % task.domain.length;
-            pick = task.domain[index];
+            let index = roll(task2.domain.length);
+            while (!task2.history && drawn.has(task2.domain[index].join(",")))
+              index = (index + 1) % task2.domain.length;
+            pick = task2.domain[index];
           }
           [x, y] = pick;
           drawn.add(pick.join(","));
         }
-        const input = task.pair ? [x, y] : [x];
+        const input = task2.pair ? [x, y] : [x];
         history2.push({ input });
-        return { input, expected: task.evaluate(x, y, history2), actual: [] };
+        return { input, expected: task2.evaluate(x, y, history2), actual: [] };
       });
     }
     rows;
@@ -1380,9 +1998,9 @@
       }
       const a = stack.pop();
       if (token === "rec") {
-        const seq = [num(0), num(1)];
-        for (let j = 2; j < count; j++) seq.push(add(mul(a[j], seq[j - 1]), mul(b[j], seq[j - 2])));
-        stack.push(seq);
+        const seq2 = [num(0), num(1)];
+        for (let j = 2; j < count; j++) seq2.push(add(mul(a[j], seq2[j - 1]), mul(b[j], seq2[j - 2])));
+        stack.push(seq2);
         continue;
       }
       stack.push(a.slice(0, b.length).map((v, i) => op(token, v, b[i])));
@@ -1539,6 +2157,7 @@
     quo: ["Quotient", "q", 2, 0, "Euclidean quotient of A by B."],
     mod: ["Remainder", "%", 2, 0, "Nonnegative remainder of A modulo B."],
     split: ["Splitter", "\u2442", 1, 0, "Copies to connected outputs in front and on both sides. Feed from behind."],
+    lag: ["Lag", "z\u207B\xB9", 1, 0, "Output the previous value for each new item. Starts at zero."],
     sum: ["Accumulator", "\u03A3", 1, 0, "Running sum. Tap to switch to product or reset."],
     register: [
       "Register",
@@ -1775,10 +2394,16 @@
   function layout(i) {
     const cells = [];
     const put = (x, y, id2 = "belt", dir2 = 0, res2) => cells.push({ x, y, id: id2, dir: dir2, res: res2 });
-    const task = levels[i]?.task;
-    if (task) return terminals(task);
+    const task2 = levels[i]?.task;
+    if (task2) return terminals(task2);
     if (levels[i]?.lanes)
-      return levels[i].lanes.map((_, lane) => ({ x: 5, y: lane * spacing, id: "hub", dir: 0, lane }));
+      return levels[i].lanes.map((_, lane) => ({
+        x: 5,
+        y: lane * spacing - (levels[i].d === 0 ? Math.min(lane, 5) * (spacing - 12) : 0),
+        id: "hub",
+        dir: 0,
+        lane
+      }));
     i = legacyIndex(i);
     put(5, 0, "hub");
     if (i >= 0 && i < 6 || i === 10 || i === 15 || i === 20) {
@@ -1898,16 +2523,19 @@
             v = batch.emit(n.lane, row);
             n.sent = row + 1;
           } else if (n.id === "src") v = source(n.res);
-          else if (n.id === "delta") {
+          else if (n.id === "lag") {
+            v = n.previous ?? num(0);
+            n.previous = a;
+          } else if (n.id === "delta") {
             const prev = n.previous;
             n.previous = a;
             if (!prev) continue;
             v = op("sub", a, prev);
           } else if (n.id === "rec") {
-            const seq = n.seq ??= [];
-            v = seq.length < 2 ? num(seq.length) : add(mul(a, seq[1]), mul(b, seq[0]));
-            seq.push(v);
-            if (seq.length > 2) seq.shift();
+            const seq2 = n.seq ??= [];
+            v = seq2.length < 2 ? num(seq2.length) : add(mul(a, seq2[1]), mul(b, seq2[0]));
+            seq2.push(v);
+            if (seq2.length > 2) seq2.shift();
           } else if (n.id === "test") v = num(eq(a, b) ? 1 : 0);
           else if (n.id === "program") {
             for (const k of n.program || ["sq"]) v = op(k, v);
@@ -2394,8 +3022,10 @@
     if (hub) {
       stripes(-40, 58);
       stripes(20, 58);
-      rect(-31, -28, 62, 45, 6, "#465055", 3);
-      if (n.lane !== void 0) label(String(n.lane + 1), 0, -5, 32, white, 50, "Mono");
+      const wide = n.lane !== void 0 && n.lane >= 9;
+      const width = wide ? 76 : 62;
+      rect(-width / 2, -28, width, 45, 6, "#293b43", 3);
+      if (n.lane !== void 0) label("D" + (n.lane + 1), 0, -5, 34, white, width - 10, "Mono");
       else crate(0, -6, 0.88, "#fff6d5");
     } else {
       rect(-26, -40, 52, 7, 3, dark);
@@ -2601,11 +3231,26 @@
       c.restore();
     };
     const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
+    function marker(n) {
+      if (n.id !== "hub" || n.lane === void 0) return;
+      here(n, () => {
+        c.scale(100 / s, 100 / s);
+        const width = n.lane >= 9 ? 30 : 24;
+        rect(-width / 2, -9, width, 18, 4, ink, 2, "#ffc63d");
+        label("D" + (n.lane + 1), 0, 0, 12, white, width - 3, "Mono");
+      });
+    }
     if (s < 14) {
       for (const n of nodes) {
         c.fillStyle = n.err ? "#be4927" : n.id === "belt" ? "#798385" : n.id === "feed" ? "#297eb4" : n.id === "src" ? "#158068" : n.id === "hub" ? "#d68215" : "#38414b";
         c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
       }
+      let last = -Infinity;
+      for (const n of nodes)
+        if (n.id === "hub" && n.lane !== void 0 && n.y * s - last >= 21) {
+          marker(n);
+          last = n.y * s;
+        }
       c.restore();
       return;
     }
@@ -2628,6 +3273,7 @@
             label(n.err ? "!" : "\u2713", 39, -43, 26, white);
           }
         });
+    if (s < 30) for (const n of nodes) marker(n);
     if (s >= 46) {
       for (const n of nodes)
         if (n.id !== "cross" && f.arity(n) === 2) {
@@ -2718,7 +3364,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.3.0";
+  var version = "2.4.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -2787,6 +3433,19 @@
       const raw = localStorage.getItem(indexKey);
       if (raw) {
         profiles = JSON.parse(raw);
+        for (const p2 of profiles)
+          if (!p2.lab64) {
+            const retired = archive.filter((slot2) => {
+              try {
+                const saved = JSON.parse(localStorage.getItem(p2.key + orderKey(labIndex(slot2))) ?? "null");
+                return saved?.done || saved?.best;
+              } catch {
+                return false;
+              }
+            });
+            p2.completed = Math.max(0, p2.completed - retired.length);
+            p2.lab64 = true;
+          }
         return;
       }
       const keys = Object.keys(localStorage);
@@ -2874,12 +3533,12 @@
   }
   function hintPanel() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const caption = mission.lanes ? "Depot " + (focusLane + 1) + " \xB7 " + current.name : current.name;
+    const caption = mission.lanes ? "D" + (focusLane + 1) + " \xB7 " + current.name : current.name;
     const objective = current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current, true) + "</div>" + plot(current.target);
     const target = mission.par ? '<p class="target-line">\u2605\u2605\u2605 \xB7 ' + mission.par + " machine" + (mission.par === 1 ? "" : "s") + " or fewer" + (mission.lanes ? " across all depots" : "") + "</p>" : "";
     show(
       caption,
-      objective + target + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+      objective + target + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
     );
   }
   function offer(t) {
@@ -2949,7 +3608,7 @@
     const last = [...profiles].sort((a, b) => b.last - a.last)[0];
     $("landing").innerHTML = '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' + version + '</div><h1>Mathematica <em>Factory</em></h1></div><div class="title-actions">' + (last ? btn(
       "resume:" + last.key,
-      "<span>Continue <small>" + esc(last.name) + " \xB7 " + last.completed + " / " + levels.length + "</small></span>",
+      "<span>Continue <small>" + esc(last.name) + " \xB7 " + last.completed + " / " + totalOrders + "</small></span>",
       "",
       "primary"
     ) : "") + "<div>" + btn("new", "New Game", "", last ? "outline" : "primary") + btn("saves", "Load Game", "", "outline") + "</div></div>";
@@ -2960,7 +3619,7 @@
       "<p>Games are saved automatically in this browser.</p>" + profiles.map(
         (p2) => '<section class="save-entry">' + btn(
           "resume:" + p2.key,
-          "<span>" + esc(p2.name) + "<small>" + p2.completed + " / " + levels.length + " orders \xB7 \u2605 " + p2.stars + " \xB7 " + new Date(p2.last).toLocaleDateString("en-GB") + "</small></span>",
+          "<span>" + esc(p2.name) + "<small>" + p2.completed + " / " + totalOrders + " orders \xB7 \u2605 " + p2.stars + " \xB7 " + new Date(p2.last).toLocaleDateString("en-GB") + "</small></span>",
           "",
           "level"
         ) + "<div>" + btn("rename:" + p2.key, "Rename") + btn("delete:" + p2.key, "Delete") + "</div></section>"
@@ -3024,7 +3683,8 @@
       records[id] = state.best;
       tree = progressOf(records, profile.legacy);
     }
-    profile.completed = tree.total;
+    profile.lab64 = true;
+    profile.completed = tree.total - tree.extra + completedLab();
     profile.stars = records.reduce((s, b, i) => s + grade(b, levels[i].par), 0);
     if (id !== -3) profile.active = id;
     profile.last = Date.now();
@@ -3098,15 +3758,19 @@
     slot = i === -2 ? "day" + today : i === -3 ? "build" + customCode : orderKey(i);
     const prior = read(slot, void 0);
     state = prior ?? fresh(i);
+    if (mission.lanes && mission.d === 0 && prior && state.cells.every((c2) => c2.id === "hub"))
+      state.cells = layout(i);
     if (i >= 0 && state.done && records[i]) state.best ??= records[i];
     if (mission.task) state.seed ??= randomSeed();
-    focusLane = (mission.lanes?.length ?? 1) - 1;
+    focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.lanes && levels[i - 1]?.lanes) {
       const prev = read(orderKey(i - 1), void 0);
       if (prev?.best) {
-        const additions = state.cells.slice(levels[i - 1].lanes.length);
-        if (prev.cells.length + additions.length <= 2500 && !additions.some((h) => prev.cells.some((c2) => c2.x === h.x && c2.y === h.y)))
-          state.cells = [...prev.cells, ...additions];
+        const additions2 = state.cells.slice(levels[i - 1].lanes.length);
+        const lastY = Math.max(...prev.cells.filter((c2) => c2.id === "hub").map((c2) => c2.y));
+        if (additions2[0]?.y <= lastY) additions2.forEach((c2, j) => c2.y = lastY + (j + 1) * spacing);
+        if (prev.cells.length + additions2.length <= 2500 && !additions2.some((h) => prev.cells.some((c2) => c2.x === h.x && c2.y === h.y)))
+          state.cells = [...prev.cells, ...additions2];
       }
     }
     undo = [];
@@ -3121,10 +3785,11 @@
     tools();
     setSpeed(1);
     fit();
-    if (mission.lanes) jump(focusLane);
+    if (mission.lanes && i !== 24) jump(focusLane);
     if (state.cells.length === 1) toast("Choose Source to start a new line");
     if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
     save();
+    if (mission.task?.box && !prior) mysteryPanel();
   }
   function goalHTML(m2, expand2 = false) {
     if (m2.stream?.[0].k === "m")
@@ -3133,12 +3798,12 @@
   }
   function order() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const header = mission.task ? "Lab " + String(id - baseOrders.length + 1).padStart(2, "0") : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
+    const header = mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
     $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + hintBadge() + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.lanes)
-      $("extra").innerHTML = btn("depots", "Depot " + (focusLane + 1) + " / " + mission.lanes.length, "", "outline") + btn("reuse", "Reuse", "", "outline");
+      $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " of " + mission.lanes.length + " \u25BE", "", "outline") + btn("reuse", "Reuse", "", "outline");
     else if (current.stream) $("extra").innerHTML = btn("hint", "View sequence", "", "outline");
     else if (id >= 0 && id % 32 >= 3 && !state.done)
       $("extra").innerHTML = btn("reuse", "Reuse a line", "", "outline");
@@ -3149,7 +3814,7 @@
     const count = laneCounts[focusLane] ?? state.count;
     if (sim.batch) {
       const failure = sim.batch.failure;
-      const label2 = failure ? "Error #" + (failure.row + 1) + " \xB7 Depot " + (failure.lane + 1) : "Batch log";
+      const label2 = mission.task?.box ? failure ? "Test failed" : "Ask the box" : failure ? "Error #" + (failure.row + 1) + " \xB7 D" + (failure.lane + 1) : "Batch log";
       const extra = $("extra");
       if (extra.dataset.label !== label2) {
         extra.dataset.label = label2;
@@ -3222,11 +3887,11 @@
   }
   function win(reward = 0) {
     const total = state.finishedCost ?? machineCount(), d = mission.d;
-    const next = mission.task ? id < levels.length - 1 : id >= 0 && id % 32 !== 31 && available(id + 1);
+    const next = mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
     const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (mission.task ? "<p>Input Lab \xB7 " + tree.extra + " / " + inputOrders.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
         next ? "next" : mission.task ? "lab" : "menu",
         next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
@@ -3235,70 +3900,109 @@
     );
   }
   var randomSeed = () => Math.floor(Math.random() * 4294967296);
+  var labIndex = (slot2) => baseOrders.length + slot2 - 1;
+  function currentLab() {
+    return id - baseOrders.length + 1;
+  }
+  function labNumber() {
+    return labIds.indexOf(currentLab()) + 1;
+  }
+  function completedLab() {
+    return labIds.filter((i) => records[labIndex(i)]).length;
+  }
+  var totalOrders = baseOrders.length + labIds.length;
   function labLink() {
     return btn(
       "lab",
-      "<b>XY</b><span>Input Lab<small>Integers \xB7 10 rows per batch</small></span><em>" + tree.extra + " / " + inputOrders.length + "</em>",
+      "<b>XY</b><span>Input Lab<small>Binary Logic \xB7 Black boxes \xB7 Streams</small></span><em>" + completedLab() + " / " + labIds.length + "</em>",
       "",
       "lab-link " + (mission.task ? "chosen" : "")
     );
   }
-  var labSections = ["Basics", "Number theory", "Decisions", "Digits & roots", "Streams"];
-  var labStarts = [0, 12, 17, 22, 27];
   var labTab = 0;
   function labMenu(tab) {
-    const active = id - baseOrders.length;
-    labTab = tab ?? (mission.task ? labStarts.filter((start2) => start2 <= active).length - 1 : labTab);
-    const first = labStarts[labTab], end = labStarts[labTab + 1] ?? inputOrders.length;
+    const active = sections.findIndex((s) => s.ids.includes(currentLab()));
+    labTab = tab ?? (mission.task ? active < 0 ? sections.length : active : labTab);
+    const part = sections[labTab] ?? {
+      ids: archive,
+      name: "Archive",
+      intro: "Earlier exercises. Your layouts, stars and hint credits are preserved. These do not count toward the 64 orders."
+    };
+    const won = (ids) => ids.filter((slot2) => records[labIndex(slot2)]).length;
     show(
       "Input Lab",
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.extra + " / " + inputOrders.length + '</b></div><div class="lab-tabs">' + labSections.map((name2, i) => {
-        const start2 = labStarts[i], stop = labStarts[i + 1] ?? inputOrders.length;
-        const won = records.slice(baseOrders.length + start2, baseOrders.length + stop).filter(Boolean).length;
-        return btn(
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLab() + ' / 64</b></div><div class="lab-tabs">' + sections.map(
+        (s, i) => btn(
           "labTab" + i,
-          name2 + "<small>" + won + " / " + (stop - start2) + "</small>",
+          s.name + "<small>" + won(s.ids) + " / " + s.ids.length + "</small>",
           "",
           "outline " + (labTab === i ? "chosen" : "")
-        );
-      }).join("") + '</div><p class="lab-intro">' + [
-        "Twelve warm-ups. Each blue station sends ten numbers. You can jump straight to any other section.",
-        "One line for every row. Use the batch log to check input bounds and edge cases.",
-        "Make the factory choose a result from the input values. Test negative numbers and exact ties.",
-        "Build reusable stages. Use Crossing to route independent belts through each other for free.",
-        "Each answer depends on the entire batch so far. Accumulators restart with each batch."
-      ][labTab] + "</p>" + inputOrders.slice(first, end).map((m2, j) => {
-        const i = j + first, index = baseOrders.length + i;
-        return (labTab === 0 && i % 4 === 0 ? "<h3>" + ["Single input", "Paired inputs", "Two depots"][i / 4] + "</h3>" : "") + btn(
+        )
+      ).join("") + '</div><p class="lab-intro">' + part.intro + "</p>" + part.ids.map((slot2) => {
+        const index = labIndex(slot2), m2 = levels[index], n = labIds.indexOf(slot2) + 1;
+        return btn(
           "load" + index,
-          "<b>" + String(i + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + esc(m2.goal) + " \xB7 " + (i >= 12 ? '<span style="white-space:nowrap">\u2605\u2605\u2605 \u2264 ' + m2.par + "</span>" : m2.task.fixed ? "Fixed" : "Random") + "</small></span><em>" + stars(index) + "</em>",
+          "<b>" + (n ? String(n).padStart(2, "0") : "A" + slot2) + "</b><span>" + m2.name + "<small>" + esc(m2.goal) + ' \xB7 <span class="par-tag">\u2605\u2605\u2605 \u2264 ' + m2.par + "</span></small></span><em>" + stars(index) + "</em>",
           "",
           "level " + (id === index ? "chosen" : "")
         );
-      }).join("")
+      }).join("") + (labTab === 0 ? btn("labTab7", "Earlier exercises \xB7 " + won(archive) + " / 8", "", "outline") : "")
     );
-    modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
+    if (tab === void 0)
+      modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
+  }
+  function mysteryPanel() {
+    const t = mission.task, b = sim.batch;
+    if (!t.box) return;
+    const probes = state.probes ?? [], left = PROBES - probes.length;
+    const reading = (values) => '<div class="sample"><span>' + values.join(t.history ? "  " : ", ") + "</span><i>\u2192</i><b>" + query(t, values).join("  ") + "</b></div>";
+    const error = b.failure;
+    const result = error ? '<p class="error output">Test ' + (error.row + 1) + " \xB7 " + esc(error.reason) + " Input " + b.rows[error.row].input.join(", ") + " gave " + esc(b.rows[error.row].actual[error.lane]) + ".</p>" : "";
+    const field = (k) => "<label>" + k + '<input autocomplete="off" inputmode="numeric" id="probe' + k + '" maxlength="5" placeholder="?"></label>';
+    show(
+      mission.name,
+      '<div class="oracle"><div class="row"><strong>' + (t.history ? "Sequence" : t.pair ? "X, Y" : "X") + " \u2192 Output</strong><small>" + esc(t.range) + '</small></div><div class="samples ' + (t.history ? "series" : "") + '">' + t.box.map(reading).join("") + '</div></div><div class="row probe-head"><b>Ask the box</b><span>' + left + " / 5 left</span></div>" + (left ? '<form id="probeForm">' + (t.history ? '<label>Sequence<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>' : field("X") + (t.pair ? field("Y") : "")) + '<button type="submit" class="primary">Probe</button></form>' : "") + '<div class="probe-message" role="status" id="probeMessage">' + (left ? t.history ? "Enter 1\u20136 digits separated by spaces. Each probe starts fresh." : "Five free probes per box. Your tests stay in this save." : "All probes used. Your notes stay available.") + "</div>" + (probes.length ? '<div class="notes">' + probes.slice().reverse().map(reading).join("") + "</div>" : "") + '<p class="lab-intro">' + esc(t.brief) + "</p>" + result + '<div class="actions">' + btn("hint", "Hints", "", "outline") + (state.done ? btn("win", "Review", "", "dark") : btn("runBatch", error ? "Retry test" : "Test factory", "", "dark")) + btn("close", "Build", "", "primary") + "</div>"
+    );
+    const form = document.getElementById("probeForm");
+    if (form)
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const raw = (k) => $("probe" + k).value.trim();
+        const xs = t.history ? raw("X").split(/[\s,]+/) : t.pair ? [raw("X"), raw("Y")] : [raw("X")];
+        const values = xs.map((v) => /^\d+$/.test(v) ? Number(v) : NaN);
+        const problem = probeError(t, probes, values);
+        if (problem) {
+          $("probeMessage").textContent = problem;
+          $("probeMessage").classList.add("error");
+          return;
+        }
+        state.probes = [...probes, values];
+        save();
+        mysteryPanel();
+        modal.querySelector(".notes .sample")?.scrollIntoView?.({ block: "nearest" });
+      };
   }
   var fastTicks = 0;
   function showBatch() {
     const b = sim.batch;
     if (!b) return;
-    const task = b.task, fail2 = b.failure, pair = task.pair;
+    if (b.task.box) return mysteryPanel();
+    const task2 = b.task, fail2 = b.failure, pair = task2.pair;
     const inputs = pair ? "X and Y" : "X";
-    const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 Depot " + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + b.rows[fail2.row].expected[fail2.lane] + ", got " + esc(b.rows[fail2.row].actual[fail2.lane]) + ".</div>" : "";
+    const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + b.rows[fail2.row].expected[fail2.lane] + ", got " + esc(b.rows[fail2.row].actual[fail2.lane]) + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (task.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div>" + (task.brief ? "<p>" + esc(task.brief) + '</p><p class="lab-note">' + esc(task.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task.outputs.map((name2, i) => "Depot " + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + explain + (task.brief && !fail2 && !b.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
+      '<div class="tag">' + (task2.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div>" + (task2.brief ? "<p>" + esc(task2.brief) + '</p><p class="lab-note">' + esc(task2.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task2.outputs.map((name2, i) => "D" + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task2.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + explain + (task2.brief && !fail2 && !b.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task2.outputs.map((_, i) => '<th colspan="2">D' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task2.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
         (r, j) => "<tr><td>" + (j + 1) + "</td>" + r.input.map((x) => '<td class="inlet">' + x + "</td>").join("") + r.expected.map(
           (v, i) => "<td>" + v + '</td><td class="' + (r.actual[i] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i ? "error" : "valid") + '">' + esc(r.actual[i] ?? "\xB7") + "</td>"
         ).join("") + "</tr>"
-      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task.fixed ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>'
+      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task2.fixed ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>'
     );
   }
   function menu() {
     show(
       "Factory map",
-      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + tree.total + " / " + levels.length + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + " tick(s)</p>" + walletButton() + '<div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
+      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + profile.completed + " / " + totalOrders + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + " tick(s)</p>" + walletButton() + '<div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
         const open = tree.open[d];
         return btn(
           "branch" + d,
@@ -3332,13 +4036,16 @@
       '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Use no more than 125% of the target, rounded up<br>\u2605\u2605\u2605 Meet the machine target</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
     );
   }
+  function depotY(lane) {
+    return state.cells.find((c2) => c2.id === "hub" && c2.lane === lane)?.y ?? lane * spacing;
+  }
   function jump(lane) {
     focusLane = lane;
     hide();
     closeInspect();
     cam.s = Math.min(88, Math.max(40, innerWidth / 14));
     cam.x = Math.min(innerWidth * 0.5, innerWidth * 0.84 - 5 * cam.s);
-    cam.y = innerHeight * 0.56 - spacing * lane * cam.s;
+    cam.y = innerHeight * 0.56 - depotY(lane) * cam.s;
     order();
     scaleUI();
   }
@@ -3353,6 +4060,13 @@
       );
       return;
     }
+    if (prev.cells.some((c2) => c2.id === "hub" && c2.lane !== void 0 && depotY(c2.lane) !== c2.y)) {
+      show(
+        "Different depot spacing",
+        "<p>Import one line at a time to match this floor.</p>" + btn("reuse", "Reuse a line")
+      );
+      return;
+    }
     const before = snapshot();
     state.cells.push(...incoming);
     updateMap(before);
@@ -3361,14 +4075,14 @@
   function depots() {
     show(
       "Production lines",
-      "<p>Each depot needs " + mission.count + " deliveries. Select a target to center its depot. Changes restart the batch for all lines.</p>" + mission.lanes.map(
+      "<p>Each depot needs " + mission.count + " deliveries on this same floor. Select a depot to move the camera. Editing restarts every counter.</p>" + mission.lanes.map(
         (m2, i) => btn(
           "jump" + i,
-          "<b>" + (i + 1) + "</b><span>" + m2.name + "<small>" + goalHTML(m2) + "</small></span><em>" + laneCounts[i] + "/" + mission.count + "</em>",
+          "<b>D" + (i + 1) + "</b><span>" + m2.name + "<small>" + goalHTML(m2) + "</small></span><em>" + laneCounts[i] + "/" + mission.count + "</em>",
           "",
           "level " + (focusLane === i ? "chosen" : "")
         )
-      ).join("") + '<div class="actions">' + btn("reuse", "Reuse a line", "", "outline") + btn("hint", "Current hint", "", "outline") + (levels[id - 1]?.lanes && records[id - 1] ? btn("importPrevious", "Copy previous plant", "", "outline") : "") + "</div>"
+      ).join("") + '<div class="actions">' + btn("seeAll", "Show all depots", "", "dark") + btn("reuse", "Reuse a line", "", "outline") + btn("hint", "Current hint", "", "outline") + (levels[id - 1]?.lanes && records[id - 1] ? btn("importPrevious", "Copy previous plant", "", "outline") : "") + "</div>"
     );
   }
   function reuse() {
@@ -3378,14 +4092,14 @@
     }).join("");
     show(
       "Reuse a line",
-      "<p>Copy a completed layout to " + (mission.lanes ? "depot " + (focusLane + 1) : "this floor") + ". Existing machines stay in place. You can undo the copy.</p>" + (choices || "<p>Complete a compatible single-depot order first.</p>")
+      "<p>Copy a completed layout to " + (mission.lanes ? "D" + (focusLane + 1) : "this floor") + ". Existing machines stay in place. You can undo the copy.</p>" + (choices || "<p>Complete a compatible single-depot order first.</p>")
     );
   }
   function importLine(i) {
     const source2 = read(orderKey(i), void 0);
     if (!source2 || levels[i].task || levels[i].d > mission.d || levels[i].lanes) return;
     const oldHub = source2.cells.find((c2) => c2.id === "hub");
-    const add2 = source2.cells.filter((c2) => c2.id !== "hub").map((c2) => ({ ...c2, x: c2.x + 5 - oldHub.x, y: c2.y + spacing * focusLane - oldHub.y }));
+    const add2 = source2.cells.filter((c2) => c2.id !== "hub").map((c2) => ({ ...c2, x: c2.x + 5 - oldHub.x, y: c2.y + depotY(focusLane) - oldHub.y }));
     if (!add2.length || add2.some((c2) => find(c2)) || state.cells.length + add2.length > 2500) {
       show(
         "Cannot copy line",
@@ -3407,7 +4121,9 @@
     show(
       replace ? "Replace machine" : "Machine library",
       (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox gives you every machine.</p>") + domains.map(
-        (d, i) => "<h3>" + d + (mission.d < i ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(([k, v]) => v[3] === i && !["feed", "src", "hub", "belt"].includes(k)).map(
+        (d, i) => "<h3>" + d + (mission.d < i ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(
+          ([k, v]) => v[3] === i && !["feed", "src", "hub", "belt"].includes(k) && (k !== "lag" || mission.task?.history || id === -1)
+        ).map(
           ([k, v]) => btn(
             "pick-" + k,
             img(k) + "<span>" + v[0] + "<small>" + v[2] + " in \xB7 " + v[4] + "</small></span>"
@@ -3481,7 +4197,7 @@
   }
   function program(c2) {
     const options = Object.keys(catalog).filter(
-      (k) => catalog[k][2] === 1 && catalog[k][3] <= mission.d && !["program", "belt", "split", "sum", "filter", "register", "delta", "hub"].includes(k)
+      (k) => catalog[k][2] === 1 && catalog[k][3] <= mission.d && !["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub"].includes(k)
     );
     const steps = c2.program || ["sq"];
     show(
@@ -3569,15 +4285,16 @@
     }
     const card = $("order").getBoundingClientRect();
     const top = card.bottom + 10;
-    const bottom = $("tools").getBoundingClientRect().top - 10;
+    const toolbar = $("tools").getBoundingClientRect().top;
+    const bottom = (mission.lanes ? Math.min(toolbar, $("zoom").getBoundingClientRect().top) : toolbar) - 12;
     const mid = (top + bottom) / 2;
     cam.s = Math.max(0.1, Math.min(98, innerWidth / (x2 - x1 + 2.9), (bottom - top) / (y2 - y1 + 1.65)));
     cam.x = innerWidth / 2 - (x2 + x1) / 2 * cam.s;
     cam.y = mid - (y1 + y2) / 2 * cam.s - 0.09 * cam.s;
-    if (innerHeight < 480 && mission.task) {
-      const lower = $("zoom").getBoundingClientRect().top - 4;
-      const upper = $("stats").getBoundingClientRect().bottom + 4;
-      const width = innerWidth - card.right;
+    if (innerHeight < 480 && (mission.task || mission.lanes)) {
+      const lower = $("zoom").getBoundingClientRect().top - (mission.lanes ? 12 : 4);
+      const upper = mission.lanes ? card.top + 10 : $("stats").getBoundingClientRect().bottom + 4;
+      const width = (mission.lanes ? $("stats").getBoundingClientRect().left - 10 : innerWidth) - card.right;
       const scale2 = Math.min(98, width / (x2 - x1 + 1.6), (lower - upper) / (y2 - y1 + 1.4));
       if (scale2 > cam.s) {
         cam.s = scale2;
@@ -3836,7 +4553,7 @@
         "Matrix \xB7 row by row"
       ].map((s, i) => '<option value="' + i + '">' + s + "</option>").join("") + (v && v.k !== "row" && v.k !== "f" ? '<option selected value="5">Capture \xB7 ' + (v.k === "m" ? "Delivered matrix" : esc(str(v))) + "</option>" : "") + '</select><div id="plain-values"><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
     );
-    const select = $("type"), box = $("values");
+    const select = $("type"), box2 = $("values");
     const fields = $("matrix-fields"), preview = $("matrix-preview");
     fields.innerHTML = "<label>Matrix entries \xB7 fractions allowed</label>" + arrayFrame(
       ["1", "2", "0", "1"].map(
@@ -3845,7 +4562,7 @@
     );
     const updateEntries = () => {
       const raw = Array.from(fields.querySelectorAll("input"), (el) => el.value.trim().replaceAll("\u2212", "-"));
-      box.value = raw.join(",");
+      box2.value = raw.join(",");
       $("link").innerHTML = "";
       try {
         const coeffs = raw.map((text) => {
@@ -3866,8 +4583,8 @@
       preview.hidden = !manual && !captured;
       $("link").innerHTML = "";
       $("validation").textContent = "";
-      box.disabled = select.value === "5";
-      box.value = ["11", "7/5", "3, -2", "4, 10, 6", "1, 2, 0, 1", v ? str(v) : ""][+select.value];
+      box2.disabled = select.value === "5";
+      box2.value = ["11", "7/5", "3, -2", "4, 10, 6", "1, 2, 0, 1", v ? str(v) : ""][+select.value];
       if (manual) updateEntries();
       if (captured) preview.innerHTML = notation(v);
     };
@@ -3926,7 +4643,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
@@ -3994,6 +4711,10 @@
       case "reuse":
         reuse();
         return;
+      case "seeAll":
+        hide();
+        fit();
+        return;
       case "depots":
         depots();
         return;
@@ -4002,15 +4723,19 @@
       case "labTab2":
       case "labTab3":
       case "labTab4":
+      case "labTab5":
+      case "labTab6":
+      case "labTab7":
         labMenu(Number(a.slice(-1)));
         return;
       case "lab":
         labMenu();
         return;
       case "runBatch":
+        if (sim.batch?.failure && mission.task?.box) rebuild();
         if (!sim.batch || sim.batch.complete || sim.batch.failure) return;
         hide();
-        fastTicks = state.cells.length * 2 + 120;
+        fastTicks = state.cells.length * 2 + Math.max(120, mission.count * 6);
         toast("Fast-forward \xB7 Tap pause to stop");
         if (!speed) setSpeed(lastSpeed);
         return;
@@ -4091,7 +4816,7 @@
         save();
         break;
       case "next":
-        start(id + 1);
+        start(mission.task ? labIndex(labIds[labNumber()]) : id + 1);
         break;
       case "scores":
         upgrades();

@@ -31,6 +31,7 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   quo: ['Quotient', 'q', 2, 0, 'Euclidean quotient of A by B.'],
   mod: ['Remainder', '%', 2, 0, 'Nonnegative remainder of A modulo B.'],
   split: ['Splitter', '⑂', 1, 0, 'Copies to connected outputs in front and on both sides. Feed from behind.'],
+  lag: ['Lag', 'z⁻¹', 1, 0, 'Output the previous value for each new item. Starts at zero.'],
   sum: ['Accumulator', 'Σ', 1, 0, 'Running sum. Tap to switch to product or reset.'],
   register: [
     'Register',
@@ -322,7 +323,13 @@ export function layout(i: number): Cell[] {
   const task = levels[i]?.task;
   if (task) return terminals(task);
   if (levels[i]?.lanes)
-    return levels[i].lanes!.map((_, lane) => ({ x: 5, y: lane * spacing, id: 'hub', dir: 0, lane }));
+    return levels[i].lanes!.map((_, lane) => ({
+      x: 5,
+      y: lane * spacing - (levels[i].d === 0 ? Math.min(lane, 5) * (spacing - 12) : 0),
+      id: 'hub',
+      dir: 0,
+      lane,
+    }));
   i = legacyIndex(i);
   put(5, 0, 'hub');
   if ((i >= 0 && i < 6) || i === 10 || i === 15 || i === 20) {
@@ -452,7 +459,10 @@ export class Factory {
           v = batch.emit(n.lane!, row);
           n.sent = row + 1;
         } else if (n.id === 'src') v = source(n.res!);
-        else if (n.id === 'delta') {
+        else if (n.id === 'lag') {
+          v = n.previous ?? num(0);
+          n.previous = a;
+        } else if (n.id === 'delta') {
           const prev = n.previous;
           n.previous = a;
           if (!prev) continue;

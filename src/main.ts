@@ -1,5 +1,6 @@
 import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
-import { inputOrders, isFixed } from './inputs';
+import { isFixed } from './inputs';
+import { PROBES, archive, sections, labIds, probeError, query } from './laboratory';
 import { spacing, progressOf, grade, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
 import { type V, type Kind, make, q, str, source as simSource } from './math';
@@ -103,10 +104,11 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '2.3.0';
+const version = '2.4.0';
 let prefix = 'mf:1:';
 type Save = {
   seed?: number;
+  probes?: number[][];
   cells: Cell[];
   count: number;
   best?: number;
@@ -163,6 +165,7 @@ type Profile = {
   active: number;
   legacy: number;
   guided?: boolean;
+  lab64?: boolean;
 };
 const indexKey = 'mf:profiles:v2';
 let profiles: Profile[] = [],
@@ -190,6 +193,20 @@ function scanProfiles() {
     const raw = localStorage.getItem(indexKey);
     if (raw) {
       profiles = JSON.parse(raw);
+      // Old title totals included the retired exercises. Keep their stars and credits.
+      for (const p of profiles)
+        if (!p.lab64) {
+          const retired = archive.filter((slot) => {
+            try {
+              const saved = JSON.parse(localStorage.getItem(p.key + orderKey(labIndex(slot))) ?? 'null');
+              return saved?.done || saved?.best;
+            } catch {
+              return false;
+            }
+          });
+          p.completed = Math.max(0, p.completed - retired.length);
+          p.lab64 = true;
+        }
       return;
     }
     const keys = Object.keys(localStorage);
@@ -312,7 +329,7 @@ function option(t: Tier, m: Mission) {
 }
 function hintPanel() {
   const current = mission.lanes?.[focusLane] ?? mission;
-  const caption = mission.lanes ? 'Depot ' + (focusLane + 1) + ' · ' + current.name : current.name;
+  const caption = mission.lanes ? 'D' + (focusLane + 1) + ' · ' + current.name : current.name;
   const objective = current.stream
     ? streamDetails(current)
     : '<div class="output">' + goalHTML(current, true) + '</div>' + plot(current.target);
@@ -332,7 +349,7 @@ function hintPanel() {
       (mission.task?.brief
         ? '<p>' + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range!) + '</p>'
         : '') +
-      (mission.task ? btn('batch', 'Batch log', '', 'outline') : '') +
+      (mission.task ? btn('batch', mission.task.box ? 'Ask the box' : 'Batch log', '', 'outline') : '') +
       (mission.lanes ? btn('depots', 'All depots', '', 'outline') : '') +
       (priced()
         ? '<div class="row hint-head"><h3>Hints</h3>' +
@@ -453,7 +470,7 @@ function title() {
             ' · ' +
             last.completed +
             ' / ' +
-            levels.length +
+            totalOrders +
             '</small></span>',
           '',
           'primary',
@@ -479,7 +496,7 @@ function saveList() {
                 '<small>' +
                 p.completed +
                 ' / ' +
-                levels.length +
+                totalOrders +
                 ' orders · ★ ' +
                 p.stars +
                 ' · ' +
@@ -574,7 +591,8 @@ function save() {
     records[id] = state.best;
     tree = progressOf(records, profile.legacy);
   }
-  profile.completed = tree.total;
+  profile.lab64 = true;
+  profile.completed = tree.total - tree.extra + completedLab();
   profile.stars = records.reduce<number>((s, b, i) => s + grade(b, levels[i].par), 0);
   if (id !== -3) profile.active = id;
   profile.last = Date.now();
@@ -648,13 +666,18 @@ function start(i: number) {
   slot = i === -2 ? 'day' + today : i === -3 ? 'build' + customCode : orderKey(i);
   const prior = read<Save | undefined>(slot, undefined);
   state = prior ?? fresh(i);
+  if (mission.lanes && mission.d === 0 && prior && state.cells.every((c) => c.id === 'hub'))
+    state.cells = layout(i);
   if (i >= 0 && state.done && records[i]) state.best ??= records[i];
   if (mission.task) state.seed ??= randomSeed();
-  focusLane = (mission.lanes?.length ?? 1) - 1;
+  focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
   if (!prior && mission.lanes && levels[i - 1]?.lanes) {
     const prev = read<Save | undefined>(orderKey(i - 1), undefined);
     if (prev?.best) {
       const additions = state.cells.slice(levels[i - 1].lanes!.length);
+      // Old factories may still have the original 48-tile spacing.
+      const lastY = Math.max(...prev.cells.filter((c) => c.id === 'hub').map((c) => c.y));
+      if (additions[0]?.y <= lastY) additions.forEach((c, j) => (c.y = lastY + (j + 1) * spacing));
       if (
         prev.cells.length + additions.length <= 2500 &&
         !additions.some((h) => prev.cells.some((c) => c.x === h.x && c.y === h.y))
@@ -679,10 +702,11 @@ function start(i: number) {
   tools();
   setSpeed(1);
   fit();
-  if (mission.lanes) jump(focusLane);
+  if (mission.lanes && i !== 24) jump(focusLane);
   if (state.cells.length === 1) toast('Choose Source to start a new line');
   if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
   save();
+  if (mission.task?.box && !prior) mysteryPanel();
 }
 
 function goalHTML(m: Mission, expand = false) {
@@ -698,7 +722,9 @@ function goalHTML(m: Mission, expand = false) {
 function order() {
   const current = mission.lanes?.[focusLane] ?? mission;
   const header = mission.task
-    ? 'Lab ' + String(id - baseOrders.length + 1).padStart(2, '0')
+    ? labNumber()
+      ? 'Lab ' + String(labNumber()).padStart(2, '0')
+      : 'Archive'
     : id >= 0
       ? 'Order ' + String((id % 32) + 1).padStart(2, '0')
       : id === -1
@@ -730,7 +756,7 @@ function order() {
   if (mission.task) return progress();
   if (mission.lanes)
     $('extra').innerHTML =
-      btn('depots', 'Depot ' + (focusLane + 1) + ' / ' + mission.lanes.length, '', 'outline') +
+      btn('depots', 'D' + (focusLane + 1) + ' of ' + mission.lanes.length + ' ▾', '', 'outline') +
       btn('reuse', 'Reuse', '', 'outline');
   else if (current.stream) $('extra').innerHTML = btn('hint', 'View sequence', '', 'outline');
   else if (id >= 0 && id % 32 >= 3 && !state.done)
@@ -743,7 +769,13 @@ function progress() {
   const count = laneCounts[focusLane] ?? state.count;
   if (sim.batch) {
     const failure = sim.batch.failure;
-    const label = failure ? 'Error #' + (failure.row + 1) + ' · Depot ' + (failure.lane + 1) : 'Batch log';
+    const label = mission.task?.box
+      ? failure
+        ? 'Test failed'
+        : 'Ask the box'
+      : failure
+        ? 'Error #' + (failure.row + 1) + ' · D' + (failure.lane + 1)
+        : 'Batch log';
     const extra = $('extra');
     if (extra.dataset.label !== label) {
       extra.dataset.label = label;
@@ -847,7 +879,9 @@ function stars(i: number) {
 function win(reward = 0) {
   const total = state.finishedCost ?? machineCount(),
     d = mission.d;
-  const next = mission.task ? id < levels.length - 1 : id >= 0 && id % 32 !== 31 && available(id + 1);
+  const next = mission.task
+    ? labNumber() > 0 && labNumber() < labIds.length
+    : id >= 0 && id % 32 !== 31 && available(id + 1);
   const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
   show(
     'Order complete',
@@ -889,7 +923,7 @@ function win(reward = 0) {
       state.best +
       '</div>' +
       (mission.task
-        ? '<p>Input Lab · ' + tree.extra + ' / ' + inputOrders.length + ' complete.</p>'
+        ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
         : id >= 0
           ? '<p>' +
             domains[d] +
@@ -918,100 +952,190 @@ function win(reward = 0) {
   );
 }
 const randomSeed = () => Math.floor(Math.random() * 4294967296);
+const labIndex = (slot: number) => baseOrders.length + slot - 1;
+function currentLab() {
+  return id - baseOrders.length + 1;
+}
+function labNumber() {
+  return labIds.indexOf(currentLab()) + 1;
+}
+function completedLab() {
+  return labIds.filter((i) => records[labIndex(i)]).length;
+}
+const totalOrders = baseOrders.length + labIds.length;
 function labLink() {
   return btn(
     'lab',
-    '<b>XY</b><span>Input Lab<small>Integers · 10 rows per batch</small></span><em>' +
-      tree.extra +
+    '<b>XY</b><span>Input Lab<small>Binary Logic · Black boxes · Streams</small></span><em>' +
+      completedLab() +
       ' / ' +
-      inputOrders.length +
+      labIds.length +
       '</em>',
     '',
     'lab-link ' + (mission.task ? 'chosen' : ''),
   );
 }
-const labSections = ['Basics', 'Number theory', 'Decisions', 'Digits & roots', 'Streams'];
-const labStarts = [0, 12, 17, 22, 27];
 let labTab = 0;
 function labMenu(tab?: number) {
-  const active = id - baseOrders.length;
-  labTab = tab ?? (mission.task ? labStarts.filter((start) => start <= active).length - 1 : labTab);
-  const first = labStarts[labTab],
-    end = labStarts[labTab + 1] ?? inputOrders.length;
+  const active = sections.findIndex((s) => s.ids.includes(currentLab()));
+  labTab = tab ?? (mission.task ? (active < 0 ? sections.length : active) : labTab);
+  const part = sections[labTab] ?? {
+    ids: archive,
+    name: 'Archive',
+    intro:
+      'Earlier exercises. Your layouts, stars and hint credits are preserved. These do not count toward the 64 orders.',
+  };
+  const won = (ids: number[]) => ids.filter((slot) => records[labIndex(slot)]).length;
   show(
     'Input Lab',
     '<div class="row">' +
       btn('menu', 'Factory map', '', 'outline') +
       '<b>' +
-      tree.extra +
-      ' / ' +
-      inputOrders.length +
-      '</b></div>' +
+      completedLab() +
+      ' / 64</b></div>' +
       '<div class="lab-tabs">' +
-      labSections
-        .map((name, i) => {
-          const start = labStarts[i],
-            stop = labStarts[i + 1] ?? inputOrders.length;
-          const won = records
-            .slice(baseOrders.length + start, baseOrders.length + stop)
-            .filter(Boolean).length;
-          return btn(
+      sections
+        .map((s, i) =>
+          btn(
             'labTab' + i,
-            name + '<small>' + won + ' / ' + (stop - start) + '</small>',
+            s.name + '<small>' + won(s.ids) + ' / ' + s.ids.length + '</small>',
             '',
             'outline ' + (labTab === i ? 'chosen' : ''),
+          ),
+        )
+        .join('') +
+      '</div>' +
+      '<p class="lab-intro">' +
+      part.intro +
+      '</p>' +
+      part.ids
+        .map((slot) => {
+          const index = labIndex(slot),
+            m = levels[index],
+            n = labIds.indexOf(slot) + 1;
+          return btn(
+            'load' + index,
+            '<b>' +
+              (n ? String(n).padStart(2, '0') : 'A' + slot) +
+              '</b><span>' +
+              m.name +
+              '<small>' +
+              esc(m.goal) +
+              ' · <span class="par-tag">★★★ ≤ ' +
+              m.par +
+              '</span></small></span><em>' +
+              stars(index) +
+              '</em>',
+            '',
+            'level ' + (id === index ? 'chosen' : ''),
           );
         })
         .join('') +
-      '</div><p class="lab-intro">' +
-      [
-        'Twelve warm-ups. Each blue station sends ten numbers. You can jump straight to any other section.',
-        'One line for every row. Use the batch log to check input bounds and edge cases.',
-        'Make the factory choose a result from the input values. Test negative numbers and exact ties.',
-        'Build reusable stages. Use Crossing to route independent belts through each other for free.',
-        'Each answer depends on the entire batch so far. Accumulators restart with each batch.',
-      ][labTab] +
-      '</p>' +
-      inputOrders
-        .slice(first, end)
-        .map((m, j) => {
-          const i = j + first,
-            index = baseOrders.length + i;
-          return (
-            (labTab === 0 && i % 4 === 0
-              ? '<h3>' + ['Single input', 'Paired inputs', 'Two depots'][i / 4] + '</h3>'
-              : '') +
-            btn(
-              'load' + index,
-              '<b>' +
-                String(i + 1).padStart(2, '0') +
-                '</b><span>' +
-                m.name +
-                '<small>' +
-                esc(m.goal) +
-                ' · ' +
-                (i >= 12
-                  ? '<span style="white-space:nowrap">★★★ ≤ ' + m.par + '</span>'
-                  : m.task!.fixed
-                    ? 'Fixed'
-                    : 'Random') +
-                '</small></span><em>' +
-                stars(index) +
-                '</em>',
-              '',
-              'level ' + (id === index ? 'chosen' : ''),
-            )
-          );
-        })
-        .join(''),
+      (labTab === 0 ? btn('labTab7', 'Earlier exercises · ' + won(archive) + ' / 8', '', 'outline') : ''),
   );
-  modal.querySelector<HTMLElement>('.level.chosen')?.scrollIntoView?.({ block: 'nearest' });
+  if (tab === undefined)
+    modal.querySelector<HTMLElement>('.level.chosen')?.scrollIntoView?.({ block: 'nearest' });
+}
+
+function mysteryPanel() {
+  const t = mission.task!,
+    b = sim.batch!;
+  if (!t.box) return;
+  const probes = state.probes ?? [],
+    left = PROBES - probes.length;
+  const reading = (values: number[]) =>
+    '<div class="sample"><span>' +
+    values.join(t.history ? '  ' : ', ') +
+    '</span><i>→</i><b>' +
+    query(t, values).join('  ') +
+    '</b></div>';
+  const error = b.failure;
+  const result = error
+    ? '<p class="error output">Test ' +
+      (error.row + 1) +
+      ' · ' +
+      esc(error.reason) +
+      ' Input ' +
+      b.rows[error.row].input.join(', ') +
+      ' gave ' +
+      esc(b.rows[error.row].actual[error.lane]) +
+      '.</p>'
+    : '';
+  const field = (k: string) =>
+    '<label>' +
+    k +
+    '<input autocomplete="off" inputmode="numeric" id="probe' +
+    k +
+    '" maxlength="5" placeholder="?"></label>';
+  show(
+    mission.name,
+    '<div class="oracle"><div class="row"><strong>' +
+      (t.history ? 'Sequence' : t.pair ? 'X, Y' : 'X') +
+      ' → Output</strong><small>' +
+      esc(t.range!) +
+      '</small></div>' +
+      '<div class="samples ' +
+      (t.history ? 'series' : '') +
+      '">' +
+      t.box.map(reading).join('') +
+      '</div></div>' +
+      '<div class="row probe-head"><b>Ask the box</b><span>' +
+      left +
+      ' / 5 left</span></div>' +
+      (left
+        ? '<form id="probeForm">' +
+          (t.history
+            ? '<label>Sequence<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>'
+            : field('X') + (t.pair ? field('Y') : '')) +
+          '<button type="submit" class="primary">Probe</button></form>'
+        : '') +
+      '<div class="probe-message" role="status" id="probeMessage">' +
+      (left
+        ? t.history
+          ? 'Enter 1–6 digits separated by spaces. Each probe starts fresh.'
+          : 'Five free probes per box. Your tests stay in this save.'
+        : 'All probes used. Your notes stay available.') +
+      '</div>' +
+      (probes.length
+        ? '<div class="notes">' + probes.slice().reverse().map(reading).join('') + '</div>'
+        : '') +
+      '<p class="lab-intro">' +
+      esc(t.brief!) +
+      '</p>' +
+      result +
+      '<div class="actions">' +
+      btn('hint', 'Hints', '', 'outline') +
+      (state.done
+        ? btn('win', 'Review', '', 'dark')
+        : btn('runBatch', error ? 'Retry test' : 'Test factory', '', 'dark')) +
+      btn('close', 'Build', '', 'primary') +
+      '</div>',
+  );
+  const form = document.getElementById('probeForm');
+  if (form)
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const raw = (k: string) => ($('probe' + k) as HTMLInputElement).value.trim();
+      const xs = t.history ? raw('X').split(/[\s,]+/) : t.pair ? [raw('X'), raw('Y')] : [raw('X')];
+      const values = xs.map((v) => (/^\d+$/.test(v) ? Number(v) : NaN));
+      const problem = probeError(t, probes, values);
+      if (problem) {
+        $('probeMessage').textContent = problem;
+        $('probeMessage').classList.add('error');
+        return;
+      }
+      state.probes = [...probes, values];
+      save();
+      mysteryPanel();
+      modal.querySelector<HTMLElement>('.notes .sample')?.scrollIntoView?.({ block: 'nearest' });
+    };
 }
 // Fast-forward uses real simulation steps, yielding between frames on large maps.
 let fastTicks = 0;
 function showBatch() {
   const b = sim.batch;
   if (!b) return;
+  if (b.task.box) return mysteryPanel();
   const task = b.task,
     fail = b.failure,
     pair = task.pair;
@@ -1019,7 +1143,7 @@ function showBatch() {
   const explain = fail
     ? '<div class="error output">Row ' +
       (fail.row + 1) +
-      ' · Depot ' +
+      ' · D' +
       (fail.lane + 1) +
       ' · ' +
       fail.reason +
@@ -1039,7 +1163,7 @@ function showBatch() {
         : '<p>Connect ' +
           inputs +
           ' on the left. ' +
-          task.outputs.map((name, i) => 'Depot ' + (i + 1) + ' needs ' + name.toLowerCase() + '.').join(' ') +
+          task.outputs.map((name, i) => 'D' + (i + 1) + ' needs ' + name.toLowerCase() + '.').join(' ') +
           (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
           '</p>') +
       explain +
@@ -1049,7 +1173,7 @@ function showBatch() {
       btn('hint', '★★★ ≤ ' + mission.par + ' · Hints ' + svg('bulb') + credits(), '', 'batch-hints') +
       '<table class="batch"><thead><tr><th>#</th><th>X</th>' +
       (pair ? '<th>Y</th>' : '') +
-      task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + '</th>').join('') +
+      task.outputs.map((_, i) => '<th colspan="2">D' + (i + 1) + '</th>').join('') +
       '</tr><tr><td colspan="' +
       (pair ? 3 : 2) +
       '"></td>' +
@@ -1099,9 +1223,9 @@ function menu() {
       btn('title', 'Save & quit', '', 'outline') +
       '</div>' +
       '<p>' +
-      tree.total +
+      profile!.completed +
       ' / ' +
-      levels.length +
+      totalOrders +
       ' orders · ★ ' +
       profile!.stars +
       ' · Sources every ' +
@@ -1210,13 +1334,16 @@ function upgrades() {
       btn('menu', 'Factory map', '', 'outline'),
   );
 }
+function depotY(lane: number) {
+  return state.cells.find((c) => c.id === 'hub' && c.lane === lane)?.y ?? lane * spacing;
+}
 function jump(lane: number) {
   focusLane = lane;
   hide();
   closeInspect();
   cam.s = Math.min(88, Math.max(40, innerWidth / 14));
   cam.x = Math.min(innerWidth * 0.5, innerWidth * 0.84 - 5 * cam.s);
-  cam.y = innerHeight * 0.56 - spacing * lane * cam.s;
+  cam.y = innerHeight * 0.56 - depotY(lane) * cam.s;
   order();
   scaleUI();
 }
@@ -1232,6 +1359,13 @@ function carry() {
     );
     return;
   }
+  if (prev.cells.some((c) => c.id === 'hub' && c.lane !== undefined && depotY(c.lane) !== c.y)) {
+    show(
+      'Different depot spacing',
+      '<p>Import one line at a time to match this floor.</p>' + btn('reuse', 'Reuse a line'),
+    );
+    return;
+  }
   const before = snapshot();
   state.cells.push(...incoming);
   updateMap(before);
@@ -1242,12 +1376,12 @@ function depots() {
     'Production lines',
     '<p>Each depot needs ' +
       mission.count +
-      ' deliveries. Select a target to center its depot. Changes restart the batch for all lines.</p>' +
+      ' deliveries on this same floor. Select a depot to move the camera. Editing restarts every counter.</p>' +
       mission
         .lanes!.map((m, i) =>
           btn(
             'jump' + i,
-            '<b>' +
+            '<b>D' +
               (i + 1) +
               '</b><span>' +
               m.name +
@@ -1264,6 +1398,7 @@ function depots() {
         )
         .join('') +
       '<div class="actions">' +
+      btn('seeAll', 'Show all depots', '', 'dark') +
       btn('reuse', 'Reuse a line', '', 'outline') +
       btn('hint', 'Current hint', '', 'outline') +
       (levels[id - 1]?.lanes && records[id - 1]
@@ -1282,7 +1417,7 @@ function reuse() {
   show(
     'Reuse a line',
     '<p>Copy a completed layout to ' +
-      (mission.lanes ? 'depot ' + (focusLane + 1) : 'this floor') +
+      (mission.lanes ? 'D' + (focusLane + 1) : 'this floor') +
       '. Existing machines stay in place. You can undo the copy.</p>' +
       (choices || '<p>Complete a compatible single-depot order first.</p>'),
   );
@@ -1293,7 +1428,7 @@ function importLine(i: number) {
   const oldHub = source.cells.find((c) => c.id === 'hub')!;
   const add = source.cells
     .filter((c) => c.id !== 'hub')
-    .map((c) => ({ ...c, x: c.x + 5 - oldHub.x, y: c.y + spacing * focusLane - oldHub.y }));
+    .map((c) => ({ ...c, x: c.x + 5 - oldHub.x, y: c.y + depotY(focusLane) - oldHub.y }));
   if (!add.length || add.some((c) => find(c)) || state.cells.length + add.length > 2500) {
     show(
       'Cannot copy line',
@@ -1331,7 +1466,12 @@ function library(replace?: Cell) {
             (mission.d < i ? ' · Locked' : '') +
             '</h3><div class="grid">' +
             Object.entries(catalog)
-              .filter(([k, v]) => v[3] === i && !['feed', 'src', 'hub', 'belt'].includes(k))
+              .filter(
+                ([k, v]) =>
+                  v[3] === i &&
+                  !['feed', 'src', 'hub', 'belt'].includes(k) &&
+                  (k !== 'lag' || mission.task?.history || id === -1),
+              )
               .map(([k, v]) =>
                 btn(
                   'pick-' + k,
@@ -1484,7 +1624,7 @@ function program(c: Cell) {
     (k) =>
       catalog[k][2] === 1 &&
       catalog[k][3] <= mission.d &&
-      !['program', 'belt', 'split', 'sum', 'filter', 'register', 'delta', 'hub'].includes(k),
+      !['program', 'belt', 'split', 'lag', 'sum', 'filter', 'register', 'delta', 'hub'].includes(k),
   );
   const steps = c.program || ['sq'];
   show(
@@ -1601,16 +1741,17 @@ function fit() {
   }
   const card = $('order').getBoundingClientRect();
   const top = card.bottom + 10;
-  const bottom = $('tools').getBoundingClientRect().top - 10;
+  const toolbar = $('tools').getBoundingClientRect().top;
+  const bottom = (mission.lanes ? Math.min(toolbar, $('zoom').getBoundingClientRect().top) : toolbar) - 12;
   const mid = (top + bottom) / 2;
   cam.s = Math.max(0.1, Math.min(98, innerWidth / (x2 - x1 + 2.9), (bottom - top) / (y2 - y1 + 1.65)));
   cam.x = innerWidth / 2 - ((x2 + x1) / 2) * cam.s;
   cam.y = mid - ((y1 + y2) / 2) * cam.s - 0.09 * cam.s;
   // A short landscape screen can fit a bigger factory beside the order card.
-  if (innerHeight < 480 && mission.task) {
-    const lower = $('zoom').getBoundingClientRect().top - 4;
-    const upper = $('stats').getBoundingClientRect().bottom + 4;
-    const width = innerWidth - card.right;
+  if (innerHeight < 480 && (mission.task || mission.lanes)) {
+    const lower = $('zoom').getBoundingClientRect().top - (mission.lanes ? 12 : 4);
+    const upper = mission.lanes ? card.top + 10 : $('stats').getBoundingClientRect().bottom + 4;
+    const width = (mission.lanes ? $('stats').getBoundingClientRect().left - 10 : innerWidth) - card.right;
     const scale = Math.min(98, width / (x2 - x1 + 1.6), (lower - upper) / (y2 - y1 + 1.4));
     if (scale > cam.s) {
       cam.s = scale;
@@ -2026,7 +2167,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -2108,6 +2249,10 @@ function dispatch(a: string) {
     case 'reuse':
       reuse();
       return;
+    case 'seeAll':
+      hide();
+      fit();
+      return;
     case 'depots':
       depots();
       return;
@@ -2116,15 +2261,19 @@ function dispatch(a: string) {
     case 'labTab2':
     case 'labTab3':
     case 'labTab4':
+    case 'labTab5':
+    case 'labTab6':
+    case 'labTab7':
       labMenu(Number(a.slice(-1)));
       return;
     case 'lab':
       labMenu();
       return;
     case 'runBatch':
+      if (sim.batch?.failure && mission.task?.box) rebuild();
       if (!sim.batch || sim.batch.complete || sim.batch.failure) return;
       hide();
-      fastTicks = state.cells.length * 2 + 120;
+      fastTicks = state.cells.length * 2 + Math.max(120, mission.count * 6);
       toast('Fast-forward · Tap pause to stop');
       if (!speed) setSpeed(lastSpeed);
       return;
@@ -2208,7 +2357,7 @@ function dispatch(a: string) {
       save();
       break;
     case 'next':
-      start(id + 1);
+      start(mission.task ? labIndex(labIds[labNumber()]) : id + 1);
       break;
     case 'scores':
       upgrades();
