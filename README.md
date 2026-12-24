@@ -8,6 +8,14 @@ A browser game about building production lines. Turn a handful of raw materials 
 
 Choose **New Game** to create a named local save, **Load Game** to resume or manage saved games, or **Continue** to open the most recent one. Existing 1.x saves appear under Original factory. Each game is stored in this browser on this device. Choose Save & quit from the factory map to return to the title.
 
+## Save management
+
+Version 3.4 uses an IndexedDB database instead of the former localStorage-only store. On first launch the browser copies the existing save records in one transaction, retaining the original legacy records as a recovery copy. The database is authoritative afterward; the old records are never automatically imported a second time. A save commits the workshop and profile index together. Saves are cached in memory while writing, and conflicting writes from another tab are rejected instead of silently overwriting newer progress. If writing fails, the game displays a persistent warning and lets you export your in-memory progress.
+
+Open **Load Game** from the title, or **Saved games** in Factory map or Settings. Choose **Manage** beside a profile to resume, rename, duplicate, export or delete it. **Export backup** produces a portable JSON file containing that profile’s saved layouts, best factories, stars, daily records, hint purchases, probes and camera positions. **Import backup** validates the file and always creates a new profile; it never replaces another game. **Duplicate game** creates an independent local copy without a file. Deleting a profile also removes its retained legacy records when the deletion commits. **Protect local saves**, where the browser supports the request, asks for persistent storage. The browser may decline.
+
+Autosave does not synchronize devices or protect against deliberate browser-data deletion. Keep exported backups somewhere safe, especially before clearing site data or changing devices. IndexedDB is normally much larger than localStorage, but remains subject to browser quotas and eviction. Browsers without IndexedDB use limited local storage if available. If a previously migrated database cannot open, the game prevents editing the stale legacy copy and asks you to retry. Update waits for pending saves to commit; if that fails, export a backup before reloading. The 64 MB import limit protects mobile devices from oversized files.
+
 The campaign includes 224 orders in seven branches plus 64 Input Lab challenges. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. Previously started orders remain playable. Opening a new expansion copies the preceding archived best successful layout where space permits. You can also import previously completed lines. Legacy layouts without archived successful plans are explicitly marked unverified. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch, as does loading an unfinished factory containing stateful machines such as a register or accumulator.
 
 In **Foundry 1**, use the same floor to deliver twelve 16s to D1 and twelve 36s to D2. The two lines can run at different speeds. The depot selector opens **Production lines**. Select a depot to zoom in or choose **Show all depots**. The eight expansions have 2, 3, 4, 5, 6, 8, 10 and 12 depots respectively. New expansion depots are placed every 12 tiles in every domain. Existing builds keep their original positions. You may move depots and input stations, without changing their identity or machine cost. New expansions preserve existing depot locations and place the next depot near the last one if space permits.
@@ -82,6 +90,7 @@ The engine uses BigInt with up to 48 digits per reduced numerator or denominator
 | Pan the map | Hand tool (V) or Shift-drag |
 | Zoom the floor | Pinch, scroll, or use the plus and minus controls |
 | Fit the whole line | 0 or the frame icon |
+| Minimap | N or Minimap button; tap or drag to recenter without changing magnification. Tap a numbered depot marker to select its order. |
 | Rotate output | R |
 | Machine library | E |
 | Copy a block | C or the copy icon, drag a rectangle or tap two corners, then tap a free destination. Use C to finish. |
@@ -89,6 +98,8 @@ The engine uses BigInt with up to 48 digits per reduced numerator or denominator
 | Remove | X or right-click |
 | Pause | Space |
 | Undo / redo | Ctrl or Command + Z / Shift + Z |
+
+The minimap shows the whole constructed factory, orange processors, green sources, blue inputs, yellow depots, grey belts and red fault indicators. The green rectangle shows the current camera view. It expands automatically on larger screens or large/industrial floors and can always be collapsed. Settings cycles between Auto, Expanded and Collapsed. Each order remembers its camera center and magnification; rotating the device preserves that view.
 
 A short drag keeps the usual belt drawing or camera behavior. To cancel a relocation, tap its banner, press Escape or select another tool. Undo restores the previous layout. Clear floor retains the mandatory stations at their current positions; Reset floor restores the original defaults. Mandatory stations cannot be removed or copied. Moving a station, machine or block restarts the batch and preserves the best score. An invalid destination changes nothing. Undo restores the entire block in one step.
 
@@ -104,7 +115,7 @@ Choose **Install** to launch the browser prompt or see platform instructions. Th
 
 Use Node.js 22 or later. Run `npm ci`, `npm test` and `npm run build`. Serve the repository root over localhost or HTTPS. GitHub Pages serves the root of `main`. Commit the rebuilt `app.js` and bump the version in both `src/main.ts` and `sw.js` for a release.
 
-The tests cover exact arithmetic, matrix identities, polynomial evaluation, every campaign order on a wired factory layout, splitter behavior, feedback and programmable machines. Input Lab tests use real belts, splitters and crossings to verify all 78 GCD pairs, 10,686 individual cases for advanced layouts and 1,058 stream batches including all 1,024 binary histories. The release validation tests run every one of the 72 Lab and archive reference circuits through the independent certification suites at the slowest source cadence. Machine targets come from working layouts and may be improved.
+The tests cover exact arithmetic, matrix identities, polynomial evaluation, every campaign order on a wired factory layout, splitter behavior, feedback and programmable machines. Input Lab tests use real belts, splitters and crossings to verify all 78 GCD pairs, 10,686 individual cases for advanced layouts and 1,058 stream batches including all 1,024 binary histories. The release validation tests run every one of the 72 Lab and archive reference circuits through the independent certification suites at the slowest source cadence. Storage tests cover fallback writes, rollback, stale-tab conflicts, validation of imported backups, map coordinates and rotation. Machine targets come from working layouts and may be improved.
 
 Daily tests cover the full 3,840-day cycle and exercise the reference circuits in the simulator. The frozen parameter choices in `src/daily-index.ts` are generated by `build-daily.ts`. Preserve them when updating the game so earlier dates retain their objectives.
 

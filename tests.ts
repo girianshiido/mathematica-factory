@@ -726,3 +726,6 @@ console.log(
 
 import { runCertificationTests } from './cert-tests';
 runCertificationTests();
+
+import { runStorageTests } from './storage-tests';
+void runStorageTests().catch(e=>{console.error(e);process.exitCode=1;});

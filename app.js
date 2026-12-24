@@ -1,5 +1,254 @@
 "use strict";
 (() => {
+  // src/storage.ts
+  var profileIndex = "mf:profiles:v2";
+  var migrationFlag = "mf:storage:v1";
+  var schema = "@schema";
+  var database = "mathematica-factory";
+  var table = "entries";
+  var FactoryStorage = class {
+    mode = "loading";
+    error = "";
+    values = /* @__PURE__ */ new Map();
+    baseline = /* @__PURE__ */ new Map();
+    pending = /* @__PURE__ */ new Map();
+    db;
+    fallback;
+    flight;
+    onChange = () => {
+    };
+    get dirty() {
+      return this.pending.size > 0 || !!this.flight;
+    }
+    getItem(key2) {
+      return this.values.get(key2) ?? null;
+    }
+    keys() {
+      return [...this.values.keys()];
+    }
+    entries(prefix2) {
+      return [...this.values].filter(([k]) => k.startsWith(prefix2));
+    }
+    get bytes() {
+      return [...this.values].reduce((n, [k, v]) => n + 2 * (k.length + v.length), 0);
+    }
+    get status() {
+      if (this.mode === "loading") return "Opening save database\u2026";
+      if (this.mode === "blocked") return "Save database unavailable";
+      if (this.error) return this.error;
+      if (this.mode === "memory") return "Temporary session \xB7 Export a backup";
+      if (this.dirty) return "Saving\u2026";
+      return this.mode === "indexeddb" ? "Saved on this device" : "Saved \xB7 limited browser storage";
+    }
+    async open(idb, legacy) {
+      this.fallback = legacy;
+      const old = /* @__PURE__ */ new Map();
+      let migrated = false;
+      try {
+        migrated = legacy?.getItem(migrationFlag) === "1";
+        if (legacy) for (let i = 0; i < legacy.length; i++) {
+          const key2 = legacy.key(i);
+          if (key2?.startsWith("mf:") && key2 !== migrationFlag) {
+            const v = legacy.getItem(key2);
+            if (v !== null) old.set(key2, v);
+          }
+        }
+      } catch {
+        this.fallback = void 0;
+      }
+      try {
+        if (!idb) throw Error("IndexedDB unavailable");
+        const db = await new Promise((ok, fail2) => {
+          const req = idb.open(database, 1);
+          let ended = false;
+          const timer = setTimeout(() => {
+            ended = true;
+            fail2(Error("Database opening timed out"));
+          }, 5e3);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(table)) req.result.createObjectStore(table);
+          };
+          req.onerror = () => {
+            clearTimeout(timer);
+            ended = true;
+            fail2(req.error ?? Error("Database blocked"));
+          };
+          req.onblocked = () => {
+            clearTimeout(timer);
+            ended = true;
+            fail2(Error("Database blocked"));
+          };
+          req.onsuccess = () => {
+            clearTimeout(timer);
+            if (ended) req.result.close();
+            else ok(req.result);
+          };
+        });
+        const values = await new Promise((ok, fail2) => {
+          const tx = db.transaction(table, "readwrite"), store = tx.objectStore(table);
+          const keys = store.getAllKeys(), records2 = store.getAll();
+          const data = /* @__PURE__ */ new Map();
+          records2.onsuccess = () => {
+            if (keys.readyState !== "done") return;
+            for (let i = 0; i < keys.result.length; i++) {
+              const k = keys.result[i], v = records2.result[i];
+              if (typeof k === "string" && typeof v === "string") data.set(k, v);
+            }
+            if (!data.has(schema)) {
+              if (migrated) {
+                tx.abort();
+                return;
+              }
+              for (const [k, v] of old) if (!data.has(k)) {
+                store.put(v, k);
+                data.set(k, v);
+              }
+              store.put("1", schema);
+              data.set(schema, "1");
+            }
+          };
+          tx.oncomplete = () => ok(data);
+          tx.onabort = tx.onerror = () => fail2(tx.error ?? Error("Migration failed"));
+        });
+        if (!values.has(schema)) {
+          db.close();
+          throw Error("Database initialization failed");
+        }
+        values.delete(schema);
+        this.db = db;
+        this.values = values;
+        this.baseline = new Map(values);
+        this.mode = "indexeddb";
+        db.onversionchange = () => {
+          db.close();
+          this.db = void 0;
+          this.error = "Save database changed \xB7 Export before reloading";
+          this.onChange();
+        };
+        try {
+          legacy?.setItem(migrationFlag, "1");
+        } catch {
+        }
+      } catch {
+        if (migrated) {
+          this.mode = "blocked";
+          this.error = "Save database unavailable \xB7 Please retry";
+        } else {
+          this.values = old;
+          this.baseline = new Map(old);
+          this.mode = this.fallback ? "local" : "memory";
+        }
+      }
+      this.onChange();
+    }
+    setMany(entries) {
+      if (this.mode === "blocked" || this.mode === "loading") return;
+      for (const [key2, value] of entries) {
+        if (this.getItem(key2) === value) continue;
+        if (value === null) this.values.delete(key2);
+        else this.values.set(key2, value);
+        this.pending.set(key2, value);
+      }
+      if (this.pending.size && !this.error) void this.kick();
+      this.onChange();
+    }
+    kick() {
+      if (this.flight) return this.flight;
+      if (!this.pending.size) return Promise.resolve(!this.error && this.mode !== "memory" && this.mode !== "blocked");
+      if (this.mode === "memory" || this.mode === "blocked") {
+        this.error = "Not saved \xB7 Export a backup";
+        this.onChange();
+        return Promise.resolve(false);
+      }
+      const writes = [...this.pending];
+      let conflict = false;
+      const task2 = async () => {
+        try {
+          if (this.mode === "indexeddb") {
+            if (!this.db) throw Error("Database closed");
+            await new Promise((ok, fail2) => {
+              const tx = this.db.transaction(table, "readwrite"), store = tx.objectStore(table);
+              let left = writes.length;
+              for (const [key2] of writes) {
+                const req = store.get(key2);
+                req.onsuccess = () => {
+                  if ((req.result ?? null) !== (this.baseline.get(key2) ?? null)) {
+                    conflict = true;
+                    tx.abort();
+                    return;
+                  }
+                  if (--left === 0) for (const [k, v] of writes) if (v === null) store.delete(k);
+                  else store.put(v, k);
+                };
+              }
+              tx.oncomplete = () => ok();
+              tx.onabort = tx.onerror = () => fail2(tx.error ?? Error("Commit aborted"));
+            });
+          } else {
+            const storage = this.fallback;
+            if (!storage) throw Error("Local storage unavailable");
+            for (const [k] of writes) if (storage.getItem(k) !== (this.baseline.get(k) ?? null)) {
+              conflict = true;
+              throw Error("Conflict");
+            }
+            const applied = [];
+            try {
+              for (const [k, v] of writes) {
+                applied.push([k, storage.getItem(k)]);
+                if (v === null) storage.removeItem(k);
+                else storage.setItem(k, v);
+              }
+            } catch (e) {
+              for (const [k, v] of applied.reverse()) try {
+                if (v === null) storage.removeItem(k);
+                else storage.setItem(k, v);
+              } catch {
+              }
+              throw e;
+            }
+          }
+          for (const [k, v] of writes) {
+            if (v === null) this.baseline.delete(k);
+            else this.baseline.set(k, v);
+            if (this.pending.get(k) === v) this.pending.delete(k);
+          }
+          this.error = "";
+          return true;
+        } catch {
+          this.error = conflict ? "Another tab changed these saves \xB7 Export before reloading" : "Save failed \xB7 Export a backup";
+          return false;
+        }
+      };
+      this.flight = task2().then((ok) => {
+        this.flight = void 0;
+        this.onChange();
+        if (ok && this.pending.size) void this.kick();
+        return ok;
+      });
+      this.onChange();
+      return this.flight;
+    }
+    async flush() {
+      if (this.mode === "memory" || this.mode === "blocked" || this.mode === "loading") return false;
+      while (this.pending.size || this.flight) {
+        if (!await this.kick()) return false;
+      }
+      return !this.error;
+    }
+    // Old records were retained for recovery; an explicitly deleted profile
+    // should not be left in the legacy store after its primary delete commits.
+    removeLegacy(prefix2) {
+      if (this.mode !== "indexeddb" || !this.fallback) return;
+      try {
+        const keys = Array.from({ length: this.fallback.length }, (_, i) => this.fallback.key(i));
+        for (const k of keys) if (k?.startsWith(prefix2)) this.fallback.removeItem(k);
+        const old = JSON.parse(this.fallback.getItem(profileIndex) ?? "null");
+        if (Array.isArray(old)) this.fallback.setItem(profileIndex, JSON.stringify(old.filter((p2) => p2?.key !== prefix2)));
+      } catch {
+      }
+    }
+  };
+
   // src/budgets.ts
   var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
 
@@ -3106,6 +3355,73 @@
     }
   };
 
+  // src/floor.ts
+  var sameTile = (a, b) => a.x === b.x && a.y === b.y;
+  var tileKey = (p2) => p2.x + "," + p2.y;
+  var constructionLimit = 2500;
+  function relocateCell(cells, from, to) {
+    const index = cells.findIndex((c2) => sameTile(c2, from));
+    if (index < 0 || !Number.isSafeInteger(to.x) || !Number.isSafeInteger(to.y) || cells.some((c2) => sameTile(c2, to)))
+      return;
+    return cells.map((c2, i) => i === index ? { ...c2, x: to.x, y: to.y } : c2);
+  }
+  function depotAt(cells, lane = 0) {
+    return cells.find((c2) => c2.id === "hub" && (c2.lane ?? 0) === lane);
+  }
+  function alignLine(source2, destination) {
+    const hub = depotAt(source2);
+    if (!hub) return [];
+    return source2.filter((c2) => c2.id !== "hub" && c2.id !== "feed").map((c2) => ({ ...c2, x: c2.x + destination.x - hub.x, y: c2.y + destination.y - hub.y }));
+  }
+  function extendPlant(previous, floor2, automatic = true) {
+    const oldHubs = previous.filter((c2) => c2.id === "hub").sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
+    const targets = floor2.filter((c2) => c2.id === "hub").sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
+    if (!oldHubs.length || oldHubs.length >= targets.length || oldHubs.some((h, i) => h.lane !== targets[i].lane))
+      return;
+    const cells = [...previous, ...floor2.filter((c2) => c2.id !== "hub")].map((c2) => ({ ...c2 }));
+    const keys = new Set(cells.map(tileKey));
+    if (keys.size !== cells.length || cells.length + targets.length - oldHubs.length > constructionLimit)
+      return;
+    let last = oldHubs[oldHubs.length - 1];
+    for (const target of targets.slice(oldHubs.length)) {
+      const preferred = automatic ? { x: last.x, y: last.y + spacing } : target;
+      let spot;
+      const clear = (p2) => {
+        for (let dx2 = -1; dx2 <= 1; dx2++)
+          for (let dy2 = -1; dy2 <= 1; dy2++) if (keys.has(tileKey({ x: p2.x + dx2, y: p2.y + dy2 }))) return false;
+        return true;
+      };
+      if (clear(preferred)) spot = preferred;
+      for (let r = 1; !spot; r++) {
+        for (let x = -r; x <= r && !spot; x++)
+          for (let y = -r; y <= r && !spot; y++) {
+            if (Math.max(Math.abs(x), Math.abs(y)) !== r) continue;
+            const p2 = { x: preferred.x + x, y: preferred.y + y };
+            if (clear(p2)) spot = p2;
+          }
+      }
+      cells.push({ ...target, x: spot.x, y: spot.y });
+      keys.add(tileKey(spot));
+      last = spot;
+    }
+    return cells;
+  }
+  function blockCells(cells, a, b, includeTerminals) {
+    return cells.filter((c2) => (includeTerminals || c2.id !== "hub" && c2.id !== "feed") && c2.x >= Math.min(a.x, b.x) && c2.x <= Math.max(a.x, b.x) && c2.y >= Math.min(a.y, b.y) && c2.y <= Math.max(a.y, b.y));
+  }
+  function translateBlock(cells, selection, offset) {
+    if (!selection.length || !Number.isSafeInteger(offset.x) || !Number.isSafeInteger(offset.y)) return;
+    const keys = new Set(selection.map(tileKey));
+    const occupied = new Set(cells.map(tileKey));
+    if (keys.size !== selection.length || selection.some((c2) => !occupied.has(tileKey(c2)))) return;
+    const others2 = new Set(cells.filter((c2) => !keys.has(tileKey(c2))).map(tileKey));
+    if (selection.some((c2) => {
+      const p2 = { x: c2.x + offset.x, y: c2.y + offset.y };
+      return !Number.isSafeInteger(p2.x) || !Number.isSafeInteger(p2.y) || others2.has(tileKey(p2));
+    })) return;
+    return cells.map((c2) => keys.has(tileKey(c2)) ? { ...c2, x: c2.x + offset.x, y: c2.y + offset.y } : c2);
+  }
+
   // src/plans.ts
   var cloneCells = (cells) => cells.map((c2) => ({ ...c2, ...c2.program ? { program: [...c2.program] } : {} }));
   var costOf = (cells) => cells.filter((c2) => !["belt", "cross", "hub", "feed"].includes(c2.id)).length;
@@ -3150,6 +3466,195 @@
   function compactSave(s) {
     if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
     return { ...s, plan: { ...s.plan, tiles: void 0 } };
+  }
+
+  // src/minimap.ts
+  function mapProjection(cells, width, height) {
+    let x0 = cells[0]?.x ?? 0, x1 = x0, y0 = cells[0]?.y ?? 0, y1 = y0;
+    for (const c2 of cells) {
+      x0 = Math.min(x0, c2.x);
+      x1 = Math.max(x1, c2.x);
+      y0 = Math.min(y0, c2.y);
+      y1 = Math.max(y1, c2.y);
+    }
+    const w = Math.max(12, x1 - x0 + 5), h = Math.max(9, y1 - y0 + 5), scale2 = Math.min(width / w, height / h);
+    return { scale: scale2, left: width / 2 - (x0 + x1) / 2 * scale2, top: height / 2 - (y0 + y1) / 2 * scale2, width, height };
+  }
+  function mapPoint(p2, x, y) {
+    return { x: (x - p2.left) / p2.scale, y: (y - p2.top) / p2.scale };
+  }
+  function cameraView(cam2, width, height) {
+    return { x: (width / 2 - cam2.x) / cam2.s, y: (height / 2 - cam2.y) / cam2.s, s: cam2.s };
+  }
+  function cameraFromView(view, width, height) {
+    return { x: width / 2 - view.x * view.s, y: height / 2 - view.y * view.s, s: view.s };
+  }
+  function validView(v) {
+    const a = v;
+    return !!a && Number.isFinite(a.x) && Number.isFinite(a.y) && Math.abs(a.x) <= 1e9 && Math.abs(a.y) <= 1e9 && Number.isFinite(a.s) && a.s >= 0.1 && a.s <= 220;
+  }
+  function drawMinimap(ctx2, p2, cells, cam2, width, height, focus, failed) {
+    const { scale: scale2, left, top } = p2;
+    ctx2.clearRect(0, 0, p2.width, p2.height);
+    ctx2.fillStyle = "#e3e7df";
+    ctx2.fillRect(0, 0, p2.width, p2.height);
+    const marker = (c2) => ({ x: left + c2.x * scale2, y: top + c2.y * scale2 });
+    const tile = Math.max(1.15, Math.min(11, scale2 * 0.86));
+    for (const c2 of cells) {
+      if (c2.id === "hub" || c2.id === "feed") continue;
+      const { x: x2, y: y2 } = marker(c2);
+      ctx2.fillStyle = failed.has(c2.x + "," + c2.y) ? "#c44938" : c2.id === "belt" || c2.id === "cross" ? "#61777b" : c2.id === "src" ? "#248b74" : "#cb7440";
+      ctx2.fillRect(x2 - tile / 2, y2 - tile / 2, tile, tile);
+    }
+    const v = cameraView(cam2, width, height);
+    const x = left + (v.x - width / (2 * cam2.s)) * scale2, y = top + (v.y - height / (2 * cam2.s)) * scale2, w = width / cam2.s * scale2, h = height / cam2.s * scale2;
+    ctx2.fillStyle = "#fbfff838";
+    ctx2.fillRect(x, y, w, h);
+    ctx2.strokeStyle = "#167b65";
+    ctx2.lineWidth = 1.5;
+    ctx2.strokeRect(x, y, w, h);
+    const terminals2 = cells.filter((c2) => c2.id === "hub" || c2.id === "feed");
+    for (const c2 of terminals2) {
+      const { x: x2, y: y2 } = marker(c2), r = Math.max(3, Math.min(6, scale2 * 0.5));
+      ctx2.beginPath();
+      ctx2.arc(x2, y2, r, 0, Math.PI * 2);
+      ctx2.fillStyle = c2.id === "hub" ? "#ffc63d" : "#5cc3ff";
+      ctx2.fill();
+      ctx2.strokeStyle = c2.id === "hub" && (c2.lane ?? 0) === focus ? "#26363a" : "#6d7773";
+      ctx2.lineWidth = c2.id === "hub" && (c2.lane ?? 0) === focus ? 2 : 1;
+      ctx2.stroke();
+      if (scale2 >= 3 || terminals2.every((t) => t === c2 || Math.hypot(t.x - c2.x, t.y - c2.y) * scale2 >= 13)) {
+        ctx2.font = "700 9px Space, sans-serif";
+        ctx2.textAlign = "left";
+        ctx2.textBaseline = "middle";
+        ctx2.fillStyle = "#243139";
+        const text = c2.id === "hub" ? c2.lane === void 0 ? "D" : "D" + (c2.lane + 1) : c2.res ?? "X";
+        const tx = x2 + r + 2;
+        if (tx + ctx2.measureText(text).width > p2.width) {
+          ctx2.textAlign = "right";
+          ctx2.fillText(text, x2 - r - 2, y2);
+        } else ctx2.fillText(text, tx, y2);
+      }
+    }
+    if (x + w < 0 || y + h < 0 || x > p2.width || y > p2.height) {
+      ctx2.fillStyle = "#243139";
+      ctx2.font = "700 10px Space, sans-serif";
+      ctx2.textAlign = "center";
+      ctx2.textBaseline = "top";
+      ctx2.fillText("View outside map", p2.width / 2, 4);
+    }
+  }
+
+  // src/backups.ts
+  var ordersBySlot = new Map(levels.map((m2, i) => [orderKey(i), m2]));
+  var orderSlots = new Set(ordersBySlot.keys());
+  var dateSlot = (s) => /^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s) && validDate(s.slice(-10));
+  var workshopSlot = (s) => orderSlots.has(s) || /^map-[123]$/.test(s) || dateSlot(s) || s.startsWith("build[") && s.length <= 1805;
+  var object = (a) => typeof a === "object" && a !== null && !Array.isArray(a);
+  var int = (n, min, max) => Number.isSafeInteger(n) && Number(n) >= min && Number(n) <= max;
+  var numberField = (o, k, min, max) => o[k] === void 0 || int(o[k], min, max);
+  function validCells(cells) {
+    if (!Array.isArray(cells) || !cells.length || cells.length > constructionLimit) return false;
+    const keys = /* @__PURE__ */ new Set(), hubs = /* @__PURE__ */ new Set(), feeds = /* @__PURE__ */ new Set();
+    for (const c2 of cells) {
+      if (!object(c2) || !int(c2.x, -1e9, 1e9) || !int(c2.y, -1e9, 1e9) || typeof c2.id !== "string" || !Object.hasOwn(catalog, c2.id) || !int(c2.dir, 0, 3) || !numberField(c2, "lane", 0, 11) || !numberField(c2, "mode", 0, filters.length - 1) || c2.flip !== void 0 && typeof c2.flip !== "boolean") return false;
+      if ((c2.id === "src" || c2.id === "register") && c2.res !== void 0 && !resources(6).includes(c2.res) && !/^[-+]?\d{1,9}$/.test(String(c2.res))) return false;
+      if (c2.id === "src" && typeof c2.res !== "string") return false;
+      if (c2.id === "feed") {
+        if (!int(c2.lane, 0, 1) || c2.res !== (c2.lane ? "Y" : "X") || feeds.has(c2.lane)) return false;
+        feeds.add(c2.lane);
+      }
+      if (c2.id === "hub") {
+        const lane = c2.lane ?? 0;
+        if (hubs.has(lane)) return false;
+        hubs.add(lane);
+      }
+      if (c2.program !== void 0 && (!Array.isArray(c2.program) || c2.program.length > 4 || c2.program.some((id2) => typeof id2 !== "string" || !Object.hasOwn(catalog, id2) || catalog[id2][2] !== 1 || ["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub"].includes(id2)))) return false;
+      const k = c2.x + "," + c2.y;
+      if (keys.has(k)) return false;
+      keys.add(k);
+    }
+    return hubs.size > 0 && [...hubs].every((n) => n < hubs.size) && [...feeds].every((n) => n < feeds.size);
+  }
+  function expectedTerminals(slot2) {
+    let mission2 = ordersBySlot.get(slot2);
+    if (!mission2 && dateSlot(slot2) && slot2.slice(-10) >= firstDay) {
+      try {
+        mission2 = slot2.startsWith("day") ? classicDaily(slot2.slice(-10)) : daily(slot2.slice(-10));
+      } catch {
+        return;
+      }
+    }
+    if (mission2) return { hubs: mission2.task?.outputs.length ?? mission2.lanes?.length ?? 1, feeds: mission2.task ? mission2.task.pair ? 2 : 1 : 0 };
+    if (slot2 === "map-1" || slot2.startsWith("build[")) return { hubs: 1, feeds: 0 };
+  }
+  function topology(cells, expected) {
+    return !expected || cells.filter((c2) => c2.id === "hub").length === expected.hubs && cells.filter((c2) => c2.id === "feed").length === expected.feeds;
+  }
+  function validWorkshop(v, slot2) {
+    if (!object(v) || !validCells(v.cells) || !int(v.count ?? 0, 0, 1e9) || v.done !== void 0 && typeof v.done !== "boolean" || v.cleared !== void 0 && typeof v.cleared !== "boolean" || !numberField(v, "best", 0, 2500) || !numberField(v, "finishedCost", 0, 2500) || !numberField(v, "seed", 0, 4294967295) || v.view !== void 0 && !validView(v.view)) return false;
+    const expected = expectedTerminals(slot2);
+    if (!topology(v.cells, expected)) return false;
+    if (v.probes !== void 0 && (!Array.isArray(v.probes) || v.probes.length > 5 || v.probes.some((a) => !Array.isArray(a) || a.length < 1 || a.length > 6 || a.some((n) => !int(n, -1e9, 1e9))))) return false;
+    if (v.plan !== void 0) {
+      if (!object(v.plan) || !int(v.plan.cost, 0, 2500) || v.plan.certified !== void 0 && typeof v.plan.certified !== "boolean") return false;
+      if (v.plan.tiles !== void 0 && (!Array.isArray(v.plan.tiles) || v.plan.tiles.length > constructionLimit || v.plan.tiles.some((a) => !Array.isArray(a) || a.length < 4 || a.length > 9))) return false;
+      try {
+        const cells = v.plan.tiles ? unpack2(v.plan.tiles) : v.cells;
+        if (!validCells(cells) || !topology(cells, expected) || costOf(cells) !== v.plan.cost) return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+  function makeBackup(profile2, entries) {
+    const { name: name2, last, completed, active, legacy, stars: stars2, guided, lab64, dailySlot, starCredits, scoreVersion: scoreVersion2 } = profile2;
+    return {
+      format: "mathematica-factory-save",
+      schema: 1,
+      created: (/* @__PURE__ */ new Date()).toISOString(),
+      profile: { name: name2, last, completed, active, legacy, stars: stars2, guided, lab64, dailySlot, starCredits, scoreVersion: scoreVersion2 },
+      entries
+    };
+  }
+  function parseBackup(text) {
+    if (text.length > 64 * 1024 * 1024) throw Error("Backup exceeds the 64 MB import limit.");
+    const b = JSON.parse(text);
+    if (!object(b) || b.format !== "mathematica-factory-save" || b.schema !== 1 || !object(b.profile) || !Array.isArray(b.entries) || b.entries.length > 2e4) throw Error("Not a supported Mathematica Factory backup.");
+    const p2 = b.profile;
+    if (typeof p2.name !== "string" || !p2.name.trim() || p2.name.length > 128 || !int(p2.active, -2, levels.length - 1) || !int(p2.legacy, 0, 6) || !int(p2.stars, 0, 1e4) || !numberField(p2, "starCredits", 0, 1e4) || p2.dailySlot !== void 0 && (typeof p2.dailySlot !== "string" || !dateSlot(p2.dailySlot))) throw Error("Invalid profile metadata.");
+    const seen = /* @__PURE__ */ new Set();
+    for (const row of b.entries) {
+      if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || typeof row[1] !== "string" || seen.has(row[0])) throw Error("Invalid or duplicate save entry.");
+      const [key2, raw] = row;
+      seen.add(key2);
+      let value;
+      try {
+        value = JSON.parse(raw);
+      } catch {
+        throw Error("Unreadable entry: " + key2.slice(0, 40));
+      }
+      let valid = false;
+      if (workshopSlot(key2)) valid = validWorkshop(value, key2);
+      else if (key2 === "labels") valid = typeof value === "boolean";
+      else if (key2 === "minimap") valid = ["auto", "always", "off"].includes(value);
+      else if (key2 === "active") valid = int(value, -3, levels.length - 1);
+      else if (key2 === "hints") valid = object(value) && Object.entries(value).every(([k, n]) => (orderSlots.has(k) || dateSlot(k)) && int(n, 0, 3));
+      if (!valid) throw Error("Invalid save entry: " + key2.slice(0, 40));
+    }
+    return makeBackup({
+      name: p2.name.trim(),
+      last: Date.now(),
+      completed: int(p2.completed, 0, 1e4) ? p2.completed : 0,
+      active: p2.active,
+      legacy: p2.legacy,
+      stars: p2.stars,
+      starCredits: p2.starCredits,
+      guided: !!p2.guided,
+      lab64: !!p2.lab64,
+      dailySlot: p2.dailySlot
+    }, b.entries);
   }
 
   // src/certification.ts
@@ -3289,73 +3794,6 @@
     }
   };
 
-  // src/floor.ts
-  var sameTile = (a, b) => a.x === b.x && a.y === b.y;
-  var tileKey = (p2) => p2.x + "," + p2.y;
-  var constructionLimit = 2500;
-  function relocateCell(cells, from, to) {
-    const index = cells.findIndex((c2) => sameTile(c2, from));
-    if (index < 0 || !Number.isSafeInteger(to.x) || !Number.isSafeInteger(to.y) || cells.some((c2) => sameTile(c2, to)))
-      return;
-    return cells.map((c2, i) => i === index ? { ...c2, x: to.x, y: to.y } : c2);
-  }
-  function depotAt(cells, lane = 0) {
-    return cells.find((c2) => c2.id === "hub" && (c2.lane ?? 0) === lane);
-  }
-  function alignLine(source2, destination) {
-    const hub = depotAt(source2);
-    if (!hub) return [];
-    return source2.filter((c2) => c2.id !== "hub" && c2.id !== "feed").map((c2) => ({ ...c2, x: c2.x + destination.x - hub.x, y: c2.y + destination.y - hub.y }));
-  }
-  function extendPlant(previous, floor2, automatic = true) {
-    const oldHubs = previous.filter((c2) => c2.id === "hub").sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
-    const targets = floor2.filter((c2) => c2.id === "hub").sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
-    if (!oldHubs.length || oldHubs.length >= targets.length || oldHubs.some((h, i) => h.lane !== targets[i].lane))
-      return;
-    const cells = [...previous, ...floor2.filter((c2) => c2.id !== "hub")].map((c2) => ({ ...c2 }));
-    const keys = new Set(cells.map(tileKey));
-    if (keys.size !== cells.length || cells.length + targets.length - oldHubs.length > constructionLimit)
-      return;
-    let last = oldHubs[oldHubs.length - 1];
-    for (const target of targets.slice(oldHubs.length)) {
-      const preferred = automatic ? { x: last.x, y: last.y + spacing } : target;
-      let spot;
-      const clear = (p2) => {
-        for (let dx2 = -1; dx2 <= 1; dx2++)
-          for (let dy2 = -1; dy2 <= 1; dy2++) if (keys.has(tileKey({ x: p2.x + dx2, y: p2.y + dy2 }))) return false;
-        return true;
-      };
-      if (clear(preferred)) spot = preferred;
-      for (let r = 1; !spot; r++) {
-        for (let x = -r; x <= r && !spot; x++)
-          for (let y = -r; y <= r && !spot; y++) {
-            if (Math.max(Math.abs(x), Math.abs(y)) !== r) continue;
-            const p2 = { x: preferred.x + x, y: preferred.y + y };
-            if (clear(p2)) spot = p2;
-          }
-      }
-      cells.push({ ...target, x: spot.x, y: spot.y });
-      keys.add(tileKey(spot));
-      last = spot;
-    }
-    return cells;
-  }
-  function blockCells(cells, a, b, includeTerminals) {
-    return cells.filter((c2) => (includeTerminals || c2.id !== "hub" && c2.id !== "feed") && c2.x >= Math.min(a.x, b.x) && c2.x <= Math.max(a.x, b.x) && c2.y >= Math.min(a.y, b.y) && c2.y <= Math.max(a.y, b.y));
-  }
-  function translateBlock(cells, selection, offset) {
-    if (!selection.length || !Number.isSafeInteger(offset.x) || !Number.isSafeInteger(offset.y)) return;
-    const keys = new Set(selection.map(tileKey));
-    const occupied = new Set(cells.map(tileKey));
-    if (keys.size !== selection.length || selection.some((c2) => !occupied.has(tileKey(c2)))) return;
-    const others2 = new Set(cells.filter((c2) => !keys.has(tileKey(c2))).map(tileKey));
-    if (selection.some((c2) => {
-      const p2 = { x: c2.x + offset.x, y: c2.y + offset.y };
-      return !Number.isSafeInteger(p2.x) || !Number.isSafeInteger(p2.y) || others2.has(tileKey(p2));
-    })) return;
-    return cells.map((c2) => keys.has(tileKey(c2)) ? { ...c2, x: c2.x + offset.x, y: c2.y + offset.y } : c2);
-  }
-
   // src/hints.ts
   function earnings(tree2, stars2, days) {
     const orders = Math.floor(tree2.total / 5), medals = Math.floor(stars2 / 10);
@@ -3380,9 +3818,9 @@
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
   }
-  function dailyWins(store, prefix2) {
+  function dailyWins(store, prefix2, keys = Object.keys(store)) {
     const wins = /* @__PURE__ */ new Set();
-    for (const key2 of Object.keys(store)) {
+    for (const key2 of keys) {
       if (!key2.startsWith(prefix2)) continue;
       const slot2 = key2.slice(prefix2.length);
       if (!/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(slot2)) continue;
@@ -4192,24 +4630,27 @@
   function hide() {
     modal.close();
   }
-  var version = "3.3.0";
+  var version = "3.4.0";
   var prefix = "mf:1:";
-  var storageOK = true;
+  var dataStore = new FactoryStorage();
   function read(id2, def) {
     try {
-      return JSON.parse(localStorage.getItem(prefix + id2) || "null") ?? def;
+      return JSON.parse(dataStore.getItem(prefix + id2) ?? "null") ?? def;
     } catch {
       return def;
     }
   }
   function write(id2, v) {
-    try {
-      localStorage.setItem(prefix + id2, JSON.stringify(v));
-    } catch {
-      if (storageOK) toast("Storage unavailable. Progress is temporary.");
-      storageOK = false;
-    }
+    dataStore.setMany([[prefix + id2, JSON.stringify(v)]]);
   }
+  function refreshStorageStatus() {
+    const warning = $("storeWarning");
+    warning.hidden = !(dataStore.error || dataStore.mode === "memory");
+    warning.textContent = dataStore.status;
+    const label2 = document.getElementById("storageStatus");
+    if (label2) label2.textContent = dataStore.status;
+  }
+  dataStore.onChange = refreshStorageStatus;
   var floor = (i) => i === -2 && mission.task ? terminals(mission.task) : layout(i);
   var fresh = (i) => ({ cells: floor(i), count: 0, done: false });
   var id = 0;
@@ -4234,8 +4675,14 @@
   var customCode = "";
   var cam = { x: 0, y: 0, s: 80 };
   var base = 80;
+  var mapMode = "auto";
+  var mapOverride;
+  var miniProjection;
+  var mapLast = 0;
+  var viewTimer;
+  var screenSize = { width: innerWidth, height: innerHeight };
   var machineCount = () => costOf(state.cells);
-  var indexKey = "mf:profiles:v2";
+  var indexKey = profileIndex;
   var profiles = [];
   var profile;
   var home = true;
@@ -4250,22 +4697,17 @@
   }, 3);
   for (let i = 0; i < 15; i++) intro.step();
   function writeIndex() {
-    try {
-      localStorage.setItem(indexKey, JSON.stringify(profiles));
-    } catch {
-      storageOK = false;
-      toast("Storage full. Your changes are temporary.");
-    }
+    dataStore.setMany([[indexKey, JSON.stringify(profiles)]]);
   }
   function scanProfiles() {
     try {
-      const raw = localStorage.getItem(indexKey);
+      const raw = dataStore.getItem(indexKey);
       if (raw) {
         profiles = JSON.parse(raw);
         let migrated = false;
         for (const p2 of profiles) {
           if (p2.scoreVersion === scoreVersion) continue;
-          const scores = recordsFor(localStorage, p2.key);
+          const scores = recordsFor(dataStore, p2.key);
           regrade(p2, scores);
           p2.completed = scores.slice(0, baseOrders.length).filter(Boolean).length + labIds.filter((i) => scores[labIndex(i)]).length;
           p2.lab64 = true;
@@ -4274,7 +4716,7 @@
         if (migrated) writeIndex();
         return;
       }
-      const keys = Object.keys(localStorage);
+      const keys = dataStore.keys();
       if (keys.some((k) => k.startsWith("mf:1:"))) {
         const old = read("active", 0), current = old < 0 ? old : Math.floor(old / 5) * 32 + old % 5;
         const has = Array.from({ length: 25 }, (_, i) => read("map" + i, void 0));
@@ -4291,11 +4733,11 @@
             lab64: true
           }
         ];
-        regrade(profiles[0], recordsFor(localStorage, prefix));
+        regrade(profiles[0], recordsFor(dataStore, prefix));
         writeIndex();
       }
     } catch {
-      storageOK = false;
+      toast("Some save data could not be read. Export a backup.");
     }
   }
   var purchases = {};
@@ -4382,9 +4824,9 @@
   function purchase(t) {
     if (!priced() || !modal.querySelector('[data-a="buy' + t + '"]')) return;
     try {
-      const current = JSON.parse(localStorage.getItem(prefix + "hints") ?? "{}");
+      const current = JSON.parse(dataStore.getItem(prefix + "hints") ?? "{}");
       const next = buy(grant().total, current, slot, t);
-      if (next) localStorage.setItem(prefix + "hints", JSON.stringify(next));
+      if (next) write("hints", next);
       purchases = next ?? current;
     } catch {
       show(
@@ -4401,10 +4843,12 @@
     profile = p2;
     prefix = p2.key;
     labels = read("labels", false);
+    mapMode = read("minimap", "auto");
+    mapOverride = void 0;
     try {
-      records = recordsFor(localStorage, prefix);
+      records = recordsFor(dataStore, prefix);
     } catch {
-      storageOK = false;
+      toast("Some save data could not be read. Export a backup.");
       records = levels.map(() => void 0);
     }
     for (let d = 0; d < domains.length - 1; d++)
@@ -4415,13 +4859,17 @@
     regrade(p2, records);
     purchases = read("hints", {});
     try {
-      solvedDays = dailyWins(localStorage, prefix);
+      solvedDays = dailyWins(dataStore, prefix, dataStore.keys());
     } catch {
       solvedDays = /* @__PURE__ */ new Set();
     }
   }
+  function newKey() {
+    return "mf:save:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9) + ":";
+  }
   function newProfile(name2) {
-    const key2 = "mf:save:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + ":";
+    if (!home) title();
+    const key2 = newKey();
     const p2 = { key: key2, name: name2, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0 };
     profiles.unshift(p2);
     writeIndex();
@@ -4433,6 +4881,7 @@
     cancelCopy();
     cancelRelocation();
     home = true;
+    $("minimap").hidden = true;
     hide();
     closeInspect();
     slot = "";
@@ -4449,17 +4898,74 @@
     ) : "") + "<div>" + btn("new", "New Game", "", last ? "outline" : "primary") + btn("saves", "Load Game", "", "outline") + "</div></div>";
   }
   function saveList() {
+    if (!home) save();
     show(
-      "Load Game",
-      "<p>Games are saved automatically in this browser.</p>" + profiles.map(
-        (p2) => '<section class="save-entry">' + btn(
-          "resume:" + p2.key,
-          "<span>" + esc(p2.name) + "<small>" + p2.completed + " / " + totalOrders + " orders \xB7 \u2605 " + p2.stars + " \xB7 " + new Date(p2.last).toLocaleDateString("en-GB") + "</small></span>",
-          "",
-          "level"
-        ) + "<div>" + btn("rename:" + p2.key, "Rename") + btn("delete:" + p2.key, "Delete") + "</div></section>"
-      ).join("") + (!profiles.length ? "<p>No saved games yet.</p>" : "") + '<div class="actions">' + btn("new", "New Game", "", "primary") + "</div>"
+      "Saved games",
+      '<p id="storageStatus">' + esc(dataStore.status) + '</p><p class="lab-note" id="storageInfo">' + (dataStore.bytes / 1048576).toFixed(2) + " MB of save data \xB7 stored locally</p><p>Export a backup to move your game to another device or keep an independent copy. Import never overwrites an existing game.</p>" + profiles.slice().sort((a, b) => b.last - a.last).map((p2) => '<section class="save-entry">' + btn(
+        "resume:" + p2.key,
+        "<span>" + esc(p2.name) + "<small>" + p2.completed + " / " + totalOrders + " orders \xB7 \u2605 " + p2.stars + " \xB7 " + new Date(p2.last).toLocaleDateString("en-GB") + "</small></span>",
+        "",
+        "level"
+      ) + "<div>" + btn("manage:" + p2.key, "Manage", "", "outline") + "</div></section>").join("") + (!profiles.length ? "<p>No saved games yet.</p>" : "") + '<div class="actions">' + btn("new", "New Game", "", "primary") + btn("importBackup", "Import backup", "", "outline") + (typeof navigator.storage?.persist === "function" ? btn("protectSaves", "Protect local saves", "", "outline") : "") + "</div>"
     );
+    void navigator.storage?.persisted?.().then((yes) => {
+      const el = document.getElementById("storageInfo");
+      if (el && yes) el.textContent += " \xB7 Persistent storage granted";
+    }).catch(() => {
+    });
+  }
+  function manageProfile(p2) {
+    const entries = dataStore.entries(p2.key);
+    const bytes = entries.reduce((n, [k, v]) => n + new TextEncoder().encode(k + v).length, 0);
+    show(
+      p2.name,
+      "<p>" + p2.completed + " / " + totalOrders + " orders \xB7 \u2605 " + p2.stars + "<br>" + entries.length + " saved records \xB7 " + (bytes / 1024).toFixed(1) + ' KB</p><div class="actions">' + btn("resume:" + p2.key, "Resume", "", "primary") + btn("rename:" + p2.key, "Rename", "", "outline") + btn("duplicateProfile:" + p2.key, "Duplicate game", "", "outline") + btn("exportProfile:" + p2.key, "Export backup", "", "outline") + btn("delete:" + p2.key, "Delete game", "", "outline") + btn("saves", "Back", "", "outline") + '</div><p class="lab-note">A duplicate is an independent game, including its best factories, stars, daily records and credits.</p>'
+    );
+  }
+  function profileBackup(p2) {
+    if (!home && profile === p2) save();
+    return makeBackup(p2, dataStore.entries(p2.key).map(([k, v]) => [k.slice(p2.key.length), v]));
+  }
+  function downloadProfile(p2) {
+    const backup = profileBackup(p2);
+    const file = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"), url = URL.createObjectURL(file);
+    a.href = url;
+    a.download = "mathematica-factory-" + p2.name.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 40) + "-" + todayISO() + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3e4);
+    toast("Backup exported");
+  }
+  var pendingImport;
+  async function copyProfile(backup, suffix) {
+    if (!home) save();
+    const key2 = newKey(), p2 = { ...backup.profile, key: key2, name: backup.profile.name.slice(0, 28 - suffix.length) + suffix, last: Date.now() };
+    const entries = backup.entries.map(([k, v]) => [key2 + k, v]);
+    const data = new Map(backup.entries.map(([k, v]) => [key2 + k, v]));
+    const scores = recordsFor({ getItem: (k) => data.get(k) ?? null }, key2);
+    regrade(p2, scores);
+    p2.completed = scores.slice(0, baseOrders.length).filter(Boolean).length + labIds.filter((i) => scores[labIndex(i)]).length;
+    profiles.unshift(p2);
+    entries.push([indexKey, JSON.stringify(profiles)]);
+    dataStore.setMany(entries);
+    const saved = await dataStore.flush();
+    saveList();
+    toast(saved ? "New independent game saved" : "Game imported into memory \xB7 Export a backup");
+  }
+  async function chooseBackup(file) {
+    try {
+      if (file.size > 64 * 1024 * 1024) throw Error("Backup exceeds the 64 MB import limit.");
+      pendingImport = parseBackup(await file.text());
+      show(
+        "Import backup?",
+        "<p>" + esc(pendingImport.profile.name) + " \xB7 " + pendingImport.entries.length + ' saved records.</p><p>This creates a separate game and never replaces an existing save.</p><div class="actions">' + btn("saves", "Cancel", "", "outline") + btn("confirmImport", "Import as new game", "", "primary") + "</div>"
+      );
+    } catch (e) {
+      pendingImport = void 0;
+      show("Cannot import backup", "<p>" + esc(e.message) + "</p>" + btn("saves", "Back", "", "outline"));
+    }
   }
   function nameForm(p2) {
     show(
@@ -4492,10 +4998,14 @@
       }
     } else if (p2) {
       if (action === "resume") {
+        if (!home) title();
         selectProfile(p2);
         const oldSlot = "day" + new Date(p2.last).toLocaleDateString("sv-SE");
-        start(p2.active, p2.dailySlot ?? (p2.active === -2 && read(oldSlot, null) ? oldSlot : void 0));
+        start(available(p2.active) ? p2.active : 0, p2.dailySlot ?? (p2.active === -2 && read(oldSlot, null) ? oldSlot : void 0));
       }
+      if (action === "manage") manageProfile(p2);
+      if (action === "exportProfile") downloadProfile(p2);
+      if (action === "duplicateProfile") void copyProfile(profileBackup(p2), " (copy)");
       if (action === "rename") nameForm(p2);
       if (action === "delete")
         show(
@@ -4503,10 +5013,18 @@
           "<p>Delete \u201C" + esc(p2.name) + '\u201D and all its saved factories from this browser? This cannot be undone.</p><div class="actions">' + btn("saves", "Cancel", "", "outline") + btn("eraseProfile:" + key2, "Delete game", "", "dark") + "</div>"
         );
       if (action === "eraseProfile" && /^(mf:1:|mf:save:[a-z0-9]+:)$/.test(key2)) {
-        for (const k of Object.keys(localStorage)) if (k.startsWith(key2)) localStorage.removeItem(k);
+        if (!home && profile !== p2) save();
+        const entries = dataStore.entries(key2).map(([k]) => [k, null]);
         profiles = profiles.filter((r) => r !== p2);
-        if (profile === p2) profile = void 0;
-        writeIndex();
+        if (profile === p2) {
+          profile = void 0;
+          home = true;
+        }
+        entries.push([indexKey, JSON.stringify(profiles)]);
+        dataStore.setMany(entries);
+        void dataStore.flush().then((ok) => {
+          if (ok) dataStore.removeLegacy(key2);
+        });
         title();
         saveList();
       }
@@ -4514,7 +5032,7 @@
   }
   function save() {
     if (home || !slot || !profile || !state) return;
-    write(slot, compactSave(state));
+    state.view = cameraView(cam, innerWidth, innerHeight);
     if (state.best && id >= 0) {
       records[id] = state.best;
       tree = progressOf(records, profile.legacy);
@@ -4525,7 +5043,7 @@
     if (id !== -3) profile.active = id;
     if (id === -2) profile.dailySlot = slot;
     profile.last = Date.now();
-    writeIndex();
+    dataStore.setMany([[prefix + slot, JSON.stringify(compactSave(state))], [indexKey, JSON.stringify(profiles)]]);
   }
   function deliver(ok, values, lane) {
     lastOutput = values;
@@ -4620,6 +5138,9 @@
     mission = i >= 0 ? levels[i] : i === -1 ? sandbox : i === -2 ? (isClassic(key2) ? classicDaily : daily)(key2.slice(-10)) : custom;
     const prior = read(slot, void 0);
     state = materialize(prior ?? fresh(i));
+    state.count = Number.isSafeInteger(state.count) && state.count >= 0 ? state.count : 0;
+    state.done = !!state.done;
+    mapOverride = void 0;
     if (i >= 0 || i === -2) {
       const best = recordOf(prior);
       if (best === Infinity) state.cleared = true;
@@ -4652,6 +5173,8 @@
     setSpeed(1);
     fit();
     if (mission.lanes && i !== 24) jump(focusLane);
+    if (validView(state.view)) Object.assign(cam, cameraFromView(state.view, innerWidth, innerHeight));
+    scaleUI();
     if (state.cells.length === 1) toast("Choose Source to start a new line");
     if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
     save();
@@ -5029,7 +5552,7 @@
           "",
           "level " + (id >= 0 && !mission.task && mission.d === d ? "chosen" : "")
         ).replace("<button", "<button " + (!open ? "disabled" : ""));
-      }).join("") + '<div class="actions">' + btn("reuse", "Reuse a line", "", "outline") + btn("settings", "Settings", "", "outline") + "</div>"
+      }).join("") + '<div class="actions">' + btn("reuse", "Reuse a line", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("settings", "Settings", "", "outline") + "</div>"
     );
   }
   function branch(d) {
@@ -5267,15 +5790,97 @@
     if (again) inspect(c2);
   }
   function resize() {
-    let r = Math.min(devicePixelRatio, 2.25);
+    const view = !home ? cameraView(cam, screenSize.width, screenSize.height) : void 0;
+    const r = Math.min(devicePixelRatio, 2.25);
     world.width = Math.round(innerWidth * r);
     world.height = Math.round(innerHeight * r);
     ctx.setTransform(r, 0, 0, r, 0, 0);
-    fit();
+    screenSize = { width: innerWidth, height: innerHeight };
+    if (view && validView(view)) {
+      Object.assign(cam, cameraFromView(view, innerWidth, innerHeight));
+      scaleUI();
+    } else fit();
+  }
+  function mapExpanded() {
+    if (mapOverride !== void 0) return mapOverride;
+    if (mapMode === "always") return true;
+    if (mapMode === "off") return false;
+    return innerHeight >= 490 && (innerWidth >= 900 || !!mission.lanes || state.cells.length >= 65);
+  }
+  function refreshMinimap() {
+    const panel = $("minimap"), canvas = $("miniCanvas");
+    panel.hidden = home;
+    if (home) return;
+    const top = $("zoom").getBoundingClientRect().top;
+    panel.style.bottom = Math.max(8, innerHeight - top + 7) + "px";
+    const open = mapExpanded(), toggle = $("toggleMinimap");
+    if (toggle.getAttribute("aria-expanded") !== String(open) || !toggle.innerHTML) {
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.innerHTML = svg("campaign") + "<span>Minimap</span>" + svg("down");
+    }
+    canvas.hidden = !open;
+    $("miniLegend").hidden = !open;
+    panel.classList.toggle("expanded", open);
+    if (!open) return;
+    const rect2 = canvas.getBoundingClientRect(), width = Math.round(rect2.width), height = Math.round(rect2.height);
+    if (width < 1 || height < 1) return;
+    const r = Math.min(devicePixelRatio, 2);
+    if (canvas.width !== Math.round(width * r) || canvas.height !== Math.round(height * r)) {
+      canvas.width = Math.round(width * r);
+      canvas.height = Math.round(height * r);
+    }
+    const con = canvas.getContext("2d");
+    if (!con) return;
+    con.setTransform(r, 0, 0, r, 0, 0);
+    miniProjection = mapProjection(state.cells, width, height);
+    const errors = /* @__PURE__ */ new Set();
+    for (const n of sim.nodes.values()) if (n.err) errors.add(key(n.x, n.y));
+    drawMinimap(con, miniProjection, state.cells, cam, innerWidth, innerHeight, focusLane, errors);
+  }
+  function mapNavigate(e, selectDepot = false) {
+    if (home || !miniProjection) return;
+    const rect2 = $("miniCanvas").getBoundingClientRect(), p2 = mapPoint(miniProjection, e.clientX - rect2.left, e.clientY - rect2.top);
+    if (selectDepot && mission.lanes) {
+      const hub = state.cells.filter((c2) => c2.id === "hub").sort((a, b) => Math.hypot(a.x - p2.x, a.y - p2.y) - Math.hypot(b.x - p2.x, b.y - p2.y))[0];
+      if (hub && Math.hypot(hub.x - p2.x, hub.y - p2.y) * miniProjection.scale <= 7) {
+        focusLane = hub.lane ?? 0;
+        order();
+      }
+    }
+    const orderRect = $("order").getBoundingClientRect(), zoomTop = $("zoom").getBoundingClientRect().top;
+    const wide = innerWidth > innerHeight && orderRect.right < innerWidth * 0.65;
+    const x = wide ? (orderRect.right + innerWidth) / 2 : innerWidth * 0.5;
+    const top = wide ? $("menu").getBoundingClientRect().bottom + 12 : orderRect.bottom + 10;
+    const y = zoomTop > top ? (zoomTop + top) / 2 : innerHeight * 0.54;
+    cam.x = x - p2.x * cam.s;
+    cam.y = y - p2.y * cam.s;
+    scaleUI();
+    refreshMinimap();
+  }
+  var miniCanvas = $("miniCanvas");
+  miniCanvas.onpointerdown = (e) => {
+    e.preventDefault();
+    miniCanvas.setPointerCapture(e.pointerId);
+    mapNavigate(e, true);
+  };
+  miniCanvas.onpointermove = (e) => {
+    if (miniCanvas.hasPointerCapture(e.pointerId)) mapNavigate(e);
+  };
+  miniCanvas.oncontextmenu = (e) => e.preventDefault();
+  function scheduleView() {
+    if (home || !slot) return;
+    if (viewTimer !== void 0) clearTimeout(viewTimer);
+    const key2 = prefix + slot;
+    viewTimer = window.setTimeout(() => {
+      viewTimer = void 0;
+      if (!home && prefix + slot === key2 && !gesture?.drag && !relocating) save();
+    }, 450);
   }
   function scaleUI() {
     if (home) return;
     $("percent").textContent = Math.round(cam.s / base * 100) + "%";
+    refreshMinimap();
+    scheduleView();
     const guide = $("guide");
     const x = cam.x + 2 * cam.s, y = cam.y - 0.74 * cam.s;
     guide.hidden = !(gap() && x > 70 && x < innerWidth - 70 && y > 110 && y < innerHeight - 60 && !selected && !relocating);
@@ -5789,13 +6394,13 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts and its best successful factory per order in this browser. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + " \xB7 " + (storageOK ? "Autosave on this device" : "Storage unavailable") + '</p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("manual", "Save now", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("mapMode", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a) {
@@ -5944,10 +6549,42 @@
         write("labels", labels);
         settings();
         break;
+      case "toggleMinimap":
+        mapOverride = !mapExpanded();
+        refreshMinimap();
+        return;
+      case "mapMode":
+        mapMode = mapMode === "auto" ? "always" : mapMode === "always" ? "off" : "auto";
+        mapOverride = void 0;
+        write("minimap", mapMode);
+        refreshMinimap();
+        settings();
+        return;
       case "manual":
         save();
-        hide();
-        toast(storageOK ? "Workshop saved" : "Local storage unavailable");
+        void dataStore.flush().then((ok) => toast(ok ? "Workshop saved" : "Not saved \xB7 Export a backup"));
+        break;
+      case "exportCurrent":
+        if (profile) downloadProfile(profile);
+        break;
+      case "importBackup":
+        $("backupInput").click();
+        break;
+      case "confirmImport": {
+        const backup = pendingImport;
+        pendingImport = void 0;
+        if (backup) void copyProfile(backup, " (imported)");
+        break;
+      }
+      case "protectSaves":
+        void navigator.storage?.persist?.().then((ok) => toast(ok ? "Persistent storage granted" : "Browser did not grant protection \xB7 Keep backups")).catch(() => toast("Storage protection unavailable"));
+        return;
+      case "retryStorage":
+        location.reload();
+        break;
+      case "storeWarning":
+        if (dataStore.mode === "blocked") location.reload();
+        else saveList();
         break;
       case "bestFactory":
         if (!state.plan) return;
@@ -6175,6 +6812,7 @@
     const a = {
       c: "duplicate",
       t: "moveBlock",
+      n: "toggleMinimap",
       g: "relocate",
       v: "pan",
       s: "src",
@@ -6233,6 +6871,10 @@
   }
   async function updateApp() {
     save();
+    if (!await dataStore.flush() && dataStore.dirty) {
+      toast("Export a backup before updating");
+      return;
+    }
     try {
       if (!reg) throw Error();
       if (!reg.waiting) await reg.update();
@@ -6246,6 +6888,10 @@
         );
       if (reg.waiting) {
         save();
+        if (!await dataStore.flush() && dataStore.dirty) {
+          toast("Export a backup before updating");
+          return;
+        }
         reloading = true;
         reg.waiting.postMessage("activate");
         toast("Applying update\u2026");
@@ -6264,7 +6910,10 @@
       if (reloading) location.reload();
       else if (reg?.active && $("update").classList.contains("new")) {
         save();
-        location.reload();
+        void dataStore.flush().then((ok) => {
+          if (ok || !dataStore.dirty) location.reload();
+          else toast("Export a backup before updating");
+        });
       }
     });
   }
@@ -6288,16 +6937,49 @@
     }
     title();
   };
-  scanProfiles();
-  init();
+  var storageReady = false;
+  var startStorage = async () => {
+    $("landing").innerHTML = '<div class="title-actions"><p class="loading-saves">Opening save database\u2026</p></div>';
+    let ls, idb;
+    try {
+      ls = window.localStorage;
+    } catch {
+    }
+    try {
+      idb = window.indexedDB;
+    } catch {
+    }
+    await dataStore.open(idb, ls);
+    if (dataStore.mode === "blocked") {
+      $("landing").innerHTML = '<div class="title-actions"><p class="loading-saves">Your save database could not be opened. Existing saves have not been overwritten.</p>' + btn("retryStorage", "Retry", "", "primary") + "</div>";
+      return;
+    }
+    storageReady = true;
+    scanProfiles();
+    init();
+    resize();
+  };
+  void startStorage();
   resize();
   document.fonts.ready.then(() => {
     iconCache.clear();
     tools();
-    fit();
+    if (!home && !validView(state.view)) fit();
   });
   window.onresize = resize;
-  window.onhashchange = init;
+  var checkViewport = () => {
+    if (screenSize.width !== innerWidth || screenSize.height !== innerHeight) resize();
+  };
+  window.visualViewport?.addEventListener("resize", checkViewport);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(checkViewport).observe(document.documentElement);
+  window.onhashchange = () => {
+    if (storageReady) init();
+  };
+  $("backupInput").onchange = (e) => {
+    const el = e.currentTarget, file = el.files?.[0];
+    el.value = "";
+    if (file) void chooseBackup(file);
+  };
   window.onpagehide = save;
   document.onvisibilitychange = () => {
     if (document.hidden) save();
@@ -6307,6 +6989,7 @@
   var then = performance.now();
   var lastGap = false;
   function render(now) {
+    if (screenSize.width !== innerWidth || screenSize.height !== innerHeight) resize();
     const elapsed = Math.min(250, now - then);
     then = now;
     if (home) {
@@ -6378,6 +7061,10 @@
     paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap(), labels);
     copyOverlay();
     relocationOverlay();
+    if (now - mapLast >= 100) {
+      mapLast = now;
+      refreshMinimap();
+    }
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);

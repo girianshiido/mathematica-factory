@@ -1,3 +1,6 @@
+import { FactoryStorage, profileIndex, type Entry } from './storage';
+import { makeBackup, parseBackup, type Backup } from './backups';
+import { mapProjection, mapPoint, drawMinimap, cameraView, cameraFromView, validView, type View, type MapProjection } from './minimap';
 import { Certification } from './certification';
 import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, type SavedPlan } from './plans';
 import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock } from './floor';
@@ -122,31 +125,29 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '3.3.0';
+const version = '3.4.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
+  view?: View;
   plan?: SavedPlan;
   probes?: number[][];
   cells: Cell[];
   count: number;
 };
-let storageOK = true;
-function read<T>(id: string, def: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(prefix + id) || 'null') ?? def;
-  } catch {
-    return def;
-  }
+const dataStore=new FactoryStorage();
+function read<T>(id:string,def:T):T{
+  try{return JSON.parse(dataStore.getItem(prefix+id)??'null')??def;}catch{return def;}
 }
-function write(id: string, v: unknown) {
-  try {
-    localStorage.setItem(prefix + id, JSON.stringify(v));
-  } catch {
-    if (storageOK) toast('Storage unavailable. Progress is temporary.');
-    storageOK = false;
-  }
+function write(id:string,v:unknown){dataStore.setMany([[prefix+id,JSON.stringify(v)]]);}
+function refreshStorageStatus(){
+  const warning=$('storeWarning');
+  warning.hidden=!(dataStore.error||dataStore.mode==='memory');
+  warning.textContent=dataStore.status;
+  const label=document.getElementById('storageStatus');
+  if(label)label.textContent=dataStore.status;
 }
+dataStore.onChange=refreshStorageStatus;
 const floor = (i: number) => (i === -2 && mission.task ? terminals(mission.task) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
 let id = 0,
@@ -171,6 +172,10 @@ let custom: Mission,
   customCode = '';
 const cam = { x: 0, y: 0, s: 80 };
 const base = 80;
+let mapMode:'auto'|'always'|'off'='auto',mapOverride:boolean|undefined;
+let miniProjection:MapProjection|undefined,mapLast=0,viewTimer:number|undefined;
+let screenSize={width:innerWidth,height:innerHeight};
+
 const machineCount = () => costOf(state.cells);
 type Profile = ScoreSummary & {
   key: string;
@@ -183,7 +188,7 @@ type Profile = ScoreSummary & {
   lab64?: boolean;
   dailySlot?: string;
 };
-const indexKey = 'mf:profiles:v2';
+const indexKey = profileIndex;
 let profiles: Profile[] = [],
   profile: Profile | undefined,
   home = true;
@@ -196,23 +201,16 @@ const introCells = layout(0);
 introCells.push({ x: 2, y: 0, id: 'belt', dir: 0 });
 const intro = new Factory(introCells, levels[0], () => {}, 3);
 for (let i = 0; i < 15; i++) intro.step();
-function writeIndex() {
-  try {
-    localStorage.setItem(indexKey, JSON.stringify(profiles));
-  } catch {
-    storageOK = false;
-    toast('Storage full. Your changes are temporary.');
-  }
-}
+function writeIndex(){dataStore.setMany([[indexKey,JSON.stringify(profiles)]]);}
 function scanProfiles() {
   try {
-    const raw = localStorage.getItem(indexKey);
+    const raw = dataStore.getItem(indexKey);
     if (raw) {
       profiles = JSON.parse(raw);
       let migrated = false;
       for (const p of profiles) {
         if (p.scoreVersion === scoreVersion) continue;
-        const scores = recordsFor(localStorage, p.key);
+        const scores = recordsFor(dataStore, p.key);
         regrade(p, scores);
         p.completed =
           scores.slice(0, baseOrders.length).filter(Boolean).length +
@@ -223,7 +221,7 @@ function scanProfiles() {
       if (migrated) writeIndex();
       return;
     }
-    const keys = Object.keys(localStorage);
+    const keys = dataStore.keys();
     if (keys.some((k) => k.startsWith('mf:1:'))) {
       const old = read('active', 0),
         current = old < 0 ? old : Math.floor(old / 5) * 32 + (old % 5);
@@ -241,11 +239,11 @@ function scanProfiles() {
           lab64: true,
         },
       ];
-      regrade(profiles[0], recordsFor(localStorage, prefix));
+      regrade(profiles[0], recordsFor(dataStore, prefix));
       writeIndex();
     }
   } catch {
-    storageOK = false;
+    toast('Some save data could not be read. Export a backup.');
   }
 }
 let purchases: Purchases = {},
@@ -421,9 +419,9 @@ function purchase(t: Tier) {
   if (!priced() || !modal.querySelector('[data-a="buy' + t + '"]')) return;
   try {
     // Re-read before committing. A second tap or a stale dialog cannot charge twice.
-    const current: Purchases = JSON.parse(localStorage.getItem(prefix + 'hints') ?? '{}');
+    const current: Purchases = JSON.parse(dataStore.getItem(prefix+'hints')??'{}');
     const next = buy(grant().total, current, slot, t);
-    if (next) localStorage.setItem(prefix + 'hints', JSON.stringify(next));
+    if(next)write('hints',next);
     purchases = next ?? current;
   } catch {
     show(
@@ -441,10 +439,12 @@ function selectProfile(p: Profile) {
   profile = p;
   prefix = p.key;
   labels = read('labels', false);
+  mapMode=read('minimap','auto');
+  mapOverride=undefined;
   try {
-    records = recordsFor(localStorage, prefix);
+    records = recordsFor(dataStore, prefix);
   } catch {
-    storageOK = false;
+    toast('Some save data could not be read. Export a backup.');
     records = levels.map(() => undefined);
   }
   // Keep old campaigns playable even when their eight wins came from mixed tiers.
@@ -456,13 +456,15 @@ function selectProfile(p: Profile) {
   regrade(p, records);
   purchases = read<Purchases>('hints', {});
   try {
-    solvedDays = dailyWins(localStorage, prefix);
+    solvedDays = dailyWins(dataStore,prefix,dataStore.keys());
   } catch {
     solvedDays = new Set();
   }
 }
+function newKey(){return 'mf:save:'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)+':';}
 function newProfile(name: string) {
-  const key = 'mf:save:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + ':';
+  if(!home)title();
+  const key = newKey();
   const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0 };
   profiles.unshift(p);
   writeIndex();
@@ -474,6 +476,7 @@ function title() {
   cancelCopy();
   cancelRelocation();
   home = true;
+  $('minimap').hidden=true;
   hide();
   closeInspect();
   slot = '';
@@ -505,41 +508,68 @@ function title() {
     btn('saves', 'Load Game', '', 'outline') +
     '</div></div>';
 }
-function saveList() {
-  show(
-    'Load Game',
-    '<p>Games are saved automatically in this browser.</p>' +
-      profiles
-        .map(
-          (p) =>
-            '<section class="save-entry">' +
-            btn(
-              'resume:' + p.key,
-              '<span>' +
-                esc(p.name) +
-                '<small>' +
-                p.completed +
-                ' / ' +
-                totalOrders +
-                ' orders · ★ ' +
-                p.stars +
-                ' · ' +
-                new Date(p.last).toLocaleDateString('en-GB') +
-                '</small></span>',
-              '',
-              'level',
-            ) +
-            '<div>' +
-            btn('rename:' + p.key, 'Rename') +
-            btn('delete:' + p.key, 'Delete') +
-            '</div></section>',
-        )
-        .join('') +
-      (!profiles.length ? '<p>No saved games yet.</p>' : '') +
-      '<div class="actions">' +
-      btn('new', 'New Game', '', 'primary') +
-      '</div>',
-  );
+function saveList(){
+  if(!home)save();
+  show('Saved games',
+    '<p id="storageStatus">'+esc(dataStore.status)+'</p><p class="lab-note" id="storageInfo">'+
+      (dataStore.bytes/1048576).toFixed(2)+' MB of save data · stored locally</p><p>Export a backup to move your game to another device or keep an independent copy. Import never overwrites an existing game.</p>'+
+    profiles.slice().sort((a,b)=>b.last-a.last).map(p=>
+      '<section class="save-entry">'+btn('resume:'+p.key,
+        '<span>'+esc(p.name)+'<small>'+p.completed+' / '+totalOrders+' orders · ★ '+p.stars+' · '+new Date(p.last).toLocaleDateString('en-GB')+'</small></span>','','level')+
+      '<div>'+btn('manage:'+p.key,'Manage','','outline')+'</div></section>').join('')+
+    (!profiles.length?'<p>No saved games yet.</p>':'')+
+    '<div class="actions">'+btn('new','New Game','','primary')+btn('importBackup','Import backup','','outline')+
+      (typeof navigator.storage?.persist==='function'?btn('protectSaves','Protect local saves','','outline'):'')+'</div>');
+  void navigator.storage?.persisted?.().then(yes=>{const el=document.getElementById('storageInfo');if(el&&yes)el.textContent+=' · Persistent storage granted';}).catch(()=>{});
+}
+function manageProfile(p:Profile){
+  const entries=dataStore.entries(p.key);
+  const bytes=entries.reduce((n,[k,v])=>n+new TextEncoder().encode(k+v).length,0);
+  show(p.name,
+    '<p>'+p.completed+' / '+totalOrders+' orders · ★ '+p.stars+'<br>'+entries.length+' saved records · '+(bytes/1024).toFixed(1)+' KB</p>'+
+    '<div class="actions">'+btn('resume:'+p.key,'Resume','','primary')+btn('rename:'+p.key,'Rename','','outline')+
+    btn('duplicateProfile:'+p.key,'Duplicate game','','outline')+btn('exportProfile:'+p.key,'Export backup','','outline')+
+    btn('delete:'+p.key,'Delete game','','outline')+btn('saves','Back','','outline')+'</div>'+
+    '<p class="lab-note">A duplicate is an independent game, including its best factories, stars, daily records and credits.</p>');
+}
+function profileBackup(p:Profile){
+  if(!home&&profile===p)save();
+  return makeBackup(p,dataStore.entries(p.key).map(([k,v])=>[k.slice(p.key.length),v]));
+}
+function downloadProfile(p:Profile){
+  const backup=profileBackup(p);
+  const file=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const a=document.createElement('a'),url=URL.createObjectURL(file);
+  a.href=url;
+  a.download='mathematica-factory-'+p.name.replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,40)+'-'+todayISO()+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  toast('Backup exported');
+}
+let pendingImport:Backup|undefined;
+async function copyProfile(backup:Backup,suffix:string){
+  if(!home)save();
+  const key=newKey(),p:Profile={...backup.profile,key,name:backup.profile.name.slice(0,28-suffix.length)+suffix,last:Date.now()};
+  const entries:Entry[]=backup.entries.map(([k,v])=>[key+k,v]);
+  const data=new Map(backup.entries.map(([k,v])=>[key+k,v]));
+  const scores=recordsFor({getItem:k=>data.get(k)??null},key);
+  regrade(p,scores);
+  p.completed=scores.slice(0,baseOrders.length).filter(Boolean).length+labIds.filter(i=>scores[labIndex(i)]).length;
+  profiles.unshift(p);
+  entries.push([indexKey,JSON.stringify(profiles)]);
+  dataStore.setMany(entries);
+  const saved=await dataStore.flush();
+  saveList();
+  toast(saved?'New independent game saved':'Game imported into memory · Export a backup');
+}
+async function chooseBackup(file:File){
+  try{
+    if(file.size>64*1024*1024)throw Error('Backup exceeds the 64 MB import limit.');
+    pendingImport=parseBackup(await file.text());
+    show('Import backup?',
+      '<p>'+esc(pendingImport.profile.name)+' · '+pendingImport.entries.length+' saved records.</p><p>This creates a separate game and never replaces an existing save.</p>'+
+      '<div class="actions">'+btn('saves','Cancel','','outline')+btn('confirmImport','Import as new game','','primary')+'</div>');
+  }catch(e){pendingImport=undefined;show('Cannot import backup','<p>'+esc((e as Error).message)+'</p>'+btn('saves','Back','','outline'));}
 }
 function nameForm(p?: Profile) {
   show(
@@ -584,10 +614,14 @@ function profileAction(a: string) {
     }
   } else if (p) {
     if (action === 'resume') {
+      if(!home)title();
       selectProfile(p);
       const oldSlot = 'day' + new Date(p.last).toLocaleDateString('sv-SE');
-      start(p.active, p.dailySlot ?? (p.active === -2 && read(oldSlot, null) ? oldSlot : undefined));
+      start(available(p.active)?p.active:0, p.dailySlot ?? (p.active === -2 && read(oldSlot, null) ? oldSlot : undefined));
     }
+    if (action === 'manage') manageProfile(p);
+    if (action === 'exportProfile') downloadProfile(p);
+    if (action === 'duplicateProfile') void copyProfile(profileBackup(p),' (copy)');
     if (action === 'rename') nameForm(p);
     if (action === 'delete')
       show(
@@ -599,19 +633,21 @@ function profileAction(a: string) {
           btn('eraseProfile:' + key, 'Delete game', '', 'dark') +
           '</div>',
       );
-    if (action === 'eraseProfile' && /^(mf:1:|mf:save:[a-z0-9]+:)$/.test(key)) {
-      for (const k of Object.keys(localStorage)) if (k.startsWith(key)) localStorage.removeItem(k);
-      profiles = profiles.filter((r) => r !== p);
-      if (profile === p) profile = undefined;
-      writeIndex();
-      title();
-      saveList();
+    if(action==='eraseProfile'&&/^(mf:1:|mf:save:[a-z0-9]+:)$/.test(key)){
+      if(!home&&profile!==p)save();
+      const entries:Entry[]=dataStore.entries(key).map(([k])=>[k,null]);
+      profiles=profiles.filter(r=>r!==p);
+      if(profile===p){profile=undefined;home=true;}
+      entries.push([indexKey,JSON.stringify(profiles)]);
+      dataStore.setMany(entries);
+      void dataStore.flush().then(ok=>{if(ok)dataStore.removeLegacy(key);});
+      title();saveList();
     }
   }
 }
 function save() {
   if (home || !slot || !profile || !state) return;
-  write(slot, compactSave(state));
+  state.view=cameraView(cam,innerWidth,innerHeight);
   if (state.best && id >= 0) {
     records[id] = state.best;
     tree = progressOf(records, profile.legacy);
@@ -622,7 +658,7 @@ function save() {
   if (id !== -3) profile.active = id;
   if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
-  writeIndex();
+  dataStore.setMany([[prefix+slot,JSON.stringify(compactSave(state))],[indexKey,JSON.stringify(profiles)]]);
 }
 function deliver(ok: boolean, values: V[], lane: number) {
   lastOutput = values;
@@ -728,6 +764,9 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
           : custom;
   const prior = read<Save | undefined>(slot, undefined);
   state = materialize(prior ?? fresh(i));
+  state.count=Number.isSafeInteger(state.count)&&state.count>=0?state.count:0;
+  state.done=!!state.done;
+  mapOverride=undefined;
   if (i >= 0 || i === -2) {
     const best = recordOf(prior);
     if (best === Infinity) state.cleared = true;
@@ -765,6 +804,8 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   setSpeed(1);
   fit();
   if (mission.lanes && i !== 24) jump(focusLane);
+  if(validView(state.view))Object.assign(cam,cameraFromView(state.view,innerWidth,innerHeight));
+  scaleUI();
   if (state.cells.length === 1) toast('Choose Source to start a new line');
   if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
   save();
@@ -1580,6 +1621,7 @@ function menu() {
         .join('') +
       '<div class="actions">' +
       btn('reuse', 'Reuse a line', '', 'outline') +
+      btn('saves','Saved games','','outline') +
       btn('settings', 'Settings', '', 'outline') +
       '</div>',
   );
@@ -2022,15 +2064,79 @@ function edit(c: Cell, props?: Partial<Cell>, again = false) {
   if (again) inspect(c);
 }
 function resize() {
-  let r = Math.min(devicePixelRatio, 2.25);
-  world.width = Math.round(innerWidth * r);
-  world.height = Math.round(innerHeight * r);
-  ctx.setTransform(r, 0, 0, r, 0, 0);
-  fit();
+  const view=!home?cameraView(cam,screenSize.width,screenSize.height):undefined;
+  const r=Math.min(devicePixelRatio,2.25);
+  world.width=Math.round(innerWidth*r);world.height=Math.round(innerHeight*r);
+  ctx.setTransform(r,0,0,r,0,0);
+  screenSize={width:innerWidth,height:innerHeight};
+  if(view&&validView(view)){Object.assign(cam,cameraFromView(view,innerWidth,innerHeight));scaleUI();}
+  else fit();
+}
+function mapExpanded(){
+  if(mapOverride!==undefined)return mapOverride;
+  if(mapMode==='always')return true;
+  if(mapMode==='off')return false;
+  return innerHeight>=490&&(innerWidth>=900||!!mission.lanes||state.cells.length>=65);
+}
+function refreshMinimap(){
+  const panel=$('minimap'),canvas=$('miniCanvas') as HTMLCanvasElement;
+  panel.hidden=home;
+  if(home)return;
+  // Keep the overview above the zoom controls on narrow displays.
+  const top=$('zoom').getBoundingClientRect().top;
+  panel.style.bottom=Math.max(8,innerHeight-top+7)+'px';
+  const open=mapExpanded(),toggle=$('toggleMinimap');
+  if(toggle.getAttribute('aria-expanded')!==String(open)||!toggle.innerHTML){
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.innerHTML=svg('campaign')+'<span>Minimap</span>'+svg('down');
+  }
+  canvas.hidden=!open;$('miniLegend').hidden=!open;
+  panel.classList.toggle('expanded',open);
+  if(!open)return;
+  const rect=canvas.getBoundingClientRect(),width=Math.round(rect.width),height=Math.round(rect.height);
+  if(width<1||height<1)return;
+  const r=Math.min(devicePixelRatio,2);
+  if(canvas.width!==Math.round(width*r)||canvas.height!==Math.round(height*r)){
+    canvas.width=Math.round(width*r);canvas.height=Math.round(height*r);
+  }
+  const con=canvas.getContext('2d');if(!con)return;
+  con.setTransform(r,0,0,r,0,0);
+  miniProjection=mapProjection(state.cells,width,height);
+  const errors=new Set<string>();
+  for(const n of sim.nodes.values())if(n.err)errors.add(key(n.x,n.y));
+  drawMinimap(con,miniProjection,state.cells,cam,innerWidth,innerHeight,focusLane,errors);
+}
+function mapNavigate(e:PointerEvent,selectDepot=false){
+  if(home||!miniProjection)return;
+  const rect=$('miniCanvas').getBoundingClientRect(),p=mapPoint(miniProjection,e.clientX-rect.left,e.clientY-rect.top);
+  if(selectDepot&&mission.lanes){
+    const hub=state.cells.filter(c=>c.id==='hub').sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
+    if(hub&&Math.hypot(hub.x-p.x,hub.y-p.y)*miniProjection.scale<=7){
+      focusLane=hub.lane??0;order();
+    }
+  }
+  const orderRect=$('order').getBoundingClientRect(),zoomTop=$('zoom').getBoundingClientRect().top;
+  const wide=innerWidth>innerHeight&&orderRect.right<innerWidth*.65;
+  const x=wide?(orderRect.right+innerWidth)/2:innerWidth*.5;
+  const top=wide?$('menu').getBoundingClientRect().bottom+12:orderRect.bottom+10;
+  const y=zoomTop>top?(zoomTop+top)/2:innerHeight*.54;
+  cam.x=x-p.x*cam.s;cam.y=y-p.y*cam.s;scaleUI();refreshMinimap();
+}
+const miniCanvas=$('miniCanvas') as HTMLCanvasElement;
+miniCanvas.onpointerdown=e=>{e.preventDefault();miniCanvas.setPointerCapture(e.pointerId);mapNavigate(e,true);};
+miniCanvas.onpointermove=e=>{if(miniCanvas.hasPointerCapture(e.pointerId))mapNavigate(e);};
+miniCanvas.oncontextmenu=e=>e.preventDefault();
+function scheduleView(){
+  if(home||!slot)return;
+  if(viewTimer!==undefined)clearTimeout(viewTimer);
+  const key=prefix+slot;
+  viewTimer=window.setTimeout(()=>{viewTimer=undefined;if(!home&&prefix+slot===key&&!gesture?.drag&&!relocating)save();},450);
 }
 function scaleUI() {
   if (home) return;
   $('percent').textContent = Math.round((cam.s / base) * 100) + '%';
+  refreshMinimap();
+  scheduleView();
   const guide = $('guide');
   const x = cam.x + 2 * cam.s,
     y = cam.y - 0.74 * cam.s;
@@ -2632,7 +2738,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts and its best successful factory per order in this browser. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -2641,10 +2747,13 @@ function settings() {
     '<p>Version ' +
       version +
       ' · ' +
-      (storageOK ? 'Autosave on this device' : 'Storage unavailable') +
+      '<span id="storageStatus">'+esc(dataStore.status)+'</span>' +
       '</p><div class="actions">' +
       btn('labels', 'Labels · ' + (labels ? 'On' : 'Off'), '', 'outline') +
+      btn('mapMode','Minimap · '+({auto:'Auto',always:'Expanded',off:'Collapsed'}[mapMode]??'Auto'),'','outline') +
       btn('manual', 'Save now', '', 'outline') +
+      btn('saves','Saved games','','outline') +
+      btn('exportCurrent','Export backup','','outline') +
       '</div><h3>Best factory</h3>' +
       (state.plan ? '<p>Saved successful layout · ' + state.plan.cost + ' machines' +
         (state.plan.certified ? ' · Lab certified' : '') + '.</p>' +
@@ -2806,10 +2915,34 @@ function dispatch(a: string) {
       write('labels', labels);
       settings();
       break;
+    case 'toggleMinimap':
+      mapOverride=!mapExpanded();refreshMinimap();return;
+    case 'mapMode':
+      mapMode=mapMode==='auto'?'always':mapMode==='always'?'off':'auto';
+      mapOverride=undefined;write('minimap',mapMode);refreshMinimap();settings();return;
     case 'manual':
       save();
-      hide();
-      toast(storageOK ? 'Workshop saved' : 'Local storage unavailable');
+      void dataStore.flush().then(ok=>toast(ok?'Workshop saved':'Not saved · Export a backup'));
+      break;
+    case 'exportCurrent':
+      if(profile)downloadProfile(profile);
+      break;
+    case 'importBackup':
+      ($('backupInput') as HTMLInputElement).click();
+      break;
+    case 'confirmImport': {
+      const backup=pendingImport;pendingImport=undefined;
+      if(backup)void copyProfile(backup,' (imported)');
+      break;
+    }
+    case 'protectSaves':
+      void navigator.storage?.persist?.().then(ok=>toast(ok?'Persistent storage granted':'Browser did not grant protection · Keep backups')).catch(()=>toast('Storage protection unavailable'));
+      return;
+    case 'retryStorage':
+      location.reload();
+      break;
+    case 'storeWarning':
+      if(dataStore.mode==='blocked')location.reload();else saveList();
       break;
     case 'bestFactory':
       if (!state.plan) return;
@@ -3047,6 +3180,7 @@ window.addEventListener('keydown', (e) => {
     {
       c: 'duplicate',
       t: 'moveBlock',
+      n: 'toggleMinimap',
       g: 'relocate',
       v: 'pan',
       s: 'src',
@@ -3107,6 +3241,7 @@ function watch() {
 }
 async function updateApp() {
   save();
+  if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
   try {
     if (!reg) throw Error();
     if (!reg.waiting) await reg.update();
@@ -3120,6 +3255,7 @@ async function updateApp() {
       );
     if (reg.waiting) {
       save();
+      if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
       reloading = true;
       reg.waiting.postMessage('activate');
       toast('Applying update…');
@@ -3141,7 +3277,7 @@ if ('serviceWorker' in navigator) {
     if (reloading) location.reload();
     else if (reg?.active && $('update').classList.contains('new')) {
       save();
-      location.reload();
+      void dataStore.flush().then(ok=>{if(ok||!dataStore.dirty)location.reload();else toast('Export a backup before updating');});
     }
   });
 }
@@ -3173,16 +3309,35 @@ const init = () => {
   }
   title();
 };
-scanProfiles();
-init();
+let storageReady=false;
+const startStorage=async()=>{
+  $('landing').innerHTML='<div class="title-actions"><p class="loading-saves">Opening save database…</p></div>';
+  let ls:Storage|undefined,idb:IDBFactory|undefined;
+  try{ls=window.localStorage;}catch{}
+  try{idb=window.indexedDB;}catch{}
+  await dataStore.open(idb,ls);
+  if(dataStore.mode==='blocked'){
+    $('landing').innerHTML='<div class="title-actions"><p class="loading-saves">Your save database could not be opened. Existing saves have not been overwritten.</p>'+btn('retryStorage','Retry','','primary')+'</div>';
+    return;
+  }
+  storageReady=true;
+  scanProfiles();
+  init();
+  resize();
+};
+void startStorage();
 resize();
 document.fonts.ready.then(() => {
   iconCache.clear();
   tools();
-  fit();
+  if(!home&&!validView(state.view))fit();
 });
-window.onresize = resize;
-window.onhashchange = init;
+window.onresize=resize;
+const checkViewport=()=>{if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();};
+window.visualViewport?.addEventListener('resize',checkViewport);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(checkViewport).observe(document.documentElement);
+window.onhashchange = ()=>{if(storageReady)init();};
+($('backupInput') as HTMLInputElement).onchange=e=>{const el=e.currentTarget as HTMLInputElement,file=el.files?.[0];el.value='';if(file)void chooseBackup(file);};
 window.onpagehide = save;
 document.onvisibilitychange = () => {
   if (document.hidden) save();
@@ -3191,6 +3346,7 @@ document.onvisibilitychange = () => {
 let then = performance.now(),
   lastGap = false;
 function render(now: number) {
+  if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();
   const elapsed = Math.min(250, now - then);
   then = now;
   if (home) {
@@ -3268,6 +3424,7 @@ function render(now: number) {
   paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap(), labels);
   copyOverlay();
   relocationOverlay();
+  if(now-mapLast>=100){mapLast=now;refreshMinimap();}
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);

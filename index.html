@@ -36,6 +36,13 @@
     <div id="inspect" class="panel" hidden></div>
     <button id="copyHint" data-a="cancelBlock" hidden></button>
     <button id="moveHint" data-a="cancelRelocation" hidden></button>
+    <aside id="minimap" class="panel" hidden>
+      <button id="toggleMinimap" data-a="toggleMinimap" aria-expanded="false"></button>
+      <canvas id="miniCanvas" aria-label="Factory minimap. Tap or drag to navigate." hidden></canvas>
+      <div id="miniLegend" hidden><span>Depot</span><span>Input</span><span>Machine</span></div>
+    </aside>
+    <button id="storeWarning" data-a="storeWarning" hidden></button>
+    <input id="backupInput" type="file" accept=".json,application/json" hidden>
     <div id="toast" role="status" hidden></div>
     <dialog id="modal"></dialog>
     <script src="app.js" defer></script>

@@ -31,9 +31,9 @@ export function buy(earned: number, owned: Purchases, slot: string, tier: Tier) 
   if (mask & tier || balance(earned, owned) < tier) return;
   return { ...owned, [slot]: mask | tier };
 }
-export function dailyWins(store: Storage, prefix: string) {
+export function dailyWins(store: Pick<Storage,'getItem'>, prefix: string, keys=Object.keys(store)) {
   const wins = new Set<string>();
-  for (const key of Object.keys(store)) {
+  for (const key of keys) {
     if (!key.startsWith(prefix)) continue;
     const slot = key.slice(prefix.length);
     if (!/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(slot)) continue;

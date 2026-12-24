@@ -1,0 +1,99 @@
+import { catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
+import { orderKey } from './contracts';
+import { validDate, firstDay } from './daily';
+import { constructionLimit } from './floor';
+import { costOf, unpack } from './plans';
+import { validView } from './minimap';
+import type { Cell } from './game';
+export type ProfileData={
+  name:string; last:number; completed:number; active:number; legacy:number; stars:number;
+  guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;
+};
+export type Backup={
+  format:'mathematica-factory-save'; schema:1; created:string; profile:ProfileData; entries:[string,string][];
+};
+const ordersBySlot=new Map(levels.map((m,i)=>[orderKey(i),m]));
+const orderSlots=new Set(ordersBySlot.keys());
+const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
+const workshopSlot=(s:string)=>orderSlots.has(s)||/^map-[123]$/.test(s)||dateSlot(s)||(s.startsWith('build[')&&s.length<=1805);
+const object=(a:unknown):a is Record<string,any>=>typeof a==='object'&&a!==null&&!Array.isArray(a);
+const int=(n:unknown,min:number,max:number)=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max;
+const numberField=(o:Record<string,any>,k:string,min:number,max:number)=>o[k]===undefined||int(o[k],min,max);
+function validCells(cells:unknown):cells is Cell[]{
+  if(!Array.isArray(cells)||!cells.length||cells.length>constructionLimit)return false;
+  const keys=new Set<string>(),hubs=new Set<number>(),feeds=new Set<number>();
+  for(const c of cells){
+    if(!object(c)||!int(c.x,-1e9,1e9)||!int(c.y,-1e9,1e9)||typeof c.id!=='string'||
+      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,11)||!numberField(c,'mode',0,filters.length-1)||
+      (c.flip!==undefined&&typeof c.flip!=='boolean'))return false;
+    if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(6).includes(c.res)&&!/^[-+]?\d{1,9}$/.test(String(c.res)))return false;
+    if(c.id==='src'&&typeof c.res!=='string')return false;
+    if(c.id==='feed'){
+      if(!int(c.lane,0,1)||c.res!==(c.lane?'Y':'X')||feeds.has(c.lane))return false;
+      feeds.add(c.lane);
+    }
+    if(c.id==='hub'){const lane=c.lane??0;if(hubs.has(lane))return false;hubs.add(lane);}
+    if(c.program!==undefined&&(!Array.isArray(c.program)||c.program.length>4||c.program.some((id:unknown)=>
+      typeof id!=='string'||!Object.hasOwn(catalog,id)||catalog[id][2]!==1||['program','belt','split','lag','sum','filter','register','delta','hub'].includes(id))))return false;
+    const k=c.x+','+c.y;if(keys.has(k))return false;keys.add(k);
+  }
+  return hubs.size>0&&[...hubs].every(n=>n<hubs.size)&&[...feeds].every(n=>n<feeds.size);
+}
+function expectedTerminals(slot:string):{hubs:number;feeds:number}|undefined{
+  let mission:Mission|undefined=ordersBySlot.get(slot);
+  if(!mission&&dateSlot(slot)&&slot.slice(-10)>=firstDay){
+    try{mission=slot.startsWith('day')?classicDaily(slot.slice(-10)):daily(slot.slice(-10));}catch{return;}
+  }
+  if(mission)return {hubs:mission.task?.outputs.length??mission.lanes?.length??1,feeds:mission.task?(mission.task.pair?2:1):0};
+  if(slot==='map-1'||slot.startsWith('build['))return {hubs:1,feeds:0};
+}
+function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
+  return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
+}
+function validWorkshop(v:unknown,slot:string){
+  if(!object(v)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
+    (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
+    !numberField(v,'best',0,2500)||!numberField(v,'finishedCost',0,2500)||!numberField(v,'seed',0,4294967295)||
+    (v.view!==undefined&&!validView(v.view)))return false;
+  const expected=expectedTerminals(slot);
+  if(!topology(v.cells,expected))return false;
+  if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
+    !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
+  if(v.plan!==undefined){
+    if(!object(v.plan)||!int(v.plan.cost,0,2500)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
+    if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
+    try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost)return false;}catch{return false;}
+  }
+  return true;
+}
+export function makeBackup(profile:ProfileData,entries:[string,string][]):Backup{
+  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion}=profile;
+  return {format:'mathematica-factory-save',schema:1,created:new Date().toISOString(),
+    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion},entries};
+}
+export function parseBackup(text:string):Backup{
+  if(text.length>64*1024*1024)throw Error('Backup exceeds the 64 MB import limit.');
+  const b=JSON.parse(text);
+  if(!object(b)||b.format!=='mathematica-factory-save'||b.schema!==1||!object(b.profile)||!Array.isArray(b.entries)||b.entries.length>20000)throw Error('Not a supported Mathematica Factory backup.');
+  const p=b.profile;
+  if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||!int(p.active,-2,levels.length-1)||!int(p.legacy,0,6)||
+    !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||
+    (p.dailySlot!==undefined&&(typeof p.dailySlot!=='string'||!dateSlot(p.dailySlot))))throw Error('Invalid profile metadata.');
+  const seen=new Set<string>();
+  for(const row of b.entries){
+    if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||typeof row[1]!=='string'||seen.has(row[0]))throw Error('Invalid or duplicate save entry.');
+    const [key,raw]=row;seen.add(key);
+    let value:any;
+    try{value=JSON.parse(raw);}catch{throw Error('Unreadable entry: '+key.slice(0,40));}
+    let valid=false;
+    if(workshopSlot(key))valid=validWorkshop(value,key);
+    else if(key==='labels')valid=typeof value==='boolean';
+    else if(key==='minimap')valid=['auto','always','off'].includes(value);
+    else if(key==='active')valid=int(value,-3,levels.length-1);
+    else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k))&&int(n,0,3));
+    if(!valid)throw Error('Invalid save entry: '+key.slice(0,40));
+  }
+  // Normalize only metadata. All validated workshop records are retained verbatim.
+  return makeBackup({name:p.name.trim(),last:Date.now(),completed:int(p.completed,0,10000)?p.completed:0,
+    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot},b.entries);
+}
