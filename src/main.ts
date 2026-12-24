@@ -1,5 +1,15 @@
 import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
-import { isFixed } from './inputs';
+import { isFixed, terminals } from './inputs';
+import {
+  firstDay,
+  lastClassic,
+  todayISO,
+  validDate,
+  position,
+  dayOffset,
+  monthGrid,
+  shiftMonth,
+} from './daily';
 import { PROBES, archive, sections, labIds, probeError, query } from './laboratory';
 import { spacing, progressOf, grade, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
@@ -12,6 +22,7 @@ import {
   baseOrders,
   sandbox,
   daily,
+  classicDaily,
   exact,
   catalog,
   domains,
@@ -104,7 +115,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '2.4.0';
+const version = '3.0.0';
 let prefix = 'mf:1:';
 type Save = {
   seed?: number;
@@ -131,7 +142,8 @@ function write(id: string, v: unknown) {
     storageOK = false;
   }
 }
-const fresh = (i: number): Save => ({ cells: layout(i), count: 0, done: false });
+const floor = (i: number) => (i === -2 && mission.task ? terminals(mission.task) : layout(i));
+const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
 let id = 0,
   mission: Mission = levels[0],
   slot = '',
@@ -166,6 +178,7 @@ type Profile = {
   legacy: number;
   guided?: boolean;
   lab64?: boolean;
+  dailySlot?: string;
 };
 const indexKey = 'mf:profiles:v2';
 let profiles: Profile[] = [],
@@ -561,7 +574,8 @@ function profileAction(a: string) {
   } else if (p) {
     if (action === 'resume') {
       selectProfile(p);
-      start(p.active);
+      const oldSlot = 'day' + new Date(p.last).toLocaleDateString('sv-SE');
+      start(p.active, p.dailySlot ?? (p.active === -2 && read(oldSlot, null) ? oldSlot : undefined));
     }
     if (action === 'rename') nameForm(p);
     if (action === 'delete')
@@ -595,6 +609,7 @@ function save() {
   profile.completed = tree.total - tree.extra + completedLab();
   profile.stars = records.reduce<number>((s, b, i) => s + grade(b, levels[i].par), 0);
   if (id !== -3) profile.active = id;
+  if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
   writeIndex();
 }
@@ -620,7 +635,7 @@ function deliver(ok: boolean, values: V[], lane: number) {
   } else state.count++;
   if (mission.count && state.count >= mission.count) {
     const before = grant().total;
-    if (id === -2) solvedDays.add(slot);
+    if (id === -2) solvedDays.add('day' + slot.slice(-10));
     state.done = true;
     state.finishedCost = machineCount();
     state.best = Math.min(state.best ?? Infinity, machineCount());
@@ -650,7 +665,7 @@ function rebuild() {
 function available(i: number) {
   return i < 0 || (!!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null)));
 }
-function start(i: number) {
+function start(i: number, dailySlot?: string, replaySolved = false) {
   if (!available(i)) return;
   if (!home) save();
   cancelCopy();
@@ -661,15 +676,29 @@ function start(i: number) {
   if (i !== -3 && location.hash.startsWith('#order='))
     history.replaceState(null, '', location.pathname + location.search);
   if (i === -3) history.replaceState(null, '', '#order=' + encodeURIComponent(customCode));
-  const today = new Date().toLocaleDateString('sv-SE');
-  mission = i >= 0 ? levels[i] : i === -1 ? sandbox : i === -2 ? daily(today) : custom;
-  slot = i === -2 ? 'day' + today : i === -3 ? 'build' + customCode : orderKey(i);
+  const key = dailySlot && savedDate(dailySlot) ? dailySlot : 'daily' + todayISO();
+  slot = i === -2 ? key : i === -3 ? 'build' + customCode : orderKey(i);
+  mission =
+    i >= 0
+      ? levels[i]
+      : i === -1
+        ? sandbox
+        : i === -2
+          ? (isClassic(key) ? classicDaily : daily)(key.slice(-10))
+          : custom;
   const prior = read<Save | undefined>(slot, undefined);
   state = prior ?? fresh(i);
+  if (i === -2 && prior?.done) {
+    state.best ??= state.finishedCost ?? machineCount();
+    if (replaySolved) {
+      state.done = false;
+      state.count = 0;
+    }
+  }
   if (mission.lanes && mission.d === 0 && prior && state.cells.every((c) => c.id === 'hub'))
     state.cells = layout(i);
   if (i >= 0 && state.done && records[i]) state.best ??= records[i];
-  if (mission.task) state.seed ??= randomSeed();
+  if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
   focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
   if (!prior && mission.lanes && levels[i - 1]?.lanes) {
     const prev = read<Save | undefined>(orderKey(i - 1), undefined);
@@ -721,17 +750,18 @@ function goalHTML(m: Mission, expand = false) {
 }
 function order() {
   const current = mission.lanes?.[focusLane] ?? mission;
-  const header = mission.task
-    ? labNumber()
-      ? 'Lab ' + String(labNumber()).padStart(2, '0')
-      : 'Archive'
-    : id >= 0
-      ? 'Order ' + String((id % 32) + 1).padStart(2, '0')
-      : id === -1
-        ? 'Sandbox'
-        : id === -2
-          ? 'Daily'
-          : 'Custom';
+  const header =
+    id === -2
+      ? dayLabel(slot.slice(-10), 'short')
+      : mission.task
+        ? labNumber()
+          ? 'Lab ' + String(labNumber()).padStart(2, '0')
+          : 'Archive'
+        : id >= 0
+          ? 'Order ' + String((id % 32) + 1).padStart(2, '0')
+          : id === -1
+            ? 'Sandbox'
+            : 'Custom';
   $('order').classList.toggle('lab-order', !!mission.task);
   $('order').innerHTML =
     '<div class="sectiontop"><div class="tag">' +
@@ -739,7 +769,7 @@ function order() {
     '<b>' +
     header +
     '</b> · ' +
-    (id === -1 ? 'All tools' : domains[mission.d]) +
+    (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : domains[mission.d]) +
     '</div>' +
     hintBadge() +
     '</div><h1>' +
@@ -762,6 +792,7 @@ function order() {
   else if (id >= 0 && id % 32 >= 3 && !state.done)
     $('extra').innerHTML = btn('reuse', 'Reuse a line', '', 'outline');
 
+  if (id === -2) $('extra').innerHTML += dailyButton();
   progress();
 }
 function progress() {
@@ -781,7 +812,11 @@ function progress() {
       extra.dataset.label = label;
       extra.innerHTML =
         btn('batch', label, '', failure ? 'wrong' : 'outline') +
-        (failure ? btn('rerun', 'Retry', '', 'outline') : btn('lab', 'Input Lab', '', 'outline'));
+        (failure
+          ? btn('rerun', 'Retry', '', 'outline')
+          : id === -2
+            ? dailyButton()
+            : btn('lab', 'Input Lab', '', 'outline'));
     }
     $('counter').textContent = state.count + ' / ' + mission.count;
     $('bar').style.width = (100 * state.count) / mission.count + '%';
@@ -799,7 +834,7 @@ function progress() {
     $('extra').innerHTML =
       btn('retryStream', 'Restart · line ' + (badLane + 1), '', 'outline') +
       (mission.lanes ? btn('depots', 'Depots', '', 'outline') : '');
-  if (state.done && !mission.lanes) $('extra').innerHTML = '';
+  if (state.done && !mission.lanes) $('extra').innerHTML = id === -2 ? dailyButton() : '';
   $('done').innerHTML = state.done ? btn('win', '✓ Order complete · Review', '', 'dark') : '';
 }
 let oldStats = '';
@@ -879,9 +914,12 @@ function stars(i: number) {
 function win(reward = 0) {
   const total = state.finishedCost ?? machineCount(),
     d = mission.d;
-  const next = mission.task
-    ? labNumber() > 0 && labNumber() < labIds.length
-    : id >= 0 && id % 32 !== 31 && available(id + 1);
+  const next =
+    id === -2
+      ? false
+      : mission.task
+        ? labNumber() > 0 && labNumber() < labIds.length
+        : id >= 0 && id % 32 !== 31 && available(id + 1);
   const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
   show(
     'Order complete',
@@ -889,7 +927,9 @@ function win(reward = 0) {
       svg('flag') +
       esc(mission.name) +
       '</div>' +
-      (id >= 0 ? '<div class="medals">' + stars(id) + '</div>' : '') +
+      (id >= 0 || id === -2
+        ? '<div class="medals">' + (id === -2 ? dayStars(state.best, mission.par) : stars(id)) + '</div>'
+        : '') +
       (reward
         ? '<div class="hint-earned">' +
           svg('bulb') +
@@ -922,19 +962,21 @@ function win(reward = 0) {
       ' · Best ' +
       state.best +
       '</div>' +
-      (mission.task
-        ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
-        : id >= 0
-          ? '<p>' +
-            domains[d] +
-            ' · ' +
-            tree.totals[d] +
-            ' / 32 complete. ' +
-            (!tree.open[d + 1] && d < domains.length - 1
-              ? 8 - tree.foundations[d] + ' foundations to unlock ' + domains[d + 1] + '.'
-              : '') +
-            '</p>'
-          : '') +
+      (id === -2
+        ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
+        : mission.task
+          ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
+          : id >= 0
+            ? '<p>' +
+              domains[d] +
+              ' · ' +
+              tree.totals[d] +
+              ' / 32 complete. ' +
+              (!tree.open[d + 1] && d < domains.length - 1
+                ? 8 - tree.foundations[d] + ' foundations to unlock ' + domains[d + 1] + '.'
+                : '') +
+              '</p>'
+            : '') +
       (id >= 0 && [8, 24].includes(tree.total)
         ? '<p>Source upgrade active from your next line. One item every ' + tree.cadence + ' tick(s).</p>'
         : '') +
@@ -943,8 +985,8 @@ function win(reward = 0) {
       btn('opt', 'Optimize', '', 'outline') +
       (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
       btn(
-        next ? 'next' : mission.task ? 'lab' : 'menu',
-        next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
+        id === -2 ? 'calendar' : next ? 'next' : mission.task ? 'lab' : 'menu',
+        id === -2 ? 'Calendar' : next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
         '',
         'primary',
       ) +
@@ -972,13 +1014,13 @@ function labLink() {
       labIds.length +
       '</em>',
     '',
-    'lab-link ' + (mission.task ? 'chosen' : ''),
+    'lab-link ' + (mission.task && id >= 0 ? 'chosen' : ''),
   );
 }
 let labTab = 0;
 function labMenu(tab?: number) {
   const active = sections.findIndex((s) => s.ids.includes(currentLab()));
-  labTab = tab ?? (mission.task ? (active < 0 ? sections.length : active) : labTab);
+  labTab = tab ?? (mission.task && id >= 0 ? (active < 0 ? sections.length : active) : labTab);
   const part = sections[labTab] ?? {
     ids: archive,
     name: 'Archive',
@@ -1156,7 +1198,7 @@ function showBatch() {
   show(
     mission.name,
     '<div class="tag">' +
-      (task.fixed ? 'Fixed' : 'Random') +
+      (id === -2 ? 'Daily' : task.fixed ? 'Fixed' : 'Random') +
       ' batch · 10 rows</div>' +
       (task.brief
         ? '<p>' + esc(task.brief) + '</p><p class="lab-note">' + esc(task.range!) + '</p>'
@@ -1207,11 +1249,202 @@ function showBatch() {
         .join('') +
       '</tbody></table><div class="actions">' +
       btn('rerun', 'Retry', '', 'outline') +
-      (task.fixed ? '' : btn('reroll', 'New batch', '', 'outline')) +
+      (task.fixed || id === -2 ? '' : btn('reroll', 'New batch', '', 'outline')) +
       btn('close', 'Back to work', '', 'primary') +
       '</div>' +
       '<p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>',
   );
+}
+
+const dayLabel = (date: string, style: 'short' | 'long' | 'month' = 'long') =>
+  new Date(date).toLocaleDateString('en-GB', {
+    timeZone: 'UTC',
+    month: style === 'month' ? 'long' : 'short',
+    day: style === 'month' ? undefined : 'numeric',
+    year: style === 'short' ? undefined : 'numeric',
+  });
+const domainLabel = (m: Mission) => (m.task ? 'Input Lab' : domains[m.d]);
+const isClassic = (key: string) => key.startsWith('day');
+const dailyButton = () =>
+  btn(
+    'calendar',
+    svg('daily') + (isClassic(slot) ? 'Classic' : 'Level ' + mission.difficulty + '/5'),
+    'Daily calendar and difficulty',
+    'outline',
+  );
+function dayStars(best: number | undefined, par: number) {
+  const n = grade(best, par);
+  return n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
+}
+function savedDate(key: string) {
+  const date = key.slice(-10);
+  return (
+    validDate(date) &&
+    date <= todayISO() &&
+    ((key === 'daily' + date && date >= firstDay) ||
+      (key === 'day' + date && (date <= lastClassic || !!read(key, null))))
+  );
+}
+let pickedDay = '',
+  classicView = false,
+  highlight = -1;
+const calendarDomains = [...domains, 'Input Lab'];
+const dayDomain = (iso: string, classic: boolean) =>
+  classic && iso <= lastClassic ? Number(iso.replaceAll('-', '')) % 5 : position(iso).domain;
+function highlightDays() {
+  const select = $('highlightDomain') as HTMLSelectElement;
+  select.value = String(highlight);
+  for (const button of modal.querySelectorAll<HTMLButtonElement>('.date-grid button[data-a]')) {
+    const date = button.dataset.a!.slice(7);
+    button.classList.toggle('match', highlight >= 0 && dayDomain(date, classicView) === highlight);
+  }
+}
+function calendar(date = id === -2 ? slot.slice(-10) : todayISO(), classic = id === -2 && isClassic(slot)) {
+  const today = todayISO();
+  if (!validDate(date) || date > today) date = today;
+  if (date < firstDay) classic = true;
+  const month = date.slice(0, 7),
+    { start, days } = monthGrid(date);
+  const prev = shiftMonth(date, -1),
+    next = shiftMonth(date, 1);
+  const originals = !!read('day' + date, null) || date <= lastClassic;
+  classic = classic && originals;
+  pickedDay = date;
+  classicView = classic;
+  const key = (classic ? 'day' : 'daily') + date;
+  const m = classic ? classicDaily(date) : daily(date);
+  const saved = key === slot ? state : read<Save | undefined>(key, undefined);
+  const best = saved?.best ?? (saved?.done ? saved.finishedCost : undefined);
+  const solved = !!(best || saved?.done);
+  const count = Array.from(solvedDays).filter((key) => key.slice(-10, -3) === month).length;
+  const nav = (action: string, text: string, title: string, enabled: boolean) =>
+    enabled ? btn(action, text, title, 'outline') : '<button class="outline" disabled>' + text + '</button>';
+  let grid =
+    '<div class="date-grid">' +
+    ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => '<small>' + w + '</small>').join('') +
+    '<i></i>'.repeat(start);
+  for (let day = 1; day <= days; day++) {
+    const iso = month + '-' + String(day).padStart(2, '0');
+    if (iso > today) {
+      grid += '<button disabled>' + day + '</button>';
+      continue;
+    }
+    const done = solvedDays.has('day' + iso);
+    const started = !done && (read('daily' + iso, null) || read('day' + iso, null));
+    const status = done ? 'Solved' : started ? 'Started' : 'Unplayed';
+    grid += btn(
+      'pickDay' + iso,
+      String(day) + (done ? '<i>✓</i>' : started ? '<i>•</i>' : ''),
+      dayLabel(iso) + ' · ' + calendarDomains[dayDomain(iso, classic)] + ' · ' + status,
+      [
+        done ? 'solved' : started ? 'started' : '',
+        iso === today ? 'today' : '',
+        iso === date ? 'picked' : '',
+      ].join(' '),
+    );
+  }
+  grid += '</div>';
+  const other = originals ? read<Save | undefined>((classic ? 'daily' : 'day') + date, undefined) : undefined;
+  const preview =
+    '<section class="date-card">' +
+    '<div class="row"><small>' +
+    dayLabel(date) +
+    ' · ' +
+    domainLabel(m) +
+    '</small><b>' +
+    (classic ? 'Classic' : 'Level ' + m.difficulty + '/5') +
+    '</b></div>' +
+    '<h3>' +
+    esc(m.name) +
+    '</h3><div class="date-goal">' +
+    goalHTML(m) +
+    '</div>' +
+    '<div class="date-record"><span>★★★ ≤ ' +
+    m.par +
+    ' machines</span><b>' +
+    (best ? dayStars(best, m.par) + ' Best ' + best : solved ? 'Solved' : saved ? 'Started' : '') +
+    '</b></div>' +
+    '<div class="date-actions">' +
+    (originals && date >= firstDay
+      ? btn(
+          'edition',
+          (classic ? 'New edition' : 'Classic') + (other?.best || other?.done ? ' ✓' : ''),
+          '',
+          'outline',
+        )
+      : '') +
+    btn(
+      'playDate',
+      solved ? 'Replay' : saved ? 'Resume' : date === today ? 'Play today' : 'Play challenge',
+      '',
+      'primary',
+    ) +
+    '</div></section>';
+  show(
+    'Daily calendar',
+    '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' +
+      nav('prevMonth', '‹', 'Previous month', prev >= firstDay) +
+      '<b>' +
+      dayLabel(date, 'month') +
+      '</b>' +
+      nav('nextMonth', '›', 'Next month', next <= today) +
+      btn('today', 'Today', '', 'dark') +
+      '</div>' +
+      grid +
+      '<div class="date-key"><b>✓ ' +
+      count +
+      ' solved</b><span>• Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' +
+      calendarDomains.map((d, i) => '<option value="' + i + '">' + d + '</option>').join('') +
+      '</select></div></div><div>' +
+      preview +
+      '<p class="date-note">One hint credit per date. Replays keep your layout and best score.' +
+      (originals ? ' Classic opens the original challenge and its saves.' : '') +
+      '</p></div></div>',
+  );
+  const selector = $('highlightDomain') as HTMLSelectElement;
+  selector.onchange = () => {
+    highlight = Number(selector.value);
+    highlightDays();
+  };
+  highlightDays();
+  const selected = modal.querySelector('.picked');
+  selected?.setAttribute('aria-pressed', 'true');
+  modal.querySelector('.today')?.setAttribute('aria-current', 'date');
+}
+function navigateDaily(action: string) {
+  if (action === 'calendar') {
+    highlight = -1;
+    calendar();
+    return true;
+  }
+  if (action === 'today') {
+    highlight = -1;
+    calendar(todayISO(), false);
+    return true;
+  }
+  if (action === 'edition') {
+    calendar(pickedDay, !classicView);
+    return true;
+  }
+  if (action === 'prevMonth' || action === 'nextMonth') {
+    const dest = shiftMonth(pickedDay, action === 'prevMonth' ? -1 : 1);
+    if (dest >= firstDay && dest <= todayISO()) {
+      const n = Math.min(monthGrid(dest).days, Number(pickedDay.slice(-2)));
+      calendar(dest.slice(0, 8) + String(n).padStart(2, '0'), classicView);
+    }
+    return true;
+  }
+  if (action.startsWith('pickDay')) {
+    const date = action.slice(7);
+    if (validDate(date) && date >= firstDay && date <= todayISO()) calendar(date, classicView);
+    return true;
+  }
+  if (action === 'playDate') {
+    const key = (classicView ? 'day' : 'daily') + pickedDay;
+    if (savedDate(key)) start(-2, key, true);
+    return true;
+  }
+  return false;
 }
 
 function menu() {
@@ -1238,6 +1471,15 @@ function menu() {
       btn('editor', svg('edit') + 'Order editor') +
       btn('scores', svg('speed') + 'Upgrades') +
       '</div>' +
+      btn(
+        'calendar',
+        svg('daily') +
+          '<span>Daily calendar<small>Replay past challenges</small></span><em>✓ ' +
+          solvedDays.size +
+          '</em>',
+        '',
+        'calendar-link',
+      ) +
       labLink() +
       '<h3>Campaign</h3>' +
       domains
@@ -2167,7 +2409,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -2200,6 +2442,7 @@ function dispatch(a: string) {
     carry();
     return;
   }
+  if (navigateDaily(a)) return;
   if (a.includes(':')) {
     profileAction(a);
     return;
@@ -2283,7 +2526,7 @@ function dispatch(a: string) {
     case 'reroll':
     case 'rerun':
       if (!mission.task) return;
-      if (a === 'reroll') state.seed = randomSeed();
+      if (a === 'reroll' && id !== -2) state.seed = randomSeed();
       dispatch('opt');
       return;
     case 'retryStream':
@@ -2333,7 +2576,7 @@ function dispatch(a: string) {
     case 'resetYes':
     case 'clearYes': {
       const before = snapshot();
-      state.cells = layout(a === 'clearYes' && !mission.lanes && !mission.task ? -1 : id);
+      state.cells = floor(a === 'clearYes' && !mission.lanes && !mission.task ? -1 : id);
       state.done = false;
       state.count = 0;
       updateMap(before);

@@ -112,6 +112,9 @@ export type Mission = {
   par: number;
   count: number;
   paired?: boolean;
+  difficulty?: number;
+  lead?: string;
+  otherRecipe?: string;
   target?: V;
   task?: Batch['task'];
   recipe?: string;
@@ -268,7 +271,8 @@ export const sandbox: Mission = {
   count: 0,
   test: () => true,
 };
-export function daily(date: string) {
+export { daily } from './daily';
+export function classicDaily(date: string) {
   let s = Number(date.replaceAll('-', '')),
     d = s % 5,
     a = 2 + (s % 7),

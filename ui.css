@@ -1735,3 +1735,291 @@ table.batch {
     gap: 4px;
   }
 }
+
+/* Daily workshop */
+.calendar-link {
+  width: 100%;
+  margin-top: 9px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #d3925c;
+  background: #fff2df;
+}
+.calendar-link svg {
+  color: #ab4a13;
+  width: 25px;
+  height: 25px;
+}
+.calendar-link:hover {
+  background: #ffdfb6;
+}
+.calendar-link small {
+  display: block;
+  color: #70482d;
+  font-size: 0.73rem;
+}
+.calendar-link em {
+  margin-left: auto;
+  font-style: normal;
+  color: var(--green);
+}
+.calendar-body {
+  --gap: 5px;
+}
+.date-nav {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px auto;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.date-nav b {
+  font-size: 1.15rem;
+  letter-spacing: -0.03em;
+}
+.date-nav button.outline {
+  font-size: 1.45rem;
+  padding: 0;
+  line-height: 1;
+}
+.date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--gap);
+  text-align: center;
+}
+.date-grid small {
+  color: var(--muted);
+  padding-bottom: 2px;
+}
+.date-grid button {
+  position: relative;
+  min-width: 0;
+  min-height: 39px;
+  background: #eff1e9;
+  border: 1px solid #d7dad0;
+  font: 700 0.95rem Mono;
+  letter-spacing: -0.05em;
+  padding: 0;
+}
+.date-grid button:hover:enabled {
+  background: #ffe3bf;
+  color: var(--ink);
+}
+.date-grid button:disabled {
+  background: transparent;
+}
+.date-grid .solved {
+  background: #d6efe6;
+  border-color: #84bdae;
+  color: #095f50;
+}
+.date-grid i {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font: 700 0.7rem Space;
+}
+.date-grid .started i {
+  font-size: 1.1rem;
+  line-height: 0.8;
+  color: #bc4d0b;
+}
+.date-grid .picked {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.date-grid .today {
+  box-shadow: 0 0 0 2px var(--orange);
+}
+.date-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 0.76rem Mono;
+  color: var(--muted);
+  margin: 10px 0 14px;
+}
+.date-key b {
+  color: var(--green);
+}
+.date-key span:nth-child(2) {
+  color: #a34810;
+}
+.date-card {
+  border: 1.5px solid var(--ink);
+  border-radius: 11px;
+  background: #f2f4ed;
+  padding: 12px;
+  box-shadow: 0 2px #24313925;
+}
+.date-card .row {
+  justify-content: space-between;
+  gap: 4px;
+}
+.date-card .row small {
+  color: #3a5250;
+  font-size: 0.79rem;
+  letter-spacing: 0;
+}
+.date-card .row b {
+  color: #99420a;
+  font-size: 0.79rem;
+  white-space: nowrap;
+}
+.date-card h3 {
+  margin: 5px 0 3px;
+  font-size: 1.27rem;
+  letter-spacing: -0.04em;
+}
+.date-goal {
+  font: 600 0.92rem/1.35 Mono;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 105px;
+  overflow: auto;
+}
+.date-record {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #834315;
+  font: 600 0.8rem Mono;
+  margin: 9px 0;
+}
+.date-record b {
+  color: var(--green);
+}
+.date-actions {
+  display: flex;
+  gap: 7px;
+}
+.date-actions button {
+  flex: 1;
+}
+.date-actions .primary {
+  flex: 1.6;
+}
+.date-note {
+  font-size: 0.84rem;
+  margin: 10px 0 0;
+  line-height: 1.35;
+}
+@media (max-width: 480px) {
+  dialog:has(.calendar-body) {
+    padding: 12px;
+  }
+  dialog:has(.calendar-body) .sectiontop {
+    margin-bottom: 8px;
+  }
+  .calendar-body {
+    --gap: 4px;
+  }
+  .date-nav {
+    grid-template-columns: 35px 1fr 35px auto;
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  .date-nav button {
+    min-width: 0;
+    min-height: 33px;
+    padding: 3px 8px;
+  }
+  .date-nav b {
+    font-size: 1.03rem;
+  }
+  .date-grid button {
+    min-height: 36px;
+    font-size: 0.85rem;
+  }
+  .date-grid i {
+    font-size: 0.6rem;
+    right: 1px;
+  }
+  .date-card {
+    padding: 10px;
+  }
+  .date-card .row small,
+  .date-record,
+  .date-key {
+    font-size: 0.71rem;
+  }
+  .date-key {
+    margin: 8px 0;
+  }
+  .date-note {
+    font-size: 0.76rem;
+  }
+  .date-actions button {
+    padding: 4px 6px;
+  }
+}
+@media (min-width: 600px) and (max-height: 520px) {
+  dialog:has(.calendar-body) {
+    width: min(94vw, 860px);
+    padding: 11px;
+  }
+  dialog:has(.calendar-body) .sectiontop {
+    margin-bottom: 6px;
+  }
+  .calendar-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    --gap: 3px;
+  }
+  .date-grid button {
+    min-height: 30px;
+    font-size: 0.8rem;
+  }
+  .date-nav {
+    margin-bottom: 5px;
+  }
+  .date-nav button {
+    min-height: 30px;
+  }
+  .date-key,
+  .date-note,
+  .date-record,
+  .date-card .row small {
+    font-size: 0.7rem;
+  }
+  .date-key {
+    margin: 6px 0 0;
+  }
+  .date-actions button {
+    font-size: 0.8rem;
+    padding: 4px;
+  }
+}
+.date-key select {
+  min-width: 0;
+  max-width: 45%;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #93a09c;
+  padding: 4px 5px;
+  border-radius: 6px;
+  min-height: 29px;
+  font: 700 0.8rem Space;
+}
+.date-grid button.match {
+  border: 2px solid #0a6c85;
+  background: #caeafa;
+  color: #063a50;
+}
+.date-grid button.match.picked {
+  background: #134a60;
+  color: white;
+}
+@media (max-height: 430px) {
+  .date-key select {
+    padding: 1px 3px;
+    min-height: 23px;
+  }
+}

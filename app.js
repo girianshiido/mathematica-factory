@@ -377,19 +377,19 @@
     return "";
   }
   var boxes = [];
-  function box(spec, examples, par, lead, hint, fn) {
+  function box(spec2, examples, par, lead, hint, fn) {
     const number = boxes.length + 1;
     boxes.push({
-      ...spec,
+      ...spec2,
       box: examples,
       par,
       lead,
       hint,
       evaluate: fn,
       outputs: ["Result"],
-      name: (spec.history ? "Silent stream " : "Black box ") + String(spec.history ? number - 12 : number).padStart(2, "0"),
-      goal: spec.history ? "Infer the sequence" : "Infer the rule",
-      brief: spec.history ? "Build a line that reproduces every output in order. Each probe starts with empty memory. The factory must pass a hidden sequence of 24 values." : "Reproduce this rule for all " + spec.domain.length + " possible inputs. Each row is independent."
+      name: (spec2.history ? "Silent stream " : "Black box ") + String(spec2.history ? number - 12 : number).padStart(2, "0"),
+      goal: spec2.history ? "Infer the sequence" : "Infer the rule",
+      brief: spec2.history ? "Build a line that reproduces every output in order. Each probe starts with empty memory. The factory must pass a hidden sequence of 24 values." : "Reproduce this rule for all " + spec2.domain.length + " possible inputs. Each row is independent."
     });
   }
   var single = (...xs) => xs.map((n) => [n]);
@@ -1285,7 +1285,7 @@
   }
   function op(id2, a, b = num(0)) {
     const [x, y = Z, z2, w] = a.v, rat = (f) => make("n", f);
-    const matrix = () => {
+    const matrix2 = () => {
       if (a.k !== "m") fail("Needs a 2 \xD7 2 matrix");
     };
     const complex = () => {
@@ -1386,13 +1386,13 @@
         if (a.k !== "row" || b.k !== "row") fail("Connect two Row machines");
         return make("m", ...a.v, ...b.v);
       case "det":
-        matrix();
+        matrix2();
         return rat(minus(times(x, w), times(y, z2)));
       case "tr":
-        matrix();
+        matrix2();
         return rat(plus(x, w));
       case "trans":
-        matrix();
+        matrix2();
         return make("m", x, z2, y, w);
       default:
         fail("Unknown operation");
@@ -1632,9 +1632,9 @@
       return result;
     }
     receive(lane, v) {
-      const row = this.next[lane], entry2 = this.rows[row], tag = this.tags.get(v);
-      entry2.actual[lane] = str(v);
-      const reason = !tag ? "Connect the blue input." : tag.row !== row ? "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both X and Y." : !eq(v, num(entry2.expected[lane])) ? "Wrong value." : "";
+      const row = this.next[lane], entry3 = this.rows[row], tag = this.tags.get(v);
+      entry3.actual[lane] = str(v);
+      const reason = !tag ? "Connect the blue input." : tag.row !== row ? "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both X and Y." : !eq(v, num(entry3.expected[lane])) ? "Wrong value." : "";
       if (reason) this.failure = { lane, row, reason };
       else this.next[lane]++;
       return !reason;
@@ -2127,6 +2127,516 @@
     return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
 
+  // src/daily-index.ts
+  var deck = [
+    [73, 41, 82, 123, 164, 205, 246, 287, 146, 114, 155, 196, 237, 278, 319, 360, 219, 187, 228, 269, 310, 351, 392, 433, 292, 260, 301, 342, 383, 424, 465, 506, 365, 406, 374, 488, 456, 497, 9, 50, 438, 169, 447, 32, 0, 41, 82, 123, 511, 242, 520, 105, 73, 114, 155, 196, 55, 315, 64, 178, 146, 187, 228, 269, 128, 388, 137, 251, 219, 260, 301, 342, 201, 461, 210, 324, 292, 333, 374, 415, 274, 5, 283, 397, 365, 406, 447, 488, 347, 78, 356, 470, 438, 479, 520, 32, 420, 151, 429, 14, 511, 23, 137, 105, 493, 224, 502, 87, 55, 96, 210, 178, 37, 297, 46, 160, 128, 169, 283, 251, 110, 370, 119, 233, 201, 242, 356, 324, 183, 443, 192, 306, 274, 315, 429, 397, 256, 516, 265, 379, 347, 388, 502, 470, 329, 60, 338, 452, 420, 461, 119, 87, 402, 133, 411, 525, 493, 5, 192, 160, 475, 206, 484, 69, 37, 78, 265, 233, 19, 279, 28, 142, 110, 151, 338, 306, 165, 352, 101, 215, 183, 224, 411, 379, 238, 425, 174, 288, 256, 297, 484, 452, 311, 498, 247, 361, 329, 370, 28, 525, 384, 42, 320, 434, 402, 443, 101, 215, 457, 115, 393, 507, 475, 516, 174, 288, 1, 188, 466, 51, 19, 60, 247, 361, 74, 261, 10, 124, 92, 206, 320, 434, 147, 334, 83, 197, 165, 279, 393, 507, 220, 480, 156, 270, 238, 352, 10, 124, 293, 170, 229, 343, 311, 425, 83, 197, 366, 243, 302, 416, 384, 498, 156, 270, 439, 316, 375, 489, 457, 42, 302, 343, 512, 462, 448, 33, 1, 115, 375, 489, 56, 6, 521, 106, 74, 188, 448, 179, 129, 152, 138, 179, 147, 261, 521, 252, 202, 225, 211, 252, 220, 334, 65, 325, 275, 298, 284, 398, 293, 407, 284, 398, 348, 371, 357, 471, 366, 480, 357, 307, 421, 444, 430, 15, 439, 24, 430, 380, 494, 517, 503, 88, 512, 97, 503, 453, 38, 61, 47, 234, 56, 170, 47, 526, 111, 134, 193, 307, 129, 243, 120, 143, 184, 207, 266, 380, 275, 316, 193, 289, 257, 280, 339, 453, 348, 389, 266, 362, 330, 353, 412, 526, 421, 462, 339, 508, 403, 426, 485, 70, 38, 6, 412, 125, 476, 499, 102, 143, 184, 152, 485, 271, 20, 116, 248, 216, 257, 225, 175, 344, 93, 262, 321, 289, 330, 298, 248, 417, 166, 408, 394, 362, 403, 371, 321, 490, 239, 25, 467, 435, 476, 444, 467, 107, 312, 244, 84, 52, 20, 517, 84, 180, 385, 317, 157, 125, 166, 61, 303, 253, 458, 390, 230, 198, 239, 134, 376, 326, 2, 463, 303, 271, 312, 207, 449, 399, 75, 80, 376, 344, 385, 280, 139, 472, 148, 372, 449, 490, 458, 353, 285, 89, 221, 445, 522, 107, 2, 426, 431, 162],
+    [19, 60, 101, 142, 14, 128, 73, 137, 92, 133, 5, 119, 87, 32, 146, 114, 165, 37, 78, 23, 160, 105, 50, 18, 69, 110, 151, 96, 64, 9, 123, 91, 142, 14, 55, 146, 137, 82, 27, 164, 46, 87, 128, 50, 114, 155, 100, 68, 119, 160, 32, 123, 18, 59, 77, 141, 23, 64, 105, 27, 91, 132, 150, 45, 96, 137, 9, 77, 164, 36, 127, 118, 0, 41, 82, 150, 68, 109, 31, 22, 73, 114, 155, 127, 141, 86, 154, 95, 146, 18, 59, 31, 118, 159, 58, 168, 50, 91, 132, 8, 22, 63, 131, 72, 123, 164, 36, 81, 95, 136, 108, 122, 27, 68, 109, 131, 168, 40, 85, 26, 100, 141, 13, 35, 145, 113, 62, 99, 4, 45, 86, 108, 122, 17, 135, 3, 77, 118, 159, 12, 26, 90, 112, 76, 150, 22, 63, 158, 99, 163, 162, 149, 54, 95, 136, 62, 76, 67, 66, 53, 127, 168, 40, 135, 53, 140, 139, 126, 31, 72, 113, 39, 126, 44, 43, 7, 104, 145, 17, 16, 103, 117, 93, 57, 8, 122, 90, 89, 80, 21, 70, 107, 81, 26, 163, 162, 57, 94, 143, 11, 154, 99, 67, 66, 130, 71, 47, 84, 58, 76, 140, 139, 34, 144, 120, 157, 131, 149, 44, 43, 107, 48, 97, 61, 108, 53, 117, 20, 84, 121, 147, 134, 12, 126, 21, 93, 157, 25, 51, 38, 85, 30, 94, 143, 61, 98, 28, 111, 135, 103, 167, 47, 134, 2, 101, 15, 112, 80, 71, 120, 38, 75, 78, 88, 16, 153, 144, 24, 88, 148, 151, 161, 89, 57, 48, 97, 161, 52, 55, 42, 162, 130, 121, 1, 138, 29, 128, 115, 66, 34, 25, 74, 115, 102, 105, 92, 139, 107, 98, 147, 92, 6, 155, 142, 43, 84, 2, 51, 165, 79, 132, 46, 116, 157, 75, 124, 142, 152, 36, 119, 93, 61, 148, 28, 46, 56, 109, 23, 70, 134, 52, 101, 119, 129, 159, 73, 120, 38, 125, 5, 96, 33, 63, 146, 24, 111, 29, 78, 73, 106, 136, 50, 97, 88, 102, 151, 146, 10, 17, 100, 74, 161, 6, 55, 50, 156, 90, 4, 51, 65, 79, 105, 123, 60, 163, 77, 101, 138, 152, 9, 100, 133, 67, 127, 5, 42, 56, 59, 77, 37, 140, 31, 78, 115, 129, 132, 127, 110, 21, 104, 55, 19, 33, 36, 104, 14, 94, 8, 128, 92, 106, 13, 81, 87, 167, 154, 9, 165, 10, 86, 154, 160, 71, 131, 155, 69, 83, 159, 58, 64, 121, 12, 59, 142, 156, 63, 131, 137, 25, 85, 132, 46, 60, 40, 35, 114, 98, 135, 86, 119, 133, 113, 85, 18, 75, 112, 159, 23, 37, 90, 158, 91, 148, 16, 113, 96, 110, 163, 62, 164, 52, 162, 90, 73, 14, 44, 135, 68, 125, 139],
+    [38, 79, 120, 161, 33, 74, 115, 156, 111, 152, 24, 65, 106, 147, 19, 60, 15, 56, 97, 138, 10, 51, 92, 133, 88, 129, 1, 42, 83, 124, 165, 37, 161, 33, 74, 115, 156, 28, 69, 110, 65, 106, 51, 19, 60, 101, 142, 14, 138, 10, 124, 92, 133, 5, 46, 87, 42, 83, 28, 165, 37, 78, 119, 160, 115, 156, 101, 69, 110, 151, 23, 64, 19, 60, 5, 142, 14, 55, 96, 137, 92, 133, 78, 46, 87, 128, 73, 41, 165, 37, 151, 119, 160, 32, 146, 114, 69, 110, 128, 23, 64, 105, 50, 18, 142, 14, 32, 96, 137, 9, 123, 91, 46, 87, 105, 0, 41, 82, 27, 164, 119, 160, 9, 73, 114, 155, 100, 68, 23, 64, 82, 146, 18, 59, 4, 141, 96, 137, 155, 50, 91, 132, 77, 45, 0, 41, 59, 123, 164, 36, 150, 118, 73, 114, 132, 100, 68, 109, 54, 22, 146, 18, 36, 77, 141, 13, 127, 95, 50, 91, 109, 150, 45, 86, 31, 168, 123, 164, 86, 127, 118, 159, 104, 72, 27, 68, 159, 104, 22, 63, 8, 145, 100, 141, 63, 8, 95, 136, 81, 122, 4, 45, 136, 81, 168, 40, 154, 26, 77, 118, 113, 154, 72, 113, 58, 99, 150, 22, 90, 58, 145, 17, 131, 3, 54, 95, 163, 131, 49, 90, 35, 76, 127, 168, 67, 35, 122, 163, 108, 149, 31, 72, 140, 108, 26, 67, 12, 53, 104, 145, 44, 12, 99, 140, 85, 126, 8, 49, 117, 85, 3, 44, 158, 30, 81, 122, 21, 158, 76, 117, 62, 103, 154, 26, 94, 62, 149, 21, 135, 7, 58, 99, 144, 135, 53, 94, 39, 80, 131, 3, 48, 39, 126, 167, 112, 153, 35, 76, 121, 112, 30, 71, 16, 57, 108, 149, 98, 16, 103, 144, 89, 34, 12, 53, 148, 89, 7, 48, 162, 107, 85, 126, 52, 162, 80, 121, 66, 11, 158, 30, 29, 43, 153, 25, 139, 84, 62, 103, 102, 116, 57, 98, 43, 157, 135, 7, 6, 20, 130, 2, 116, 61, 39, 80, 79, 166, 34, 75, 20, 134, 112, 153, 152, 70, 107, 148, 93, 38, 16, 57, 56, 143, 11, 52, 166, 111, 89, 130, 129, 24, 84, 125, 70, 15, 162, 34, 106, 74, 157, 29, 143, 88, 66, 107, 10, 51, 61, 102, 47, 161, 139, 11, 156, 124, 134, 6, 120, 65, 43, 84, 133, 28, 38, 79, 24, 138, 116, 157, 37, 5, 111, 152, 97, 42, 20, 61, 110, 78, 15, 56, 1, 115, 93, 134, 87, 151, 88, 129, 74, 19, 166, 38, 160, 128, 161, 33, 147, 92, 70, 111, 64, 32, 65, 106, 51, 165, 143, 15, 137, 9, 138, 10, 124, 69, 47, 88, 164, 82, 42, 83, 28, 142, 120, 161, 141, 59, 115, 156, 101, 46],
+    [57, 98, 139, 11, 52, 93, 134, 6, 130, 2, 43, 84, 125, 166, 38, 79, 34, 75, 116, 157, 29, 70, 111, 152, 107, 148, 20, 61, 102, 143, 15, 56, 11, 52, 93, 134, 6, 47, 88, 129, 84, 125, 166, 38, 79, 120, 161, 33, 157, 29, 70, 111, 152, 24, 65, 106, 61, 102, 143, 15, 56, 97, 138, 10, 134, 6, 47, 88, 129, 1, 42, 83, 38, 79, 120, 161, 33, 74, 115, 156, 111, 152, 24, 65, 106, 147, 19, 60, 15, 56, 97, 138, 10, 51, 92, 133, 88, 129, 1, 42, 83, 124, 165, 37, 161, 33, 74, 115, 156, 28, 69, 110, 65, 106, 147, 19, 60, 101, 142, 14, 138, 10, 51, 92, 133, 5, 46, 87, 42, 83, 124, 165, 37, 78, 119, 160, 115, 156, 28, 69, 110, 151, 23, 64, 19, 60, 101, 142, 14, 55, 96, 137, 92, 133, 5, 46, 87, 128, 0, 41, 165, 37, 78, 119, 160, 32, 73, 114, 69, 110, 151, 23, 64, 105, 146, 18, 142, 14, 55, 96, 137, 9, 50, 91, 46, 87, 128, 0, 41, 82, 123, 164, 119, 160, 32, 73, 114, 155, 27, 68, 23, 64, 105, 146, 18, 59, 100, 141, 96, 137, 9, 50, 91, 132, 4, 45, 0, 41, 82, 123, 164, 36, 77, 118, 73, 114, 155, 27, 68, 109, 150, 22, 146, 18, 59, 100, 141, 13, 54, 95, 50, 91, 132, 4, 45, 86, 127, 168, 123, 164, 36, 77, 118, 159, 31, 72, 27, 68, 109, 150, 22, 63, 104, 145, 100, 141, 13, 54, 95, 136, 8, 49, 4, 45, 86, 127, 168, 40, 81, 122, 77, 118, 159, 31, 72, 113, 154, 26, 150, 22, 63, 104, 145, 17, 58, 99, 54, 95, 136, 8, 49, 90, 131, 3, 127, 168, 40, 81, 122, 163, 35, 76, 31, 72, 113, 154, 26, 67, 108, 149, 104, 145, 17, 58, 99, 140, 12, 53, 8, 49, 90, 131, 3, 44, 85, 126, 81, 122, 163, 35, 76, 117, 158, 30, 154, 26, 67, 108, 149, 21, 62, 103, 58, 99, 140, 12, 53, 94, 135, 7, 131, 3, 44, 85, 126, 167, 39, 80, 35, 76, 117, 158, 30, 71, 112, 153, 108, 149, 21, 62, 103, 144, 16, 57, 12, 53, 94, 135, 7, 48, 89, 130, 85, 126, 167, 39, 80, 121, 162, 34, 158, 30, 71, 112, 153, 25, 66, 107, 62, 103, 144, 16, 57, 98, 139, 11, 135, 7, 48, 89, 34, 2, 43, 84, 39, 80, 121, 162, 107, 75, 116, 157, 112, 153, 25, 66, 11, 148, 20, 61, 16, 57, 98, 139, 84, 52, 93, 134, 89, 130, 2, 43, 61, 125, 166, 38, 162, 34, 75, 116, 134, 29, 70, 111, 66, 107, 148, 20, 38, 102, 143, 15, 139, 11, 52, 93, 111, 6, 47, 88],
+    [76, 117, 158, 30, 71, 112, 153, 25, 66, 107, 148, 20, 61, 149, 21, 62, 103, 144, 16, 57, 98, 139, 11, 52, 93, 134, 53, 94, 135, 7, 48, 89, 130, 2, 43, 84, 125, 166, 38, 126, 167, 39, 80, 121, 162, 34, 75, 116, 157, 29, 70, 111, 30, 71, 112, 153, 25, 66, 107, 148, 20, 61, 102, 143, 15, 103, 144, 16, 57, 98, 139, 11, 52, 93, 134, 6, 47, 88, 7, 48, 89, 130, 2, 43, 84, 125, 166, 38, 79, 120, 161, 80, 121, 162, 34, 75, 116, 157, 29, 70, 111, 152, 24, 65, 153, 25, 66, 107, 148, 20, 61, 102, 143, 15, 56, 97, 138, 57, 98, 139, 11, 52, 166, 134, 6, 47, 88, 129, 1, 42, 130, 2, 43, 84, 125, 70, 38, 79, 120, 161, 33, 74, 115, 34, 75, 116, 157, 29, 143, 111, 152, 24, 65, 106, 147, 19, 107, 148, 20, 61, 102, 24, 15, 56, 97, 138, 10, 51, 92, 11, 52, 93, 134, 6, 1, 88, 129, 1, 42, 83, 124, 165, 84, 125, 166, 38, 79, 74, 161, 33, 74, 115, 156, 28, 69, 157, 29, 70, 88, 152, 51, 65, 106, 147, 19, 60, 101, 142, 61, 102, 143, 161, 56, 124, 138, 10, 51, 92, 133, 5, 46, 134, 6, 47, 65, 129, 28, 42, 83, 124, 165, 37, 78, 119, 38, 79, 120, 138, 33, 5, 115, 156, 28, 69, 110, 151, 23, 111, 152, 24, 42, 106, 78, 19, 60, 101, 142, 14, 55, 96, 15, 56, 97, 115, 10, 151, 92, 133, 5, 46, 87, 128, 0, 88, 129, 1, 19, 83, 128, 165, 37, 78, 119, 160, 105, 73, 161, 33, 74, 92, 156, 32, 69, 14, 151, 23, 64, 9, 146, 65, 106, 147, 165, 60, 105, 142, 87, 55, 96, 137, 155, 50, 138, 10, 51, 142, 133, 9, 46, 160, 128, 0, 41, 59, 123, 42, 83, 124, 46, 37, 82, 119, 64, 32, 73, 114, 132, 27, 115, 156, 28, 119, 110, 59, 23, 137, 105, 146, 18, 36, 100, 19, 60, 101, 23, 14, 132, 96, 41, 9, 50, 91, 109, 4, 92, 133, 5, 96, 87, 36, 0, 114, 82, 123, 164, 13, 77, 165, 37, 78, 73, 160, 109, 73, 18, 155, 27, 68, 86, 150, 69, 110, 151, 146, 64, 86, 146, 91, 59, 100, 141, 159, 54, 142, 14, 55, 50, 137, 159, 50, 164, 132, 4, 45, 136, 127, 46, 87, 128, 123, 41, 63, 123, 141, 36, 77, 118, 113, 31, 119, 160, 32, 100, 114, 136, 27, 45, 109, 150, 22, 90, 104, 23, 64, 105, 77, 18, 40, 100, 118, 13, 54, 95, 163, 8, 96, 137, 9, 150, 91, 113, 4, 22, 86, 127, 168, 140, 81, 0, 41, 82, 127, 164, 90, 77, 95, 159, 31, 72, 44],
+    [95, 136, 8, 49, 90, 131, 3, 44, 168, 40, 81, 122, 163, 35, 76, 117, 72, 113, 154, 26, 67, 108, 149, 94, 145, 17, 58, 99, 140, 12, 53, 167, 49, 90, 131, 3, 44, 85, 126, 71, 122, 163, 35, 76, 117, 158, 30, 144, 26, 67, 108, 149, 21, 62, 103, 48, 99, 140, 12, 53, 94, 135, 7, 121, 3, 44, 85, 126, 167, 39, 80, 25, 76, 117, 158, 30, 71, 112, 153, 98, 149, 21, 62, 103, 144, 16, 57, 2, 53, 94, 135, 7, 48, 89, 130, 75, 126, 167, 39, 80, 121, 162, 34, 148, 30, 71, 112, 153, 25, 66, 107, 52, 103, 144, 16, 57, 98, 139, 11, 125, 7, 48, 89, 130, 2, 43, 84, 29, 80, 121, 162, 34, 75, 116, 157, 102, 153, 25, 66, 107, 148, 20, 61, 6, 57, 98, 139, 11, 52, 93, 134, 79, 130, 2, 43, 84, 125, 166, 38, 152, 34, 75, 116, 157, 29, 70, 111, 56, 107, 148, 20, 61, 102, 143, 15, 129, 11, 52, 93, 134, 6, 47, 88, 33, 84, 125, 166, 38, 79, 120, 161, 106, 157, 29, 70, 111, 152, 24, 65, 10, 61, 102, 143, 15, 56, 97, 138, 83, 134, 6, 47, 88, 129, 1, 42, 156, 38, 79, 120, 161, 33, 74, 115, 60, 111, 152, 24, 65, 106, 147, 19, 133, 15, 56, 97, 138, 10, 51, 92, 37, 88, 129, 1, 42, 83, 124, 165, 14, 161, 33, 74, 115, 156, 28, 69, 87, 65, 106, 147, 19, 60, 101, 142, 160, 138, 10, 51, 92, 133, 5, 46, 64, 42, 83, 124, 165, 37, 78, 119, 137, 115, 156, 28, 69, 110, 151, 23, 41, 19, 60, 101, 142, 14, 55, 96, 114, 92, 133, 5, 46, 87, 128, 0, 18, 165, 37, 78, 119, 160, 32, 73, 91, 69, 110, 151, 23, 64, 105, 146, 164, 142, 14, 55, 96, 137, 9, 50, 141, 46, 87, 128, 0, 41, 82, 123, 45, 119, 160, 32, 73, 114, 155, 27, 118, 23, 64, 105, 146, 18, 59, 100, 22, 96, 137, 9, 50, 91, 132, 4, 168, 0, 41, 82, 123, 164, 36, 77, 72, 73, 114, 155, 27, 68, 109, 150, 145, 146, 18, 59, 100, 141, 13, 54, 122, 50, 91, 132, 4, 45, 86, 127, 99, 123, 164, 36, 77, 118, 159, 31, 3, 27, 68, 109, 150, 22, 63, 104, 149, 100, 141, 13, 54, 95, 136, 8, 126, 4, 45, 86, 127, 168, 40, 81, 30, 77, 118, 159, 31, 72, 113, 154, 103, 150, 22, 63, 104, 145, 17, 58, 7, 54, 95, 136, 8, 49, 90, 131, 153, 127, 168, 40, 81, 122, 163, 35, 57, 31, 72, 113, 154, 26, 67, 108, 107, 104, 145, 17, 58, 99, 140, 12, 11, 8, 49, 90, 131, 3, 44, 85, 84],
+    [114, 155, 27, 68, 109, 150, 22, 63, 18, 59, 100, 141, 13, 54, 95, 136, 91, 132, 4, 45, 86, 127, 168, 40, 164, 36, 77, 118, 159, 31, 72, 113, 68, 109, 150, 22, 63, 104, 145, 17, 141, 13, 54, 95, 136, 8, 49, 90, 45, 86, 127, 168, 40, 81, 122, 163, 118, 159, 31, 72, 113, 154, 26, 67, 22, 63, 104, 145, 17, 58, 99, 140, 95, 136, 8, 49, 90, 131, 3, 44, 168, 40, 81, 122, 163, 35, 76, 117, 72, 113, 154, 26, 67, 108, 149, 21, 145, 17, 58, 99, 140, 12, 53, 94, 49, 90, 131, 3, 44, 85, 126, 167, 122, 163, 35, 76, 117, 158, 30, 71, 26, 67, 108, 149, 21, 62, 103, 144, 99, 140, 12, 53, 94, 135, 7, 48, 3, 44, 85, 126, 167, 39, 80, 121, 76, 117, 158, 30, 71, 112, 153, 25, 149, 21, 62, 103, 144, 16, 57, 98, 53, 94, 135, 7, 48, 89, 130, 2, 126, 167, 39, 80, 121, 162, 34, 75, 30, 71, 112, 153, 25, 66, 107, 148, 103, 144, 16, 57, 98, 139, 11, 52, 7, 48, 89, 130, 2, 43, 84, 125, 80, 121, 162, 34, 75, 116, 157, 29, 153, 98, 66, 107, 148, 20, 61, 102, 57, 75, 139, 84, 52, 93, 134, 79, 130, 148, 43, 61, 125, 166, 111, 152, 107, 52, 116, 134, 102, 70, 88, 56, 84, 125, 93, 88, 79, 143, 161, 129, 157, 102, 166, 161, 152, 47, 65, 106, 61, 79, 70, 65, 56, 120, 138, 83, 134, 152, 143, 138, 129, 24, 42, 156, 111, 56, 47, 42, 106, 97, 115, 60, 88, 129, 120, 115, 83, 1, 92, 133, 161, 106, 97, 92, 156, 74, 165, 110, 65, 83, 74, 165, 60, 147, 69, 87, 138, 156, 147, 142, 133, 51, 142, 160, 42, 60, 51, 46, 110, 124, 46, 64, 115, 133, 124, 119, 87, 28, 119, 137, 92, 110, 101, 96, 160, 101, 96, 41, 165, 87, 78, 73, 64, 5, 73, 114, 69, 160, 151, 146, 137, 78, 146, 91, 142, 64, 55, 50, 41, 151, 50, 164, 46, 137, 128, 123, 114, 55, 123, 68, 119, 41, 105, 100, 91, 128, 100, 141, 96, 114, 82, 77, 164, 32, 77, 45, 73, 91, 155, 150, 68, 105, 150, 118, 146, 164, 59, 54, 141, 9, 54, 95, 50, 68, 132, 127, 45, 82, 127, 168, 123, 141, 109, 104, 118, 155, 104, 72, 100, 45, 86, 81, 95, 59, 81, 145, 77, 118, 159, 154, 168, 132, 154, 49, 150, 95, 63, 58, 72, 36, 58, 122, 54, 168, 136, 131, 145, 109, 131, 99, 127, 72, 40, 108, 49, 13, 108, 76, 104, 145, 113, 85, 122, 86, 85, 149, 81, 49, 90, 158, 99, 159, 158, 53, 154, 122, 163, 62, 76, 63, 62, 126]
+  ];
+
+  // src/daily.ts
+  var firstDay = "2026-01-01";
+  var lastClassic = "2026-12-24";
+  var todayISO = () => (/* @__PURE__ */ new Date()).toLocaleDateString("sv-SE");
+  var validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+  var dayOffset = (date) => Math.round((Date.parse(date) - Date.parse(firstDay)) / 864e5);
+  function shiftMonth(date, step) {
+    const d = new Date(date);
+    d.setUTCMonth(d.getUTCMonth() + step, 1);
+    return d.toISOString().slice(0, 10);
+  }
+  function monthGrid(date) {
+    const first = shiftMonth(date, 0), next = shiftMonth(first, 1);
+    return { start: (new Date(first).getUTCDay() + 6) % 7, days: dayOffset(next) - dayOffset(first) };
+  }
+  var cost = (s) => s.split(" ").length;
+  var labs = [
+    33,
+    34,
+    35,
+    36,
+    13,
+    14,
+    37,
+    15,
+    16,
+    38,
+    39,
+    17,
+    40,
+    49,
+    23,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    50,
+    18,
+    19,
+    51,
+    52,
+    53,
+    20,
+    21,
+    22,
+    24,
+    25,
+    26,
+    27,
+    56,
+    28,
+    54,
+    55,
+    29,
+    30,
+    31,
+    32,
+    ...Array.from({ length: 16 }, (_, i) => 57 + i)
+  ];
+  var literals = ["1 1 sub", "1", "2", "3"];
+  var sizes = [3, 1, 1, 1];
+  var compact = [
+    "1 1 sub",
+    "1",
+    "2",
+    "3",
+    "2 sq",
+    "2 3 add",
+    "2 3 mul",
+    "2 cube 1 sub",
+    "2 cube",
+    "3 sq",
+    "3 sq 1 add",
+    "3 sq 2 add",
+    "3 sq 3 add",
+    "3 sq 2 sq add",
+    "3 sq 2 3 add add"
+  ];
+  function small(n) {
+    return n < 0 ? "1 " + small(1 - n) + " sub" : compact[n] ?? integer(n);
+  }
+  function integer(n) {
+    if (n < 0) return "1 " + integer(1 - n) + " sub";
+    for (let i = literals.length; i <= n; i++) {
+      let best = literals[i - 1] + " 1 add", size2 = sizes[i - 1] + 2;
+      for (let k = 2; k <= i / 2; k++) {
+        if (sizes[i - k] + sizes[k] + 1 < size2) {
+          best = literals[i - k] + " " + literals[k] + " add";
+          size2 = sizes[i - k] + sizes[k] + 1;
+        }
+        if (i % k === 0 && sizes[i / k] + sizes[k] + 1 < size2) {
+          best = literals[i / k] + " " + literals[k] + " mul";
+          size2 = sizes[i / k] + sizes[k] + 1;
+        }
+      }
+      literals.push(best);
+      sizes.push(size2);
+    }
+    return literals[n];
+  }
+  var size = (n) => n <= 7 ? 1 : n <= 10 ? 2 : n <= 14 ? 3 : n <= 21 ? 4 : 5;
+  var entry = (v, i, x) => v.v[i][0] === BigInt(x) * v.v[i][1];
+  var scalar2 = (v) => entry(v, 1, 0) && entry(v, 2, 0) && v.v[0][0] * v.v[3][1] === v.v[3][0] * v.v[0][1];
+  var mat = (f) => (v) => v.k === "m" && f(v);
+  function matrix(f, a, b, j) {
+    const A = small(a), B = small(b), C = small(-b);
+    const shear = (n, upper) => "I " + (Math.abs(n) === 1 ? "" : small(Math.abs(n)) + " ") + (upper ? "E12" : "E21") + (Math.abs(n) === 1 ? "" : " mul") + (n < 0 ? " sub" : " add");
+    const u = shear(a, true), v = shear(b, false);
+    const rotation = (sign) => A + " I mul " + B + " E21 E12 sub mul " + sign;
+    switch (f) {
+      case 0:
+      case 8:
+      case 9:
+      case 10: {
+        const length = f === 0 ? 3 : f - 4;
+        const factors2 = [a, b, 1 + j % 3, 1 + j % 2, 2, 1];
+        const recipe = factors2.slice(0, length).map((k, i) => shear(k, (i + j) % 2 === 0) + (i ? " mul" : "")).join(" ");
+        return [
+          "Shear chain " + length,
+          "Use integer row or column subtraction to undo alternating shears. Each quotient gives a shear coefficient.",
+          recipe
+        ];
+      }
+      case 1:
+        return [
+          "Signed volume",
+          "Look for a diagonal scaling between two elementary shears.",
+          u + " " + (j % 2 ? C : B) + " E11 mul E22 add mul " + v + " mul"
+        ];
+      case 2:
+        return [
+          "Mirror plane",
+          "A symmetric matrix can come from a matrix times its transpose. Look for an outer product.",
+          A + " E11 mul " + B + " E21 mul add " + A + " E11 mul " + B + " E21 mul add trans mul"
+        ];
+      case 3:
+        return [
+          "Turntable",
+          "Model a rational rotation with the matrix J = E\u2082\u2081 \u2212 E\u2081\u2082, where J\xB2 = \u2212I. Divide conjugate expressions.",
+          rotation("add") + " " + rotation("sub") + " div"
+        ];
+      case 4:
+        return [
+          "Vanishing square",
+          "Conjugation preserves nilpotence. Start with a multiple of E\u2082\u2081.",
+          u + " " + B + " E21 mul mul " + shear(-a, true) + " mul",
+          {
+            goal: "A\xB2 = 0, A\u2081\u2081 = " + a * b + ", A\u2082\u2081 = " + b,
+            test: mat((x) => zero(mul(x, x)) && entry(x, 0, a * b) && entry(x, 2, b))
+          }
+        ];
+      case 5:
+        return [
+          "Oblique projection",
+          "Choose a rank-one outer product with trace one. One row can be zero.",
+          "E11 " + A + " " + B + " div E12 mul add",
+          {
+            goal: "P\xB2 = P, rank P = 1, P\u2081\u2082 = " + str(num(a, b)),
+            test: mat(
+              (x) => eq(mul(x, x), x) && eq(op("tr", x), num(1)) && eq({ k: "n", v: [x.v[1]] }, num(a, b))
+            )
+          }
+        ];
+      case 6:
+        return [
+          "Spectral data",
+          "Factor the characteristic polynomial to find a triangular or diagonal solution.",
+          A + " E11 mul " + B + " E22 mul sub",
+          {
+            goal: "tr A = " + (a - b) + ", det A = \u2212" + a * b,
+            test: mat((x) => eq(op("tr", x), num(a - b)) && eq(op("det", x), num(-a * b)))
+          }
+        ];
+      case 7:
+        return [
+          "Quadratic law",
+          "Use the roots of the scalar polynomial as eigenvalues. A repeated root needs a nonzero nilpotent part.",
+          A + " E11 mul " + B + " E22 mul add E12 add",
+          {
+            goal: "A\xB2 \u2212 " + (a + b) + "A + " + a * b + "I = 0, A non-scalar",
+            test: mat((x) => !scalar2(x) && zero(add(add(mul(x, x), mul(num(-a - b), x)), mul(num(a * b), I))))
+          }
+        ];
+      case 11:
+        return [
+          "Two-way traffic",
+          "Feed two sides of the depot. Use opposite off-diagonal matrix units to make the two products diagonal.",
+          A + " E12 mul",
+          {
+            otherRecipe: B + " E21 mul",
+            goal: "A\xB2 = B\xB2 = 0, AB \u2212 BA = diag(" + a * b + ", \u2212" + a * b + ")",
+            test: (x, y) => x.k === "m" && y.k === "m" && zero(mul(x, x)) && zero(mul(y, y)) && eq(op("sub", mul(x, y), mul(y, x)), vec("m", a * b, 0, 0, -a * b))
+          }
+        ];
+      default:
+        return [
+          "Matrix power",
+          "Try factoring a square or a cube of a matrix with a simple off-diagonal entry.",
+          u + " " + v + " mul " + (j % 2 ? "sq" : "cube")
+        ];
+    }
+  }
+  function spec(d, f, j) {
+    const a = 2 + (d === 0 ? j % 23 : j % 13), b = 1 + (d === 0 ? Math.floor(j / 23) % 23 : Math.floor(j / 13) % 13), c2 = 2 + (j * 7 + Math.floor(j / 13)) % 5;
+    const constant = d === 0 ? integer : small;
+    const A = constant(a), B = constant(b), C = constant(c2);
+    const z2 = A + " " + B + " i mul add", x = "X " + A + " add", y = "X " + B + " sub", exp = A + " X mul exp";
+    switch (d) {
+      case 0: {
+        if (f === 4 || f === 5) {
+          const value = a * b + 3 * c2 + 24, low = 100 * Math.floor(value / 100), divisor = 7 + c2;
+          const goal = f === 4 ? low + " \u2264 n < " + (low + 100) + ", n \u2261 " + value % 11 + " mod 11, n \u2261 " + value % 13 + " mod 13" : "n div " + divisor + " = " + Math.floor(value / divisor) + ", n mod 17 = " + value % 17;
+          return [
+            f === 4 ? "Residue hunt" : "Quotient line",
+            f === 4 ? "Start at the first allowed residue modulo 11. Adding 11 subtracts 2 modulo 13." : "The quotient gives a short interval. Only one number there has the required remainder.",
+            integer(value),
+            { goal, test: (x2) => eq(x2, num(value)) }
+          ];
+        }
+        return [
+          [
+            "Near a power",
+            "Try a small correction to a perfect power.",
+            A + " " + A + " mul " + A + " mul " + B + " add"
+          ],
+          [
+            "Difference engine",
+            "Look for two squares with the prescribed difference.",
+            A + " " + A + " mul " + B + " " + B + " mul sub"
+          ],
+          [
+            "Nested crates",
+            "Work backwards from the last multiplication. A small remainder may reveal a useful factor.",
+            A + " " + B + " mul " + C + " add " + B + " mul"
+          ],
+          [
+            "Below the floor",
+            "Build a large positive factor before the final subtraction.",
+            B + " " + A + " " + A + " mul " + C + " mul sub"
+          ],
+          [
+            "Parity split",
+            "Check whether halving repeatedly reveals a small odd factor.",
+            A + " " + B + " mul 2 mul 2 mul 2 mul"
+          ],
+          [
+            "Offset product",
+            "Try a product of two small factors followed by a single correction.",
+            A + " " + B + " mul " + C + " sub"
+          ]
+        ][f < 4 ? f : f - 2];
+      }
+      case 1:
+        return [
+          [
+            "Reciprocal sum",
+            "Undo a common denominator by separating unit fractions.",
+            A + " inv " + B + " inv add"
+          ],
+          [
+            "Mixed ratio",
+            "Separate the integer part and invert the remaining fraction.",
+            A + " " + B + " inv add"
+          ],
+          [
+            "Continued fraction",
+            "Invert the target and peel away an integer at each step.",
+            A + " " + B + " " + C + " inv add inv add inv"
+          ],
+          [
+            "Negative slope",
+            "The sign can be made with subtraction before dividing.",
+            "1 " + A + " sq " + B + " add sub " + C + " div"
+          ],
+          [
+            "Ratio squared",
+            "Check if the reduced numerator and denominator are both squares.",
+            A + " " + B + " div sq"
+          ],
+          [
+            "Reciprocal gap",
+            "Consider the difference of two reciprocal squares.",
+            A + " sq inv " + B + " sq inv sub"
+          ],
+          [
+            "Shifted cube",
+            "Look for a cube close to a multiple of the numerator.",
+            A + " cube 1 add " + B + " div"
+          ],
+          [
+            "Harmonic workshop",
+            "Invert first, then look for a sum of reciprocals.",
+            A + " inv " + B + " inv add inv"
+          ]
+        ][f];
+      case 2:
+        return [
+          ["Gaussian square", "Look at the norm and a double angle.", z2 + " sq"],
+          ["Third turn", "Look for a Gaussian integer whose cube is the target.", z2 + " cube"],
+          [
+            "Unit circle",
+            "Divide a complex number by its modulus. The ratio of coordinates gives its direction.",
+            z2 + " " + z2 + " abs div"
+          ],
+          [
+            "Conjugate ratio",
+            "A complex number divided by its conjugate has unit modulus.",
+            z2 + " " + z2 + " conj div"
+          ],
+          ["Reciprocal plane", "What happens to the denominator when you invert the result?", z2 + " inv"],
+          ["Quarter turn", "Multiplication by i swaps coordinates and changes one sign.", z2 + " i mul"],
+          [
+            "Gaussian product",
+            "Factor the squared modulus. A small factor may correspond to a Gaussian divisor.",
+            z2 + " " + C + " i sub mul"
+          ],
+          [
+            "Complex quotient",
+            "Clear the rational denominator by multiplying by a small complex number.",
+            z2 + " " + C + " i add div"
+          ]
+        ][f];
+      case 3:
+        return [
+          ["Repeated root", "A repeated root is shared with the derivative.", x + " sq " + y + " mul"],
+          [
+            "Chain press",
+            "Read the result as a shifted square inside another square.",
+            x + " sq " + B + " sub sq"
+          ],
+          [
+            "Slope factory",
+            "Build a product first. Differentiate only at the end.",
+            x + " cube " + y + " sq mul diff"
+          ],
+          [
+            "Change of variable",
+            "Look for a polynomial in a simpler expression.",
+            x + " cube X sq " + B + " X mul sub comp"
+          ],
+          [
+            "Three crossings",
+            "Use integer roots of opposite signs. Divide out one linear factor at a time.",
+            x + " " + y + " mul X " + C + " add mul"
+          ],
+          [
+            "Even symmetry",
+            "Replace X\xB2 by a new variable and factor the result.",
+            "X sq " + A + " add X sq " + B + " sub mul"
+          ],
+          [
+            "Difference of cubes",
+            "Subtract two monic cubics so that the leading terms cancel.",
+            x + " cube " + y + " cube sub"
+          ],
+          [
+            "Scaled roots",
+            "The rational root theorem helps when the leading coefficient is not one.",
+            A + " X mul 1 sub " + y + " sq mul"
+          ]
+        ][f];
+      case 4:
+        return matrix(f, a, b, j);
+      case 5:
+        return [
+          ["Memory line", "Use a second-order linear recurrence starting at 0, 1.", A + " " + B + " rec"],
+          [
+            "Cumulative pulse",
+            "Undo a prefix sum by inspecting consecutive differences.",
+            A + " " + B + " rec sum"
+          ],
+          [
+            "Geometric drift",
+            "Separate exponential growth from a constant increment per tick.",
+            A + " prod " + B + " sum add"
+          ],
+          ["Rising factorial", "Look at the ratios of consecutive terms.", A + " sum " + B + " add prod"],
+          [
+            "Curved staircase",
+            "Finite differences reduce polynomial growth by one degree.",
+            A + " sum " + B + " add sq sum"
+          ],
+          [
+            "Alternating signal",
+            "Try a recurrence with a negative coefficient on the older term.",
+            A + " " + small(-b) + " rec"
+          ],
+          [
+            "Difference signal",
+            "A forward difference consumes one extra term at the start.",
+            A + " " + B + " rec delta"
+          ],
+          ["Two clocks", "Check for a sum of two geometric progressions.", A + " prod " + B + " prod add"]
+        ][f];
+      default: {
+        const k = 1 + j % 7, h = 1 + Math.floor(j / 13) % 10, K = small(k), H = small(h), e = K + " X mul exp", p2 = H + " X mul exp";
+        const solution = A + " " + p2 + " mul";
+        return [
+          [
+            "Initial value",
+            "A constant logarithmic derivative suggests a single exponential.",
+            solution,
+            {
+              goal: "f\u2032 = " + h + "f, f(0) = " + a,
+              test: (v) => v.k === "f" && eq(op("origin", v), num(a)) && eq(op("diff", v), mul(num(h), v))
+            }
+          ],
+          [
+            "Product rule",
+            "Differentiate a polynomial times an exponential in one step.",
+            x + " sq " + p2 + " mul diff"
+          ],
+          [
+            "Zero constant",
+            "Find a simple derivative of the target, then integrate from zero.",
+            p2 + " X " + A + " add mul integrate"
+          ],
+          ["Two frequencies", "Separate the two exponential terms before adding.", exp + " " + p2 + " sub"],
+          [
+            "Resonance",
+            "Try X times an exponential before differentiating twice.",
+            "X " + A + " add " + p2 + " mul diff diff"
+          ],
+          [
+            "Rescaling",
+            "Compose an exponential polynomial with a linear inner function.",
+            x + " " + e + " mul " + small(1 + h % 4) + " X mul comp"
+          ],
+          ["Square pulse", "Look for a perfect square in exponential form.", p2 + " " + A + " sub sq"],
+          [
+            "Repeated integral",
+            "Differentiate twice to remove the two integration constants.",
+            p2 + " " + A + " mul integrate integrate"
+          ]
+        ][f];
+      }
+    }
+  }
+  function candidate(d, f, j) {
+    const [name2, lead, witness, rule] = spec(d, f, j);
+    let recipe = witness;
+    if (d === 0 && !rule) {
+      const n = Number(str(reference(recipe)[0]));
+      const scaled = (n2) => {
+        if (Math.abs(n2) <= 600) return integer(n2);
+        if (n2 < 0) return "1 " + scaled(1 - n2) + " sub";
+        let best = "";
+        for (let v = 2; v <= 9; v++) {
+          const r = n2 % v, t = scaled((n2 - r) / v) + " " + integer(v) + " mul" + (r ? " " + integer(r) + " add" : "");
+          if (!best || cost(t) < cost(best)) best = t;
+        }
+        return best;
+      };
+      const short2 = scaled(n);
+      if (cost(short2) < cost(recipe)) recipe = short2;
+    }
+    const count = 10;
+    const stream2 = d === 5 ? reference(recipe, count + 1).slice(0, count) : void 0;
+    const target = stream2 || rule ? void 0 : reference(recipe)[0];
+    const par = cost(recipe) + (rule?.otherRecipe ? cost(rule.otherRecipe) : 0);
+    return {
+      name: name2,
+      d,
+      lead,
+      recipe,
+      par,
+      count,
+      stream: stream2,
+      target,
+      hint: lead,
+      difficulty: size(par),
+      goal: rule?.goal ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)),
+      paired: !!rule?.otherRecipe,
+      otherRecipe: rule?.otherRecipe,
+      test: rule?.test ?? ((x) => !!target && eq(x, target))
+    };
+  }
+  function position(date) {
+    const day = dayOffset(date), round = Math.floor(day / 8);
+    return { domain: (day % 8 + 3 * round + 3) % 8, index: round % 480 };
+  }
+  function daily(date) {
+    if (!validDate(date) || date < firstDay) throw Error("Invalid calendar date");
+    const { domain: d, index: i } = position(date);
+    if (d === 7) {
+      const labSlot = labs[(i * 37 + 17) % 60], order2 = inputOrders[labSlot - 1];
+      return {
+        ...order2,
+        labSlot,
+        difficulty: order2.par <= 10 ? 1 : order2.par <= 20 ? 2 : order2.par <= 35 ? 3 : order2.par <= 50 ? 4 : 5
+      };
+    }
+    return candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]);
+  }
+
   // src/game.ts
   var domains = [
     "Integers",
@@ -2371,7 +2881,7 @@
     count: 0,
     test: () => true
   };
-  function daily(date) {
+  function classicDaily(date) {
     let s = Number(date.replaceAll("-", "")), d = s % 5, a = 2 + s % 7, b = 1 + s * 13 % 5;
     return exact(
       "Daily challenge",
@@ -2582,7 +3092,7 @@
     return earned - Object.values(owned).reduce((a, b) => a + b, 0);
   }
   function buy(earned, owned, slot2, tier) {
-    if (!/^(map\d+|contract\d+|day\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    if (!/^(map\d+|contract\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
     const mask = owned[slot2] ?? 0;
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
@@ -2592,10 +3102,10 @@
     for (const key3 of Object.keys(store)) {
       if (!key3.startsWith(prefix2)) continue;
       const slot2 = key3.slice(prefix2.length);
-      if (!/^day\d{4}-\d{2}-\d{2}$/.test(slot2)) continue;
+      if (!/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(slot2)) continue;
       try {
         const s = JSON.parse(store.getItem(key3) ?? "null");
-        if (s?.done || s?.best > 0) wins.add(slot2);
+        if (s?.done || s?.best > 0) wins.add("day" + slot2.slice(-10));
       } catch {
       }
     }
@@ -2847,9 +3357,13 @@
     return route.startsWith("(") ? route.slice(1, -1) : route;
   }
   function hintsFor(m2) {
+    if (m2.lead && m2.recipe) {
+      const route = m2.otherRecipe ? "Feed two sides of the depot. A = " + construction(m2.recipe) + ". B = " + construction(m2.otherRecipe) + "." : "One construction is " + construction(m2.recipe) + ".";
+      return [m2.lead, route];
+    }
     if (m2.task) {
       if (m2.task.lead) return [m2.task.lead, m2.task.hint];
-      const j = inputOrders.indexOf(m2);
+      const j = inputOrders.findIndex((order2) => order2.task === m2.task);
       return [labLeads[j], labBuilds[j]];
     }
     if (m2.name === "Daily challenge") {
@@ -2894,7 +3408,7 @@
   }
 
   // src/notation.ts
-  function entry([n, d]) {
+  function entry2([n, d]) {
     const sign = n < 0n ? "\u2212" : "";
     const mag = String(n < 0n ? -n : n);
     const number = d === 1n ? mag : '<span class="ratio"><span>' + mag + "</span><span>" + d + "</span></span>";
@@ -2909,7 +3423,7 @@
     const rows = v.k === "m" ? 2 : 1;
     const cells = v.v.map(([n, d]) => String(n) + (d === 1n ? "" : "/" + d));
     const description = (rows === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
-    const content = arrayFrame(v.v.map(entry).join(""), description);
+    const content = arrayFrame(v.v.map(entry2).join(""), description);
     if (!expand2) return content;
     return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
   }
@@ -3126,10 +3640,10 @@
     const fraction = v.v.some(([, d]) => d !== 1n);
     const cells = v.v.map(([n, d]) => [String(n).replace("-", "\u2212"), String(d)]);
     const digits2 = Math.max(...cells.flat().map((n) => n.length));
-    const size = Math.min(fraction ? 13 : 19, 34 / digits2);
-    const full = size * zoom2 >= 8 && size >= 10;
+    const size2 = Math.min(fraction ? 13 : 19, 34 / digits2);
+    const full = size2 * zoom2 >= 8 && size2 >= 10;
     const rowHeight = full ? fraction ? 29 : 21 : 14;
-    const column = full ? Math.max(20, Math.ceil(digits2 * size * 0.62) + 5) : 14;
+    const column = full ? Math.max(20, Math.ceil(digits2 * size2 * 0.62) + 5) : 14;
     const w = 2 * column + 25, h = rows * rowHeight + 10;
     c.save();
     c.translate(x, y - 4);
@@ -3147,12 +3661,12 @@
     cells.forEach(([a, b], i) => {
       const px = (i % 2 - 0.5) * column, py = (Math.floor(i / 2) - (rows - 1) / 2) * rowHeight;
       if (!full) rect(px - 3.8, py - 3.8, 7.6, 7.6, 1.3, ink);
-      else if (b === "1") label(a, px, py + 0.5, size, ink, column - 2, "Mono");
+      else if (b === "1") label(a, px, py + 0.5, size2, ink, column - 2, "Mono");
       else {
-        const width = Math.max(a.length, b.length) * size * 0.32 + 1;
+        const width = Math.max(a.length, b.length) * size2 * 0.32 + 1;
         path([px - width, py, px + width, py], ink, 1.3);
-        label(a, px, py - 6.7, size, ink, column - 2, "Mono");
-        label(b, px, py + 7, size, ink, column - 2, "Mono");
+        label(a, px, py - 6.7, size2, ink, column - 2, "Mono");
+        label(b, px, py + 7, size2, ink, column - 2, "Mono");
       }
     });
     c.restore();
@@ -3364,7 +3878,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.4.0";
+  var version = "3.0.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -3382,7 +3896,8 @@
       storageOK = false;
     }
   }
-  var fresh = (i) => ({ cells: layout(i), count: 0, done: false });
+  var floor = (i) => i === -2 && mission.task ? terminals(mission.task) : layout(i);
+  var fresh = (i) => ({ cells: floor(i), count: 0, done: false });
   var id = 0;
   var mission = levels[0];
   var slot = "";
@@ -3658,7 +4173,8 @@
     } else if (p2) {
       if (action === "resume") {
         selectProfile(p2);
-        start(p2.active);
+        const oldSlot = "day" + new Date(p2.last).toLocaleDateString("sv-SE");
+        start(p2.active, p2.dailySlot ?? (p2.active === -2 && read(oldSlot, null) ? oldSlot : void 0));
       }
       if (action === "rename") nameForm(p2);
       if (action === "delete")
@@ -3687,6 +4203,7 @@
     profile.completed = tree.total - tree.extra + completedLab();
     profile.stars = records.reduce((s, b, i) => s + grade(b, levels[i].par), 0);
     if (id !== -3) profile.active = id;
+    if (id === -2) profile.dailySlot = slot;
     profile.last = Date.now();
     writeIndex();
   }
@@ -3712,7 +4229,7 @@
     } else state.count++;
     if (mission.count && state.count >= mission.count) {
       const before = grant().total;
-      if (id === -2) solvedDays.add(slot);
+      if (id === -2) solvedDays.add("day" + slot.slice(-10));
       state.done = true;
       state.finishedCost = machineCount();
       state.best = Math.min(state.best ?? Infinity, machineCount());
@@ -3742,7 +4259,7 @@
   function available(i) {
     return i < 0 || !!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null));
   }
-  function start(i) {
+  function start(i, dailySlot, replaySolved = false) {
     if (!available(i)) return;
     if (!home) save();
     cancelCopy();
@@ -3753,15 +4270,22 @@
     if (i !== -3 && location.hash.startsWith("#order="))
       history.replaceState(null, "", location.pathname + location.search);
     if (i === -3) history.replaceState(null, "", "#order=" + encodeURIComponent(customCode));
-    const today = (/* @__PURE__ */ new Date()).toLocaleDateString("sv-SE");
-    mission = i >= 0 ? levels[i] : i === -1 ? sandbox : i === -2 ? daily(today) : custom;
-    slot = i === -2 ? "day" + today : i === -3 ? "build" + customCode : orderKey(i);
+    const key3 = dailySlot && savedDate(dailySlot) ? dailySlot : "daily" + todayISO();
+    slot = i === -2 ? key3 : i === -3 ? "build" + customCode : orderKey(i);
+    mission = i >= 0 ? levels[i] : i === -1 ? sandbox : i === -2 ? (isClassic(key3) ? classicDaily : daily)(key3.slice(-10)) : custom;
     const prior = read(slot, void 0);
     state = prior ?? fresh(i);
+    if (i === -2 && prior?.done) {
+      state.best ??= state.finishedCost ?? machineCount();
+      if (replaySolved) {
+        state.done = false;
+        state.count = 0;
+      }
+    }
     if (mission.lanes && mission.d === 0 && prior && state.cells.every((c2) => c2.id === "hub"))
       state.cells = layout(i);
     if (i >= 0 && state.done && records[i]) state.best ??= records[i];
-    if (mission.task) state.seed ??= randomSeed();
+    if (mission.task) state.seed = i === -2 ? dayOffset(key3.slice(-10)) + 1 : state.seed ?? randomSeed();
     focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.lanes && levels[i - 1]?.lanes) {
       const prev = read(orderKey(i - 1), void 0);
@@ -3798,15 +4322,16 @@
   }
   function order() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const header = mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
+    const header = id === -2 ? dayLabel(slot.slice(-10), "short") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + hintBadge() + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : domains[mission.d]) + "</div>" + hintBadge() + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.lanes)
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " of " + mission.lanes.length + " \u25BE", "", "outline") + btn("reuse", "Reuse", "", "outline");
     else if (current.stream) $("extra").innerHTML = btn("hint", "View sequence", "", "outline");
     else if (id >= 0 && id % 32 >= 3 && !state.done)
       $("extra").innerHTML = btn("reuse", "Reuse a line", "", "outline");
+    if (id === -2) $("extra").innerHTML += dailyButton();
     progress();
   }
   function progress() {
@@ -3818,7 +4343,7 @@
       const extra = $("extra");
       if (extra.dataset.label !== label2) {
         extra.dataset.label = label2;
-        extra.innerHTML = btn("batch", label2, "", failure ? "wrong" : "outline") + (failure ? btn("rerun", "Retry", "", "outline") : btn("lab", "Input Lab", "", "outline"));
+        extra.innerHTML = btn("batch", label2, "", failure ? "wrong" : "outline") + (failure ? btn("rerun", "Retry", "", "outline") : id === -2 ? dailyButton() : btn("lab", "Input Lab", "", "outline"));
       }
       $("counter").textContent = state.count + " / " + mission.count;
       $("bar").style.width = 100 * state.count / mission.count + "%";
@@ -3831,7 +4356,7 @@
     if ($("bar")) $("bar").style.width = 100 * count / mission.count + "%";
     if (badLane >= 0)
       $("extra").innerHTML = btn("retryStream", "Restart \xB7 line " + (badLane + 1), "", "outline") + (mission.lanes ? btn("depots", "Depots", "", "outline") : "");
-    if (state.done && !mission.lanes) $("extra").innerHTML = "";
+    if (state.done && !mission.lanes) $("extra").innerHTML = id === -2 ? dailyButton() : "";
     $("done").innerHTML = state.done ? btn("win", "\u2713 Order complete \xB7 Review", "", "dark") : "";
   }
   var oldStats = "";
@@ -3887,13 +4412,13 @@
   }
   function win(reward = 0) {
     const total = state.finishedCost ?? machineCount(), d = mission.d;
-    const next = mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
+    const next = id === -2 ? false : mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
     const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
-        next ? "next" : mission.task ? "lab" : "menu",
-        next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(state.best, mission.par) : stars(id)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+        id === -2 ? "calendar" : next ? "next" : mission.task ? "lab" : "menu",
+        id === -2 ? "Calendar" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
         "primary"
       ) + "</div>"
@@ -3916,13 +4441,13 @@
       "lab",
       "<b>XY</b><span>Input Lab<small>Binary Logic \xB7 Black boxes \xB7 Streams</small></span><em>" + completedLab() + " / " + labIds.length + "</em>",
       "",
-      "lab-link " + (mission.task ? "chosen" : "")
+      "lab-link " + (mission.task && id >= 0 ? "chosen" : "")
     );
   }
   var labTab = 0;
   function labMenu(tab) {
     const active = sections.findIndex((s) => s.ids.includes(currentLab()));
-    labTab = tab ?? (mission.task ? active < 0 ? sections.length : active : labTab);
+    labTab = tab ?? (mission.task && id >= 0 ? active < 0 ? sections.length : active : labTab);
     const part = sections[labTab] ?? {
       ids: archive,
       name: "Archive",
@@ -3992,17 +4517,157 @@
     const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + b.rows[fail2.row].expected[fail2.lane] + ", got " + esc(b.rows[fail2.row].actual[fail2.lane]) + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (task2.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div>" + (task2.brief ? "<p>" + esc(task2.brief) + '</p><p class="lab-note">' + esc(task2.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task2.outputs.map((name2, i) => "D" + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task2.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + explain + (task2.brief && !fail2 && !b.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task2.outputs.map((_, i) => '<th colspan="2">D' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task2.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
+      '<div class="tag">' + (id === -2 ? "Daily" : task2.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div>" + (task2.brief ? "<p>" + esc(task2.brief) + '</p><p class="lab-note">' + esc(task2.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task2.outputs.map((name2, i) => "D" + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task2.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + explain + (task2.brief && !fail2 && !b.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task2.outputs.map((_, i) => '<th colspan="2">D' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task2.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
         (r, j) => "<tr><td>" + (j + 1) + "</td>" + r.input.map((x) => '<td class="inlet">' + x + "</td>").join("") + r.expected.map(
           (v, i) => "<td>" + v + '</td><td class="' + (r.actual[i] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i ? "error" : "valid") + '">' + esc(r.actual[i] ?? "\xB7") + "</td>"
         ).join("") + "</tr>"
-      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task2.fixed ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>'
+      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task2.fixed || id === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations, crossings and belts are free. Your best score is saved.</p>'
     );
+  }
+  var dayLabel = (date, style = "long") => new Date(date).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    month: style === "month" ? "long" : "short",
+    day: style === "month" ? void 0 : "numeric",
+    year: style === "short" ? void 0 : "numeric"
+  });
+  var domainLabel = (m2) => m2.task ? "Input Lab" : domains[m2.d];
+  var isClassic = (key3) => key3.startsWith("day");
+  var dailyButton = () => btn(
+    "calendar",
+    svg("daily") + (isClassic(slot) ? "Classic" : "Level " + mission.difficulty + "/5"),
+    "Daily calendar and difficulty",
+    "outline"
+  );
+  function dayStars(best, par) {
+    const n = grade(best, par);
+    return n ? "\u2605".repeat(n) + "\u2606".repeat(3 - n) : "";
+  }
+  function savedDate(key3) {
+    const date = key3.slice(-10);
+    return validDate(date) && date <= todayISO() && (key3 === "daily" + date && date >= firstDay || key3 === "day" + date && (date <= lastClassic || !!read(key3, null)));
+  }
+  var pickedDay = "";
+  var classicView = false;
+  var highlight = -1;
+  var calendarDomains = [...domains, "Input Lab"];
+  var dayDomain = (iso, classic2) => classic2 && iso <= lastClassic ? Number(iso.replaceAll("-", "")) % 5 : position(iso).domain;
+  function highlightDays() {
+    const select = $("highlightDomain");
+    select.value = String(highlight);
+    for (const button of modal.querySelectorAll(".date-grid button[data-a]")) {
+      const date = button.dataset.a.slice(7);
+      button.classList.toggle("match", highlight >= 0 && dayDomain(date, classicView) === highlight);
+    }
+  }
+  function calendar(date = id === -2 ? slot.slice(-10) : todayISO(), classic2 = id === -2 && isClassic(slot)) {
+    const today = todayISO();
+    if (!validDate(date) || date > today) date = today;
+    if (date < firstDay) classic2 = true;
+    const month = date.slice(0, 7), { start: start2, days } = monthGrid(date);
+    const prev = shiftMonth(date, -1), next = shiftMonth(date, 1);
+    const originals = !!read("day" + date, null) || date <= lastClassic;
+    classic2 = classic2 && originals;
+    pickedDay = date;
+    classicView = classic2;
+    const key3 = (classic2 ? "day" : "daily") + date;
+    const m2 = classic2 ? classicDaily(date) : daily(date);
+    const saved = key3 === slot ? state : read(key3, void 0);
+    const best = saved?.best ?? (saved?.done ? saved.finishedCost : void 0);
+    const solved = !!(best || saved?.done);
+    const count = Array.from(solvedDays).filter((key4) => key4.slice(-10, -3) === month).length;
+    const nav = (action, text, title2, enabled) => enabled ? btn(action, text, title2, "outline") : '<button class="outline" disabled>' + text + "</button>";
+    let grid3 = '<div class="date-grid">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => "<small>" + w + "</small>").join("") + "<i></i>".repeat(start2);
+    for (let day = 1; day <= days; day++) {
+      const iso = month + "-" + String(day).padStart(2, "0");
+      if (iso > today) {
+        grid3 += "<button disabled>" + day + "</button>";
+        continue;
+      }
+      const done = solvedDays.has("day" + iso);
+      const started = !done && (read("daily" + iso, null) || read("day" + iso, null));
+      const status = done ? "Solved" : started ? "Started" : "Unplayed";
+      grid3 += btn(
+        "pickDay" + iso,
+        String(day) + (done ? "<i>\u2713</i>" : started ? "<i>\u2022</i>" : ""),
+        dayLabel(iso) + " \xB7 " + calendarDomains[dayDomain(iso, classic2)] + " \xB7 " + status,
+        [
+          done ? "solved" : started ? "started" : "",
+          iso === today ? "today" : "",
+          iso === date ? "picked" : ""
+        ].join(" ")
+      );
+    }
+    grid3 += "</div>";
+    const other = originals ? read((classic2 ? "daily" : "day") + date, void 0) : void 0;
+    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m2) + "</small><b>" + (classic2 ? "Classic" : "Level " + m2.difficulty + "/5") + "</b></div><h3>" + esc(m2.name) + '</h3><div class="date-goal">' + goalHTML(m2) + '</div><div class="date-record"><span>\u2605\u2605\u2605 \u2264 ' + m2.par + " machines</span><b>" + (best ? dayStars(best, m2.par) + " Best " + best : solved ? "Solved" : saved ? "Started" : "") + '</b></div><div class="date-actions">' + (originals && date >= firstDay ? btn(
+      "edition",
+      (classic2 ? "New edition" : "Classic") + (other?.best || other?.done ? " \u2713" : ""),
+      "",
+      "outline"
+    ) : "") + btn(
+      "playDate",
+      solved ? "Replay" : saved ? "Resume" : date === today ? "Play today" : "Play challenge",
+      "",
+      "primary"
+    ) + "</div></section>";
+    show(
+      "Daily calendar",
+      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid3 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i) => '<option value="' + i + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.' + (originals ? " Classic opens the original challenge and its saves." : "") + "</p></div></div>"
+    );
+    const selector = $("highlightDomain");
+    selector.onchange = () => {
+      highlight = Number(selector.value);
+      highlightDays();
+    };
+    highlightDays();
+    const selected2 = modal.querySelector(".picked");
+    selected2?.setAttribute("aria-pressed", "true");
+    modal.querySelector(".today")?.setAttribute("aria-current", "date");
+  }
+  function navigateDaily(action) {
+    if (action === "calendar") {
+      highlight = -1;
+      calendar();
+      return true;
+    }
+    if (action === "today") {
+      highlight = -1;
+      calendar(todayISO(), false);
+      return true;
+    }
+    if (action === "edition") {
+      calendar(pickedDay, !classicView);
+      return true;
+    }
+    if (action === "prevMonth" || action === "nextMonth") {
+      const dest = shiftMonth(pickedDay, action === "prevMonth" ? -1 : 1);
+      if (dest >= firstDay && dest <= todayISO()) {
+        const n = Math.min(monthGrid(dest).days, Number(pickedDay.slice(-2)));
+        calendar(dest.slice(0, 8) + String(n).padStart(2, "0"), classicView);
+      }
+      return true;
+    }
+    if (action.startsWith("pickDay")) {
+      const date = action.slice(7);
+      if (validDate(date) && date >= firstDay && date <= todayISO()) calendar(date, classicView);
+      return true;
+    }
+    if (action === "playDate") {
+      const key3 = (classicView ? "day" : "daily") + pickedDay;
+      if (savedDate(key3)) start(-2, key3, true);
+      return true;
+    }
+    return false;
   }
   function menu() {
     show(
       "Factory map",
-      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + profile.completed + " / " + totalOrders + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + " tick(s)</p>" + walletButton() + '<div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
+      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + profile.completed + " / " + totalOrders + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + " tick(s)</p>" + walletButton() + '<div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + btn(
+        "calendar",
+        svg("daily") + "<span>Daily calendar<small>Replay past challenges</small></span><em>\u2713 " + solvedDays.size + "</em>",
+        "",
+        "calendar-link"
+      ) + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
         const open = tree.open[d];
         return btn(
           "branch" + d,
@@ -4643,7 +5308,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
@@ -4663,6 +5328,7 @@
       carry();
       return;
     }
+    if (navigateDaily(a)) return;
     if (a.includes(":")) {
       profileAction(a);
       return;
@@ -4745,7 +5411,7 @@
       case "reroll":
       case "rerun":
         if (!mission.task) return;
-        if (a === "reroll") state.seed = randomSeed();
+        if (a === "reroll" && id !== -2) state.seed = randomSeed();
         dispatch("opt");
         return;
       case "retryStream":
@@ -4792,7 +5458,7 @@
       case "resetYes":
       case "clearYes": {
         const before = snapshot();
-        state.cells = layout(a === "clearYes" && !mission.lanes && !mission.task ? -1 : id);
+        state.cells = floor(a === "clearYes" && !mission.lanes && !mission.task ? -1 : id);
         state.done = false;
         state.count = 0;
         updateMap(before);

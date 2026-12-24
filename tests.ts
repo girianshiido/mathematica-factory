@@ -717,3 +717,72 @@ assert.deepEqual(query(historyBox, [4, 7, 2, 8, 3, 6]), [4, 11, 9, 10, 11, 9]);
 assert.deepEqual(query(historyBox, [1, 1]), [1, 2]);
 assert(probeError(historyBox, [], [1, 2, 3, 4, 5, 6, 7]));
 console.log('64 Lab orders, archive IDs, independent probes and full hidden domains passed.');
+
+import { wired } from './lab-tests';
+import { firstDay, dayOffset, monthGrid, position, shiftMonth, validDate } from './src/daily';
+assert.equal(dayOffset(firstDay), 0);
+assert.deepEqual(monthGrid('2028-02-29'), { start: 1, days: 29 });
+assert.equal(shiftMonth('2027-01-31', -1), '2026-12-01');
+assert(!validDate('2026-02-29'));
+assert(validDate('2028-02-29'));
+assert(buy(5, {}, 'daily2026-12-24', 1));
+assert.equal(
+  dailyWins(
+    {
+      'pday2026-12-24': '',
+      'pdaily2026-12-24': '',
+      getItem: () => JSON.stringify({ best: 3 }),
+    } as unknown as Storage,
+    'p',
+  ).size,
+  1,
+);
+const targets = new Map<string, number>(),
+  ranks = new Set(),
+  families = new Set();
+for (let i = 0; i < 3840; i++) {
+  const date = new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    m = daily(date);
+  const goal = m.task ? 'Lab ' + m.labSlot : m.stream ? m.stream.map(str).join('|') : m.goal;
+  assert(i - (targets.get(goal) ?? -4000) > 366, 'Repeat on ' + date + ' ' + goal);
+  targets.set(goal, i);
+  ranks.add(m.difficulty);
+  families.add(m.name);
+  const tips = hintsFor(m);
+  assert(tips.every((t) => t && !t.includes('undefined')) && tips[0] !== tips[1], date + ' hints');
+  if (m.task && i >= 480) continue; // the other seeds are covered by runLab()
+  const cells = m.labSlot ? (m.labSlot === 13 ? labLayout(13) : wired(m.labSlot)) : layout(-1);
+  if (!m.task) {
+    if (m.paired) {
+      for (const sign of [-1, 1]) {
+        assemble({ ...m, recipe: sign < 0 ? m.recipe : m.otherRecipe }, 4, sign * 20, cells);
+        for (let n = 20; n > 0; n--) cells.push({ id: 'belt', dir: sign < 0 ? 1 : 3, x: 5, y: n * sign });
+      }
+    } else assemble(m, 4, 0, cells);
+  }
+  const cost = cells.filter((c) => !isFixed(c) && c.id !== 'belt' && c.id !== 'cross').length;
+  assert(cost <= m.par, date + ' par');
+  let passed = 0;
+  const sim = new Factory(
+    cells,
+    m,
+    (ok, args) => {
+      assert(ok, date + ' ' + m.name + ' rejected ' + str(args[0]));
+      passed++;
+    },
+    3,
+    dayOffset(date) + 1,
+  );
+  assert.equal(sim.nodes.size, cells.length);
+  for (let t = 0; t < (m.task ? 6000 : 320) && passed < m.count * (m.task?.outputs.length ?? 1); t++)
+    sim.step();
+  assert(sim.batch ? sim.batch.complete : passed === 10, date + ' ' + m.name + ' stalls ' + passed);
+}
+assert.equal(targets.size, 3420);
+assert.equal(ranks.size, 5);
+console.log(
+  targets.size +
+    ' unique goals, ' +
+    families.size +
+    ' titles across 3840 daily dates. Verified on wired factories.',
+);

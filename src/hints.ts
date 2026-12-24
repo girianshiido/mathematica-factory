@@ -26,7 +26,7 @@ export function balance(earned: number, owned: Purchases) {
   return earned - Object.values(owned).reduce((a, b) => a + b, 0);
 }
 export function buy(earned: number, owned: Purchases, slot: string, tier: Tier) {
-  if (!/^(map\d+|contract\d+|day\d{4}-\d{2}-\d{2})$/.test(slot)) return;
+  if (!/^(map\d+|contract\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
   const mask = owned[slot] ?? 0;
   if (mask & tier || balance(earned, owned) < tier) return;
   return { ...owned, [slot]: mask | tier };
@@ -36,10 +36,10 @@ export function dailyWins(store: Storage, prefix: string) {
   for (const key of Object.keys(store)) {
     if (!key.startsWith(prefix)) continue;
     const slot = key.slice(prefix.length);
-    if (!/^day\d{4}-\d{2}-\d{2}$/.test(slot)) continue;
+    if (!/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(slot)) continue;
     try {
       const s = JSON.parse(store.getItem(key) ?? 'null');
-      if (s?.done || s?.best > 0) wins.add(slot);
+      if (s?.done || s?.best > 0) wins.add('day' + slot.slice(-10));
     } catch {
       /* Ignore an unreadable day without discarding other records. */
     }
@@ -294,9 +294,19 @@ function construction(recipe: string) {
   return route.startsWith('(') ? route.slice(1, -1) : route;
 }
 export function hintsFor(m: Mission): [string, string] {
+  if (m.lead && m.recipe) {
+    const route = m.otherRecipe
+      ? 'Feed two sides of the depot. A = ' +
+        construction(m.recipe) +
+        '. B = ' +
+        construction(m.otherRecipe) +
+        '.'
+      : 'One construction is ' + construction(m.recipe) + '.';
+    return [m.lead, route];
+  }
   if (m.task) {
     if (m.task.lead) return [m.task.lead, m.task.hint];
-    const j = inputOrders.indexOf(m);
+    const j = inputOrders.findIndex((order) => order.task === m.task);
     return [labLeads[j], labBuilds[j]];
   }
   if (m.name === 'Daily challenge') {
