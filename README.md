@@ -12,7 +12,11 @@ The campaign includes 224 orders in seven branches plus 64 Input Lab challenges.
 
 In **Foundry 1**, use the same floor to deliver twelve 16s to D1 and twelve 36s to D2. The two lines can run at different speeds. The depot selector opens **Production lines**. Select a depot to zoom in or choose **Show all depots**. The eight expansions have 2, 3, 4, 5, 6, 8, 10 and 12 depots respectively. On new integer floors, D1 through D6 are spaced 12 tiles apart. Later lines have more room. Existing builds keep their original positions.
 
-One star rewards completion, two reward a build within 125% of the machine target rounded up, and three reward meeting the target. Belts, crossings and fixed stations are free. The best machine count is retained. Sandbox, Daily challenge and the order editor remain available from the factory map.
+One star rewards completion. Three stars require matching or beating the machine count of a tested factory. Two stars allow 125% of that count, rounded up. Industrial orders also accept the sum of optimized independent lines for two stars if that allowance is higher. For example, Foundry 8 accepts 135 machines for two stars and 76 for three across all twelve depots. Belts, crossings and fixed stations are free. Every source you place, splitter and processor counts once.
+
+Version 3.1 reevaluates all local profiles at startup using the best recorded machine counts, even during an unfinished replay. An early save with a win and no recorded cost keeps one star until the next successful run. Earned hint credits remain available and star milestones pay only once. Layouts, purchased hints and level access stay intact. The calendar scores both editions independently from each saved day's best cost.
+
+Sandbox, Daily challenge and the order editor remain available from the factory map.
 
 - Integers include Euclidean quotient and remainder.
 - Rationals use exact reduced fractions.
@@ -27,7 +31,7 @@ One star rewards completion, two reward a build within 125% of the machine targe
 
 ## Daily calendar
 
-**Factory map → Daily challenge** opens today's order. **Daily calendar** lets you select any day from 1 January 2026 through today. Use the month arrows and the domain selector to highlight dates of interest. A dot marks an attempt and a check marks a win. The selected day shows the objective, difficulty (1–5), three-star machine budget, best cost and stars. **Resume** reopens an unfinished line. **Replay** starts a fresh batch with your layout and record intact. Reset the floor in Settings to start from scratch. Continue on the title screen restores the exact date you were playing.
+**Factory map → Daily challenge** opens today's order. **Daily calendar** lets you select any day from 1 January 2026 through today. Use the month arrows and the domain selector to highlight dates of interest. A dot marks an attempt and a check marks a win. The selected day shows the objective, difficulty (1–5), two- and three-star limits, best cost and stars. **Resume** reopens an unfinished line. **Replay** starts a fresh batch with your layout and record intact. Reset the floor in Settings to start from scratch. Continue on the title screen restores the exact date you were playing.
 
 Each eight-day block visits all seven campaign domains and Input Lab. Everyone playing the same civil date gets the same goal and Lab inputs, including offline. The calendar contains 480 orders per campaign domain plus the 60 non-tutorial Lab challenges. Campaign goals repeat after 3,840 days. Lab rules rotate after 60 Lab appearances, at least 473 days apart. Each sequence asks for ten consecutive terms. Difficulty estimates build complexity from a tested machine budget. You may find a cheaper construction.
 
@@ -35,7 +39,7 @@ For dates up to 24 December 2026, **Classic** opens the original challenge. The 
 
 ## Hint credits
 
-Tap the light bulb to view the goal and three-star target for free. **Hint** gives a mathematical lead for 1 credit. **Advanced hint** gives a construction method for 2 credits. You can choose either directly. The game asks for confirmation before spending credits. Each purchase stays unlocked for that order across all its depots, even after a reset. Hints never reduce your stars.
+Tap the light bulb to view the goal and both machine limits for free. **Hint** gives a mathematical lead for 1 credit. **Advanced hint** gives a construction method for 2 credits. You can choose either directly. The game asks for confirmation before spending credits. Each purchase stays unlocked for that order across all its depots, even after a reset. Hints never reduce your stars.
 
 Each save starts with 5 credits. Earn 1 for every 5 different orders completed, 1 for every 10 stars, 1 per daily challenge won, 2 for each additional world unlocked and 5 for finishing all 32 orders in a world. Campaign and Input Lab orders both count. Only the best rating for each order and the first win on each daily challenge count.
 
@@ -43,7 +47,7 @@ Open the credit counter to see the breakdown. Existing saves automatically recei
 
 ## Input Lab
 
-Open **Factory map → Input Lab** or use the shortcut in Integers. Choose any section immediately. Each challenge has two optional hints, a saved record and a three-star machine target. Eight retired warm-ups remain available under **Basics → Earlier exercises**. Their layouts, stars and hint credits are preserved separately from the 64-order completion count.
+Open **Factory map → Input Lab** or use the shortcut in Integers. Choose any section immediately. Each challenge has two optional hints, a saved record and a three-star machine target. Eight retired warm-ups remain available under **Basics → Earlier exercises**. Their layouts, records and hint credits are preserved separately from the 64-order completion count.
 
 | Lab | Section | Challenges |
 | --- | --- | --- |
@@ -97,3 +101,5 @@ The tests cover exact arithmetic, matrix identities, polynomial evaluation, ever
 Daily tests cover the full 3,840-day cycle and exercise the reference circuits in the simulator. The frozen parameter choices in `src/daily-index.ts` are generated by `build-daily.ts`. Preserve them when updating the game so earlier dates retain their objectives.
 
 Space Grotesk and IBM Plex Mono are distributed under their respective SIL Open Font Licenses included in this repository.
+
+To rebuild machine targets after editing orders, run `npx esbuild build-scores.ts --platform=node --bundle --outfile=.test.cjs && node .test.cjs` before testing and building. This generates `src/budgets.ts` offline. The search compares arithmetic decompositions, programmable operations and shared intermediate products with real splitters. Each reference factory must fit within 2,500 cells and deliver its batches in the game simulator. The targets are achievable upper bounds on minimum cost. The bounded search does not establish global optimality.

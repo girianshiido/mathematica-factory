@@ -505,8 +505,14 @@ export function orderKey(i: number) {
   const old = legacyIndex(i);
   return old === -99 ? 'contract' + i : 'map' + old;
 }
-export function grade(best: number | undefined, par: number) {
-  return !best ? 0 : best <= par ? 3 : best <= Math.ceil(par * 1.25) ? 2 : 1;
+export function twoStar(m: Mission) {
+  return m.twoStar ?? Math.ceil(m.par * 1.25);
+}
+export function rating(best: number | undefined, m: Mission) {
+  return grade(best, m.par, twoStar(m));
+}
+export function grade(best: number | undefined, par: number, two = Math.ceil(par * 1.25)) {
+  return !best ? 0 : best <= par ? 3 : best <= two ? 2 : 1;
 }
 export function progressOf(records: (number | undefined)[], legacy = 0) {
   const totals = designs.map((_, d) => records.slice(d * 32, d * 32 + 32).filter(Boolean).length);

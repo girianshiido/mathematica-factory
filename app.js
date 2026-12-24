@@ -1,5 +1,8 @@
 "use strict";
 (() => {
+  // src/budgets.ts
+  var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
+
   // src/laboratory.ts
   var seq = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => i + lo);
   function scope(hi, pair = false, lo = 0) {
@@ -1535,6 +1538,9 @@
     ...advanced,
     ...additions
   ];
+  tasks.forEach((task2, i) => {
+    task2.par = budgets.lab[i];
+  });
   var inputOrders = tasks.map((task2) => ({
     name: task2.name,
     goal: task2.goal,
@@ -2106,8 +2112,14 @@
     const old = legacyIndex(i);
     return old === -99 ? "contract" + i : "map" + old;
   }
-  function grade(best, par) {
-    return !best ? 0 : best <= par ? 3 : best <= Math.ceil(par * 1.25) ? 2 : 1;
+  function twoStar(m2) {
+    return m2.twoStar ?? Math.ceil(m2.par * 1.25);
+  }
+  function rating(best, m2) {
+    return grade(best, m2.par, twoStar(m2));
+  }
+  function grade(best, par, two = Math.ceil(par * 1.25)) {
+    return !best ? 0 : best <= par ? 3 : best <= two ? 2 : 1;
   }
   function progressOf(records2, legacy = 0) {
     const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter(Boolean).length);
@@ -2634,7 +2646,7 @@
         difficulty: order2.par <= 10 ? 1 : order2.par <= 20 ? 2 : order2.par <= 35 ? 3 : order2.par <= 50 ? 4 : 5
       };
     }
-    return candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]);
+    return { ...candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]), par: budgets.days[d][i] };
   }
 
   // src/game.ts
@@ -2871,6 +2883,13 @@
     }
   ];
   var baseOrders = expand(classic);
+  baseOrders.forEach((m2, i) => {
+    m2.par = budgets.campaign[i];
+    if (m2.lanes) {
+      const independent = budgets.independent[Math.floor(i / 32) * 8 + i % 32 - 24];
+      m2.twoStar = Math.max(Math.ceil(m2.par * 1.25), independent);
+    }
+  });
   var levels = [...baseOrders, ...inputOrders];
   var sandbox = {
     name: "Open workshop",
@@ -2894,7 +2913,7 @@
         "Multiply (X + " + a + ") by (X + " + b + ").",
         "Build I + " + a + "E\u2081\u2082 on input A and I + " + b + "E\u2082\u2081 on B of Multiply. Keep this order."
       ][d],
-      [7, 9, 7, 9, 11][d],
+      budgets.classic[d][s % 7],
       10
     );
   }
@@ -3105,7 +3124,7 @@
       if (!/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(slot2)) continue;
       try {
         const s = JSON.parse(store.getItem(key3) ?? "null");
-        if (s?.done || s?.best > 0) wins.add("day" + slot2.slice(-10));
+        if (s?.done || s?.cleared || s?.best > 0 || s?.finishedCost > 0) wins.add("day" + slot2.slice(-10));
       } catch {
       }
     }
@@ -3405,6 +3424,34 @@
     if (!m2.recipe) return [basic, m2.hint];
     const note = m2.recipe.includes("prod") ? " Set Accumulator to Product for running products." : m2.recipe.includes("sum") ? " Use Accumulator in Sum mode." : m2.recipe.includes("rec") ? " Set the recurrence inputs in the order shown." : m2.recipe.includes("comp") ? " Connect the outer function to A of Compose." : "";
     return [basic, "Build from the inside out.\n" + construction(m2.recipe) + note];
+  }
+
+  // src/scoring.ts
+  var scoreVersion = 31;
+  function recordOf(s) {
+    if (!s) return void 0;
+    for (const n of [s.best, s.finishedCost]) {
+      if (n !== void 0 && Number.isSafeInteger(n) && n > 0) return n;
+    }
+    return s.done || s.cleared ? Infinity : void 0;
+  }
+  function recordsFor(store, key3) {
+    return levels.map((_, i) => {
+      const raw = store.getItem(key3 + orderKey(i));
+      if (raw) {
+        try {
+          return recordOf(JSON.parse(raw));
+        } catch {
+        }
+      }
+      return void 0;
+    });
+  }
+  function regrade(p2, records2) {
+    const prior = p2.stars;
+    p2.stars = records2.reduce((sum, best, i) => sum + rating(best, levels[i]), 0);
+    p2.starCredits = Math.max(p2.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p2.stars / 10));
+    p2.scoreVersion = scoreVersion;
   }
 
   // src/notation.ts
@@ -3878,7 +3925,7 @@
   function hide() {
     modal.close();
   }
-  var version = "3.0.0";
+  var version = "3.1.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -3948,19 +3995,16 @@
       const raw = localStorage.getItem(indexKey);
       if (raw) {
         profiles = JSON.parse(raw);
-        for (const p2 of profiles)
-          if (!p2.lab64) {
-            const retired = archive.filter((slot2) => {
-              try {
-                const saved = JSON.parse(localStorage.getItem(p2.key + orderKey(labIndex(slot2))) ?? "null");
-                return saved?.done || saved?.best;
-              } catch {
-                return false;
-              }
-            });
-            p2.completed = Math.max(0, p2.completed - retired.length);
-            p2.lab64 = true;
-          }
+        let migrated = false;
+        for (const p2 of profiles) {
+          if (p2.scoreVersion === scoreVersion) continue;
+          const scores = recordsFor(localStorage, p2.key);
+          regrade(p2, scores);
+          p2.completed = scores.slice(0, baseOrders.length).filter(Boolean).length + labIds.filter((i) => scores[labIndex(i)]).length;
+          p2.lab64 = true;
+          migrated = true;
+        }
+        if (migrated) writeIndex();
         return;
       }
       const keys = Object.keys(localStorage);
@@ -3973,15 +4017,14 @@
             name: "Original factory",
             key: prefix,
             last: Date.now(),
-            completed: has.filter((s) => s?.best || s?.done).length,
+            completed: has.filter(recordOf).length,
             active: current,
             legacy,
-            stars: has.reduce(
-              (sum, s, i) => sum + grade(s?.best, levels[Math.floor(i / 5) * 32 + i % 5].par),
-              0
-            )
+            stars: 0,
+            lab64: true
           }
         ];
+        regrade(profiles[0], recordsFor(localStorage, prefix));
         writeIndex();
       }
     } catch {
@@ -3990,7 +4033,7 @@
   }
   var purchases = {};
   var solvedDays = /* @__PURE__ */ new Set();
-  var grant = () => earnings(tree, profile?.stars ?? 0, solvedDays.size);
+  var grant = () => earnings(tree, (profile?.starCredits ?? 0) * 10, solvedDays.size);
   var credits = () => balance(grant().total, purchases);
   function walletButton(action = "wallet") {
     const n = credits();
@@ -4011,10 +4054,13 @@
         milestones.push(remaining + " more " + unit + (remaining === 1 ? "" : "s"));
     }
     milestone(tree.total, 5, levels.length, "order");
-    milestone(profile.stars, 10, 3 * levels.length, "star");
+    const next = (g.medals + 1) * 10;
+    if (next <= 3 * levels.length)
+      milestones.push(next - profile.stars + (next - profile.stars === 1 ? " more star" : " more stars"));
+    const paid = Math.floor(profile.stars / 10);
     show(
       "Hint credits",
-      '<div class="wallet-total">' + svg("bulb") + credits() + ' available</div><div class="ledger">' + line("Starting credits", g.start) + line("Every 5 orders", g.orders) + line("Every 10 stars", g.medals) + line("Daily wins \xB7 1 each", g.days) + line("New worlds \xB7 2 each", g.unlocks) + line("Complete worlds \xB7 5 each", g.worlds) + line("Spent on hints", -spent) + "</div>" + (milestones.length ? "<p>Earn a credit for " + milestones.join(" or ") + ".</p>" : "") + '<p>Includes past results in this save. Campaign and Input Lab orders count once. Improving a record adds only the extra stars. Each daily win pays once per date.</p><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("hint", "Order details", "", "primary") + "</div>"
+      '<div class="wallet-total">' + svg("bulb") + credits() + ' available</div><div class="ledger">' + line("Starting credits", g.start) + line("Every 5 orders", g.orders) + line("Every 10 stars", paid) + (g.medals > paid ? line("Retained after regrading", g.medals - paid) : "") + line("Daily wins \xB7 1 each", g.days) + line("New worlds \xB7 2 each", g.unlocks) + line("Complete worlds \xB7 5 each", g.worlds) + line("Spent on hints", -spent) + "</div>" + (milestones.length ? "<p>Earn a credit for " + milestones.join(" or ") + ".</p>" : "") + '<p>Includes past results in this save. Campaign and Input Lab orders count once. Improving a record adds only the extra stars. Each daily win pays once per date.</p><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("hint", "Order details", "", "primary") + "</div>"
     );
   }
   function hintBadge() {
@@ -4046,11 +4092,14 @@
       "hint-option"
     ).replace("<button", affordable ? "<button" : "<button disabled");
   }
+  function thresholds(m2) {
+    return "\u2605\u2605\u2605 \u2264 " + m2.par + " \xB7 \u2605\u2605 \u2264 " + twoStar(m2);
+  }
   function hintPanel() {
     const current = mission.lanes?.[focusLane] ?? mission;
     const caption = mission.lanes ? "D" + (focusLane + 1) + " \xB7 " + current.name : current.name;
     const objective = current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current, true) + "</div>" + plot(current.target);
-    const target = mission.par ? '<p class="target-line">\u2605\u2605\u2605 \xB7 ' + mission.par + " machine" + (mission.par === 1 ? "" : "s") + " or fewer" + (mission.lanes ? " across all depots" : "") + "</p>" : "";
+    const target = mission.par ? '<p class="target-line">' + thresholds(mission) + "<br>Machines" + (mission.lanes ? " across all depots" : "") + (state.best ? " \xB7 Best " + state.best : "") + "</p>" : "";
     show(
       caption,
       objective + target + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t) => !((purchases[slot] ?? 0) & t) && credits() < t) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
@@ -4085,16 +4134,18 @@
     profile = p2;
     prefix = p2.key;
     labels = read("labels", false);
-    records = levels.map((m2, i) => {
-      const s = read(orderKey(i), void 0);
-      return s?.best ?? (s?.done ? s.finishedCost || m2.par + 10 : void 0);
-    });
+    try {
+      records = recordsFor(localStorage, prefix);
+    } catch {
+      storageOK = false;
+      records = levels.map(() => void 0);
+    }
     for (let d = 0; d < domains.length - 1; d++)
       if (records.slice(d * 32, d * 32 + 32).filter(Boolean).length >= 8 && !p2.guided && d < 5)
         p2.legacy = Math.max(p2.legacy, d + 1);
     p2.guided = true;
     tree = progressOf(records, p2.legacy);
-    p2.stars = records.reduce((s, b, i) => s + grade(b, levels[i].par), 0);
+    regrade(p2, records);
     purchases = read("hints", {});
     try {
       solvedDays = dailyWins(localStorage, prefix);
@@ -4201,7 +4252,7 @@
     }
     profile.lab64 = true;
     profile.completed = tree.total - tree.extra + completedLab();
-    profile.stars = records.reduce((s, b, i) => s + grade(b, levels[i].par), 0);
+    regrade(profile, records);
     if (id !== -3) profile.active = id;
     if (id === -2) profile.dailySlot = slot;
     profile.last = Date.now();
@@ -4275,8 +4326,12 @@
     mission = i >= 0 ? levels[i] : i === -1 ? sandbox : i === -2 ? (isClassic(key3) ? classicDaily : daily)(key3.slice(-10)) : custom;
     const prior = read(slot, void 0);
     state = prior ?? fresh(i);
+    if (i >= 0 || i === -2) {
+      const best = recordOf(prior);
+      if (best === Infinity) state.cleared = true;
+      else if (best) state.best = best;
+    }
     if (i === -2 && prior?.done) {
-      state.best ??= state.finishedCost ?? machineCount();
       if (replaySolved) {
         state.done = false;
         state.count = 0;
@@ -4284,7 +4339,6 @@
     }
     if (mission.lanes && mission.d === 0 && prior && state.cells.every((c2) => c2.id === "hub"))
       state.cells = layout(i);
-    if (i >= 0 && state.done && records[i]) state.best ??= records[i];
     if (mission.task) state.seed = i === -2 ? dayOffset(key3.slice(-10)) + 1 : state.seed ?? randomSeed();
     focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.lanes && levels[i - 1]?.lanes) {
@@ -4407,16 +4461,16 @@
     else toast(name(t) + " \xB7 Output " + ["right", "down", "left", "up"][dir]);
   }
   function stars(i) {
-    const n = grade(records[i], levels[i].par);
+    const n = rating(records[i], levels[i]);
     return n ? "\u2605".repeat(n) + "\u2606".repeat(3 - n) : "";
   }
   function win(reward = 0) {
-    const total = state.finishedCost ?? machineCount(), d = mission.d;
+    const total = state.finishedCost ?? state.best, d = mission.d;
     const next = id === -2 ? false : mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
     const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(state.best, mission.par) : stars(id)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (!total ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
         id === -2 ? "calendar" : next ? "next" : mission.task ? "lab" : "menu",
         id === -2 ? "Calendar" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
@@ -4451,7 +4505,7 @@
     const part = sections[labTab] ?? {
       ids: archive,
       name: "Archive",
-      intro: "Earlier exercises. Your layouts, stars and hint credits are preserved. These do not count toward the 64 orders."
+      intro: "Earlier exercises. Your records and hint credits are preserved. These do not count toward the 64 orders."
     };
     const won = (ids) => ids.filter((slot2) => records[labIndex(slot2)]).length;
     show(
@@ -4572,8 +4626,8 @@
     const key3 = (classic2 ? "day" : "daily") + date;
     const m2 = classic2 ? classicDaily(date) : daily(date);
     const saved = key3 === slot ? state : read(key3, void 0);
-    const best = saved?.best ?? (saved?.done ? saved.finishedCost : void 0);
-    const solved = !!(best || saved?.done);
+    const best = recordOf(saved);
+    const solved = !!best;
     const count = Array.from(solvedDays).filter((key4) => key4.slice(-10, -3) === month).length;
     const nav = (action, text, title2, enabled) => enabled ? btn(action, text, title2, "outline") : '<button class="outline" disabled>' + text + "</button>";
     let grid3 = '<div class="date-grid">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => "<small>" + w + "</small>").join("") + "<i></i>".repeat(start2);
@@ -4599,12 +4653,7 @@
     }
     grid3 += "</div>";
     const other = originals ? read((classic2 ? "daily" : "day") + date, void 0) : void 0;
-    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m2) + "</small><b>" + (classic2 ? "Classic" : "Level " + m2.difficulty + "/5") + "</b></div><h3>" + esc(m2.name) + '</h3><div class="date-goal">' + goalHTML(m2) + '</div><div class="date-record"><span>\u2605\u2605\u2605 \u2264 ' + m2.par + " machines</span><b>" + (best ? dayStars(best, m2.par) + " Best " + best : solved ? "Solved" : saved ? "Started" : "") + '</b></div><div class="date-actions">' + (originals && date >= firstDay ? btn(
-      "edition",
-      (classic2 ? "New edition" : "Classic") + (other?.best || other?.done ? " \u2713" : ""),
-      "",
-      "outline"
-    ) : "") + btn(
+    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m2) + "</small><b>" + (classic2 ? "Classic" : "Level " + m2.difficulty + "/5") + "</b></div><h3>" + esc(m2.name) + '</h3><div class="date-goal">' + goalHTML(m2) + '</div><div class="date-record"><span>' + thresholds(m2) + "</span><b>" + (best ? dayStars(best, m2.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + (originals && date >= firstDay ? btn("edition", (classic2 ? "New edition" : "Classic") + (recordOf(other) ? " \u2713" : ""), "", "outline") : "") + btn(
       "playDate",
       solved ? "Replay" : saved ? "Resume" : date === today ? "Play today" : "Play challenge",
       "",
@@ -4671,7 +4720,7 @@
         const open = tree.open[d];
         return btn(
           "branch" + d,
-          "<b>" + symbols[d] + "</b><span>" + name2 + "<small>" + (open ? tree.totals[d] + " / 32 complete" : domains[d - 1] + " \xB7 " + tree.foundations[d - 1] + " / 8 foundations") + "</small></span><em>" + (open ? "\u2605 " + records.slice(d * 32, d * 32 + 32).reduce((s, b, i) => s + grade(b, levels[d * 32 + i].par), 0) : "Locked") + "</em>",
+          "<b>" + symbols[d] + "</b><span>" + name2 + "<small>" + (open ? tree.totals[d] + " / 32 complete" : domains[d - 1] + " \xB7 " + tree.foundations[d - 1] + " / 8 foundations") + "</small></span><em>" + (open ? "\u2605 " + records.slice(d * 32, d * 32 + 32).reduce((s, b, i) => s + rating(b, levels[d * 32 + i]), 0) : "Locked") + "</em>",
           "",
           "level " + (id >= 0 && !mission.task && mission.d === d ? "chosen" : "")
         ).replace("<button", "<button " + (!open ? "disabled" : ""));
@@ -4686,7 +4735,7 @@
         const i = d * 32 + j, locked = !available(i);
         return (j % 8 === 0 ? "<h3>" + ["Foundations", "Techniques", "Mastery", "Industrial expansion"][j / 8] + "</h3>" : "") + btn(
           "load" + i,
-          "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + (locked ? j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138" : goalHTML(m2)) + "</small></span><em>" + (locked ? "Locked" : stars(i)) + "</em>",
+          "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + (locked ? j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138" : goalHTML(m2) + " \xB7 \u2605\u2605\u2605 \u2264 " + m2.par) + "</small></span><em>" + (locked ? "Locked" : stars(i)) + "</em>",
           "",
           "level " + (i === id ? "chosen" : "")
         ).replace("<button", locked ? "<button disabled" : "<button");
@@ -4698,7 +4747,7 @@
   function upgrades() {
     show(
       "Campaign upgrades",
-      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Use no more than 125% of the target, rounded up<br>\u2605\u2605\u2605 Meet the machine target</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
+      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Stay within 125% of the target, rounded up. Expansions also allow the cost of optimized independent lines if higher.<br>\u2605\u2605\u2605 Match or beat the tested machine count</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Open the light bulb to see both limits for free. Scores use your best machine count under the current limits. Earned hint credits are permanent.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
     );
   }
   function depotY(lane) {

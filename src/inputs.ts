@@ -1,3 +1,4 @@
+import { budgets } from './budgets';
 import { additions } from './laboratory';
 import { advanced } from './advanced';
 import { type V, num, str, eq } from './math';
@@ -145,6 +146,9 @@ const tasks: Task[] = [
   ...advanced,
   ...additions,
 ];
+tasks.forEach((task, i) => {
+  task.par = budgets.lab[i];
+});
 export const inputOrders: Mission[] = tasks.map((task) => ({
   name: task.name,
   goal: task.goal,

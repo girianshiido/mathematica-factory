@@ -1,3 +1,8 @@
+import { wired } from './lab-tests';
+import { machineCount } from './wiring';
+import { prove, solution } from './optimizer';
+import { classicDaily } from './src/game';
+import { rating, twoStar } from './src/contracts';
 import { notation } from './src/notation';
 import assert from 'node:assert/strict';
 import { type V, op, source, vec, num, make, eq, add, mul, q, cubic, str, zero, I } from './src/math';
@@ -353,7 +358,7 @@ for (const [i, m] of levels.entries()) {
 assert.equal(tested, 199);
 console.log('All 199 additional orders passed, including all 56 industrial batches.');
 
-import { Batch, inputOrders, isFixed } from './src/inputs';
+import { Batch, inputOrders } from './src/inputs';
 import { baseOrders } from './src/game';
 import { reference } from './src/contracts';
 const E = op('exp', source('X'));
@@ -381,173 +386,45 @@ assert(!progressOf([]).allowed(24));
 assert(progressOf([]).allowed(224));
 console.log('Function identities, ODEs, initial conditions, order gates and limits passed.');
 
-function labLayout(index: number) {
-  const cells = layout(baseOrders.length + index - 1);
-  const put = (x: number, y: number, id: string, dir = 0, flip = false) =>
-    cells.push({ x, y, id, dir, flip });
-  const raw = (x: number, y: number, res: number, dir = 0) =>
-    cells.push({ x, y, id: 'src', dir, res: String(res) });
-  const h = (a: number, b: number, y: number) => {
-    for (let x = a; x <= b; x++) put(x, y, 'belt');
-  };
-  const v = (x: number, a: number, b: number) => {
-    const s = a <= b ? 1 : -1;
-    for (let y = a; s * (y - b) <= 0; y += s) put(x, y, 'belt', s > 0 ? 1 : 3);
-  };
-  // Each constant is assembled from legal sources.
-  const ten = (x: number, y: number) => {
-    raw(x - 3, y, 3);
-    raw(x - 2, y + 1, 3, 3);
-    put(x - 2, y, 'mul');
-    raw(x - 1, y + 1, 1, 3);
-    put(x - 1, y, 'add');
-    put(x, y, 'belt', 3);
-  };
-  if (index <= 3) {
-    h(-4, -1, 0);
-    put(0, 0, index === 3 ? 'quo' : 'mod');
-    h(1, 4, 0);
-    if (index === 1) ten(0, 1);
-    else raw(0, 1, index === 2 ? 2 : 3, 3);
-  } else if (index === 4) {
-    h(-4, -1, 0);
-    put(0, 0, 'quo');
-    h(1, 2, 0);
-    put(3, 0, 'mod');
-    put(4, 0, 'belt');
-    ten(-1, 2);
-    cells.at(-1)!.dir = 0;
-    put(0, 2, 'split');
-    put(0, 1, 'belt', 3);
-    h(1, 2, 2);
-    v(3, 2, 1);
-  } else if (index <= 8) {
-    h(-4, -1, -2);
-    h(-4, -1, 2);
-    v(0, -2, -1);
-    v(0, 2, 1);
-    if (index === 8) {
-      Object.assign(cells.find((c) => c.x === -2 && c.y === -2)!, { id: 'sub' });
-      raw(-2, -1, 1, 3);
-    }
-    put(0, 0, index === 5 ? 'add' : index === 6 ? 'sub' : index === 7 ? 'mod' : 'quo');
-    if (index === 6) {
-      put(1, 0, 'split');
-      put(1, 1, 'belt');
-      put(2, 1, 'belt', 3);
-      put(2, 0, 'mul');
-      h(3, 4, 0);
-    } else if (index === 8) {
-      put(1, 0, 'add');
-      raw(1, 1, 1, 3);
-      h(2, 4, 0);
-    } else h(1, 4, 0);
-  } else if (index === 9 || index === 10) {
-    const bit = index === 9;
-    put(-4, 0, 'split');
-    for (const s of [-1, 1]) {
-      const y = s * 2;
-      put(-4, s, 'belt', s > 0 ? 1 : 3);
-      h(-4, 0, y);
-      put(1, y, 'mod', 0, bit ? s < 0 : s > 0);
-      h(2, 4, y);
-      if (bit) raw(1, y + s, 2, s < 0 ? 1 : 3);
-    }
-    const first = cells.find((c) => c.x === -2 && c.y === (bit ? 2 : -2))!;
-    first.id = 'quo';
-    if (bit) raw(-2, 3, 2, 3);
-    else {
-      raw(4, 0, 3, 2);
-      raw(3, 1, 3, 3);
-      put(3, 0, 'mul', 2);
-      raw(2, 1, 1, 3);
-      put(2, 0, 'add', 2);
-      put(1, 0, 'split', 2);
-      put(1, -1, 'belt', 3);
-      put(1, 1, 'belt', 1);
-      put(0, 0, 'belt', 2);
-      put(-1, 0, 'belt', 2);
-      v(-2, 0, -1);
-    }
-  } else if (index === 11 || index === 12) {
-    // Two parallel operations. Send Y around the outside to the northern input.
-    if (index === 12) {
-      h(-4, -3, -2);
-      h(-4, -3, 2);
-    } else {
-      put(-4, 0, 'belt', 3);
-      put(-4, -1, 'belt', 3);
-      h(-4, -3, -2);
-      ten(-4, 2);
-      cells.at(-1)!.dir = 0;
-      put(-3, 2, 'mul');
-      put(-3, 3, 'mul', 3);
-      raw(-4, 3, 2);
-      raw(-3, 4, 3, 3);
-    }
-    put(-2, -2, 'split');
-    put(-2, 2, 'split');
-    h(-1, 1, -2);
-    h(-1, 1, 2);
-    put(-2, -1, 'belt', 1);
-    h(-2, 1, 0);
-    v(2, 0, 1);
-    put(2, -2, 'quo', 0, true);
-    put(2, 2, 'mod');
-    h(3, 4, 2);
-    h(3, 4, -2);
-    put(-2, 3, 'belt', 1);
-    h(-2, 7, 4);
-    v(8, 4, -4);
-    for (let x = 8; x >= 3; x--) put(x, -5, 'belt', 2);
-    v(2, -5, -3);
-  } else {
-    h(-4, 7, -2);
-    h(-4, 7, 2);
-    put(8, 2, 'split');
-    v(8, 1, -1);
-    put(8, -2, 'mod');
-    for (let stage = 0; stage < 3; stage++) {
-      const x = 15 + stage * 8,
-        s = stage % 2 ? 1 : -1,
-        last = stage === 2;
-      const start = stage === 0 ? 9 : x - 5;
-      h(start, x - 1, -2 * s);
-      h(start, x - 3, 2 * s);
-      put(x, -2 * s, last ? 'belt' : 'split', last ? (s > 0 ? 1 : 3) : 0);
-      put(x, -s, 'belt', s > 0 ? 1 : 3);
-      put(x - 2, 2 * s, 'split');
-      put(x - 2, s, 'belt', s > 0 ? 3 : 1);
-      raw(x - 4, 0, 1);
-      raw(x - 3, -s, 1, s > 0 ? 1 : 3);
-      put(x - 3, 0, 'sub');
-      put(x - 2, 0, 'test');
-      put(x - 1, 0, 'belt');
-      put(x, 0, 'mul');
-      put(x + 1, 0, 'belt', s > 0 ? 1 : 3);
-      put(x + 1, s, 'belt', s > 0 ? 1 : 3);
-      h(x - 1, x, 2 * s);
-      put(x + 1, 2 * s, 'add');
-      if (!last) {
-        put(x + 2, 2 * s, 'split');
-        v(x + 2, s, -s);
-        put(x + 1, -2 * s, 'belt');
-        put(x + 2, -2 * s, 'mod', 0, s < 0);
-      } else {
-        v(x + 2, -2, -5);
-        for (let i = x + 2; i > -7; i--) put(i, -6, 'belt', 2);
-        v(-7, -6, -1);
-        h(-7, 4, 0);
-      }
-    }
-  }
-  return cells;
-}
+// A regrade touches only profile totals. Preserve records during Optimize,
+// handle early saves without a cost and never double-pay a star milestone.
+import { recordsFor, regrade, type ScoreSummary } from './src/scoring';
+const snapshots = new Map([
+  ['one:contract24', '{"best":14,"done":false}'],
+  ['one:contract25', '{"finishedCost":18,"done":true}'],
+  ['one:contract26', '{"best":31,"done":true}'],
+  ['one:map0', '{"best":3,"done":false}'],
+  ['one:map1', 'broken'],
+  ['one:daily2026-12-24', '{"best":10,"done":true}'],
+  ['two:map0', '{"done":true}'],
+  ['two:contract31', '{"best":76,"done":true}'],
+]);
+const store = { getItem: (key: string) => snapshots.get(key) ?? null };
+const first = recordsFor(store, 'one:'),
+  second = recordsFor(store, 'two:');
+const summary: ScoreSummary = { stars: 12 },
+  otherSummary: ScoreSummary = { stars: 6 };
+regrade(summary, first);
+regrade(otherSummary, second);
+assert.equal(summary.stars, 7);
+assert.equal(otherSummary.stars, 4);
+assert.equal(summary.starCredits, 1);
+assert.equal(second[0], Infinity);
+assert.equal(first[1], undefined);
+regrade(summary, first);
+assert.equal(summary.starCredits, 1);
+first[24] = 9;
+first[25] = 14;
+regrade(summary, first);
+assert.equal(summary.stars, 10);
+assert.equal(summary.starCredits, 1);
+console.log('Saved score migration, replay and protected credit milestones passed.');
+
 for (let index = 1; index <= 13; index++) {
-  const cells = labLayout(index),
+  const cells = wired(index),
     m = inputOrders[index - 1];
-  const cost = cells.filter((c) => !isFixed(c) && c.id !== 'belt').length;
-  assert(cost <= m.par, m.name + ' costs ' + cost);
+  const cost = machineCount(cells);
+  assert.equal(cost, m.par, m.name);
   for (const seed of [1, 24, 1976]) {
     const f = new Factory(cells, m, () => {}, (seed % 3) + 1, seed);
     assert.equal(cells.length, f.nodes.size, m.name + ' overlap');
@@ -564,7 +441,7 @@ for (let index = 1; index <= 13; index++) {
   console.log(m.name, cost);
 }
 // Sweep all 78 admissible pairs through the same belts, including zero remainders.
-const gcdLine = labLayout(13),
+const gcdLine = wired(13),
   gcdMission = inputOrders[12];
 const allPairs: number[][] = [];
 for (let x = 1; x <= 12; x++) for (let y = 1; y <= x; y++) allPairs.push([x, y]);
@@ -718,7 +595,6 @@ assert.deepEqual(query(historyBox, [1, 1]), [1, 2]);
 assert(probeError(historyBox, [], [1, 2, 3, 4, 5, 6, 7]));
 console.log('64 Lab orders, archive IDs, independent probes and full hidden domains passed.');
 
-import { wired } from './lab-tests';
 import { firstDay, dayOffset, monthGrid, position, shiftMonth, validDate } from './src/daily';
 assert.equal(dayOffset(firstDay), 0);
 assert.deepEqual(monthGrid('2028-02-29'), { start: 1, days: 29 });
@@ -737,12 +613,33 @@ assert.equal(
   ).size,
   1,
 );
+for (const [i, m] of baseOrders.entries()) {
+  assert.equal(prove(m, solution(m, i)), m.par, m.name);
+  assert.equal(rating(m.par, m), 3);
+  assert.equal(rating(m.par + 1, m), 2);
+  assert.equal(rating(twoStar(m), m), 2);
+  assert.equal(rating(twoStar(m) + 1, m), 1);
+  if (m.lanes)
+    assert.equal(
+      twoStar(m),
+      Math.max(
+        Math.ceil(1.25 * m.par),
+        m.lanes.reduce((sum, l) => sum + prove(l, solution(l)), 0),
+      ),
+    );
+}
+const historical = new Set<string>();
 const targets = new Map<string, number>(),
   ranks = new Set(),
   families = new Set();
 for (let i = 0; i < 3840; i++) {
   const date = new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
     m = daily(date);
+  const old = classicDaily(date);
+  if (!historical.has(old.goal)) {
+    assert.equal(prove(old, solution(old)), old.par, date + ' classic');
+    historical.add(old.goal);
+  }
   const goal = m.task ? 'Lab ' + m.labSlot : m.stream ? m.stream.map(str).join('|') : m.goal;
   assert(i - (targets.get(goal) ?? -4000) > 366, 'Repeat on ' + date + ' ' + goal);
   targets.set(goal, i);
@@ -751,17 +648,8 @@ for (let i = 0; i < 3840; i++) {
   const tips = hintsFor(m);
   assert(tips.every((t) => t && !t.includes('undefined')) && tips[0] !== tips[1], date + ' hints');
   if (m.task && i >= 480) continue; // the other seeds are covered by runLab()
-  const cells = m.labSlot ? (m.labSlot === 13 ? labLayout(13) : wired(m.labSlot)) : layout(-1);
-  if (!m.task) {
-    if (m.paired) {
-      for (const sign of [-1, 1]) {
-        assemble({ ...m, recipe: sign < 0 ? m.recipe : m.otherRecipe }, 4, sign * 20, cells);
-        for (let n = 20; n > 0; n--) cells.push({ id: 'belt', dir: sign < 0 ? 1 : 3, x: 5, y: n * sign });
-      }
-    } else assemble(m, 4, 0, cells);
-  }
-  const cost = cells.filter((c) => !isFixed(c) && c.id !== 'belt' && c.id !== 'cross').length;
-  assert(cost <= m.par, date + ' par');
+  const cells = m.labSlot ? wired(m.labSlot) : solution(m);
+  assert.equal(machineCount(cells), m.par, date + ' par');
   let passed = 0;
   const sim = new Factory(
     cells,
@@ -774,11 +662,17 @@ for (let i = 0; i < 3840; i++) {
     dayOffset(date) + 1,
   );
   assert.equal(sim.nodes.size, cells.length);
-  for (let t = 0; t < (m.task ? 6000 : 320) && passed < m.count * (m.task?.outputs.length ?? 1); t++)
+  for (
+    let t = 0;
+    t < (m.task ? 6000 : Math.max(500, 2 * cells.length + 40)) &&
+    passed < m.count * (m.task?.outputs.length ?? 1);
+    t++
+  )
     sim.step();
   assert(sim.batch ? sim.batch.complete : passed === 10, date + ' ' + m.name + ' stalls ' + passed);
 }
 assert.equal(targets.size, 3420);
+assert.equal(historical.size, 35);
 assert.equal(ranks.size, 5);
 console.log(
   targets.size +

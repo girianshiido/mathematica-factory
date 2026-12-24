@@ -11,7 +11,8 @@ import {
   shiftMonth,
 } from './daily';
 import { PROBES, archive, sections, labIds, probeError, query } from './laboratory';
-import { spacing, progressOf, grade, orderKey } from './contracts';
+import { recordOf, recordsFor, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
+import { spacing, progressOf, grade, rating, twoStar, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
 import { type V, type Kind, make, q, str, source as simSource } from './math';
 import {
@@ -115,16 +116,13 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '3.0.0';
+const version = '3.1.0';
 let prefix = 'mf:1:';
-type Save = {
+type Save = Result & {
   seed?: number;
   probes?: number[][];
   cells: Cell[];
   count: number;
-  best?: number;
-  done: boolean;
-  finishedCost?: number;
 };
 let storageOK = true;
 function read<T>(id: string, def: T): T {
@@ -168,12 +166,11 @@ const cam = { x: 0, y: 0, s: 80 };
 const base = 80;
 const machineCount = () =>
   state.cells.filter((c) => c.id !== 'belt' && c.id !== 'cross' && !isFixed(c)).length;
-type Profile = {
+type Profile = ScoreSummary & {
   key: string;
   name: string;
   last: number;
   completed: number;
-  stars: number;
   active: number;
   legacy: number;
   guided?: boolean;
@@ -206,20 +203,18 @@ function scanProfiles() {
     const raw = localStorage.getItem(indexKey);
     if (raw) {
       profiles = JSON.parse(raw);
-      // Old title totals included the retired exercises. Keep their stars and credits.
-      for (const p of profiles)
-        if (!p.lab64) {
-          const retired = archive.filter((slot) => {
-            try {
-              const saved = JSON.parse(localStorage.getItem(p.key + orderKey(labIndex(slot))) ?? 'null');
-              return saved?.done || saved?.best;
-            } catch {
-              return false;
-            }
-          });
-          p.completed = Math.max(0, p.completed - retired.length);
-          p.lab64 = true;
-        }
+      let migrated = false;
+      for (const p of profiles) {
+        if (p.scoreVersion === scoreVersion) continue;
+        const scores = recordsFor(localStorage, p.key);
+        regrade(p, scores);
+        p.completed =
+          scores.slice(0, baseOrders.length).filter(Boolean).length +
+          labIds.filter((i) => scores[labIndex(i)]).length;
+        p.lab64 = true;
+        migrated = true;
+      }
+      if (migrated) writeIndex();
       return;
     }
     const keys = Object.keys(localStorage);
@@ -233,15 +228,14 @@ function scanProfiles() {
           name: 'Original factory',
           key: prefix,
           last: Date.now(),
-          completed: has.filter((s) => s?.best || s?.done).length,
+          completed: has.filter(recordOf).length,
           active: current,
           legacy,
-          stars: has.reduce(
-            (sum, s, i) => sum + grade(s?.best, levels[Math.floor(i / 5) * 32 + (i % 5)].par),
-            0,
-          ),
+          stars: 0,
+          lab64: true,
         },
       ];
+      regrade(profiles[0], recordsFor(localStorage, prefix));
       writeIndex();
     }
   } catch {
@@ -250,7 +244,7 @@ function scanProfiles() {
 }
 let purchases: Purchases = {},
   solvedDays = new Set<string>();
-const grant = () => earnings(tree, profile?.stars ?? 0, solvedDays.size);
+const grant = () => earnings(tree, (profile?.starCredits ?? 0) * 10, solvedDays.size);
 const credits = () => balance(grant().total, purchases);
 function walletButton(action = 'wallet') {
   const n = credits();
@@ -273,7 +267,10 @@ function ledger() {
       milestones.push(remaining + ' more ' + unit + (remaining === 1 ? '' : 's'));
   }
   milestone(tree.total, 5, levels.length, 'order');
-  milestone(profile!.stars, 10, 3 * levels.length, 'star');
+  const next = (g.medals + 1) * 10;
+  if (next <= 3 * levels.length)
+    milestones.push(next - profile!.stars + (next - profile!.stars === 1 ? ' more star' : ' more stars'));
+  const paid = Math.floor(profile!.stars / 10);
   show(
     'Hint credits',
     '<div class="wallet-total">' +
@@ -283,7 +280,8 @@ function ledger() {
       '<div class="ledger">' +
       line('Starting credits', g.start) +
       line('Every 5 orders', g.orders) +
-      line('Every 10 stars', g.medals) +
+      line('Every 10 stars', paid) +
+      (g.medals > paid ? line('Retained after regrading', g.medals - paid) : '') +
       line('Daily wins · 1 each', g.days) +
       line('New worlds · 2 each', g.unlocks) +
       line('Complete worlds · 5 each', g.worlds) +
@@ -340,6 +338,9 @@ function option(t: Tier, m: Mission) {
     'hint-option',
   ).replace('<button', affordable ? '<button' : '<button disabled');
 }
+function thresholds(m: Mission) {
+  return '★★★ ≤ ' + m.par + ' · ★★ ≤ ' + twoStar(m);
+}
 function hintPanel() {
   const current = mission.lanes?.[focusLane] ?? mission;
   const caption = mission.lanes ? 'D' + (focusLane + 1) + ' · ' + current.name : current.name;
@@ -347,12 +348,11 @@ function hintPanel() {
     ? streamDetails(current)
     : '<div class="output">' + goalHTML(current, true) + '</div>' + plot(current.target);
   const target = mission.par
-    ? '<p class="target-line">★★★ · ' +
-      mission.par +
-      ' machine' +
-      (mission.par === 1 ? '' : 's') +
-      ' or fewer' +
+    ? '<p class="target-line">' +
+      thresholds(mission) +
+      '<br>Machines' +
       (mission.lanes ? ' across all depots' : '') +
+      (state.best ? ' · Best ' + state.best : '') +
       '</p>'
     : '';
   show(
@@ -434,17 +434,19 @@ function selectProfile(p: Profile) {
   profile = p;
   prefix = p.key;
   labels = read('labels', false);
-  records = levels.map((m, i) => {
-    const s = read<Save | undefined>(orderKey(i), undefined);
-    return s?.best ?? (s?.done ? s.finishedCost || m.par + 10 : undefined);
-  });
+  try {
+    records = recordsFor(localStorage, prefix);
+  } catch {
+    storageOK = false;
+    records = levels.map(() => undefined);
+  }
   // Keep old campaigns playable even when their eight wins came from mixed tiers.
   for (let d = 0; d < domains.length - 1; d++)
     if (records.slice(d * 32, d * 32 + 32).filter(Boolean).length >= 8 && !p.guided && d < 5)
       p.legacy = Math.max(p.legacy, d + 1);
   p.guided = true;
   tree = progressOf(records, p.legacy);
-  p.stars = records.reduce<number>((s, b, i) => s + grade(b, levels[i].par), 0);
+  regrade(p, records);
   purchases = read<Purchases>('hints', {});
   try {
     solvedDays = dailyWins(localStorage, prefix);
@@ -607,7 +609,7 @@ function save() {
   }
   profile.lab64 = true;
   profile.completed = tree.total - tree.extra + completedLab();
-  profile.stars = records.reduce<number>((s, b, i) => s + grade(b, levels[i].par), 0);
+  regrade(profile, records);
   if (id !== -3) profile.active = id;
   if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
@@ -688,8 +690,12 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
           : custom;
   const prior = read<Save | undefined>(slot, undefined);
   state = prior ?? fresh(i);
+  if (i >= 0 || i === -2) {
+    const best = recordOf(prior);
+    if (best === Infinity) state.cleared = true;
+    else if (best) state.best = best;
+  }
   if (i === -2 && prior?.done) {
-    state.best ??= state.finishedCost ?? machineCount();
     if (replaySolved) {
       state.done = false;
       state.count = 0;
@@ -697,7 +703,6 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   }
   if (mission.lanes && mission.d === 0 && prior && state.cells.every((c) => c.id === 'hub'))
     state.cells = layout(i);
-  if (i >= 0 && state.done && records[i]) state.best ??= records[i];
   if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
   focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
   if (!prior && mission.lanes && levels[i - 1]?.lanes) {
@@ -908,11 +913,11 @@ function choose(t: string) {
   else toast(name(t) + ' · Output ' + ['right', 'down', 'left', 'up'][dir]);
 }
 function stars(i: number) {
-  const n = grade(records[i], levels[i].par);
+  const n = rating(records[i], levels[i]);
   return n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
 }
 function win(reward = 0) {
-  const total = state.finishedCost ?? machineCount(),
+  const total = state.finishedCost ?? state.best,
     d = mission.d;
   const next =
     id === -2
@@ -928,7 +933,7 @@ function win(reward = 0) {
       esc(mission.name) +
       '</div>' +
       (id >= 0 || id === -2
-        ? '<div class="medals">' + (id === -2 ? dayStars(state.best, mission.par) : stars(id)) + '</div>'
+        ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id)) + '</div>'
         : '') +
       (reward
         ? '<div class="hint-earned">' +
@@ -953,14 +958,19 @@ function win(reward = 0) {
               ? ' terms'
               : ' items') +
       ' delivered. ' +
-      (total <= mission.par ? 'Efficiency target reached.' : 'Use fewer machines to improve your score.') +
+      (!total
+        ? 'Replay to set a machine record.'
+        : total <= mission.par
+          ? 'Efficiency target reached.'
+          : state.best && state.best <= mission.par
+            ? 'Your three-star record stands.'
+            : 'Use fewer machines to improve your score.') +
       '</p>' +
       '<div class="output">Machines ' +
-      total +
-      ' · Target ' +
-      mission.par +
-      ' · Best ' +
-      state.best +
+      (total ?? '—') +
+      (state.best ? ' · Best ' + state.best : '') +
+      '<br>' +
+      thresholds(mission) +
       '</div>' +
       (id === -2
         ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
@@ -1025,7 +1035,7 @@ function labMenu(tab?: number) {
     ids: archive,
     name: 'Archive',
     intro:
-      'Earlier exercises. Your layouts, stars and hint credits are preserved. These do not count toward the 64 orders.',
+      'Earlier exercises. Your records and hint credits are preserved. These do not count toward the 64 orders.',
   };
   const won = (ids: number[]) => ids.filter((slot) => records[labIndex(slot)]).length;
   show(
@@ -1314,8 +1324,8 @@ function calendar(date = id === -2 ? slot.slice(-10) : todayISO(), classic = id 
   const key = (classic ? 'day' : 'daily') + date;
   const m = classic ? classicDaily(date) : daily(date);
   const saved = key === slot ? state : read<Save | undefined>(key, undefined);
-  const best = saved?.best ?? (saved?.done ? saved.finishedCost : undefined);
-  const solved = !!(best || saved?.done);
+  const best = recordOf(saved);
+  const solved = !!best;
   const count = Array.from(solvedDays).filter((key) => key.slice(-10, -3) === month).length;
   const nav = (action: string, text: string, title: string, enabled: boolean) =>
     enabled ? btn(action, text, title, 'outline') : '<button class="outline" disabled>' + text + '</button>';
@@ -1359,19 +1369,18 @@ function calendar(date = id === -2 ? slot.slice(-10) : todayISO(), classic = id 
     '</h3><div class="date-goal">' +
     goalHTML(m) +
     '</div>' +
-    '<div class="date-record"><span>★★★ ≤ ' +
-    m.par +
-    ' machines</span><b>' +
-    (best ? dayStars(best, m.par) + ' Best ' + best : solved ? 'Solved' : saved ? 'Started' : '') +
+    '<div class="date-record"><span>' +
+    thresholds(m) +
+    '</span><b>' +
+    (best
+      ? dayStars(best, m.par) + (Number.isFinite(best) ? ' Best ' + best : ' Solved')
+      : saved
+        ? 'Started'
+        : '') +
     '</b></div>' +
     '<div class="date-actions">' +
     (originals && date >= firstDay
-      ? btn(
-          'edition',
-          (classic ? 'New edition' : 'Classic') + (other?.best || other?.done ? ' ✓' : ''),
-          '',
-          'outline',
-        )
+      ? btn('edition', (classic ? 'New edition' : 'Classic') + (recordOf(other) ? ' ✓' : ''), '', 'outline')
       : '') +
     btn(
       'playDate',
@@ -1500,7 +1509,7 @@ function menu() {
                 ? '★ ' +
                   records
                     .slice(d * 32, d * 32 + 32)
-                    .reduce<number>((s, b, i) => s + grade(b, levels[d * 32 + i].par), 0)
+                    .reduce<number>((s, b, i) => s + rating(b, levels[d * 32 + i]), 0)
                 : 'Locked') +
               '</em>',
             '',
@@ -1551,7 +1560,11 @@ function branch(d: number) {
                 '</b><span>' +
                 m.name +
                 '<small>' +
-                (locked ? (j < 8 || j > 24 ? 'Complete order ' + j : 'Finish orders 1–8') : goalHTML(m)) +
+                (locked
+                  ? j < 8 || j > 24
+                    ? 'Complete order ' + j
+                    : 'Finish orders 1–8'
+                  : goalHTML(m) + ' · ★★★ ≤ ' + m.par) +
                 '</small></span><em>' +
                 (locked ? 'Locked' : stars(i)) +
                 '</em>',
@@ -1572,7 +1585,7 @@ function upgrades() {
       tree.total +
       ' orders · one item every ' +
       tree.cadence +
-      ' tick(s)</div><h3>Stars</h3><p>★ Finish the order<br>★★ Use no more than 125% of the target, rounded up<br>★★★ Meet the machine target</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25–32 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>' +
+      ' tick(s)</div><h3>Stars</h3><p>★ Finish the order<br>★★ Stay within 125% of the target, rounded up. Expansions also allow the cost of optimized independent lines if higher.<br>★★★ Match or beat the tested machine count</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Open the light bulb to see both limits for free. Scores use your best machine count under the current limits. Earned hint credits are permanent.</p><h3>Industrial expansion</h3><p>Orders 25–32 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>' +
       btn('menu', 'Factory map', '', 'outline'),
   );
 }

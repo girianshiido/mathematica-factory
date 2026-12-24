@@ -1,3 +1,4 @@
+import { budgets } from './budgets';
 import { Batch, inputOrders, terminals } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
@@ -110,6 +111,7 @@ export type Mission = {
   test: (a: V, b: V) => boolean;
   hint: string;
   par: number;
+  twoStar?: number;
   count: number;
   paired?: boolean;
   difficulty?: number;
@@ -261,6 +263,14 @@ export const classic: Mission[] = [
   },
 ];
 export const baseOrders = expand(classic);
+// Score the entire plant, including the splitters that serve multiple depots.
+baseOrders.forEach((m, i) => {
+  m.par = budgets.campaign[i];
+  if (m.lanes) {
+    const independent = budgets.independent[Math.floor(i / 32) * 8 + (i % 32) - 24];
+    m.twoStar = Math.max(Math.ceil(m.par * 1.25), independent);
+  }
+});
 export const levels = [...baseOrders, ...inputOrders];
 export const sandbox: Mission = {
   name: 'Open workshop',
@@ -288,7 +298,7 @@ export function classicDaily(date: string) {
       'Multiply (X + ' + a + ') by (X + ' + b + ').',
       'Build I + ' + a + 'E₁₂ on input A and I + ' + b + 'E₂₁ on B of Multiply. Keep this order.',
     ][d],
-    [7, 9, 7, 9, 11][d],
+    budgets.classic[d][s % 7],
     10,
   );
 }

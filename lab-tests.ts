@@ -4,7 +4,7 @@ import { Batch, inputOrders, isFixed } from './src/inputs';
 
 // Reference circuits use the same integer machines, constants and fixed stations as a player.
 // A shared expression needs real splitters. No free copies or arithmetic on belts.
-type Wire = { id: string; args: Wire[]; res?: string };
+import { wire, merge, machineCount, type Wire } from './wiring';
 function circuit(index: number) {
   const node = (id: string, ...args: Wire[]): Wire => ({ id, args });
   const x = node('X'),
@@ -37,6 +37,39 @@ function circuit(index: number) {
     lag = (v: Wire) => node('lag', v),
     count = () => sum(c(1));
   switch (index) {
+    case 1:
+      return [mod(x, c(10))];
+    case 2:
+      return [mod(x, c(2))];
+    case 3:
+      return [quo(x, c(3))];
+    case 4:
+      return [mod(quo(x, c(10)), c(10))];
+    case 5:
+      return [add(x, y)];
+    case 6:
+      return [sq(sub(x, y))];
+    case 7:
+      return [mod(x, y)];
+    case 8:
+      return [add(quo(sub(x, c(1)), y), c(1))];
+    case 9:
+      return [mod(x, c(2)), mod(quo(x, c(2)), c(2))];
+    case 10:
+      return [mod(quo(x, c(10)), c(10)), mod(x, c(10))];
+    case 11:
+      return [quo(x, c(60)), mod(x, c(60))];
+    case 12:
+      return [quo(x, y), mod(x, y)];
+    case 13: {
+      let a = y,
+        b = mod(x, y);
+      for (let i = 0; i < 3; i++) {
+        const d = add(b, mul(a, eq(b, c(0))));
+        [a, b] = [d, mod(a, d)];
+      }
+      return [a];
+    }
     case 14: {
       let a = y,
         b = mod(x, y);
@@ -337,88 +370,20 @@ function circuit(index: number) {
       throw Error('Missing circuit');
   }
 }
-// Lay the circuit out on the actual grid. Each edge uses its own vertical columns
-// and a shared horizontal track only for nonoverlapping spans.
 export function wired(index: number) {
   const outputs = circuit(index),
     cells = layout(baseOrders.length + index - 1);
-  const uses = new Map<Wire, number>(),
-    sites = new Map<Wire, Cell>(),
-    tracks: number[][] = [];
-  function visit(w: Wire) {
-    const count = uses.get(w) ?? 0;
-    uses.set(w, count + 1);
-    if (!count) w.args.forEach(visit);
-  }
-  outputs.forEach(visit);
-  const tiles = new Map<string, Cell>();
-  function belt(x: number, y: number, d: number) {
-    const k = x + ',' + y,
-      old = tiles.get(k);
-    if (old) {
-      assert(old.id === 'belt' && old.dir % 2 !== d % 2, 'Invalid crossing ' + k);
-      old.id = 'cross';
-      if ((old.dir + 1) % 4 !== d) old.dir = d;
-    } else {
-      const t = { x, y, dir: d, id: 'belt' };
-      tiles.set(k, t);
-      cells.push(t);
-    }
-  }
-  function route(source: Cell, dest: Cell, top: boolean, side: boolean) {
-    const start = source.x + (side ? 0 : source.id === 'feed' ? 1 + source.lane! : 1);
-    const end = dest.x - (top ? 0 : dest.id === 'hub' ? 1 + dest.lane! : 1);
-    const left = Math.min(start, end),
-      right = Math.max(start, end);
-    let i = 0;
-    while (tracks[i]?.some((p, j, t) => !(j % 2) && p <= right && t[j + 1] >= left)) i++;
-    (tracks[i] ??= []).push(left, right);
-    const level = -3 - i;
-    for (let a = source.x + 1; a < start; a++) belt(a, source.y, 0);
-    for (let b = source.y - Number(side); b > level; b--) belt(start, b, 3);
-    const step = Math.sign(end - start);
-    assert(step);
-    for (let a = start; a !== end; a += step) belt(a, level, step > 0 ? 0 : 2);
-    for (let b = level; b < dest.y; b++) belt(end, b, 1);
-    for (let a = end; a < dest.x; a++) belt(a, dest.y, 0);
-  }
-  let pos = 7;
-  const remaining = new Map(uses);
-  function machine(id: string, res?: string) {
-    const cell: Cell = { id, x: pos, y: -2, dir: 0, res };
-    pos += 3;
-    cells.push(cell);
-    return cell;
-  }
-  function fetch(w: Wire): [Cell, boolean] {
-    if (!sites.has(w)) {
-      if (w.id === 'X' || w.id === 'Y') sites.set(w, cells.find((c) => c.id === 'feed' && c.res === w.id)!);
-      else {
-        const args = w.args.map(fetch);
-        assert.equal(args.length, catalog[w.id][2]);
-        const cell = machine(w.id, w.res);
-        sites.set(w, cell);
-        args.forEach(([a, side], j) => route(a, cell, args.length === 2 && j === 0, side));
-      }
-    }
-    const left = remaining.get(w)!;
-    remaining.set(w, left - 1);
-    let prev = sites.get(w)!;
-    if (left > 1) {
-      const fork = machine('split');
-      route(prev, fork, false, false);
-      sites.set(w, fork);
-      return [fork, true];
-    }
-    return [prev, false];
-  }
-  outputs.forEach((w, i) => {
-    const [a, side] = fetch(w);
-    route(a, cells.find((c) => c.id === 'hub' && c.lane === i)!, false, side);
-  });
-  assert.equal(cells.length, new Set(cells.map((c) => c.x + ',' + c.y)).size);
-  assert(cells.length <= 2500);
-  return cells;
+  const choices = [
+    wire(outputs, cells, false),
+    wire(outputs, cells),
+    wire(merge(outputs, false), cells),
+    wire(merge(outputs), cells),
+  ];
+  const best = choices
+    .filter((t) => t.length <= 2500)
+    .sort((a, b) => machineCount(a) - machineCount(b) || a.length - b.length)[0];
+  assert(best, 'No valid wiring ' + index);
+  return best;
 }
 export function runLab() {
   let total = 0,
@@ -459,7 +424,7 @@ export function runLab() {
       cells = wired(i);
     const cost = cells.filter((c) => !isFixed(c) && !['cross', 'belt'].includes(c.id)).length;
     console.log(i, m.name, cost, 'machines /', cells.length, 'tiles');
-    assert(cost <= m.par, m.name + ' exceeds target');
+    assert.equal(cost, m.par, m.name);
     const domain = t.domain!;
     if (t.history && !t.box) {
       // Exhaust all ten-bit histories. For the other streams, exercise each

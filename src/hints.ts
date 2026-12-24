@@ -39,7 +39,7 @@ export function dailyWins(store: Storage, prefix: string) {
     if (!/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(slot)) continue;
     try {
       const s = JSON.parse(store.getItem(key) ?? 'null');
-      if (s?.done || s?.best > 0) wins.add('day' + slot.slice(-10));
+      if (s?.done || s?.cleared || s?.best > 0 || s?.finishedCost > 0) wins.add('day' + slot.slice(-10));
     } catch {
       /* Ignore an unreadable day without discarding other records. */
     }
