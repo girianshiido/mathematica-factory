@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { type V, op, source, vec, num, make, eq, add, mul, q, cubic, str, zero, I } from './src/math';
+import { Factory, type Mission, type Cell, layout, levels, sandbox, exact, catalog } from './src/game';
+const check = (a: V, b: V) => assert.ok(eq(a, b), str(a) + ' ≠ ' + str(b));
+check(op('div', num(-10), num(-15)), num(2, 3));
+check(op('inv', vec('c', 1, 1)), make('c', q(1, 2), q(-1, 2)));
+check(op('sq', op('abs', vec('c', 1, 1))), num(2));
+check(op('abs', vec('c', 3, 4)), num(5));
+check(op('arg', vec('c', 1, 1)), op('arg', vec('c', 5, 5)));
+assert.throws(() => op('arg', num(0)));
+assert.throws(() => op('inv', num(0)));
+assert.throws(() => op('inv', vec('m', 0, 1, 0, 0)));
+assert.throws(() => op('div', num(1), num(0)));
+check(op('comp', vec('p', 1, 0, 1), vec('p', 1, 1)), vec('p', 2, 2, 1));
+check(op('comp', vec('p', 1, -5, 1), vec('m', 2, 1, 5, 3)), vec('m', 0, 0, 0, 0));
+assert(!cubic(vec('p', 1, -3, 3, -1)));
+assert(!cubic(vec('p', 1, 1, 0, 1)));
+assert(cubic(vec('p', 0, -1, 0, 1)));
+check(op('mat', op('row', num(1), num(2)), op('row', num(3), num(4))), vec('m', 1, 2, 3, 4));
+for (let a = -12; a <= 12; a++)
+  for (let b = -8; b <= 8; b++) {
+    if (b) {
+      const A = num(a),
+        B = num(b),
+        h = op('mod', A, B);
+      assert(h.v[0][0] >= 0n && h.v[0][0] < Math.abs(b));
+      check(add(mul(B, op('quo', A, B)), h), A);
+    }
+    const M = vec('m', a, b, 2, -1),
+      N = vec('m', 3, -1, a, b);
+    check(op('trans', mul(M, N)), mul(op('trans', N), op('trans', M)));
+    check(op('det', mul(M, N)), mul(op('det', M), op('det', N)));
+    if (!zero(op('det', M))) check(mul(M, op('inv', M)), I);
+  }
+console.log('Exact arithmetic and algebra checks passed.');
+type Expr = string | [string, Expr, Expr?];
+const e = (id: string, a: Expr, b?: Expr): Expr => [id, a, b];
+const s = (a: Expr, b: Expr) => e('add', a, b),
+  t = (a: Expr, b: Expr) => e('mul', a, b),
+  u = (a: Expr, b: Expr) => e('sub', a, b);
+const d = (a: Expr, b: Expr) => e('div', a, b),
+  sq = (a: Expr) => e('sq', a),
+  cube = (a: Expr) => e('cube', a);
+const z = s('2', 'i'),
+  p = s('X', '1'),
+  A = s('I', 'E12'),
+  B = s('I', 'E21');
+const examples: Expr[] = [
+  s('2', '3'),
+  t('2', '3'),
+  t('3', '3'),
+  s(t('2', '3'), '1'),
+  u(t(t('3', '3'), '2'), '1'),
+  d('2', '3'),
+  e('inv', sq('3')),
+  s(e('inv', '2'), e('inv', '3')),
+  sq(s('1', d('3', '2'))),
+  cube(d('3', '2')),
+  z,
+  u('3', t('2', 'i')),
+  sq(s('1', t('2', 'i'))),
+  e('arg', u('i', '1')),
+  d(z, e('conj', z)),
+  p,
+  sq(p),
+  e('diff', cube(p)),
+  t(t('2', p), s(t('3', 'X'), '2')),
+  u(cube('X'), 'X'),
+  s('E12', 'E21'),
+  A,
+  t('2', 'E12'),
+  s('E11', 'E12'),
+  A,
+];
+// Wire complete layouts from expression trees, then simulate actual conveyors.
+function wire(n: Expr, x: number, y: number, span: number, c: Cell[]) {
+  if (typeof n === 'string') {
+    c.push({ x, y, id: 'src', res: n, dir: 0 });
+    return;
+  }
+  const [id, a, b] = n;
+  c.push({ x, y, id, dir: 0 });
+  if (!b) {
+    wire(a, x - 1, y, span, c);
+    return;
+  }
+  for (const side of [-1, 1]) {
+    wire(side < 0 ? a : b, x - 1, y + side * span, span / 2, c);
+    for (let i = 1; i <= span; i++) c.push({ x, y: y + side * i, id: 'belt', dir: side < 0 ? 1 : 3 });
+  }
+}
+function run(c: Cell[], m: Mission, n = 200) {
+  let count = 0;
+  const f = new Factory(c, m, (ok) => {
+    assert(ok, m.name + ' wrong delivery');
+    count++;
+  });
+  assert.equal(f.nodes.size, c.length);
+  for (let i = 0; i < n; i++) f.step();
+  assert(count >= m.count, m.name + ' insufficient deliveries');
+  return f;
+}
+for (const [i, m] of levels.entries()) {
+  const cells: Cell[] = [{ x: 0, y: 0, id: 'hub', dir: 0 }];
+  wire(examples[i], -1, 0, 16, cells);
+  if (m.paired) {
+    wire(B, -1, 40, 8, cells);
+    for (let y = 1; y <= 40; y++) cells.push({ x: 0, y, id: 'belt', dir: 3 });
+  }
+  run(cells, m);
+}
+console.log('All 25 physical production lines passed.');
+const starter = layout(0);
+starter.push({ id: 'belt', x: 2, y: 0, dir: 0 });
+run(starter, levels[0], 40);
+const split: Cell[] = [
+  { x: 0, y: 0, id: 'src', dir: 0, res: '3' },
+  { x: 1, y: 0, id: 'split', dir: 0 },
+  { x: 2, y: 0, id: 'belt', dir: 0 },
+  { x: 1, y: -1, id: 'belt', dir: 0 },
+  { x: 2, y: -1, id: 'belt', dir: 0 },
+  { x: 3, y: -1, id: 'belt', dir: 1 },
+  { x: 3, y: 0, id: 'mul', dir: 0 },
+  { x: 4, y: 0, id: 'hub', dir: 0 },
+];
+run(split, levels[2], 40);
+const bad = split.map((c) => ({ ...c }));
+bad[1].dir = 2;
+const f = new Factory(bad, sandbox, () => assert.fail('wrong-facing machine must block flow'));
+for (let i = 0; i < 60; i++) f.step();
+console.log('Starter, splitter and backpressure passed.');
+
+const loop: Cell[] = [
+  { id: 'register', x: 0, y: 0, dir: 0, res: '1' },
+  { id: 'src', x: 1, y: 1, dir: 3, res: '1' },
+  { id: 'add', x: 1, y: 0, dir: 0 },
+  { id: 'split', x: 2, y: 0, dir: 0 },
+  { id: 'hub', x: 3, y: 0, dir: 0 },
+  { id: 'belt', x: 2, y: -1, dir: 2 },
+  { id: 'belt', x: 1, y: -1, dir: 2 },
+  { id: 'belt', x: 0, y: -1, dir: 1 },
+];
+let n = 2;
+const recurrent = new Factory(loop, sandbox, (_, values) => check(values[0], num(n++)));
+for (let i = 0; i < 80; i++) recurrent.step();
+assert(n > 10);
+const chain: Cell[] = [
+  { id: 'src', x: 0, y: 0, dir: 0, res: '2' },
+  { id: 'program', x: 1, y: 0, dir: 0, program: ['cube', 'inv', 'sq'] },
+  { id: 'hub', x: 2, y: 0, dir: 0 },
+];
+run(chain, exact('Program test', 1, num(1, 64), '', 2), 40);
+console.log('Feedback register and custom programs passed.');

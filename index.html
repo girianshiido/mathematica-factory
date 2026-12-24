@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f9faf5" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Mathematica Factory</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Factory floor. Select a tool and tap a grid cell to build."></canvas>
+    <header>
+      <div class="brand">
+        <img src="icon.svg" alt="" /><span>Mathematica<br /><b>Factory</b></span>
+      </div>
+      <button id="menu"></button>
+      <div class="group" id="speed"></div>
+      <div class="right">
+        <button id="install" title="Install"></button><button id="update" title="Update"></button
+        ><button id="help" title="How to play"></button><button id="settings" title="Settings"></button>
+      </div>
+    </header>
+    <section class="panel" id="order"></section>
+    <div id="stats" class="panel"></div>
+    <button id="guide"></button>
+    <div id="buttons">
+      <div class="panel" id="edits"></div>
+      <div class="panel" id="zoom"></div>
+    </div>
+    <div id="tools" class="panel"></div>
+    <div id="inspect" class="panel" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="modal"></dialog>
+    <script src="app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,381 @@
+import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
+export const domains = ['Integers', 'Rationals', 'Complex numbers', 'Polynomials', 'Matrices'];
+export const symbols = ['ℤ', 'ℚ', 'ℂ', 'X', 'M₂'];
+export const resources = (d: number) => [
+  '1',
+  '2',
+  '3',
+  ...(d >= 2 ? ['i'] : []),
+  ...(d >= 3 ? ['X'] : []),
+  ...(d >= 4 ? ['I', 'E11', 'E12', 'E21', 'E22'] : []),
+];
+// Display, mark, number of inputs, domain, instructions
+export const catalog: Record<string, [string, string, number, number, string]> = {
+  belt: ['Belt', '»', 1, 0, 'Drag a path. Corners follow your finger.'],
+  src: ['Source', '2', 0, 0, 'Produces one raw item every three ticks.'],
+  add: ['Add', '+', 2, 0, 'A + B. Scalars added to matrices multiply I.'],
+  mul: ['Multiply', '×', 2, 0, 'A × B, in that order.'],
+  sub: ['Subtract', '−', 2, 0, 'A − B. Swap inputs in the inspector.'],
+  quo: ['Quotient', 'q', 2, 0, 'Euclidean quotient of A by B.'],
+  mod: ['Remainder', '%', 2, 0, 'Nonnegative remainder of A modulo B.'],
+  split: ['Splitter', '⑂', 1, 0, 'Copies to connected outputs in front and on both sides. Feed from behind.'],
+  sum: ['Accumulator', 'Σ', 1, 0, 'Running sum. Tap to switch to product or reset.'],
+  register: [
+    'Register',
+    'R',
+    1,
+    0,
+    'Emits a seed once, then forwards input. Loop back through a splitter to generate a recurrence.',
+  ],
+  test: ['Tester', '=', 2, 0, 'Compare A and B exactly. Output 1 if equal or 0 otherwise.'],
+  program: ['Program', 'ƒ', 1, 1, 'Run a chain of up to four unary operations. Tap to program.'],
+  filter: ['Filter', '⋈', 1, 0, 'Pass only matching items. Tap to configure.'],
+  div: ['Divide', '÷', 2, 1, 'Exact A / B. For matrices, A times the inverse of B.'],
+  inv: ['Inverse', '1/a', 1, 1, 'Reciprocal or matrix inverse.'],
+  sq: ['Square', 'a²', 1, 1, 'Multiply an item by itself.'],
+  cube: ['Cube', 'a³', 1, 1, 'Raise an item to the third power.'],
+  conj: ['Conjugate', 'z̄', 1, 2, 'Reverse the sign of the imaginary part.'],
+  abs: ['Modulus', '|z|', 1, 2, 'Exact length. Irrational roots can be shipped or squared.'],
+  arg: ['Argument', 'arg', 1, 2, 'Principal angle in (−π, π]. Symbolic angles ship directly.'],
+  re: ['Real part', 'Re', 1, 2, 'Extract the real component.'],
+  im: ['Imaginary', 'Im', 1, 2, 'Extract the imaginary coefficient.'],
+  diff: ['Derivative', 'D', 1, 3, 'Formal polynomial derivative.'],
+  comp: ['Compose', '∘', 2, 3, 'Evaluate A at B, including matrix substitution.'],
+  row: ['Row', 'a b', 2, 4, 'Pack two rational entries into a row.'],
+  mat: ['Assemble', 'M', 2, 4, 'Stack row A over row B.'],
+  trans: ['Transpose', 'Aᵀ', 1, 4, 'Exchange rows and columns.'],
+  det: ['Determinant', 'det', 1, 4, 'Compute ad − bc.'],
+  tr: ['Trace', 'tr', 1, 4, 'Add the two diagonal entries.'],
+  hub: ['Depot', '', 1, 0, 'Each correct shipment counts toward the order.'],
+};
+export const filters = [
+  'Nonzero',
+  'Positive scalar',
+  'Even integer',
+  'Integer',
+  'Invertible matrix',
+  'Idempotent',
+];
+function accept(v: V, f: number) {
+  const [x, y] = v.v[0];
+  switch (f) {
+    case 1:
+      return v.k === 'n' && x > 0n;
+    case 2:
+      return v.k === 'n' && y === 1n && x % 2n === 0n;
+    case 3:
+      return v.k === 'n' && y === 1n;
+    case 4:
+      return v.k === 'm' && !zero(op('det', v));
+    case 5:
+      return eq(mul(v, v), v);
+    default:
+      return !zero(v);
+  }
+}
+export type Mission = {
+  name: string;
+  d: number;
+  goal: string;
+  test: (a: V, b: V) => boolean;
+  hint: string;
+  par: number;
+  count: number;
+  paired?: boolean;
+  target?: V;
+};
+export const exact = (name: string, d: number, target: V, hint: string, par: number, count = 8): Mission => ({
+  name,
+  d,
+  target,
+  goal: str(target),
+  test: (a) => eq(a, target),
+  hint,
+  par,
+  count,
+});
+const z = (...v: number[]) => vec('c', ...v),
+  p = (...v: number[]) => vec('p', ...v),
+  m = (...v: number[]) => vec('m', ...v);
+export const levels: Mission[] = [
+  exact(
+    'First shipment',
+    0,
+    num(5),
+    'Place a right-facing belt in the orange gap. The adder combines 2 and 3. Keep the line running until eight crates reach the depot.',
+    3,
+  ),
+  exact(
+    'Double shift',
+    0,
+    num(6),
+    'Tap the adder and choose Replace. Select Multiply to turn 2 and 3 into 6.',
+    3,
+  ),
+  exact(
+    'One more turn',
+    0,
+    num(9),
+    'Tap the source marked 2 and change its output to 3. Use Multiply at the junction.',
+    3,
+  ),
+  exact(
+    'Prime time',
+    0,
+    num(7),
+    'Feed 2 and 3 to Multiply. Add another 1 to the result. Draw the second line from a new source into the side of Add.',
+    5,
+  ),
+  exact(
+    'Heavy industry',
+    0,
+    num(17),
+    'Build 3 × 3, multiply by 2, then subtract 1. Swap the inputs of Subtract if needed.',
+    7,
+  ),
+  exact(
+    'Split decision',
+    1,
+    num(2, 3),
+    'Use Divide with 2 on input A and 3 on B. Tap the machine to swap A and B.',
+    3,
+  ),
+  exact('In reverse', 1, num(1, 9), 'Square 3, then use Inverse. A single input is enough for each.', 3),
+  exact('Fine balance', 1, num(5, 6), 'Combine the reciprocals of 2 and 3.', 5),
+  exact('Compound interest', 1, num(25, 4), 'Square the sum of 1 and 3/2.', 6),
+  exact('Precision work', 1, num(27, 8), 'Cube a ratio of two adjacent integers.', 4),
+  exact('Imaginary cargo', 2, z(2, 1), 'Set one source to i and add 2.', 3),
+  exact('Mirror line', 2, z(3, -2), 'Build 3 + 2i and pass it through Conjugate. Subtraction also works.', 5),
+  exact('Quarter turn', 2, z(-3, 4), 'Square a complex number with real part 1 and imaginary part 2.', 6),
+  exact('True heading', 2, op('arg', z(-1, 1)), 'Feed i − 1 to Argument. It lies in quadrant II.', 4),
+  {
+    name: 'On the circle',
+    d: 2,
+    goal: '|z| = 1, Re(z) · Im(z) ≠ 0',
+    hint: 'Divide 2 + i by its conjugate. Use a splitter to copy the flow.',
+    par: 6,
+    count: 6,
+    test: (a) => a.k === 'c' && !!a.v[0][0] && eq(op('abs', a), num(1)),
+  },
+  exact('Variable supply', 3, p(1, 1), 'X is a raw resource. Add the constant 1.', 3),
+  exact('Perfect square', 3, p(1, 2, 1), 'Route X + 1 through Square.', 4),
+  exact('Chain rule', 3, p(3, 6, 3), 'Differentiate the cube of X + 1.', 5),
+  exact(
+    'Factor floor',
+    3,
+    p(4, 10, 6),
+    'Look for linear factors with constant terms 1 and 4, or 2 and 2. Try (3X + 2)(2X + 2).',
+    10,
+  ),
+  {
+    name: 'Three roots',
+    d: 3,
+    goal: 'Cubic with 3 distinct real roots',
+    hint: 'A cubic with a positive discriminant qualifies. Try a difference of two odd powers of X.',
+    par: 4,
+    count: 6,
+    test: cubic,
+  },
+  exact('Off diagonal', 4, m(0, 1, 1, 0), 'Add E12 and its transpose, or combine two elementary sources.', 3),
+  {
+    name: 'Unit determinant',
+    d: 4,
+    goal: 'det A = 1, A ≠ ±I',
+    hint: 'Add a strictly upper triangular matrix to I.',
+    par: 3,
+    count: 8,
+    test: (a) => a.k === 'm' && !eq(a, I) && !eq(a, m(-1, 0, 0, -1)) && eq(op('det', a), num(1)),
+  },
+  {
+    name: 'Vanishing act',
+    d: 4,
+    goal: 'A² = 0, A ≠ 0, tr(AᵀA) > 1',
+    hint: 'Double an off-diagonal matrix unit. The trace condition rules out a single unit.',
+    par: 3,
+    count: 6,
+    test: (a) =>
+      a.k === 'm' &&
+      !zero(a) &&
+      zero(mul(a, a)) &&
+      accept(op('sub', op('tr', mul(op('trans', a), a)), num(1)), 1),
+  },
+  {
+    name: 'Projection',
+    d: 4,
+    goal: 'A² = A, rank A = 1, A ≠ Aᵀ',
+    hint: 'Make a projection with first row (1, 1) and second row zero.',
+    par: 3,
+    count: 6,
+    test: (a) => a.k === 'm' && eq(mul(a, a), a) && eq(op('tr', a), num(1)) && !eq(a, op('trans', a)),
+  },
+  {
+    name: 'Order matters',
+    d: 4,
+    goal: 'AB ≠ BA, det A = det B = 1',
+    hint: 'Build two shear matrices by adding E12 and E21 separately to I. Feed two sides of the same depot.',
+    par: 6,
+    count: 6,
+    paired: true,
+    test: (a, b) =>
+      a.k === 'm' &&
+      b.k === 'm' &&
+      [a, b].every((v) => eq(op('det', v), num(1))) &&
+      !eq(mul(a, b), mul(b, a)),
+  },
+];
+export const sandbox: Mission = {
+  name: 'Open workshop',
+  d: 4,
+  goal: 'Any output',
+  hint: 'All machines are available. Tap the depot to inspect the last delivery or turn it into a challenge.',
+  par: 0,
+  count: 0,
+  test: () => true,
+};
+export function daily(date: string) {
+  let s = Number(date.replaceAll('-', '')),
+    d = s % 5,
+    a = 2 + (s % 7),
+    b = 1 + ((s * 13) % 5);
+  return exact(
+    'Daily challenge',
+    d,
+    [num(a * b + 7), num(a * a + 1, b + 3), z(a, -b), p(a * b, a + b, 1), m(1 + a * b, a, b, 1)][d],
+    'Build the small constants first. In the matrix challenge, try multiplying two shears.',
+    [7, 9, 7, 9, 11][d],
+    10,
+  );
+}
+export type Cell = {
+  x: number;
+  y: number;
+  id: string;
+  dir: number;
+  res?: string;
+  flip?: boolean;
+  mode?: number;
+  program?: string[];
+};
+export type Node = Cell & {
+  input: Map<number, V>;
+  out: Map<number, V>;
+  last?: V;
+  err?: string;
+  acc?: V;
+  received?: V[];
+  tick?: number;
+};
+export const dx = [1, 0, -1, 0],
+  dy = [0, 1, 0, -1],
+  key = (x: number, y: number) => x + ',' + y;
+export function layout(i: number) {
+  const cells: Cell[] = [];
+  const put = (x: number, y: number, id = 'belt', dir = 0, res?: string) =>
+    cells.push({ x, y, id, dir, res });
+  put(5, 0, 'hub');
+  if ((i >= 0 && i < 6) || i === 10 || i === 15 || i === 20) {
+    for (const s of [-1, 1]) {
+      const r = i === 10 ? ['2', 'i'] : i === 15 ? ['X', '1'] : i === 20 ? ['E12', 'E21'] : ['2', '3'];
+      put(-5, s * 2, 'src', 0, r[s === -1 ? 0 : 1]);
+      for (let x = -4; x < -1; x++) put(x, s * 2);
+      for (let j = 2; j > 0; j--) put(-1, j * s, 'belt', s === 1 ? 3 : 1);
+    }
+    if (i < 3) put(-1, 0, i === 2 ? 'mul' : 'add');
+    for (let x = 0; x < 5; x++) if (!(i === 0 && x === 2)) put(x, 0);
+  }
+  return cells;
+}
+export type Motion = { x: number; y: number; d: number; v: V };
+export class Factory {
+  nodes = new Map<string, Node>();
+  moves: Motion[] = [];
+  time = 0;
+  constructor(
+    public cells: Cell[],
+    public mission: Mission,
+    public deliver: (ok: boolean, v: V[]) => void,
+  ) {
+    for (const c of cells) this.nodes.set(key(c.x, c.y), { ...c, input: new Map(), out: new Map() });
+  }
+  at(x: number, y: number) {
+    return this.nodes.get(key(x, y));
+  }
+  near(n: Cell, d: number) {
+    return this.at(n.x + dx[d], n.y + dy[d]);
+  }
+  outputs(n: Cell) {
+    return n.id === 'hub' ? [] : n.id === 'split' ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
+  }
+  ports(n: Cell) {
+    const ds = [3, 2, 1, 0]
+      .map((t) => (t + n.dir) % 4)
+      .filter((d) => {
+        const other = this.near(n, d);
+        return other && !this.outputs(n).includes(d) && this.outputs(other).includes((d + 2) % 4);
+      });
+    return n.flip ? ds.reverse() : ds;
+  }
+  arity(n: Cell) {
+    return n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];
+  }
+  step() {
+    this.time++;
+    this.moves = [];
+    for (const n of this.nodes.values()) {
+      if (n.out.size) continue;
+      if (n.id === 'register' && !n.last) {
+        n.last = source(n.res || '1');
+        n.out.set(n.dir, n.last);
+        n.tick = this.time;
+        continue;
+      }
+      const ports = this.ports(n),
+        l = this.arity(n);
+      if (l && ports.length > l) {
+        n.err = 'Too many inputs';
+        continue;
+      }
+      if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
+      if (!l && this.time % 3 !== 1) continue;
+      const args = ports.map((d) => n.input.get(d)!);
+      n.input.clear();
+      n.err = undefined;
+      n.tick = this.time;
+      const [a, b] = args;
+      try {
+        if (n.id === 'hub') {
+          n.last = a;
+          n.received = args;
+          const ok = this.mission.test(a, b);
+          if (!ok) n.err = 'Rejected';
+          this.deliver(ok, args);
+          continue;
+        }
+        let v = a;
+        if (n.id === 'src') v = source(n.res!);
+        else if (n.id === 'test') v = num(eq(a, b) ? 1 : 0);
+        else if (n.id === 'program') {
+          for (const k of n.program || ['sq']) v = op(k, v);
+        } else if (n.id === 'filter') {
+          if (!accept(a, n.mode || 0)) continue;
+        } else if (n.id === 'sum') v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
+        else if (!['belt', 'split', 'register'].includes(n.id)) v = op(n.id, a, b);
+        n.last = v;
+        for (const d of this.outputs(n))
+          if (n.id !== 'split' || (this.near(n, d) && !this.outputs(this.near(n, d)!).includes((d + 2) % 4)))
+            n.out.set(d, v);
+      } catch (e) {
+        n.err = (e as Error).message;
+      }
+    }
+    for (const n of this.nodes.values())
+      for (const [d, v] of n.out) {
+        const t = this.near(n, d),
+          back = (d + 2) % 4;
+        if (!t || t.id === 'src' || t.input.has(back) || this.outputs(t).includes(back)) continue;
+        t.input.set(back, v);
+        n.out.delete(d);
+        this.moves.push({ x: n.x, y: n.y, d, v });
+      }
+  }
+}

@@ -1,0 +1,304 @@
+import { type Cell, type Node, Factory, catalog, dx, dy } from './game';
+import { type V, str } from './math';
+type C = CanvasRenderingContext2D;
+const ink = '#233139',
+  white = '#fffcf0';
+let c: C;
+function rect(x: number, y: number, w: number, h: number, r: number, color: string, l = 0, stroke = ink) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fillStyle = color;
+  c.fill();
+  if (l) {
+    c.lineWidth = l;
+    c.strokeStyle = stroke;
+    c.stroke();
+  }
+}
+function path(p: number[], color: string, l = 0) {
+  c.beginPath();
+  c.moveTo(p[0], p[1]);
+  for (let j = 2; j < p.length; j += 2) c.lineTo(p[j], p[j + 1]);
+  if (l) {
+    c.lineWidth = l;
+    c.strokeStyle = color;
+    c.stroke();
+  } else {
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  }
+}
+function label(t: string, x: number, y: number, s: number, color: string, w = 100, font = 'Space') {
+  c.font = '700 ' + s + 'px ' + font + ', sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = color;
+  c.fillText(t, x, y, w);
+}
+function bolt(x: number, y: number) {
+  rect(x - 3.1, y - 3.1, 6.2, 6.2, 3, '#59666a', 1.3);
+  rect(x - 1.6, y - 2, 3.2, 3, 1.5, '#c6d1c9');
+}
+function stripes(y: number, w: number) {
+  rect(-w / 2, y, w, 8, 2, ink);
+  for (let i = -w / 2; i < w / 2 - 9; i += 12) path([i, y + 8, i + 5, y, i + 11, y, i + 6, y + 8], '#ffca47');
+}
+function crate(x: number, y: number, s: number, col: string) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  path([-18, -10, 0, -20, 18, -10, 18, 10, 0, 20, -18, 10, -18, -10, 0, 0, 18, -10], col, 3.5);
+  path([0, 0, 0, 20], col, 3.5);
+  path([-9, -15, 9, -5, 9, 2], col, 3.5);
+  c.restore();
+}
+const colors = [
+  ['#ff9748', '#ce5d2f', '#ffca73'],
+  ['#8dbbf7', '#537eae', '#c6e7ff'],
+  ['#b59bf6', '#7661a4', '#dccaff'],
+  ['#efa1b4', '#b05978', '#ffcdde'],
+  ['#73d3ba', '#358b83', '#b0f3db'],
+];
+function block(n: Cell, hot = false, error = false) {
+  const { id, dir } = n;
+  const hub = id === 'hub',
+    src = id === 'src',
+    logic = ['filter', 'sum', 'split'].includes(id);
+  const [base, dark, hi] = hub
+    ? ['#ffc63d', '#d28228', '#ffea84']
+    : src
+      ? ['#59c9ad', '#26857c', '#aeefd4']
+      : logic
+        ? ['#90acbc', '#607383', '#dce9ea']
+        : colors[catalog[id][3]];
+  c.save();
+  if (hub) c.scale(1.13, 1.13);
+  rect(-42, -33, 90, 84, 12, '#23303436');
+  rect(-44, -36, 88, 82, 10, '#505d63', 4);
+  rect(-43, -40, 86, 79, 9, dark, 3.5);
+  rect(-43, -45, 86, 77, 9, base, 3.5);
+  rect(-39, -41, 78, 9, 5, hi);
+  rect(-39, -34, 78, 5, 0, base);
+  for (let i of [-1, 1]) {
+    rect(i * 30 - 7, 35, 14, 7, 1, ink);
+    bolt(i * 35, -36);
+    bolt(i * 35, 24);
+  }
+  if (hub) {
+    stripes(-40, 58);
+    stripes(20, 58);
+    rect(-31, -28, 62, 45, 6, '#465055', 3);
+    crate(0, -6, 0.88, '#fff6d5');
+  } else {
+    rect(-26, -40, 52, 7, 3, dark);
+    for (let i = -19; i <= 19; i += 7) rect(i, -39, 4, 5, 1.5, ink);
+    rect(-30, -28, 60, 46, 6, dark, 2.4);
+    rect(-29, -30, 58, 45, 6, src ? '#213f41' : white, 3);
+    if (src) {
+      rect(-25, -26, 50, 5, 2, '#172e34');
+      label(
+        n.res?.replace('E11', 'E₁₁').replace('E12', 'E₁₂').replace('E21', 'E₂₁').replace('E22', 'E₂₂') || '2',
+        0,
+        -5,
+        36,
+        '#efffec',
+        49,
+        'Mono',
+      );
+    } else {
+      const t = id === 'sum' && n.mode ? 'Π' : catalog[id][1];
+      if (id === 'split') {
+        path([-16, -6, 16, -6], ink, 5);
+        path([-6, -6, 5, -17, 14, -17], ink, 5);
+        path([-6, -6, 5, 5, 14, 5], ink, 5);
+      } else if (['add', 'mul', 'sub'].includes(id)) {
+        c.save();
+        c.translate(0, -7);
+        if (id === 'mul') c.rotate(Math.PI / 4);
+        rect(-15, -3.6, 30, 7.2, 2, ink);
+        if (id !== 'sub') rect(-3.6, -15, 7.2, 30, 2, ink);
+        c.restore();
+      } else label(t, 0, -6, t.length > 1 ? 26 : 34, ink, 49);
+    }
+    rect(-24, 20, 48, 8, 3, ink);
+    for (let j = 0; j < 4; j++)
+      rect(-21 + j * 11, 22, 9, 4, 1, error ? '#ff5443' : hot || j < 3 ? '#a1f789' : '#657a74');
+  }
+  if (!hub) {
+    c.rotate((dir * Math.PI) / 2);
+    rect(37, -16, 13, 32, 3, '#697980', 2.8);
+    path([40, -9, 48, 0, 40, 9], white);
+  }
+  c.restore();
+}
+function belt(n: Cell, ports: number[], phase: number) {
+  const sides = [n.dir, ...(ports.length ? ports : [(n.dir + 2) % 4])];
+  c.save();
+  rect(-33, -29, 66, 68, 14, '#27353e33');
+  for (const [w, col] of [
+    [66, ink],
+    [59, '#a4b0ae'],
+    [49, ink],
+    [43, '#505b60'],
+  ] as const) {
+    rect(-w / 2, -w / 2, w, w, 14, col);
+    for (const d of sides) {
+      c.save();
+      c.rotate((d * Math.PI) / 2);
+      rect(0, -w / 2, 50.4, w, 0, col);
+      c.restore();
+    }
+  }
+  for (const d of sides) {
+    c.save();
+    c.rotate((d * Math.PI) / 2);
+    for (let i = 14 + (d === n.dir ? phase : 1 - phase) * 16; i < 51; i += 16) {
+      rect(i - 2, -20, 4, 40, 1, '#344249');
+      rect(i + 2, -20, 1.5, 40, 1, '#718084');
+    }
+    for (const s of [-1, 1]) {
+      rect(24, 27 * s - 2.6, 19, 5.2, 1.5, ink);
+      rect(25, 27 * s - 1.8, 16, 3.6, 1, '#f8bc47');
+    }
+    c.restore();
+  }
+  c.rotate((n.dir * Math.PI) / 2);
+  path([-5, -12, 6, 0, -5, 12], '#2d383d', 9);
+  path([-5, -12, 6, 0, -5, 12], '#c4ceca', 5);
+  c.restore();
+}
+export function icon(id: string, res = '2', dir = 0) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 120;
+  c = canvas.getContext('2d')!;
+  c.translate(60, 60);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  const n = { id, x: 0, y: 0, dir, res };
+  if (id === 'belt') belt(n, [], 0);
+  else block(n);
+  return canvas.toDataURL();
+}
+function chip(v: V, x: number, y: number) {
+  const t = str(v),
+    w = t.length <= 1 ? 38 : t.length === 2 ? 47 : 66;
+  rect(x - w / 2, y - 14, w, 36, 7, '#16222680');
+  rect(x - w / 2, y - 20, w, 37, 7, '#c2bb9d', 2.5);
+  rect(x - w / 2, y - 22, w, 34, 6, '#fff7de', 2.5);
+  label(
+    t.length > 6 ? { m: 'M', p: 'P', c: 'z', n: 'Q', row: 'Row', angle: 'θ', sqrt: '√' }[v.k] : t,
+    x,
+    y - 4,
+    t.length < 4 ? 24 : 19,
+    ink,
+    w - 5,
+    'Mono',
+  );
+}
+export type Camera = { x: number; y: number; s: number };
+export function paint(
+  ctx: C,
+  W: number,
+  H: number,
+  cam: Camera,
+  f: Factory,
+  t: number,
+  hover: Cell | undefined,
+  gap: boolean,
+  showLabels: boolean,
+) {
+  c = ctx;
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  const { x: cx, y: cy, s } = cam;
+  c.fillStyle = '#e7e9e1';
+  c.fillRect(0, 0, W, H);
+  c.save();
+  c.translate(cx, cy);
+  c.scale(s / 100, s / 100);
+  const x0 = Math.floor(-cx / s) - 1,
+    x1 = x0 + Math.ceil(W / s) + 3,
+    y0 = Math.floor(-cy / s) - 1,
+    y1 = y0 + Math.ceil(H / s) + 3;
+  const stride = s < 20 ? 5 * Math.ceil(8 / s) : 1;
+  for (let x = Math.floor(x0 / stride) * stride; x <= x1; x += stride)
+    for (let y = Math.floor(y0 / stride) * stride; y <= y1; y += stride) {
+      const h = Math.abs(Math.sin(39 * x + 97 * y) * 75237) % 1,
+        a = 100 * x - 50,
+        b = 100 * y - 50;
+      if (stride > 1) {
+        path([a, b + 100 * stride, a, b, a + 100 * stride, b], '#cbd0c8', 5);
+        continue;
+      }
+      if (h < 0.24) rect(a, b, 100, 100, 0, '#ffffff25');
+      else if (h > 0.84) rect(a, b, 100, 100, 0, '#57665706');
+      path([a, b + 100, a, b, a + 100, b], '#cbd0c8', 1.2);
+      if (s > 42) {
+        path([a - 4, b, a + 4, b], '#aab5ac', 1.8);
+        path([a, b - 4, a, b + 4], '#aab5ac', 1.8);
+        if (h > 0.925)
+          for (let j = 0; j < 3; j++) rect(a + 18 + j * 10, b + 28 - 6 * (j % 2), 4, 4, 2, '#c1c9be');
+      }
+    }
+  // Faded paint on the workshop floor
+  for (let x of [-7, 6])
+    for (let y of [-3, 3]) {
+      c.save();
+      c.translate(x * 100, y * 100);
+      for (let j = 0; j < 5; j++)
+        path([j * 18, 0, j * 18 + 12, -20, j * 18 + 20, -20, j * 18 + 8, 0], '#c5cabb');
+      c.restore();
+    }
+  for (let x of [430, 570])
+    for (let y of [-70, 70]) {
+      const i = x === 430 ? 1 : -1,
+        j = y > 0 ? -1 : 1;
+      path([x + i * 23, y, x, y, x, y + j * 23], '#a5aca1', 5);
+    }
+  if (gap) {
+    rect(153, -46, 94, 92, 9, '#ffb87966');
+    c.setLineDash([9, 7]);
+    rect(153, -46, 94, 92, 9, 'transparent', 3.5, '#ee6b26');
+    c.setLineDash([]);
+    path([186, 0, 214, 0], '#e9722d', 5);
+    path([200, -14, 200, 14], '#e9722d', 5);
+  }
+  const here = (n: Cell, fn: () => void) => {
+    c.save();
+    c.translate(n.x * 100, n.y * 100);
+    fn();
+    c.restore();
+  };
+  const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
+  for (const n of nodes) if (n.id === 'belt') here(n, () => belt(n, f.ports(n), (t * 6.25) % 1));
+  for (const m of f.moves) chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100);
+  for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100);
+  for (const n of nodes)
+    if (n.id !== 'belt')
+      here(n, () => {
+        const hot = n.tick !== undefined && f.time - n.tick < 1;
+        block(n, hot, !!n.err);
+        if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
+          const name = catalog[n.id][0].toUpperCase();
+          label(name, 0, n.id === 'hub' ? 75 : 69, Math.min(21, 1350 / s), '#52605f', 116, 'Mono');
+        }
+        if (n.err || (hot && n.id === 'hub')) {
+          rect(21, -63, 36, 36, 18, n.err ? '#cf4727' : '#177859', 3);
+          label(n.err ? '!' : '✓', 39, -43, 26, white);
+        }
+      });
+  if (hover) {
+    const n = hover;
+    here(n, () => {
+      const del = n.id === 'erase';
+      rect(-48, -48, 96, 96, 6, del ? '#f450382a' : '#ffffff42', 3, del ? '#da4531' : '#ed742b');
+      if (catalog[n.id] && !f.at(n.x, n.y)) {
+        c.globalAlpha = 0.6;
+        if (n.id === 'belt') belt(n, [], 0);
+        else block(n);
+      }
+    });
+  }
+  c.restore();
+}
