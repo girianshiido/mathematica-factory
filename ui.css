@@ -1328,3 +1328,112 @@ dialog .row b {
     display: none;
   }
 }
+
+.lab-link {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  gap: 12px;
+  padding: 10px;
+  margin: 12px 0;
+  width: 100%;
+  border: 1px solid #78afc8;
+  background: #e5f4fc;
+}
+.lab-link:hover,
+.lab-link.chosen {
+  background: #cfeafb;
+}
+.lab-link b {
+  font: 700 1rem Mono;
+  color: white;
+  background: #20658a;
+  border-radius: 6px;
+  padding: 7px;
+}
+.lab-link small {
+  display: block;
+  font: 400 0.85rem Arial;
+  color: #405967;
+}
+.lab-link em {
+  margin-left: auto;
+  white-space: nowrap;
+  font: 700 0.88rem Mono;
+}
+.lab-tip {
+  margin-bottom: 10px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--pale);
+  font-size: 0.9rem;
+}
+.lab-tip summary {
+  cursor: pointer;
+}
+table.batch {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  font: 600 clamp(11px, 3vw, 14px) Mono;
+}
+.batch th,
+.batch td {
+  padding: 4px 1px;
+  overflow-wrap: anywhere;
+}
+.batch th {
+  background: var(--ink);
+  color: white;
+}
+.batch tr:nth-child(even) {
+  background: #ecefe9;
+}
+.batch .inlet {
+  color: #185378;
+  background: #48a8e526;
+}
+.batch .empty,
+.batch td:first-child {
+  color: #6e797e;
+}
+.batch .valid {
+  color: #13664f;
+  background: #34bf811f;
+}
+.batch .error,
+button.wrong {
+  background: #ffdfd3;
+  color: #932d0b;
+}
+.lab-note {
+  font-size: 0.86rem;
+}
+.lab-order #goal {
+  font-size: clamp(12px, 3vw, 14px);
+}
+.lab-order #extra button {
+  flex: 1;
+  white-space: normal;
+}
+@media (max-height: 430px) {
+  #order.lab-order {
+    width: min(46vw, 300px);
+  }
+  .lab-order #extra button {
+    min-height: 26px;
+  }
+}
+svg.curve {
+  display: block;
+  width: 100%;
+  max-width: 370px;
+  height: auto;
+  margin: 8px auto 0;
+  background: #fafbf7;
+  border-radius: 6px;
+  font: 600 10px Mono;
+}

@@ -1,0 +1,235 @@
+import { type V, num, str, eq } from './math';
+import type { Cell, Mission } from './game';
+
+type Task = {
+  name: string;
+  goal: string;
+  hint: string;
+  par: number;
+  outputs: string[];
+  evaluate: (x: number, y: number) => number[];
+  fixed?: number[];
+  pair?: boolean;
+  signed?: boolean;
+  euclid?: boolean;
+};
+function gcd(a: number, b: number): number {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+const tasks: Task[] = [
+  {
+    name: 'Last digit',
+    goal: 'Units digit of X',
+    par: 6,
+    hint: 'Build 10 from two threes and a one. Feed X into A and 10 into B of a Remainder machine.',
+    outputs: ['Units digit'],
+    evaluate: (x) => [x % 10],
+  },
+  {
+    name: 'Odd or even',
+    goal: 'Even → 0 · Odd → 1',
+    par: 2,
+    hint: 'What remains after grouping X into pairs?',
+    fixed: [0, 1, 2, 7, 10, 19, 32, 55, 98, 101],
+    outputs: ['Parity'],
+    evaluate: (x) => [x % 2],
+  },
+  {
+    name: 'Full crates',
+    goal: 'Full groups of 3 in X',
+    par: 2,
+    hint: 'Only complete crates count. Use Quotient with a constant divisor.',
+    fixed: [1, 2, 3, 4, 8, 9, 10, 26, 27, 100],
+    outputs: ['Full crates'],
+    evaluate: (x) => [Math.floor(x / 3)],
+  },
+  {
+    name: 'Second dial',
+    goal: 'Tens digit of X',
+    par: 9,
+    hint: 'Remove the units first. A splitter lets you use the same 10 twice.',
+    outputs: ['Tens digit'],
+    evaluate: (x) => [Math.floor(x / 10) % 10],
+  },
+  {
+    name: 'Paired freight',
+    goal: 'X + Y',
+    par: 1,
+    pair: true,
+    hint: 'Route each blue input to a different side of one Add machine.',
+    outputs: ['Total'],
+    evaluate: (x, y) => [x + y],
+  },
+  {
+    name: 'Squared gap',
+    goal: '(X − Y)²',
+    par: 3,
+    pair: true,
+    hint: 'Split the difference into two identical streams and multiply them together.',
+    outputs: ['Squared gap'],
+    evaluate: (x, y) => [(x - y) ** 2],
+  },
+  {
+    name: 'Round trip',
+    goal: 'X mod Y,  Y > 0',
+    par: 1,
+    pair: true,
+    signed: true,
+    hint: 'X may be negative. The Euclidean remainder stays between 0 and Y − 1.',
+    outputs: ['Remainder'],
+    evaluate: (x, y) => [((x % y) + y) % y],
+  },
+  {
+    name: 'Last shipment',
+    goal: 'Crates for X items, Y per crate',
+    par: 5,
+    pair: true,
+    hint: 'A partial crate still counts. For X > 0, set one item aside and count the full crates in the rest, then add one.',
+    outputs: ['Crates needed'],
+    evaluate: (x, y) => [Math.ceil(x / y)],
+  },
+  {
+    name: 'Binary pair',
+    goal: 'Bit 0 → 1, bit 1 → 2',
+    par: 7,
+    hint: 'Split X. Use the parity of X for depot 1 and the parity of its quotient by 2 for depot 2.',
+    outputs: ['Units bit', 'Twos bit'],
+    evaluate: (x) => [x % 2, Math.floor(x / 2) % 2],
+  },
+  {
+    name: 'Decimal pair',
+    goal: 'Tens → 1, units → 2',
+    par: 12,
+    hint: 'Split X before removing digits. The tens digit is the last digit of the quotient by 10.',
+    outputs: ['Tens digit', 'Units digit'],
+    evaluate: (x) => [Math.floor(x / 10) % 10, x % 10],
+  },
+  {
+    name: 'Timekeeper',
+    goal: 'Hours → 1, minutes → 2',
+    par: 13,
+    hint: 'Build 60 as 6 × 10. Share both X and 60 between Quotient and Remainder.',
+    outputs: ['Whole hours in X minutes', 'Remaining minutes'],
+    evaluate: (x) => [Math.floor(x / 60), x % 60],
+  },
+  {
+    name: 'Euclidean works',
+    goal: 'X ÷ Y · q → 1, r → 2',
+    par: 4,
+    pair: true,
+    signed: true,
+    hint: 'Split both inputs. Connect X to A and Y to B on both machines. Route a belt around the outside to avoid crossing.',
+    outputs: ['Euclidean quotient', 'Remainder'],
+    evaluate: (x, y) => [Math.floor(x / y), ((x % y) + y) % y],
+  },
+  {
+    name: 'Euclid’s workshop',
+    goal: 'GCD of X and Y',
+    par: 29,
+    pair: true,
+    euclid: true,
+    hint: '1 ≤ Y ≤ X ≤ 12. Start with (a,b) = (Y, X mod Y). For each next stage, build d = b + a × Tester(b, 0). Make zero with 1 − 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.',
+    outputs: ['Greatest common divisor'],
+    evaluate: (x, y) => [gcd(x, y)],
+  },
+];
+export const inputOrders: Mission[] = tasks.map((task) => ({
+  name: task.name,
+  goal: task.goal,
+  par: task.par,
+  hint: task.hint,
+  d: 0,
+  count: 10,
+  task,
+  test: () => false,
+}));
+export const isFixed = (c: Cell) => c.id === 'feed' || c.id === 'hub';
+export function terminals(task: Task): Cell[] {
+  const count = task.pair ? 2 : 1;
+  return [
+    ...Array.from({ length: count }, (_, lane) => ({
+      id: 'feed',
+      dir: 0,
+      x: -5,
+      y: count === 1 ? 0 : lane ? 2 : -2,
+      lane,
+      res: lane ? 'Y' : 'X',
+    })),
+    ...task.outputs.map((_, lane) => ({
+      id: 'hub',
+      dir: 0,
+      x: 5,
+      y: task.outputs.length === 1 ? 0 : lane ? 2 : -2,
+      lane,
+    })),
+  ];
+}
+type Tag = { row: number; mask: number };
+export class Batch {
+  rows: { input: number[]; expected: number[]; actual: string[] }[];
+  private tags = new WeakMap<V, Tag>();
+  failure?: { lane: number; row: number; reason: string };
+  next: number[];
+  constructor(
+    public task: Task,
+    seed: number,
+  ) {
+    const roll = (max: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor((seed / 4294967296) * max);
+    };
+    this.next = task.outputs.map(() => 0);
+    this.rows = Array.from({ length: 10 }, (_, i) => {
+      let x =
+        task.fixed?.[i] ??
+        (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1000));
+      let y = task.pair ? 2 + roll(38) : 0;
+      if (task.euclid) {
+        [x, y] = [
+          [8, 5],
+          [12, 4],
+          [9, 9],
+          [10, 6],
+        ][i] ?? [1 + roll(12), 1 + roll(12)];
+        if (x < y) [x, y] = [y, x];
+      }
+      return { input: task.pair ? [x, y] : [x], expected: task.evaluate(x, y), actual: [] };
+    });
+  }
+  get complete() {
+    return this.next.every((n) => n === this.rows.length);
+  }
+  emit(lane: number, row: number) {
+    const v = num(this.rows[row].input[lane]);
+    this.tags.set(v, { row, mask: 1 << lane });
+    return v;
+  }
+  // An untagged constant may join any row. Preserve provenance across belts and splitters.
+  trace(v: V, args: V[]) {
+    const tags = args.map((x) => this.tags.get(x)).filter((t): t is Tag => !!t);
+    if (!tags.length) return v;
+    const row = tags.every((t) => t.row === tags[0].row) ? tags[0].row : -1;
+    const result = { ...v };
+    this.tags.set(result, { row, mask: tags.reduce((m, t) => m | t.mask, 0) });
+    return result;
+  }
+  receive(lane: number, v: V) {
+    const row = this.next[lane],
+      entry = this.rows[row],
+      tag = this.tags.get(v);
+    entry.actual[lane] = str(v);
+    const reason = !tag
+      ? 'Connect the blue input.'
+      : tag.row !== row
+        ? 'Input rows out of order.'
+        : tag.mask !== (this.task.pair ? 3 : 1)
+          ? 'Use both X and Y.'
+          : !eq(v, num(entry.expected[lane]))
+            ? 'Wrong value.'
+            : '';
+    if (reason) this.failure = { lane, row, reason };
+    else this.next[lane]++;
+    return !reason;
+  }
+}

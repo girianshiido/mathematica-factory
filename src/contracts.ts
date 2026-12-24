@@ -5,6 +5,20 @@ import type { Mission } from './game';
 // descriptions do not need to prescribe the player's choice of machines.
 type Design = [string, string, string, string?, ((a: V) => boolean)?];
 const real = (v: V, n: number) => eq(v, num(n));
+// Differential orders compare the entire residual in canonical form.
+function isSolution(f: V, initial: number, rate: number, rhs: string) {
+  return (
+    eq(op('origin', f), num(initial)) && eq(op('sub', op('diff', f), mul(num(rate), f)), reference(rhs)[0])
+  );
+}
+function secondOrder(f: V, initial: number, slope: number, b: number, c: number) {
+  const first = op('diff', f);
+  return (
+    eq(op('origin', f), num(initial)) &&
+    eq(op('origin', first), num(slope)) &&
+    zero(add(add(op('diff', first), mul(num(b), first)), mul(num(c), f)))
+  );
+}
 const designs: Design[][] = [
   [
     ['Below zero', '2 3 3 mul sub', 'Subtract a product from a smaller input.'],
@@ -243,6 +257,84 @@ const designs: Design[][] = [
     ['Matrix powers', 'I E12 add prod', 'Use powers of a unipotent shear.'],
     ['Fibonacci matrices', 'E12 E21 add E22 add prod', 'Use successive powers of the Fibonacci matrix.'],
   ],
+  [
+    ['First growth', 'X exp', 'Choose X from Source and feed it into Exponential.'],
+    ['Double speed', '2 X mul exp', 'Scale X before applying Exponential, or square exp(X).'],
+    ['Cooling', 'X exp inv', 'Invert the exponential to reverse the sign of its rate.'],
+    ['Pulse', 'X X exp mul', 'Multiply the raw X stream by a separate exponential.'],
+    ['Product rule', 'X X exp mul diff', 'Differentiate the product from Pulse.'],
+    [
+      'First integral',
+      'X exp integrate',
+      'Integral measures area from zero. It removes the value of the primitive at zero.',
+    ],
+    [
+      'Back to zero',
+      '2 X mul exp X mul diff diff origin',
+      'Differentiate X exp(2X) twice, then evaluate at zero.',
+    ],
+    [
+      'Initial value',
+      'X exp 3 mul',
+      'Start with exp(X) and scale the result to meet the initial condition.',
+      'f′ = f, f(0) = 3',
+      (f) => isSolution(f, 3, 1, '1 1 sub'),
+    ],
+    ['Time reversal', 'X 1 add X exp mul 1 2 sub X mul comp', 'Compose (X + 1) exp(X) with −X.'],
+    ['Growth and decay', 'X exp X exp inv add 2 div', 'Average growth and decay at the same rate.'],
+    ['Odd response', 'X exp X exp inv sub 2 div', 'Use the difference of two opposite exponentials.'],
+    ['Turnaround', 'X sq X exp inv mul diff', 'Differentiate X² exp(−X).'],
+    [
+      'Area under fire',
+      'X X exp mul integrate',
+      'Use Integral on a product rather than multiplying two integrals.',
+    ],
+    ['Vanishing jet', 'X exp integrate integrate', 'Apply the integral from zero twice.'],
+    ['Gain control', '2 X mul exp 3 mul integrate', 'Integrate a scaled exponential with rate two.'],
+    [
+      'Resonance',
+      'X 2 X mul exp mul',
+      'Multiply the forcing term by X.',
+      'f′ − 2f = e²ˣ, f(0) = 0',
+      (f) => isSolution(f, 0, 2, '2 X mul exp'),
+    ],
+    ['Moving frame', 'X sq 1 add X exp mul 3 X mul comp', 'Compose (X² + 1) exp(X) with 3X.'],
+    ['Cancellation', 'X exp 1 sub cube', 'Take a cube after subtracting the constant term.'],
+    ['Second pulse', 'X cube X exp inv mul diff diff', 'Differentiate X³ exp(−X) twice.'],
+    [
+      'Opposite poles',
+      '2 X mul exp 3 X mul exp inv sub integrate',
+      'Subtract a decay at rate three from growth at rate two, then integrate.',
+    ],
+    [
+      'Forced growth',
+      'X sq X exp mul 2 div',
+      'Factor out exp(X). What must the derivative of the remaining polynomial be?',
+      'f′ − f = Xeˣ, f(0) = 0',
+      (f) => isSolution(f, 0, 1, 'X X exp mul'),
+    ],
+    [
+      'Free response',
+      'X exp X exp inv add',
+      'Combine the two exponential modes symmetrically.',
+      'f″ = f, f(0) = 2, f′(0) = 0',
+      (f) => secondOrder(f, 2, 0, 0, -1),
+    ],
+    [
+      'Double root',
+      'X 1 add X exp mul',
+      'A repeated root gives a linear factor multiplying an exponential.',
+      'f″ − 2f′ + f = 0, f(0) = 1, f′(0) = 2',
+      (f) => secondOrder(f, 1, 2, -2, 1),
+    ],
+    [
+      'Two modes',
+      '3 2 X mul exp mul 2 3 X mul exp mul sub',
+      'Use rates 2 and 3. Combine them to cancel the initial slope.',
+      'f″ − 5f′ + 6f = 0, f(0) = 1, f′(0) = 0',
+      (f) => secondOrder(f, 1, 0, -5, 6),
+    ],
+  ],
 ];
 
 // Separate reference evaluator. Production is checked independently by Factory.
@@ -260,6 +352,9 @@ const unary = new Set([
   'delta',
   'sum',
   'prod',
+  'origin',
+  'exp',
+  'integrate',
 ]);
 export function reference(recipe: string, count = 1) {
   const stack: V[][] = [];
@@ -355,7 +450,7 @@ function freight(d: number, i: number): Mission {
   };
 }
 
-const districts = ['Foundry', 'Refinery', 'Observatory', 'Mill', 'Assembly', 'Clockworks'];
+const districts = ['Foundry', 'Refinery', 'Observatory', 'Mill', 'Assembly', 'Clockworks', 'Dynamics'];
 const rounds = [2, 3, 4, 5, 6, 8, 10, 12];
 export function expand(original: Mission[]): Mission[] {
   const all: Mission[] = [];
@@ -415,7 +510,20 @@ export function grade(best: number | undefined, par: number) {
 }
 export function progressOf(records: (number | undefined)[], legacy = 0) {
   const totals = designs.map((_, d) => records.slice(d * 32, d * 32 + 32).filter(Boolean).length);
-  const total = totals.reduce((a, b) => a + b, 0);
-  const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || totals[d - 1] >= 8);
-  return { total, totals, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
+  const extra = records.slice(designs.length * 32).filter(Boolean).length;
+  const total = totals.reduce((a, b) => a + b, extra);
+  // The eight foundations are sequential. Previously earned access is permanent.
+  const foundations = totals.map((_, d) => records.slice(d * 32, d * 32 + 8).filter(Boolean).length);
+  const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8);
+  const allowed = (i: number) => {
+    if (i < 0 || i >= designs.length * 32) return true;
+    const d = Math.floor(i / 32),
+      j = i % 32;
+    if (!open[d]) return false;
+    if (records[i] || j === 0) return true;
+    if (j < 8) return !!records[i - 1];
+    if (j <= 24) return foundations[d] === 8;
+    return !!records[i - 1];
+  };
+  return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
 }

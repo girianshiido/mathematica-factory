@@ -52,6 +52,7 @@
   }
   var supers = (n) => String(n).split("").map((a) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[+a]).join("");
   function str({ k, v }) {
+    if (k === "f") return describeFunction({ k, v });
     const [a, b, c2, d] = v.map(fmt);
     if (k === "n") return a;
     if (k === "m") return "[" + a + "  " + b + " ; " + c2 + "  " + d + "]";
@@ -113,7 +114,65 @@
   function check(a) {
     if (["angle", "sqrt", "row"].includes(a.k)) fail("Route this result to a depot or compatible assembler");
   }
+  function terms(a) {
+    if (a.k === "p" || a.k === "n") return a.v.map((c2, j) => [0, j, c2]).filter((t) => t[2][0]);
+    if (a.k !== "f") fail("Needs a function, polynomial or rational number");
+    const list = [];
+    for (let i = 0; i < a.v.length; i += 3) list.push([Number(a.v[i][0]), Number(a.v[i + 1][0]), a.v[i + 2]]);
+    return list;
+  }
+  function canonical(list) {
+    const sum = /* @__PURE__ */ new Map();
+    for (const [k, j, c2] of list) {
+      if (!c2[0]) continue;
+      if (j > 16 || Math.abs(k) > 32) fail("Limit of degree 16 and exponential rate \xB132");
+      const key3 = k * 32 + j;
+      sum.set(key3, [k, j, plus(sum.get(key3)?.[2] ?? Z, c2)]);
+    }
+    const clean = [...sum.values()].filter((t) => t[2][0]).sort(([k, j], [h, l]) => h - k || l - j);
+    if (!clean.length) return num(0);
+    if (!clean.some(([k]) => k)) {
+      const p2 = Array(clean[0][1] + 1).fill(Z);
+      for (const [, j, c2] of clean) p2[j] = c2;
+      return make("p", ...p2);
+    }
+    if (clean.length > 64) fail("Function exceeds 64 terms");
+    return { k: "f", v: clean.flatMap(([k, j, c2]) => [q(k), q(j), c2]) };
+  }
+  function describeFunction(a) {
+    let out = "";
+    for (const [k, j, [x, y]] of terms(a)) {
+      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!k && !j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
+      if (j) out += "X" + (j > 1 ? supers(j) : "");
+      if (k) out += "e" + (k < 0 ? "\u207B" : "") + (Math.abs(k) === 1 ? "" : supers(Math.abs(k))) + "\u02E3";
+    }
+    return out;
+  }
+  function rate(a) {
+    if (zero(a) && a.k === "n") return 0;
+    if (a.k !== "p" || a.v.length !== 2 || a.v[0][0] || a.v[1][1] !== 1n || a.v[1][0] < -32n || a.v[1][0] > 32n)
+      fail("Use kX with an integer k from \u221232 to 32");
+    return Number(a.v[1][0]);
+  }
+  function integrate(a) {
+    const out = [];
+    for (const [k, j, c2] of terms(a)) {
+      if (!k) {
+        out.push([0, j + 1, times(c2, q(1, j + 1))]);
+        continue;
+      }
+      let v = times(c2, q(1, k));
+      for (let i = j; i >= 0; i--) {
+        out.push([k, i, v]);
+        if (i) v = times(v, q(-i, k));
+      }
+    }
+    const constant = out.reduce((s, [, j, c2]) => j ? s : minus(s, c2), Z);
+    return canonical([...out, [0, 0, constant]]);
+  }
   function add(a, b) {
+    if (a.k === "f" || b.k === "f") return canonical([...terms(a), ...terms(b)]);
     if (radical(a) || radical(b)) {
       const [u, d] = unpack(a), [v, e] = unpack(b);
       if (zero(u)) return b;
@@ -132,6 +191,12 @@
   }
   var dot = (a, b, c2, d) => plus(times(a, b), times(c2, d));
   function mul(a, b) {
+    if (a.k === "f" || b.k === "f") {
+      const right = terms(b);
+      return canonical(
+        terms(a).flatMap(([k, j, c2]) => right.map(([h, l, d]) => [k + h, j + l, times(c2, d)]))
+      );
+    }
     if (radical(a) || radical(b)) {
       const [u2, d] = unpack(a), [v2, e] = unpack(b);
       return normalized(mul(u2, v2), times(d, e));
@@ -201,6 +266,11 @@
         return rat(q(id2 === "mod" ? h : (m2 - h) / r));
       }
       case "inv":
+        if (a.k === "f") {
+          const t = terms(a);
+          if (t.length !== 1 || t[0][1]) fail("Only a single pure exponential can be inverted");
+          return canonical([[-t[0][0], 0, inv(t[0][2])]]);
+        }
         if (a.k === "m") return scale(make("m", w, opp(y), opp(z2), x), inv(op("det", a).v[0]));
         complex();
         return scale(op("conj", a), inv(dot(x, x, y, y)));
@@ -224,11 +294,29 @@
         const d = inv(x[0] ? x : y), pos = d[0] < 0n ? opp(d) : d;
         return make("angle", times(x, pos), times(y, pos));
       }
+      case "exp":
+        return canonical([[rate(a), 0, U]]);
+      case "integrate":
+        return integrate(a);
+      case "origin":
+        return rat(terms(a).reduce((s, [, j, c2]) => j ? s : plus(s, c2), Z));
       case "diff":
+        if (a.k === "f") {
+          const out = [];
+          for (const [k, j, c2] of terms(a)) {
+            if (j) out.push([k, j - 1, times(q(j), c2)]);
+            if (k) out.push([k, j, times(q(k), c2)]);
+          }
+          return canonical(out);
+        }
         if (a.k === "n") return num(0);
         if (a.k !== "p") fail("Needs a polynomial");
         return make("p", ...a.v.slice(1).map((f, i) => times(f, q(i + 1))));
       case "comp":
+        if (a.k === "f") {
+          const h = rate(b);
+          return canonical(terms(a).map(([k, j, c2]) => [k * h, j, times(c2, q(BigInt(h) ** BigInt(j)))]));
+        }
         if (a.k !== "p" && a.k !== "n") fail("Input A must be a polynomial");
         return a.v.reduceRight((s, f) => add(mul(s, b), rat(f)), num(0));
       case "row":
@@ -254,9 +342,230 @@
     const [d, c2, b, f] = a.v.map(([x, y]) => x * a.v.reduce((s, t) => s * t[1], 1n) / y);
     return b * b * c2 * c2 - 4n * f * c2 ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c2 * d > 0n;
   }
+  function samples(f, steps) {
+    const values = terms(f).map(([k, j, [x, y]]) => [k, j, Number(x) / Number(y)]);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const x = 2 * i / steps - 1;
+      return values.reduce((y, [k, j, c2]) => y + c2 * x ** j * Math.exp(k * x), 0);
+    });
+  }
+
+  // src/inputs.ts
+  function gcd2(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a;
+  }
+  var tasks = [
+    {
+      name: "Last digit",
+      goal: "Units digit of X",
+      par: 6,
+      hint: "Build 10 from two threes and a one. Feed X into A and 10 into B of a Remainder machine.",
+      outputs: ["Units digit"],
+      evaluate: (x) => [x % 10]
+    },
+    {
+      name: "Odd or even",
+      goal: "Even \u2192 0 \xB7 Odd \u2192 1",
+      par: 2,
+      hint: "What remains after grouping X into pairs?",
+      fixed: [0, 1, 2, 7, 10, 19, 32, 55, 98, 101],
+      outputs: ["Parity"],
+      evaluate: (x) => [x % 2]
+    },
+    {
+      name: "Full crates",
+      goal: "Full groups of 3 in X",
+      par: 2,
+      hint: "Only complete crates count. Use Quotient with a constant divisor.",
+      fixed: [1, 2, 3, 4, 8, 9, 10, 26, 27, 100],
+      outputs: ["Full crates"],
+      evaluate: (x) => [Math.floor(x / 3)]
+    },
+    {
+      name: "Second dial",
+      goal: "Tens digit of X",
+      par: 9,
+      hint: "Remove the units first. A splitter lets you use the same 10 twice.",
+      outputs: ["Tens digit"],
+      evaluate: (x) => [Math.floor(x / 10) % 10]
+    },
+    {
+      name: "Paired freight",
+      goal: "X + Y",
+      par: 1,
+      pair: true,
+      hint: "Route each blue input to a different side of one Add machine.",
+      outputs: ["Total"],
+      evaluate: (x, y) => [x + y]
+    },
+    {
+      name: "Squared gap",
+      goal: "(X \u2212 Y)\xB2",
+      par: 3,
+      pair: true,
+      hint: "Split the difference into two identical streams and multiply them together.",
+      outputs: ["Squared gap"],
+      evaluate: (x, y) => [(x - y) ** 2]
+    },
+    {
+      name: "Round trip",
+      goal: "X mod Y,  Y > 0",
+      par: 1,
+      pair: true,
+      signed: true,
+      hint: "X may be negative. The Euclidean remainder stays between 0 and Y \u2212 1.",
+      outputs: ["Remainder"],
+      evaluate: (x, y) => [(x % y + y) % y]
+    },
+    {
+      name: "Last shipment",
+      goal: "Crates for X items, Y per crate",
+      par: 5,
+      pair: true,
+      hint: "A partial crate still counts. For X > 0, set one item aside and count the full crates in the rest, then add one.",
+      outputs: ["Crates needed"],
+      evaluate: (x, y) => [Math.ceil(x / y)]
+    },
+    {
+      name: "Binary pair",
+      goal: "Bit 0 \u2192 1, bit 1 \u2192 2",
+      par: 7,
+      hint: "Split X. Use the parity of X for depot 1 and the parity of its quotient by 2 for depot 2.",
+      outputs: ["Units bit", "Twos bit"],
+      evaluate: (x) => [x % 2, Math.floor(x / 2) % 2]
+    },
+    {
+      name: "Decimal pair",
+      goal: "Tens \u2192 1, units \u2192 2",
+      par: 12,
+      hint: "Split X before removing digits. The tens digit is the last digit of the quotient by 10.",
+      outputs: ["Tens digit", "Units digit"],
+      evaluate: (x) => [Math.floor(x / 10) % 10, x % 10]
+    },
+    {
+      name: "Timekeeper",
+      goal: "Hours \u2192 1, minutes \u2192 2",
+      par: 13,
+      hint: "Build 60 as 6 \xD7 10. Share both X and 60 between Quotient and Remainder.",
+      outputs: ["Whole hours in X minutes", "Remaining minutes"],
+      evaluate: (x) => [Math.floor(x / 60), x % 60]
+    },
+    {
+      name: "Euclidean works",
+      goal: "X \xF7 Y \xB7 q \u2192 1, r \u2192 2",
+      par: 4,
+      pair: true,
+      signed: true,
+      hint: "Split both inputs. Connect X to A and Y to B on both machines. Route a belt around the outside to avoid crossing.",
+      outputs: ["Euclidean quotient", "Remainder"],
+      evaluate: (x, y) => [Math.floor(x / y), (x % y + y) % y]
+    },
+    {
+      name: "Euclid\u2019s workshop",
+      goal: "GCD of X and Y",
+      par: 29,
+      pair: true,
+      euclid: true,
+      hint: "1 \u2264 Y \u2264 X \u2264 12. Start with (a,b) = (Y, X mod Y). For each next stage, build d = b + a \xD7 Tester(b, 0). Make zero with 1 \u2212 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.",
+      outputs: ["Greatest common divisor"],
+      evaluate: (x, y) => [gcd2(x, y)]
+    }
+  ];
+  var inputOrders = tasks.map((task) => ({
+    name: task.name,
+    goal: task.goal,
+    par: task.par,
+    hint: task.hint,
+    d: 0,
+    count: 10,
+    task,
+    test: () => false
+  }));
+  var isFixed = (c2) => c2.id === "feed" || c2.id === "hub";
+  function terminals(task) {
+    const count = task.pair ? 2 : 1;
+    return [
+      ...Array.from({ length: count }, (_, lane) => ({
+        id: "feed",
+        dir: 0,
+        x: -5,
+        y: count === 1 ? 0 : lane ? 2 : -2,
+        lane,
+        res: lane ? "Y" : "X"
+      })),
+      ...task.outputs.map((_, lane) => ({
+        id: "hub",
+        dir: 0,
+        x: 5,
+        y: task.outputs.length === 1 ? 0 : lane ? 2 : -2,
+        lane
+      }))
+    ];
+  }
+  var Batch = class {
+    constructor(task, seed) {
+      this.task = task;
+      const roll = (max) => {
+        seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+        return Math.floor(seed / 4294967296 * max);
+      };
+      this.next = task.outputs.map(() => 0);
+      this.rows = Array.from({ length: 10 }, (_, i) => {
+        let x = task.fixed?.[i] ?? (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1e3));
+        let y = task.pair ? 2 + roll(38) : 0;
+        if (task.euclid) {
+          [x, y] = [
+            [8, 5],
+            [12, 4],
+            [9, 9],
+            [10, 6]
+          ][i] ?? [1 + roll(12), 1 + roll(12)];
+          if (x < y) [x, y] = [y, x];
+        }
+        return { input: task.pair ? [x, y] : [x], expected: task.evaluate(x, y), actual: [] };
+      });
+    }
+    rows;
+    tags = /* @__PURE__ */ new WeakMap();
+    failure;
+    next;
+    get complete() {
+      return this.next.every((n) => n === this.rows.length);
+    }
+    emit(lane, row) {
+      const v = num(this.rows[row].input[lane]);
+      this.tags.set(v, { row, mask: 1 << lane });
+      return v;
+    }
+    // An untagged constant may join any row. Preserve provenance across belts and splitters.
+    trace(v, args) {
+      const tags = args.map((x) => this.tags.get(x)).filter((t) => !!t);
+      if (!tags.length) return v;
+      const row = tags.every((t) => t.row === tags[0].row) ? tags[0].row : -1;
+      const result = { ...v };
+      this.tags.set(result, { row, mask: tags.reduce((m2, t) => m2 | t.mask, 0) });
+      return result;
+    }
+    receive(lane, v) {
+      const row = this.next[lane], entry2 = this.rows[row], tag = this.tags.get(v);
+      entry2.actual[lane] = str(v);
+      const reason = !tag ? "Connect the blue input." : tag.row !== row ? "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both X and Y." : !eq(v, num(entry2.expected[lane])) ? "Wrong value." : "";
+      if (reason) this.failure = { lane, row, reason };
+      else this.next[lane]++;
+      return !reason;
+    }
+  };
 
   // src/contracts.ts
   var real = (v, n) => eq(v, num(n));
+  function isSolution(f, initial, rate2, rhs) {
+    return eq(op("origin", f), num(initial)) && eq(op("sub", op("diff", f), mul(num(rate2), f)), reference(rhs)[0]);
+  }
+  function secondOrder(f, initial, slope, b, c2) {
+    const first = op("diff", f);
+    return eq(op("origin", f), num(initial)) && eq(op("origin", first), num(slope)) && zero(add(add(op("diff", first), mul(num(b), first)), mul(num(c2), f)));
+  }
   var designs = [
     [
       ["Below zero", "2 3 3 mul sub", "Subtract a product from a smaller input."],
@@ -484,6 +793,84 @@
       ["Pascal stream", "X prod sum", "Sum powers of X starting at X."],
       ["Matrix powers", "I E12 add prod", "Use powers of a unipotent shear."],
       ["Fibonacci matrices", "E12 E21 add E22 add prod", "Use successive powers of the Fibonacci matrix."]
+    ],
+    [
+      ["First growth", "X exp", "Choose X from Source and feed it into Exponential."],
+      ["Double speed", "2 X mul exp", "Scale X before applying Exponential, or square exp(X)."],
+      ["Cooling", "X exp inv", "Invert the exponential to reverse the sign of its rate."],
+      ["Pulse", "X X exp mul", "Multiply the raw X stream by a separate exponential."],
+      ["Product rule", "X X exp mul diff", "Differentiate the product from Pulse."],
+      [
+        "First integral",
+        "X exp integrate",
+        "Integral measures area from zero. It removes the value of the primitive at zero."
+      ],
+      [
+        "Back to zero",
+        "2 X mul exp X mul diff diff origin",
+        "Differentiate X exp(2X) twice, then evaluate at zero."
+      ],
+      [
+        "Initial value",
+        "X exp 3 mul",
+        "Start with exp(X) and scale the result to meet the initial condition.",
+        "f\u2032 = f, f(0) = 3",
+        (f) => isSolution(f, 3, 1, "1 1 sub")
+      ],
+      ["Time reversal", "X 1 add X exp mul 1 2 sub X mul comp", "Compose (X + 1) exp(X) with \u2212X."],
+      ["Growth and decay", "X exp X exp inv add 2 div", "Average growth and decay at the same rate."],
+      ["Odd response", "X exp X exp inv sub 2 div", "Use the difference of two opposite exponentials."],
+      ["Turnaround", "X sq X exp inv mul diff", "Differentiate X\xB2 exp(\u2212X)."],
+      [
+        "Area under fire",
+        "X X exp mul integrate",
+        "Use Integral on a product rather than multiplying two integrals."
+      ],
+      ["Vanishing jet", "X exp integrate integrate", "Apply the integral from zero twice."],
+      ["Gain control", "2 X mul exp 3 mul integrate", "Integrate a scaled exponential with rate two."],
+      [
+        "Resonance",
+        "X 2 X mul exp mul",
+        "Multiply the forcing term by X.",
+        "f\u2032 \u2212 2f = e\xB2\u02E3, f(0) = 0",
+        (f) => isSolution(f, 0, 2, "2 X mul exp")
+      ],
+      ["Moving frame", "X sq 1 add X exp mul 3 X mul comp", "Compose (X\xB2 + 1) exp(X) with 3X."],
+      ["Cancellation", "X exp 1 sub cube", "Take a cube after subtracting the constant term."],
+      ["Second pulse", "X cube X exp inv mul diff diff", "Differentiate X\xB3 exp(\u2212X) twice."],
+      [
+        "Opposite poles",
+        "2 X mul exp 3 X mul exp inv sub integrate",
+        "Subtract a decay at rate three from growth at rate two, then integrate."
+      ],
+      [
+        "Forced growth",
+        "X sq X exp mul 2 div",
+        "Factor out exp(X). What must the derivative of the remaining polynomial be?",
+        "f\u2032 \u2212 f = Xe\u02E3, f(0) = 0",
+        (f) => isSolution(f, 0, 1, "X X exp mul")
+      ],
+      [
+        "Free response",
+        "X exp X exp inv add",
+        "Combine the two exponential modes symmetrically.",
+        "f\u2033 = f, f(0) = 2, f\u2032(0) = 0",
+        (f) => secondOrder(f, 2, 0, 0, -1)
+      ],
+      [
+        "Double root",
+        "X 1 add X exp mul",
+        "A repeated root gives a linear factor multiplying an exponential.",
+        "f\u2033 \u2212 2f\u2032 + f = 0, f(0) = 1, f\u2032(0) = 2",
+        (f) => secondOrder(f, 1, 2, -2, 1)
+      ],
+      [
+        "Two modes",
+        "3 2 X mul exp mul 2 3 X mul exp mul sub",
+        "Use rates 2 and 3. Combine them to cancel the initial slope.",
+        "f\u2033 \u2212 5f\u2032 + 6f = 0, f(0) = 1, f\u2032(0) = 0",
+        (f) => secondOrder(f, 1, 0, -5, 6)
+      ]
     ]
   ];
   var unary = /* @__PURE__ */ new Set([
@@ -499,7 +886,10 @@
     "trans",
     "delta",
     "sum",
-    "prod"
+    "prod",
+    "origin",
+    "exp",
+    "integrate"
   ]);
   function reference(recipe, count = 1) {
     const stack = [];
@@ -579,7 +969,7 @@
       test: (v) => eq(v, target)
     };
   }
-  var districts = ["Foundry", "Refinery", "Observatory", "Mill", "Assembly", "Clockworks"];
+  var districts = ["Foundry", "Refinery", "Observatory", "Mill", "Assembly", "Clockworks", "Dynamics"];
   var rounds = [2, 3, 4, 5, 6, 8, 10, 12];
   function expand(original) {
     const all = [];
@@ -637,9 +1027,20 @@
   }
   function progressOf(records2, legacy = 0) {
     const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter(Boolean).length);
-    const total = totals.reduce((a, b) => a + b, 0);
-    const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || totals[d - 1] >= 8);
-    return { total, totals, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
+    const extra = records2.slice(designs.length * 32).filter(Boolean).length;
+    const total = totals.reduce((a, b) => a + b, extra);
+    const foundations = totals.map((_, d) => records2.slice(d * 32, d * 32 + 8).filter(Boolean).length);
+    const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8);
+    const allowed = (i) => {
+      if (i < 0 || i >= designs.length * 32) return true;
+      const d = Math.floor(i / 32), j = i % 32;
+      if (!open[d]) return false;
+      if (records2[i] || j === 0) return true;
+      if (j < 8) return !!records2[i - 1];
+      if (j <= 24) return foundations[d] === 8;
+      return !!records2[i - 1];
+    };
+    return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
 
   // src/notation.ts
@@ -662,10 +1063,28 @@
     if (!expand2) return content;
     return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
   }
+  function plot(f) {
+    if (f?.k !== "f") return "";
+    const points2 = samples(f, 160);
+    const low = Math.min(0, ...points2), high = Math.max(0, ...points2);
+    if (!Number.isFinite(high - low) || high === low) return "";
+    const y = (v) => 8 + 83 * (high - v) / (high - low);
+    const ticks = [0, 1, 2, 3, 4].map((i) => '<path d="M' + (54 + 57 * i) + " 8v83 M54 " + (8 + 20.75 * i) + 'h228"/>').join("");
+    const curve = points2.map((v, i) => (54 + i * 228 / 160).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
+    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y(points2[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
+  }
 
   // src/game.ts
-  var domains = ["Integers", "Rationals", "Complex numbers", "Polynomials", "Matrices", "Sequences"];
-  var symbols = ["\u2124", "\u211A", "\u2102", "X", "M\u2082", "u\u2099"];
+  var domains = [
+    "Integers",
+    "Rationals",
+    "Complex numbers",
+    "Polynomials",
+    "Matrices",
+    "Sequences",
+    "Functions"
+  ];
+  var symbols = ["\u2124", "\u211A", "\u2102", "X", "M\u2082", "u\u2099", "\u0192"];
   var resources = (d) => [
     "1",
     "2",
@@ -675,6 +1094,7 @@
     ...d >= 4 ? ["I", "E11", "E12", "E21", "E22"] : []
   ];
   var catalog = {
+    feed: ["Input", "X", 0, 0, "Fixed input. Sends one value per row."],
     belt: ["Belt", "\xBB", 1, 0, "Drag a path. Corners follow your finger."],
     src: ["Source", "2", 0, 0, "Produces one raw item every three ticks."],
     add: ["Add", "+", 2, 0, "A + B. Scalars added to matrices multiply I."],
@@ -703,8 +1123,8 @@
     arg: ["Argument", "arg", 1, 2, "Principal angle in (\u2212\u03C0, \u03C0]. Symbolic angles ship directly."],
     re: ["Real part", "Re", 1, 2, "Extract the real component."],
     im: ["Imaginary", "Im", 1, 2, "Extract the imaginary coefficient."],
-    diff: ["Derivative", "D", 1, 3, "Formal polynomial derivative."],
-    comp: ["Compose", "\u2218", 2, 3, "Evaluate A at B, including matrix substitution."],
+    diff: ["Derivative", "D", 1, 3, "Differentiate a polynomial or function."],
+    comp: ["Compose", "\u2218", 2, 3, "Evaluate polynomial A at B. For exponential sums, B must be kX."],
     row: ["Row", "a b", 2, 4, "Pack two rational entries into a row."],
     mat: ["Assemble", "M", 2, 4, "Stack row A over row B."],
     trans: ["Transpose", "A\u1D40", 1, 4, "Exchange rows and columns."],
@@ -724,6 +1144,9 @@
       5,
       "Starts at 0, 1. Each next term is A times the last plus B times the one before."
     ],
+    exp: ["Exponential", "e\u02E3", 1, 6, "Send X or kX to produce exp(kX), for integer k."],
+    integrate: ["Integral", "\u222B", 1, 6, "Integrate from 0 to X. The answer vanishes at zero."],
+    origin: ["At zero", "f(0)", 1, 6, "Evaluate a polynomial or function at zero."],
     hub: ["Depot", "", 1, 0, "Each correct shipment counts toward the order."]
   };
   var filters = [
@@ -882,10 +1305,11 @@
       test: (a, b) => a.k === "m" && b.k === "m" && [a, b].every((v) => eq(op("det", v), num(1))) && !eq(mul(a, b), mul(b, a))
     }
   ];
-  var levels = expand(classic);
+  var baseOrders = expand(classic);
+  var levels = [...baseOrders, ...inputOrders];
   var sandbox = {
     name: "Open workshop",
-    d: 5,
+    d: 6,
     goal: "Any output",
     hint: "All machines are available. Tap the depot to inspect the last delivery or turn it into a challenge.",
     par: 0,
@@ -909,6 +1333,8 @@
   function layout(i) {
     const cells = [];
     const put = (x, y, id2 = "belt", dir2 = 0, res2) => cells.push({ x, y, id: id2, dir: dir2, res: res2 });
+    const task = levels[i]?.task;
+    if (task) return terminals(task);
     if (levels[i]?.lanes)
       return levels[i].lanes.map((_, lane) => ({ x: 5, y: lane * spacing, id: "hub", dir: 0, lane }));
     i = legacyIndex(i);
@@ -926,13 +1352,15 @@
     return cells;
   }
   var Factory = class {
-    constructor(cells, mission2, deliver2, cadence = 3) {
+    constructor(cells, mission2, deliver2, cadence = 3, seed = 1) {
       this.cells = cells;
       this.mission = mission2;
       this.deliver = deliver2;
       this.cadence = cadence;
+      if (mission2.task) this.batch = new Batch(mission2.task, seed);
       for (const c2 of cells) this.nodes.set(key(c2.x, c2.y), { ...c2, input: /* @__PURE__ */ new Map(), out: /* @__PURE__ */ new Map() });
     }
+    batch;
     nodes = /* @__PURE__ */ new Map();
     moves = [];
     time = 0;
@@ -956,8 +1384,10 @@
       return n.id === "hub" && this.mission.paired ? 2 : catalog[n.id][2];
     }
     step() {
-      this.time++;
       this.moves = [];
+      const batch = this.batch;
+      if (batch?.failure || batch?.complete) return;
+      this.time++;
       for (const n of this.nodes.values()) {
         if (n.out.size) continue;
         if (n.id === "register" && !n.last) {
@@ -983,6 +1413,14 @@
             n.last = a;
             n.received = args;
             const lane = n.lane ?? 0, order2 = this.mission.lanes?.[lane] ?? this.mission;
+            if (batch) {
+              if (batch.next[lane] >= batch.rows.length) continue;
+              const ok2 = batch.receive(lane, a);
+              if (!ok2) n.err = batch.failure.reason;
+              this.deliver(ok2, args, lane);
+              if (!ok2) return;
+              continue;
+            }
             const index = n.sent ?? 0;
             if (order2.stream && index >= order2.stream.length) continue;
             const ok = order2.stream ? eq(a, order2.stream[index]) : order2.test(a, b);
@@ -993,7 +1431,12 @@
             continue;
           }
           let v = a;
-          if (n.id === "src") v = source(n.res);
+          if (n.id === "feed") {
+            const row = n.sent ?? 0;
+            if (!batch || row >= batch.rows.length) continue;
+            v = batch.emit(n.lane, row);
+            n.sent = row + 1;
+          } else if (n.id === "src") v = source(n.res);
           else if (n.id === "delta") {
             const prev = n.previous;
             n.previous = a;
@@ -1011,6 +1454,7 @@
             if (!accept(a, n.mode || 0)) continue;
           } else if (n.id === "sum") v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
           else if (!["belt", "split", "register"].includes(n.id)) v = op(n.id, a, b);
+          if (batch && args.length) v = batch.trace(v, args);
           n.last = v;
           for (const d of this.outputs(n))
             if (n.id !== "split" || this.near(n, d) && !this.outputs(this.near(n, d)).includes((d + 2) % 4))
@@ -1022,7 +1466,8 @@
       for (const n of this.nodes.values())
         for (const [d, v] of n.out) {
           const t = this.near(n, d), back = (d + 2) % 4;
-          if (!t || t.id === "src" || t.input.has(back) || this.outputs(t).includes(back)) continue;
+          if (!t || t.id === "src" || t.id === "feed" || t.input.has(back) || this.outputs(t).includes(back))
+            continue;
           t.input.set(back, v);
           n.out.delete(d);
           this.moves.push({ x: n.x, y: n.y, d, v });
@@ -1089,12 +1534,13 @@
     ["#b59bf6", "#7661a4", "#dccaff"],
     ["#efa1b4", "#b05978", "#ffcdde"],
     ["#73d3ba", "#358b83", "#b0f3db"],
-    ["#92cfef", "#467699", "#cfedff"]
+    ["#92cfef", "#467699", "#cfedff"],
+    ["#ffb37a", "#a45636", "#ffebaa"]
   ];
   function block(n, hot = false, error = false) {
     const { id: id2, dir: dir2 } = n;
-    const hub = id2 === "hub", src = id2 === "src", logic = ["filter", "sum", "split"].includes(id2);
-    const [base2, dark, hi] = hub ? ["#ffc63d", "#d28228", "#ffea84"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
+    const hub = id2 === "hub", src = id2 === "src" || id2 === "feed", logic = ["filter", "sum", "split"].includes(id2);
+    const [base2, dark, hi] = hub ? ["#ffc63d", "#d28228", "#ffea84"] : id2 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
     c.save();
     if (hub) c.scale(1.13, 1.13);
     rect(-42, -33, 90, 84, 12, "#23303436");
@@ -1251,7 +1697,7 @@
     rect(x - w / 2, y - 20, w, 37, 7, "#c2bb9d", 2.5);
     rect(x - w / 2, y - 22, w, 34, 6, "#fff7de", 2.5);
     label(
-      t.length > 6 ? { m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v.k] : t,
+      t.length > 6 ? { f: "\u0192", m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v.k] : t,
       x,
       y - 4,
       t.length < 4 ? 24 : 19,
@@ -1297,11 +1743,12 @@
           path([j * 18, 0, j * 18 + 12, -20, j * 18 + 20, -20, j * 18 + 8, 0], "#c5cabb");
         c.restore();
       }
-    for (let x of [430, 570])
-      for (let y of [-70, 70]) {
-        const i = x === 430 ? 1 : -1, j = y > 0 ? -1 : 1;
-        path([x + i * 23, y, x, y, x, y + j * 23], "#a5aca1", 5);
-      }
+    if (!f.batch)
+      for (let x of [430, 570])
+        for (let y of [-70, 70]) {
+          const i = x === 430 ? 1 : -1, j = y > 0 ? -1 : 1;
+          path([x + i * 23, y, x, y, x, y + j * 23], "#a5aca1", 5);
+        }
     if (gap2) {
       rect(153, -46, 94, 92, 9, "#ffb87966");
       c.setLineDash([9, 7]);
@@ -1319,7 +1766,7 @@
     const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
     if (s < 14) {
       for (const n of nodes) {
-        c.fillStyle = n.err ? "#be4927" : n.id === "belt" ? "#798385" : n.id === "src" ? "#158068" : n.id === "hub" ? "#d68215" : "#38414b";
+        c.fillStyle = n.err ? "#be4927" : n.id === "belt" ? "#798385" : n.id === "feed" ? "#297eb4" : n.id === "src" ? "#158068" : n.id === "hub" ? "#d68215" : "#38414b";
         c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
       }
       c.restore();
@@ -1336,7 +1783,7 @@
           const hot = n.tick !== void 0 && f.time - n.tick < 1;
           block(n, hot, !!n.err);
           if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
-            const name2 = catalog[n.id][0].toUpperCase();
+            const name2 = n.id === "feed" ? "INPUT " + n.res : catalog[n.id][0].toUpperCase();
             label(name2, 0, n.id === "hub" ? 75 : 69, Math.min(21, 1350 / s), "#52605f", 116, "Mono");
           }
           if (n.err || hot && n.id === "hub") {
@@ -1434,7 +1881,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.0.1";
+  var version = "2.1.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1475,7 +1922,7 @@
   var customCode = "";
   var cam = { x: 0, y: 0, s: 80 };
   var base = 80;
-  var machineCount = () => state.cells.filter((c2) => c2.id !== "belt" && c2.id !== "hub").length;
+  var machineCount = () => state.cells.filter((c2) => c2.id !== "belt" && !isFixed(c2)).length;
   var indexKey = "mf:profiles:v2";
   var profiles = [];
   var profile;
@@ -1538,6 +1985,10 @@
       const s = read(orderKey(i), void 0);
       return s?.best ?? (s?.done ? s.finishedCost || m2.par + 10 : void 0);
     });
+    for (let d = 0; d < domains.length - 1; d++)
+      if (records.slice(d * 32, d * 32 + 32).filter(Boolean).length >= 8 && !p2.guided && d < 5)
+        p2.legacy = Math.max(p2.legacy, d + 1);
+    p2.guided = true;
     tree = progressOf(records, p2.legacy);
   }
   function newProfile(name2) {
@@ -1582,7 +2033,7 @@
   function nameForm(p2) {
     show(
       p2 ? "Rename game" : "New Game",
-      '<label for="profileName">Factory name</label><input id="profileName" maxlength="28" value="' + esc(p2?.name || "Factory " + (profiles.length + 1)) + '"><p>' + (p2 ? "Your orders and records will be kept." : "Your other games will be kept. Complete eight orders in each branch to unlock the next one.") + '</p><div class="actions">' + btn("confirmName:" + (p2?.key || ""), p2 ? "Save name" : "Start campaign", "", "primary") + "</div>"
+      '<label for="profileName">Factory name</label><input id="profileName" maxlength="28" value="' + esc(p2?.name || "Factory " + (profiles.length + 1)) + '"><p>' + (p2 ? "Your orders and records will be kept." : "Your other games will be kept. Complete the first eight orders in each branch to unlock the next one.") + '</p><div class="actions">' + btn("confirmName:" + (p2?.key || ""), p2 ? "Save name" : "Start campaign", "", "primary") + "</div>"
     );
     const field = $("profileName");
     field.focus();
@@ -1649,14 +2100,15 @@
       return;
     }
     if (!ok) {
-      if (mission.stream || mission.lanes?.[lane]?.stream) {
+      if (mission.task || mission.stream || mission.lanes?.[lane]?.stream) {
         badLane = lane;
         progress();
       }
       return;
     }
     times2.push(sim.time);
-    if (mission.lanes) {
+    if (sim.batch) state.count = Math.min(...sim.batch.next);
+    else if (mission.lanes) {
       if (laneCounts[lane] >= mission.count) return;
       laneCounts[lane]++;
       state.count = Math.min(...laneCounts);
@@ -1672,9 +2124,13 @@
   }
   function rebuild() {
     laneCounts = mission.lanes?.map(() => state.done ? mission.count : 0) ?? [];
-    if ((mission.lanes || mission.stream) && !state.done) state.count = 0;
+    if ((mission.task || mission.lanes || mission.stream) && !state.done) state.count = 0;
     badLane = -1;
-    sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3);
+    sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3, state.seed);
+    if (state.done && sim.batch) {
+      for (const row of sim.batch.rows) row.actual = row.expected.map(String);
+      sim.batch.next.fill(mission.count);
+    }
     phase = 0;
     times2 = [];
     lastOutput = [];
@@ -1682,8 +2138,11 @@
     closeInspect();
     stats();
   }
+  function available(i) {
+    return i < 0 || !!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null));
+  }
   function start(i) {
-    if (i >= 0 && (!levels[i] || !tree.open[levels[i].d])) return;
+    if (!available(i)) return;
     if (!home) save();
     cancelCopy();
     home = false;
@@ -1698,6 +2157,7 @@
     slot = i === -2 ? "day" + today : i === -3 ? "build" + customCode : orderKey(i);
     const prior = read(slot, void 0);
     state = prior ?? fresh(i);
+    if (mission.task) state.seed ??= randomSeed();
     focusLane = (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.lanes && levels[i - 1]?.lanes) {
       const prev = read(orderKey(i - 1), void 0);
@@ -1731,8 +2191,10 @@
   }
   function order() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const header = id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
+    const header = mission.task ? "Lab " + String(id - baseOrders.length + 1).padStart(2, "0") : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : id === -2 ? "Daily" : "Custom";
+    $("order").classList.toggle("lab-order", !!mission.task);
     $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : domains[mission.d]) + "</div>" + btn("hint", svg("bulb"), "Show hint") + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    if (mission.task) return progress();
     if (mission.lanes)
       $("extra").innerHTML = btn("depots", "Depot " + (focusLane + 1) + " / " + mission.lanes.length, "", "outline") + btn("reuse", "Reuse", "", "outline");
     else if (current.stream) $("extra").innerHTML = btn("hint", "View sequence", "", "outline");
@@ -1743,6 +2205,19 @@
   function progress() {
     const current = mission.lanes?.[focusLane] ?? mission;
     const count = laneCounts[focusLane] ?? state.count;
+    if (sim.batch) {
+      const failure = sim.batch.failure;
+      const label2 = failure ? "Error #" + (failure.row + 1) + " \xB7 Depot " + (failure.lane + 1) : "Batch log";
+      const extra = $("extra");
+      if (extra.dataset.label !== label2) {
+        extra.dataset.label = label2;
+        extra.innerHTML = btn("batch", label2, "", failure ? "wrong" : "outline") + (failure ? btn("rerun", "Retry", "", "outline") : btn("lab", "Input Lab", "", "outline"));
+      }
+      $("counter").textContent = state.count + " / " + mission.count;
+      $("bar").style.width = 100 * state.count / mission.count + "%";
+      $("done").innerHTML = state.done ? btn("win", "\u2713 Order complete \xB7 Review", "", "dark") : "";
+      return;
+    }
     if (current.stream)
       $("goal").innerHTML = count === mission.count ? "Complete" : "#" + (count + 1) + " \xB7 " + notation(current.stream[count], true);
     $("counter").textContent = String(count) + (mission.count ? " / " + mission.count : " sent");
@@ -1758,7 +2233,7 @@
     const statKey = times2.length + "|" + machineCount();
     if (statKey === oldStats) return;
     oldStats = statKey;
-    $("stats").innerHTML = '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts and depot">' + svg("machine") + machineCount() + "</span>";
+    $("stats").innerHTML = '<span id="rate" title="Accepted shipments per simulated minute, last 10.5 seconds">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts and fixed stations">' + svg("machine") + machineCount() + "</span>";
   }
   function setSpeed(n) {
     speed = n;
@@ -1801,23 +2276,67 @@
   }
   function win() {
     const total = state.finishedCost ?? machineCount(), d = mission.d;
-    const next = id >= 0 && id % 32 !== 31;
-    const unlock = id >= 0 && tree.totals[d] >= 8 && d < domains.length - 1;
+    const next = mission.task ? id < levels.length - 1 : id >= 0 && id % 32 !== 31 && available(id + 1);
+    const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + "<p>" + mission.count + (mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (tree.totals[d] < 8 && d < 5 ? 8 - tree.totals[d] + " more to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(next ? "next" : "menu", next ? "Next order" : "Factory map", "", "primary") + "</div>"
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 ? '<div class="medals">' + stars(id) + "</div>" : "") + "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + " delivered. " + (total <= mission.par ? "Efficiency target reached." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + total + " \xB7 Target " + mission.par + " \xB7 Best " + state.best + "</div>" + (mission.task ? "<p>Input Lab \xB7 " + tree.extra + " / " + inputOrders.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("opt", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+        next ? "next" : mission.task ? "lab" : "menu",
+        next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
+        "",
+        "primary"
+      ) + "</div>"
+    );
+  }
+  var randomSeed = () => Math.floor(Math.random() * 4294967296);
+  function labLink() {
+    return btn(
+      "lab",
+      "<b>XY</b><span>Input Lab<small>Integers \xB7 10 rows per batch</small></span><em>" + tree.extra + " / " + inputOrders.length + "</em>",
+      "",
+      "lab-link " + (mission.task ? "chosen" : "")
+    );
+  }
+  function labMenu() {
+    show(
+      "Input Lab",
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.extra + " / " + inputOrders.length + "</b></div><p>Blue stations send ten numbers each. Build one factory that solves every row in order. Tap a station to check the batch.</p>" + inputOrders.map((m2, i) => {
+        const index = baseOrders.length + i;
+        return ([0, 4, 8, 12].includes(i) ? "<h3>" + ["Single input", "Paired inputs", "Two depots", "Master challenge"][i / 4] + "</h3>" : "") + btn(
+          "load" + index,
+          "<b>" + String(i + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + esc(m2.goal) + " \xB7 " + (m2.task.fixed ? "Fixed" : "Random") + "</small></span><em>" + stars(index) + "</em>",
+          "",
+          "level " + (id === index ? "chosen" : "")
+        );
+      }).join("")
+    );
+    modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
+  }
+  function showBatch(tip = false) {
+    const b = sim.batch;
+    if (!b) return;
+    const task = b.task, fail2 = b.failure, pair = task.pair;
+    const inputs = pair ? "X and Y" : "X";
+    const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 Depot " + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + b.rows[fail2.row].expected[fail2.lane] + ", got " + esc(b.rows[fail2.row].actual[fail2.lane]) + ".</div>" : "";
+    show(
+      mission.name,
+      '<div class="tag">' + (task.fixed ? "Fixed" : "Random") + " batch \xB7 10 rows</div><p>Connect " + inputs + " on the left. " + task.outputs.map((name2, i) => "Depot " + (i + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>" + explain + '<details class="lab-tip" ' + (tip ? "open" : "") + "><summary>Hint \xB7 \u2605\u2605\u2605 \u2264 " + mission.par + " machines</summary><p>" + esc(mission.hint) + '</p></details><table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair ? "<th>Y</th>" : "") + task.outputs.map((_, i) => '<th colspan="2">Depot ' + (i + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair ? 3 : 2) + '"></td>' + task.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b.rows.map(
+        (r, j) => "<tr><td>" + (j + 1) + "</td>" + r.input.map((x) => '<td class="inlet">' + x + "</td>").join("") + r.expected.map(
+          (v, i) => "<td>" + v + '</td><td class="' + (r.actual[i] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i ? "error" : "valid") + '">' + esc(r.actual[i] ?? "\xB7") + "</td>"
+        ).join("") + "</tr>"
+      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task.fixed ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the same numbers. Fixed stations and belts are free. Your best score is saved.</p>'
     );
   }
   function menu() {
     show(
       "Factory map",
-      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + tree.total + " / " + levels.length + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + ' tick(s)</p><div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div><h3>Campaign</h3>" + domains.map((name2, d) => {
+      '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + tree.total + " / " + levels.length + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + ' tick(s)</p><div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Upgrades") + "</div>" + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
         const open = tree.open[d];
         return btn(
           "branch" + d,
-          "<b>" + symbols[d] + "</b><span>" + name2 + "<small>" + (open ? tree.totals[d] + " / 32 complete" : domains[d - 1] + " \xB7 " + tree.totals[d - 1] + " / 8 required") + "</small></span><em>" + (open ? "\u2605 " + records.slice(d * 32, d * 32 + 32).reduce((s, b, i) => s + grade(b, levels[d * 32 + i].par), 0) : "Locked") + "</em>",
+          "<b>" + symbols[d] + "</b><span>" + name2 + "<small>" + (open ? tree.totals[d] + " / 32 complete" : domains[d - 1] + " \xB7 " + tree.foundations[d - 1] + " / 8 foundations") + "</small></span><em>" + (open ? "\u2605 " + records.slice(d * 32, d * 32 + 32).reduce((s, b, i) => s + grade(b, levels[d * 32 + i].par), 0) : "Locked") + "</em>",
           "",
-          "level " + (id >= 0 && mission.d === d ? "chosen" : "")
+          "level " + (id >= 0 && !mission.task && mission.d === d ? "chosen" : "")
         ).replace("<button", "<button " + (!open ? "disabled" : ""));
       }).join("") + '<div class="actions">' + btn("reuse", "Reuse a line", "", "outline") + btn("settings", "Settings", "", "outline") + "</div>"
     );
@@ -1826,14 +2345,14 @@
     if (!tree.open[d]) return;
     show(
       domains[d],
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.totals[d] + " / 32</b></div><p>" + (d < 5 ? tree.open[d + 1] ? domains[d + 1] + " unlocked." : "Complete any eight orders to unlock " + domains[d + 1] + "." : "Deliver the first twelve terms of each sequence in order.") + "</p>" + levels.slice(d * 32, d * 32 + 32).map((m2, j) => {
-        const i = d * 32 + j;
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.totals[d] + " / 32</b></div><p>" + (d === 5 ? "Deliver twelve terms in order. " : d === 6 ? "Build sums of polynomials times exp(kX). " : "") + (tree.foundations[d] < 8 ? "Finish the first eight orders in sequence to unlock orders 9\u201325" + (d < domains.length - 1 && !tree.open[d + 1] ? " and " + domains[d + 1] : "") + "." : "Choose any order from 9\u201324. Expand your plant in order from 25 to 32.") + "</p>" + (d === 0 ? labLink() : "") + levels.slice(d * 32, d * 32 + 32).map((m2, j) => {
+        const i = d * 32 + j, locked = !available(i);
         return (j % 8 === 0 ? "<h3>" + ["Foundations", "Techniques", "Mastery", "Industrial expansion"][j / 8] + "</h3>" : "") + btn(
           "load" + i,
-          "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + goalHTML(m2) + "</small></span><em>" + stars(i) + "</em>",
+          "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + m2.name + "<small>" + (locked ? j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138" : goalHTML(m2)) + "</small></span><em>" + (locked ? "Locked" : stars(i)) + "</em>",
           "",
           "level " + (i === id ? "chosen" : "")
-        );
+        ).replace("<button", locked ? "<button disabled" : "<button");
       }).join("")
     );
     const active = modal.querySelector(".level.chosen");
@@ -1842,7 +2361,7 @@
   function upgrades() {
     show(
       "Campaign upgrades",
-      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Use no more than 125% of the target, rounded up<br>\u2605\u2605\u2605 Meet the machine target</p><p>Belts and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
+      '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Use no more than 125% of the target, rounded up<br>\u2605\u2605\u2605 Meet the machine target</p><p>Belts, fixed inputs and depots are free. Your best score survives a reset. Stars are optional.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
     );
   }
   function jump(lane) {
@@ -1886,7 +2405,7 @@
   }
   function reuse() {
     const choices = levels.map((m2, i) => {
-      if (m2.lanes || m2.d > mission.d || !records[i] || i === id) return "";
+      if (m2.task || m2.lanes || m2.d > mission.d || !records[i] || i === id) return "";
       return btn("import" + i, "<span>" + m2.name + "<small>" + goalHTML(m2) + "</small></span>", "", "level");
     }).join("");
     show(
@@ -1896,7 +2415,7 @@
   }
   function importLine(i) {
     const source2 = read(orderKey(i), void 0);
-    if (!source2 || levels[i].d > mission.d || levels[i].lanes) return;
+    if (!source2 || levels[i].task || levels[i].d > mission.d || levels[i].lanes) return;
     const oldHub = source2.cells.find((c2) => c2.id === "hub");
     const add2 = source2.cells.filter((c2) => c2.id !== "hub").map((c2) => ({ ...c2, x: c2.x + 5 - oldHub.x, y: c2.y + spacing * focusLane - oldHub.y }));
     if (!add2.length || add2.some((c2) => find(c2)) || state.cells.length + add2.length > 2500) {
@@ -1920,7 +2439,7 @@
     show(
       replace ? "Replace machine" : "Machine library",
       "<p>New tools unlock by domain. Sandbox gives you every machine.</p>" + domains.map(
-        (d, i) => "<h3>" + d + (mission.d < i ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(([k, v]) => v[3] === i && !["src", "hub", "belt"].includes(k)).map(
+        (d, i) => "<h3>" + d + (mission.d < i ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(([k, v]) => v[3] === i && !["feed", "src", "hub", "belt"].includes(k)).map(
           ([k, v]) => btn(
             "pick-" + k,
             img(k) + "<span>" + v[0] + "<small>" + v[2] + " in \xB7 " + v[4] + "</small></span>"
@@ -1968,7 +2487,7 @@
       (v, i) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i) : ""), notation(v, true), true)
     ).join("") || "Waiting for delivery" : line("Output", n.last ? notation(n.last, true) : "\u2014", true);
     const status = n.err || (n.out.size ? "Output blocked" : "");
-    const html = (n.id === "hub" && arrayMode && n.received && l === a.length ? "" : ports) + summary + (status ? '<div class="reading-status' + (n.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
+    const html = (n.id === "hub" && arrayMode && n.received && l === a.length ? "" : ports) + summary + plot(n.last) + (status ? '<div class="reading-status' + (n.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
     if (current.dataset.last !== html) {
       current.innerHTML = html;
       current.dataset.last = html;
@@ -1979,7 +2498,7 @@
     selected = c2;
     const n = sim.at(c2.x, c2.y), k = c2.id;
     const act = (a, t) => btn(a, t, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.task ? "Restart batch" : "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -2009,6 +2528,7 @@
     changed();
   }
   function changed() {
+    if (mission.task) state.done = false;
     if (mission.count && !state.done && state.count) {
       state.count = 0;
       progress();
@@ -2026,6 +2546,7 @@
     changed();
   }
   function edit(c2, props, again = false) {
+    if (isFixed(c2)) return;
     const before = snapshot();
     if (props) Object.assign(c2, props);
     else state.cells.splice(state.cells.indexOf(c2), 1);
@@ -2069,12 +2590,24 @@
       y1 = Math.min(y1, c2.y);
       y2 = Math.max(y2, c2.y);
     }
-    const top = $("order").getBoundingClientRect().bottom + 10;
+    const card = $("order").getBoundingClientRect();
+    const top = card.bottom + 10;
     const bottom = $("tools").getBoundingClientRect().top - 10;
     const mid = (top + bottom) / 2;
     cam.s = Math.max(0.1, Math.min(98, innerWidth / (x2 - x1 + 2.9), (bottom - top) / (y2 - y1 + 1.65)));
     cam.x = innerWidth / 2 - (x2 + x1) / 2 * cam.s;
     cam.y = mid - (y1 + y2) / 2 * cam.s - 0.09 * cam.s;
+    if (innerHeight < 480 && mission.task) {
+      const lower = $("zoom").getBoundingClientRect().top - 4;
+      const upper = $("stats").getBoundingClientRect().bottom + 4;
+      const width = innerWidth - card.right;
+      const scale2 = Math.min(98, width / (x2 - x1 + 1.6), (lower - upper) / (y2 - y1 + 1.4));
+      if (scale2 > cam.s) {
+        cam.s = scale2;
+        cam.x = card.right + width / 2 - (x1 + x2) * scale2 / 2;
+        cam.y = (upper + lower) / 2 - (y1 + y2) * scale2 / 2;
+      }
+    }
     scaleUI();
   }
   var grid = ({ x, y }) => ({
@@ -2088,7 +2621,7 @@
   function place(p2, t, d = dir) {
     const old = find(p2);
     if (t === "erase") {
-      if (old && old.id !== "hub") state.cells.splice(state.cells.indexOf(old), 1);
+      if (old && !isFixed(old)) state.cells.splice(state.cells.indexOf(old), 1);
       return;
     }
     if (old) {
@@ -2128,7 +2661,7 @@
       return;
     }
     const x = Math.min(p2.x, corner.x), y = Math.min(p2.y, corner.y), right = Math.max(p2.x, corner.x), bottom = Math.max(p2.y, corner.y);
-    clipboard = state.cells.filter((c2) => c2.id !== "hub" && c2.x >= x && c2.y >= y && c2.x <= right && c2.y <= bottom).map((c2) => ({ ...c2, x: c2.x - x, y: c2.y - y }));
+    clipboard = state.cells.filter((c2) => !isFixed(c2) && c2.x >= x && c2.y >= y && c2.x <= right && c2.y <= bottom).map((c2) => ({ ...c2, x: c2.x - x, y: c2.y - y }));
     corner = void 0;
     $("copyHint").textContent = clipboard.length ? "Tap to paste \xB7 " + clipboard.length + " tiles \xB7 Done" : "Empty area \xB7 Choose a new corner";
   }
@@ -2162,6 +2695,10 @@
       return;
     }
     const c2 = find(p2);
+    if (c2 && isFixed(c2) && mission.task && tool !== "erase") {
+      showBatch();
+      return;
+    }
     if (c2?.id === "hub" && mission.lanes) {
       focusLane = c2.lane ?? 0;
       order();
@@ -2183,7 +2720,7 @@
     while (x !== to.x || y !== to.y) {
       const d = Math.abs(to.x - x) >= Math.abs(to.y - y) ? to.x > x ? 0 : 2 : to.y > y ? 1 : 3;
       const p2 = { x, y }, old = find(p2);
-      if (old && !["hub", "belt", "split"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y)
+      if (old && !["feed", "hub", "belt", "split"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y)
         old.dir = d;
       place(p2, del ? "erase" : "belt", d);
       x += dx[d];
@@ -2319,7 +2856,7 @@
         "Complex \xB7 real, imaginary",
         "Polynomial \xB7 constant first",
         "Matrix \xB7 row by row"
-      ].map((s, i) => '<option value="' + i + '">' + s + "</option>").join("") + (v && v.k !== "row" ? '<option selected value="5">Capture \xB7 ' + (v.k === "m" ? "Delivered matrix" : esc(str(v))) + "</option>" : "") + '</select><div id="plain-values"><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
+      ].map((s, i) => '<option value="' + i + '">' + s + "</option>").join("") + (v && v.k !== "row" && v.k !== "f" ? '<option selected value="5">Capture \xB7 ' + (v.k === "m" ? "Delivered matrix" : esc(str(v))) + "</option>" : "") + '</select><div id="plain-values"><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
     );
     const select = $("type"), box = $("values");
     const fields = $("matrix-fields"), preview = $("matrix-preview");
@@ -2411,13 +2948,13 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Input Lab</h3><p>Blue stations send ten numbers each. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + " \xB7 " + (storageOK ? "Autosave on this device" : "Storage unavailable") + '</p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("manual", "Save now", "", "outline") + '</div><h3>Current floor</h3><p>Reset returns to the starting layout. Clear removes all machines except the depot. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + " \xB7 " + (storageOK ? "Autosave on this device" : "Storage unavailable") + '</p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("manual", "Save now", "", "outline") + '</div><h3>Current floor</h3><p>Reset returns to the starting layout. Clear keeps fixed inputs and depots. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a) {
@@ -2481,6 +3018,18 @@
       case "depots":
         depots();
         return;
+      case "lab":
+        labMenu();
+        return;
+      case "batch":
+        showBatch();
+        return;
+      case "reroll":
+      case "rerun":
+        if (!mission.task) return;
+        if (a === "reroll") state.seed = randomSeed();
+        dispatch("opt");
+        return;
       case "retryStream":
         rebuild();
         order();
@@ -2525,7 +3074,7 @@
       case "resetYes":
       case "clearYes": {
         const before = snapshot();
-        state.cells = layout(a === "clearYes" && !mission.lanes ? -1 : id);
+        state.cells = layout(a === "clearYes" && !mission.lanes && !mission.task ? -1 : id);
         state.done = false;
         state.count = 0;
         updateMap(before);
@@ -2594,10 +3143,14 @@
         closeInspect();
         break;
       case "hint": {
+        if (mission.task) {
+          showBatch(true);
+          return;
+        }
         const current = mission.lanes?.[focusLane] ?? mission;
         show(
           current.name,
-          (current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current) + "</div>") + "<p>" + current.hint + "</p>" + (mission.lanes ? "<p>" + mission.hint + "</p>" : "") + (mission.par ? "<p>Efficiency target \xB7 " + mission.par + " machines, including sources.</p>" : "") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+          (current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current) + "</div>") + plot(current.target) + "<p>" + current.hint + "</p>" + (mission.lanes ? "<p>" + mission.hint + "</p>" : "") + (mission.par ? "<p>Efficiency target \xB7 " + mission.par + " machines, including sources.</p>" : "") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
         );
         break;
       }
@@ -2640,6 +3193,10 @@
         edit(c2, { mode: ((c2.mode || 0) + 1) % (c2.id === "sum" ? 2 : filters.length) }, true);
         break;
       case "resetAcc": {
+        if (mission.task) {
+          dispatch("rerun");
+          return;
+        }
         const n = sim.at(c2.x, c2.y);
         n.acc = void 0;
         toast("Accumulator reset");
@@ -2649,7 +3206,8 @@
         edit(c2, { dir: (c2.dir + 1) % 4 }, true);
         break;
       case "rotate":
-        if (c2 && c2.id !== "hub") dispatch("turn");
+        if (c2 && !isFixed(c2)) dispatch("turn");
+        else if (c2?.id === "feed") showBatch();
         else {
           dir = (dir + 1) % 4;
           if (!catalog[tool]) tool = "belt";
@@ -2851,7 +3409,7 @@
       requestAnimationFrame(render);
       return;
     }
-    if (speed && !modal.open && !gesture?.drag && !pinching && !document.hidden) {
+    if (speed && !sim.batch?.failure && !sim.batch?.complete && !modal.open && !gesture?.drag && !pinching && !document.hidden) {
       phase += speed * elapsed / 350;
       while (phase >= 1 && !modal.open) {
         phase--;

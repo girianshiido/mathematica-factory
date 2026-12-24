@@ -60,19 +60,22 @@ const colors = [
   ['#efa1b4', '#b05978', '#ffcdde'],
   ['#73d3ba', '#358b83', '#b0f3db'],
   ['#92cfef', '#467699', '#cfedff'],
+  ['#ffb37a', '#a45636', '#ffebaa'],
 ];
 function block(n: Cell, hot = false, error = false) {
   const { id, dir } = n;
   const hub = id === 'hub',
-    src = id === 'src',
+    src = id === 'src' || id === 'feed',
     logic = ['filter', 'sum', 'split'].includes(id);
   const [base, dark, hi] = hub
     ? ['#ffc63d', '#d28228', '#ffea84']
-    : src
-      ? ['#59c9ad', '#26857c', '#aeefd4']
-      : logic
-        ? ['#90acbc', '#607383', '#dce9ea']
-        : colors[catalog[id][3]];
+    : id === 'feed'
+      ? ['#5cc3ff', '#306694', '#bbeaff']
+      : src
+        ? ['#59c9ad', '#26857c', '#aeefd4']
+        : logic
+          ? ['#90acbc', '#607383', '#dce9ea']
+          : colors[catalog[id][3]];
   c.save();
   if (hub) c.scale(1.13, 1.13);
   rect(-42, -33, 90, 84, 12, '#23303436');
@@ -234,7 +237,9 @@ function chip(v: V, x: number, y: number, zoom: number) {
   rect(x - w / 2, y - 20, w, 37, 7, '#c2bb9d', 2.5);
   rect(x - w / 2, y - 22, w, 34, 6, '#fff7de', 2.5);
   label(
-    t.length > 6 ? { m: 'M', p: 'P', c: 'z', n: 'Q', row: 'Row', angle: 'θ', rad: 'z', sqrt: '√' }[v.k] : t,
+    t.length > 6
+      ? { f: 'ƒ', m: 'M', p: 'P', c: 'z', n: 'Q', row: 'Row', angle: 'θ', rad: 'z', sqrt: '√' }[v.k]
+      : t,
     x,
     y - 4,
     t.length < 4 ? 24 : 19,
@@ -297,12 +302,13 @@ export function paint(
         path([j * 18, 0, j * 18 + 12, -20, j * 18 + 20, -20, j * 18 + 8, 0], '#c5cabb');
       c.restore();
     }
-  for (let x of [430, 570])
-    for (let y of [-70, 70]) {
-      const i = x === 430 ? 1 : -1,
-        j = y > 0 ? -1 : 1;
-      path([x + i * 23, y, x, y, x, y + j * 23], '#a5aca1', 5);
-    }
+  if (!f.batch)
+    for (let x of [430, 570])
+      for (let y of [-70, 70]) {
+        const i = x === 430 ? 1 : -1,
+          j = y > 0 ? -1 : 1;
+        path([x + i * 23, y, x, y, x, y + j * 23], '#a5aca1', 5);
+      }
   if (gap) {
     rect(153, -46, 94, 92, 9, '#ffb87966');
     c.setLineDash([9, 7]);
@@ -324,11 +330,13 @@ export function paint(
         ? '#be4927'
         : n.id === 'belt'
           ? '#798385'
-          : n.id === 'src'
-            ? '#158068'
-            : n.id === 'hub'
-              ? '#d68215'
-              : '#38414b';
+          : n.id === 'feed'
+            ? '#297eb4'
+            : n.id === 'src'
+              ? '#158068'
+              : n.id === 'hub'
+                ? '#d68215'
+                : '#38414b';
       c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
     }
     c.restore();
@@ -345,7 +353,7 @@ export function paint(
         const hot = n.tick !== undefined && f.time - n.tick < 1;
         block(n, hot, !!n.err);
         if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
-          const name = catalog[n.id][0].toUpperCase();
+          const name = n.id === 'feed' ? 'INPUT ' + n.res : catalog[n.id][0].toUpperCase();
           label(name, 0, n.id === 'hub' ? 75 : 69, Math.min(21, 1350 / s), '#52605f', 116, 'Mono');
         }
         if (n.err || (hot && n.id === 'hub')) {

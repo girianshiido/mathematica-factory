@@ -8,7 +8,7 @@ A browser game about building production lines. Turn a handful of raw materials 
 
 Choose **New Game** to create a named local save, **Load Game** to resume or manage saved games, or **Continue** to open the most recent one. Existing 1.x saves appear under Original factory. Each game is stored in this browser on this device. Choose Save & quit from the factory map to return to the title.
 
-The campaign includes 192 orders in six branches. Complete any eight orders in one branch to open the next. The first 24 orders of each branch explore individual challenges. Orders 25–32 expand a plant from two depots to twelve. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch.
+The campaign includes 224 orders in seven branches plus 13 Input Lab challenges. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. Previously started orders remain playable. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch.
 
 One star rewards completion, two reward a build within 125% of the machine target rounded up, and three reward meeting the target. Belts and depots are free. The best machine count is retained. Sandbox, Daily challenge and the order editor remain available from the factory map.
 
@@ -20,6 +20,14 @@ One star rewards completion, two reward a build within 125% of the machine targe
   Tap a matrix in the order or inspector to enlarge it. Belts show the coefficients when they fit and a small grid otherwise. The order editor accepts fractions in a 2 × 2 input grid.
 
 - Sequences use the first twelve consecutive outputs of a production line. Difference computes forward differences. Recurrence starts with 0 and 1 and takes two multipliers for the last two terms. Tap View sequence for the full list.
+
+- Functions support finite sums of polynomials times exp(kX), with rational coefficients, degree up to 16, integer rates from −32 to 32 and up to 64 terms. Exponential takes kX, Integral starts at zero and At zero evaluates the initial value. Compose accepts kX as the inner argument for exponential sums. The depot checks differential equations and initial values symbolically. The preview graph samples the curve only for display.
+
+## Input Lab
+
+Open **Factory map → Input Lab** or use the shortcut in Integers. Blue stations are fixed, free and send ten numbers each. For Last digit, deliver the units digit of each X to depot 1. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station or **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch.
+
+The final GCD order uses 1 ≤ Y ≤ X ≤ 12. It includes four edge cases and six seeded random pairs. The tests run a 29-machine layout on all 78 admissible pairs. No division by zero is needed.
 
 The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Campaign sources initially emit every three ticks, then every two ticks after eight completed orders and every tick after 24. An unavailable output blocks a machine until the downstream tile accepts its item. A batch counts only items matching the exact target or order predicate.
 

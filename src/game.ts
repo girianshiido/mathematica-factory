@@ -1,7 +1,16 @@
+import { Batch, inputOrders, terminals } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
-export const domains = ['Integers', 'Rationals', 'Complex numbers', 'Polynomials', 'Matrices', 'Sequences'];
-export const symbols = ['ℤ', 'ℚ', 'ℂ', 'X', 'M₂', 'uₙ'];
+export const domains = [
+  'Integers',
+  'Rationals',
+  'Complex numbers',
+  'Polynomials',
+  'Matrices',
+  'Sequences',
+  'Functions',
+];
+export const symbols = ['ℤ', 'ℚ', 'ℂ', 'X', 'M₂', 'uₙ', 'ƒ'];
 export const resources = (d: number) => [
   '1',
   '2',
@@ -12,6 +21,7 @@ export const resources = (d: number) => [
 ];
 // Display, mark, number of inputs, domain, instructions
 export const catalog: Record<string, [string, string, number, number, string]> = {
+  feed: ['Input', 'X', 0, 0, 'Fixed input. Sends one value per row.'],
   belt: ['Belt', '»', 1, 0, 'Drag a path. Corners follow your finger.'],
   src: ['Source', '2', 0, 0, 'Produces one raw item every three ticks.'],
   add: ['Add', '+', 2, 0, 'A + B. Scalars added to matrices multiply I.'],
@@ -40,8 +50,8 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   arg: ['Argument', 'arg', 1, 2, 'Principal angle in (−π, π]. Symbolic angles ship directly.'],
   re: ['Real part', 'Re', 1, 2, 'Extract the real component.'],
   im: ['Imaginary', 'Im', 1, 2, 'Extract the imaginary coefficient.'],
-  diff: ['Derivative', 'D', 1, 3, 'Formal polynomial derivative.'],
-  comp: ['Compose', '∘', 2, 3, 'Evaluate A at B, including matrix substitution.'],
+  diff: ['Derivative', 'D', 1, 3, 'Differentiate a polynomial or function.'],
+  comp: ['Compose', '∘', 2, 3, 'Evaluate polynomial A at B. For exponential sums, B must be kX.'],
   row: ['Row', 'a b', 2, 4, 'Pack two rational entries into a row.'],
   mat: ['Assemble', 'M', 2, 4, 'Stack row A over row B.'],
   trans: ['Transpose', 'Aᵀ', 1, 4, 'Exchange rows and columns.'],
@@ -61,6 +71,9 @@ export const catalog: Record<string, [string, string, number, number, string]> =
     5,
     'Starts at 0, 1. Each next term is A times the last plus B times the one before.',
   ],
+  exp: ['Exponential', 'eˣ', 1, 6, 'Send X or kX to produce exp(kX), for integer k.'],
+  integrate: ['Integral', '∫', 1, 6, 'Integrate from 0 to X. The answer vanishes at zero.'],
+  origin: ['At zero', 'f(0)', 1, 6, 'Evaluate a polynomial or function at zero.'],
   hub: ['Depot', '', 1, 0, 'Each correct shipment counts toward the order.'],
 };
 export const filters = [
@@ -98,6 +111,7 @@ export type Mission = {
   count: number;
   paired?: boolean;
   target?: V;
+  task?: Batch['task'];
   recipe?: string;
   stream?: V[];
   lanes?: Mission[];
@@ -241,10 +255,11 @@ export const classic: Mission[] = [
       !eq(mul(a, b), mul(b, a)),
   },
 ];
-export const levels = expand(classic);
+export const baseOrders = expand(classic);
+export const levels = [...baseOrders, ...inputOrders];
 export const sandbox: Mission = {
   name: 'Open workshop',
-  d: 5,
+  d: 6,
   goal: 'Any output',
   hint: 'All machines are available. Tap the depot to inspect the last delivery or turn it into a challenge.',
   par: 0,
@@ -295,6 +310,8 @@ export function layout(i: number): Cell[] {
   const cells: Cell[] = [];
   const put = (x: number, y: number, id = 'belt', dir = 0, res?: string) =>
     cells.push({ x, y, id, dir, res });
+  const task = levels[i]?.task;
+  if (task) return terminals(task);
   if (levels[i]?.lanes)
     return levels[i].lanes!.map((_, lane) => ({ x: 5, y: lane * spacing, id: 'hub', dir: 0, lane }));
   i = legacyIndex(i);
@@ -313,6 +330,7 @@ export function layout(i: number): Cell[] {
 }
 export type Motion = { x: number; y: number; d: number; v: V };
 export class Factory {
+  batch?: Batch;
   nodes = new Map<string, Node>();
   moves: Motion[] = [];
   time = 0;
@@ -321,7 +339,9 @@ export class Factory {
     public mission: Mission,
     public deliver: (ok: boolean, v: V[], lane: number) => void,
     public cadence = 3,
+    seed = 1,
   ) {
+    if (mission.task) this.batch = new Batch(mission.task, seed);
     for (const c of cells) this.nodes.set(key(c.x, c.y), { ...c, input: new Map(), out: new Map() });
   }
   at(x: number, y: number) {
@@ -346,8 +366,10 @@ export class Factory {
     return n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];
   }
   step() {
-    this.time++;
     this.moves = [];
+    const batch = this.batch;
+    if (batch?.failure || batch?.complete) return;
+    this.time++;
     for (const n of this.nodes.values()) {
       if (n.out.size) continue;
       if (n.id === 'register' && !n.last) {
@@ -375,6 +397,14 @@ export class Factory {
           n.received = args;
           const lane = n.lane ?? 0,
             order = this.mission.lanes?.[lane] ?? this.mission;
+          if (batch) {
+            if (batch.next[lane] >= batch.rows.length) continue;
+            const ok = batch.receive(lane, a);
+            if (!ok) n.err = batch.failure!.reason;
+            this.deliver(ok, args, lane);
+            if (!ok) return;
+            continue;
+          }
           const index = n.sent ?? 0;
           if (order.stream && index >= order.stream.length) continue;
           const ok = order.stream ? eq(a, order.stream[index]) : order.test(a, b);
@@ -385,7 +415,12 @@ export class Factory {
           continue;
         }
         let v = a;
-        if (n.id === 'src') v = source(n.res!);
+        if (n.id === 'feed') {
+          const row = n.sent ?? 0;
+          if (!batch || row >= batch.rows.length) continue;
+          v = batch.emit(n.lane!, row);
+          n.sent = row + 1;
+        } else if (n.id === 'src') v = source(n.res!);
         else if (n.id === 'delta') {
           const prev = n.previous;
           n.previous = a;
@@ -403,6 +438,7 @@ export class Factory {
           if (!accept(a, n.mode || 0)) continue;
         } else if (n.id === 'sum') v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
         else if (!['belt', 'split', 'register'].includes(n.id)) v = op(n.id, a, b);
+        if (batch && args.length) v = batch.trace(v, args);
         n.last = v;
         for (const d of this.outputs(n))
           if (n.id !== 'split' || (this.near(n, d) && !this.outputs(this.near(n, d)!).includes((d + 2) % 4)))
@@ -415,7 +451,8 @@ export class Factory {
       for (const [d, v] of n.out) {
         const t = this.near(n, d),
           back = (d + 2) % 4;
-        if (!t || t.id === 'src' || t.input.has(back) || this.outputs(t).includes(back)) continue;
+        if (!t || t.id === 'src' || t.id === 'feed' || t.input.has(back) || this.outputs(t).includes(back))
+          continue;
         t.input.set(back, v);
         n.out.delete(d);
         this.moves.push({ x: n.x, y: n.y, d, v });

@@ -1,6 +1,6 @@
 // Exact Q, Q(i) with a shared square-root factor, Q[X], M₂(Q). Coefficients in increasing order for polynomials.
 export type Q = [bigint, bigint];
-export type Kind = 'n' | 'c' | 'p' | 'm' | 'row' | 'sqrt' | 'rad' | 'angle';
+export type Kind = 'n' | 'c' | 'p' | 'm' | 'row' | 'sqrt' | 'rad' | 'angle' | 'f';
 export type V = { k: Kind; v: Q[] };
 export function fail(s: string): never {
   throw new Error(s);
@@ -62,6 +62,7 @@ const supers = (n: number) =>
     .map((a) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+a])
     .join('');
 export function str({ k, v }: V): string {
+  if (k === 'f') return describeFunction({ k, v });
   const [a, b, c, d] = v.map(fmt);
   if (k === 'n') return a;
   if (k === 'm') return '[' + a + '  ' + b + ' ; ' + c + '  ' + d + ']';
@@ -131,7 +132,70 @@ function normalized(a: V, d: Q): V {
 function check(a: V) {
   if (['angle', 'sqrt', 'row'].includes(a.k)) fail('Route this result to a depot or compatible assembler');
 }
+// Canonical finite sums of c X^j exp(kX). A function stores triples (k,j,c)
+// sorted by decreasing frequency and degree. Pure polynomials fall back to Q[X].
+type Term = [number, number, Q];
+function terms(a: V): Term[] {
+  if (a.k === 'p' || a.k === 'n') return a.v.map((c, j): Term => [0, j, c]).filter((t) => t[2][0]);
+  if (a.k !== 'f') fail('Needs a function, polynomial or rational number');
+  const list: Term[] = [];
+  for (let i = 0; i < a.v.length; i += 3) list.push([Number(a.v[i][0]), Number(a.v[i + 1][0]), a.v[i + 2]]);
+  return list;
+}
+function canonical(list: Term[]): V {
+  const sum = new Map<number, Term>();
+  for (const [k, j, c] of list) {
+    if (!c[0]) continue;
+    if (j > 16 || Math.abs(k) > 32) fail('Limit of degree 16 and exponential rate ±32');
+    const key = k * 32 + j;
+    sum.set(key, [k, j, plus(sum.get(key)?.[2] ?? Z, c)]);
+  }
+  const clean = [...sum.values()].filter((t) => t[2][0]).sort(([k, j], [h, l]) => h - k || l - j);
+  if (!clean.length) return num(0);
+  if (!clean.some(([k]) => k)) {
+    const p = Array<Q>(clean[0][1] + 1).fill(Z);
+    for (const [, j, c] of clean) p[j] = c;
+    return make('p', ...p);
+  }
+  if (clean.length > 64) fail('Function exceeds 64 terms');
+  return { k: 'f', v: clean.flatMap(([k, j, c]) => [q(k), q(j), c]) };
+}
+function describeFunction(a: V) {
+  let out = '';
+  for (const [k, j, [x, y]] of terms(a)) {
+    out += x < 0n ? (out ? ' − ' : '−') : out ? ' + ' : '';
+    if ((!k && !j) || (x !== y && x !== -y)) out += fmt([x < 0n ? -x : x, y]);
+    if (j) out += 'X' + (j > 1 ? supers(j) : '');
+    if (k) out += 'e' + (k < 0 ? '⁻' : '') + (Math.abs(k) === 1 ? '' : supers(Math.abs(k))) + 'ˣ';
+  }
+  return out;
+}
+function rate(a: V) {
+  if (zero(a) && a.k === 'n') return 0;
+  if (a.k !== 'p' || a.v.length !== 2 || a.v[0][0] || a.v[1][1] !== 1n || a.v[1][0] < -32n || a.v[1][0] > 32n)
+    fail('Use kX with an integer k from −32 to 32');
+  return Number(a.v[1][0]);
+}
+function integrate(a: V) {
+  const out: Term[] = [];
+  for (const [k, j, c] of terms(a)) {
+    if (!k) {
+      out.push([0, j + 1, times(c, q(1, j + 1))]);
+      continue;
+    }
+    let v = times(c, q(1, k));
+    for (let i = j; i >= 0; i--) {
+      out.push([k, i, v]);
+      if (i) v = times(v, q(-i, k));
+    }
+  }
+  // Normalize at the origin, including the exponential terms.
+  const constant = out.reduce((s, [, j, c]) => (j ? s : minus(s, c)), Z);
+  return canonical([...out, [0, 0, constant]]);
+}
+
 export function add(a: V, b: V): V {
+  if (a.k === 'f' || b.k === 'f') return canonical([...terms(a), ...terms(b)]);
   if (radical(a) || radical(b)) {
     const [u, d] = unpack(a),
       [v, e] = unpack(b);
@@ -151,6 +215,12 @@ export function add(a: V, b: V): V {
 }
 const dot = (a: Q, b: Q, c: Q, d: Q) => plus(times(a, b), times(c, d));
 export function mul(a: V, b: V): V {
+  if (a.k === 'f' || b.k === 'f') {
+    const right = terms(b);
+    return canonical(
+      terms(a).flatMap(([k, j, c]) => right.map(([h, l, d]): Term => [k + h, j + l, times(c, d)])),
+    );
+  }
   if (radical(a) || radical(b)) {
     const [u, d] = unpack(a),
       [v, e] = unpack(b);
@@ -226,6 +296,11 @@ export function op(id: string, a: V, b: V = num(0)): V {
       return rat(q(id === 'mod' ? h : (m - h) / r));
     }
     case 'inv':
+      if (a.k === 'f') {
+        const t = terms(a);
+        if (t.length !== 1 || t[0][1]) fail('Only a single pure exponential can be inverted');
+        return canonical([[-t[0][0], 0, inv(t[0][2])]]);
+      }
       if (a.k === 'm') return scale(make('m', w, opp(y), opp(z), x), inv(op('det', a).v[0]));
       complex();
       return scale(op('conj', a), inv(dot(x, x, y, y)));
@@ -250,11 +325,29 @@ export function op(id: string, a: V, b: V = num(0)): V {
         pos = d[0] < 0n ? opp(d) : d;
       return make('angle', times(x, pos), times(y, pos));
     }
+    case 'exp':
+      return canonical([[rate(a), 0, U]]);
+    case 'integrate':
+      return integrate(a);
+    case 'origin':
+      return rat(terms(a).reduce((s, [, j, c]) => (j ? s : plus(s, c)), Z));
     case 'diff':
+      if (a.k === 'f') {
+        const out: Term[] = [];
+        for (const [k, j, c] of terms(a)) {
+          if (j) out.push([k, j - 1, times(q(j), c)]);
+          if (k) out.push([k, j, times(q(k), c)]);
+        }
+        return canonical(out);
+      }
       if (a.k === 'n') return num(0);
       if (a.k !== 'p') fail('Needs a polynomial');
       return make('p', ...a.v.slice(1).map((f, i) => times(f, q(i + 1))));
     case 'comp':
+      if (a.k === 'f') {
+        const h = rate(b);
+        return canonical(terms(a).map(([k, j, c]) => [k * h, j, times(c, q(BigInt(h) ** BigInt(j)))]));
+      }
       if (a.k !== 'p' && a.k !== 'n') fail('Input A must be a polynomial');
       return a.v.reduceRight((s, f) => add(mul(s, b), rat(f)), num(0));
     case 'row':
@@ -280,4 +373,13 @@ export function cubic(a: V) {
   if (a.k !== 'p' || a.v.length !== 4) return false;
   const [d, c, b, f] = a.v.map(([x, y]) => (x * a.v.reduce((s, t) => s * t[1], 1n)) / y);
   return b * b * c * c - 4n * f * c ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c * d > 0n;
+}
+
+// Used only for plotting. Order checks always use the exact coefficients above.
+export function samples(f: V, steps: number) {
+  const values = terms(f).map(([k, j, [x, y]]) => [k, j, Number(x) / Number(y)]);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const x = (2 * i) / steps - 1;
+    return values.reduce((y, [k, j, c]) => y + c * x ** j * Math.exp(k * x), 0);
+  });
 }

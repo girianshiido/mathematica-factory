@@ -1,4 +1,4 @@
-import { type V, type Q, str } from './math';
+import { type V, type Q, str, samples } from './math';
 
 // Numeric HTML is generated exclusively from reduced bigint pairs. Keep the
 // plain-text representation for clipboard, serialization and nonvisual labels.
@@ -40,5 +40,40 @@ export function notation(v: V, expand = false) {
     '">' +
     content +
     '</button>'
+  );
+}
+
+// The vertical scale follows the output and always includes the origin.
+export function plot(f?: V) {
+  if (f?.k !== 'f') return '';
+  const points = samples(f, 160);
+  const low = Math.min(0, ...points),
+    high = Math.max(0, ...points);
+  if (!Number.isFinite(high - low) || high === low) return '';
+  const y = (v: number) => 8 + (83 * (high - v)) / (high - low);
+  const ticks = [0, 1, 2, 3, 4]
+    .map((i) => '<path d="M' + (54 + 57 * i) + ' 8v83 M54 ' + (8 + 20.75 * i) + 'h228"/>')
+    .join('');
+  const curve = points.map((v, i) => (54 + (i * 228) / 160).toFixed(2) + ',' + y(v).toFixed(2)).join(' ');
+  return (
+    '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112">' +
+    '<g stroke="#d3ddd7">' +
+    ticks +
+    '</g><path stroke="#76898b" d="M168 8v83M54 ' +
+    y(0) +
+    'h228"/>' +
+    '<polyline points="' +
+    curve +
+    '" stroke="#108275" stroke-width="2.4" fill="none"/>' +
+    '<circle cx="168" cy="' +
+    y(points[80]) +
+    '" r="3" fill="#db5c21"/>' +
+    '<g fill="#364b4b" text-anchor="end"><text x="49" y="13">' +
+    Number(high.toPrecision(3)) +
+    '</text>' +
+    '<text x="49" y="94">' +
+    Number(low.toPrecision(3)) +
+    '</text></g>' +
+    '<g text-anchor="middle" fill="#364b4b"><text x="54" y="107">−1</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>'
   );
 }
