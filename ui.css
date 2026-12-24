@@ -999,16 +999,15 @@ label {
   font-size: 1.05rem;
 }
 @media (max-width: 580px) {
-  .grid .basis {
-    display: flex;
+  .sources button {
     flex-direction: row;
     align-items: center;
-    justify-content: space-evenly;
-    gap: 4px;
-    padding: 10px 5px;
+    gap: 8px;
+    padding: 7px 9px;
   }
-  .grid .basis img {
-    display: none;
+  .sources .basis {
+    gap: 6px;
+    padding: 7px;
   }
   .matrix-target #goal {
     font-size: 1rem;
@@ -1023,5 +1022,24 @@ label {
   #inspect:has(.arrays) {
     top: calc(var(--top) + 10px);
     max-height: calc(100dvh - var(--top) - 95px);
+  }
+}
+@media (max-width: 430px) {
+  .sources .basis {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 0 4px;
+    padding: 5px;
+    justify-items: center;
+  }
+  .sources .basis-name {
+    grid-column: 1;
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .sources .basis .math-array {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    justify-self: center;
+    font-size: 1rem;
   }
 }

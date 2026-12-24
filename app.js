@@ -981,7 +981,7 @@
   function hide() {
     modal.close();
   }
-  var version = "1.0.2";
+  var version = "1.0.3";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1176,7 +1176,7 @@
   function sources(c2) {
     show(
       c2?.id === "register" ? "Choose a seed" : "Choose a source",
-      "<p>" + (c2?.id === "register" ? "The seed is sent once each time the line starts." : "Place a source, then drag a belt from its outlet. Tap a placed source to change its value.") + '</p><div class="grid">' + resources(mission.d).map(
+      "<p>" + (c2?.id === "register" ? "The seed is sent once each time the line starts." : "Place a source, then drag a belt from its outlet. Tap a placed source to change its value.") + '</p><div class="grid sources">' + resources(mission.d).map(
         (r) => btn(
           "raw-" + r,
           img("src", r) + (r.startsWith("E") || r === "I" ? '<span class="basis-name">' + (r === "I" ? "I" : "E<sub>" + r.slice(1) + "</sub>") + "</span>" + notation(source(r)) : "<span>" + r + "</span>"),

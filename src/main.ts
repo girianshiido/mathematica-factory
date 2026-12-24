@@ -98,7 +98,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '1.0.2',
+const version = '1.0.3',
   prefix = 'mf:1:';
 type Save = { cells: Cell[]; count: number; best?: number; done: boolean; finishedCost?: number };
 let storageOK = true;
@@ -408,7 +408,7 @@ function sources(c?: Cell) {
       (c?.id === 'register'
         ? 'The seed is sent once each time the line starts.'
         : 'Place a source, then drag a belt from its outlet. Tap a placed source to change its value.') +
-      '</p><div class="grid">' +
+      '</p><div class="grid sources">' +
       resources(mission.d)
         .map((r) =>
           btn(
