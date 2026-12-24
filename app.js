@@ -1881,7 +1881,7 @@
   function hide() {
     modal.close();
   }
-  var version = "2.1.0";
+  var version = "2.1.1";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -1913,7 +1913,7 @@
   var phase = 0;
   var undo = [];
   var redo = [];
-  var labels = read("labels", true);
+  var labels = false;
   var hover;
   var selected;
   var times2 = [];
@@ -1980,7 +1980,7 @@
   function selectProfile(p2) {
     profile = p2;
     prefix = p2.key;
-    labels = read("labels", true);
+    labels = read("labels", false);
     records = levels.map((m2, i) => {
       const s = read(orderKey(i), void 0);
       return s?.best ?? (s?.done ? s.finishedCost || m2.par + 10 : void 0);

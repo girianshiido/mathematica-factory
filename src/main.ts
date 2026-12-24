@@ -102,7 +102,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '2.1.0';
+const version = '2.1.1';
 let prefix = 'mf:1:';
 type Save = {
   seed?: number;
@@ -142,7 +142,7 @@ let id = 0,
   phase = 0;
 let undo: Cell[][] = [],
   redo: Cell[][] = [],
-  labels = read('labels', true),
+  labels = false,
   hover: Cell | undefined,
   selected: Cell | undefined;
 let times: number[] = [],
@@ -219,7 +219,7 @@ function scanProfiles() {
 function selectProfile(p: Profile) {
   profile = p;
   prefix = p.key;
-  labels = read('labels', true);
+  labels = read('labels', false);
   records = levels.map((m, i) => {
     const s = read<Save | undefined>(orderKey(i), undefined);
     return s?.best ?? (s?.done ? s.finishedCost || m.par + 10 : undefined);
