@@ -366,11 +366,13 @@ export function paint(
                 : '#38414b';
       c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
     }
-    let last = -Infinity;
-    for (const n of nodes)
-      if (n.id === 'hub' && n.lane !== undefined && n.y * s - last >= 21) {
+    const shown: Cell[] = [];
+    for (const n of nodes
+      .filter((n) => n.id === 'hub' && n.lane !== undefined)
+      .sort((a, b) => a.lane! - b.lane!))
+      if (shown.every((other) => Math.abs(other.x - n.x) * s >= 32 || Math.abs(other.y - n.y) * s >= 21)) {
         marker(n);
-        last = n.y * s;
+        shown.push(n);
       }
     c.restore();
     return;

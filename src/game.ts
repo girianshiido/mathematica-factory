@@ -22,7 +22,7 @@ export const resources = (d: number) => [
 ];
 // Display, mark, number of inputs, domain, instructions
 export const catalog: Record<string, [string, string, number, number, string]> = {
-  feed: ['Input', 'X', 0, 0, 'Fixed input. Sends one value per row.'],
+  feed: ['Input', 'X', 0, 0, 'Input station. Sends one value per row.'],
   belt: ['Belt', '»', 1, 0, 'Drag a path. Corners follow your finger.'],
   cross: ['Crossing', '⇢', 2, 0, 'Two independent straight belts. Rotate to align both arrows. Free.'],
   src: ['Source', '2', 0, 0, 'Produces one raw item every three ticks.'],
@@ -77,7 +77,7 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   exp: ['Exponential', 'eˣ', 1, 6, 'Send X or kX to produce exp(kX), for integer k.'],
   integrate: ['Integral', '∫', 1, 6, 'Integrate from 0 to X. The answer vanishes at zero.'],
   origin: ['At zero', 'f(0)', 1, 6, 'Evaluate a polynomial or function at zero.'],
-  hub: ['Depot', '', 1, 0, 'Each correct shipment counts toward the order.'],
+  hub: ['Depot', '', 1, 0, 'Deliver consecutive correct shipments to complete the order.'],
 };
 export const filters = [
   'Nonzero',
@@ -322,6 +322,7 @@ export type Node = Cell & {
   err?: string;
   acc?: V;
   received?: V[];
+  receivedPorts?: Map<number, V>;
   tick?: number;
   previous?: V;
   seq?: V[];
@@ -330,7 +331,10 @@ export type Node = Cell & {
 export const dx = [1, 0, -1, 0],
   dy = [0, 1, 0, -1],
   key = (x: number, y: number) => x + ',' + y;
-export function layout(i: number): Cell[] {
+// Historic depot positions are still reachable by relocating the depots.
+// Reference circuits keep these coordinates so existing calibrated scores
+// can be verified without silently changing the budgets.
+export function layout(i: number, referenceFloor = false): Cell[] {
   const cells: Cell[] = [];
   const put = (x: number, y: number, id = 'belt', dir = 0, res?: string) =>
     cells.push({ x, y, id, dir, res });
@@ -339,7 +343,7 @@ export function layout(i: number): Cell[] {
   if (levels[i]?.lanes)
     return levels[i].lanes!.map((_, lane) => ({
       x: 5,
-      y: lane * spacing - (levels[i].d === 0 ? Math.min(lane, 5) * (spacing - 12) : 0),
+      y: referenceFloor ? lane * 48 - (levels[i].d === 0 ? Math.min(lane, 5) * 36 : 0) : lane * spacing,
       id: 'hub',
       dir: 0,
       lane,
@@ -417,6 +421,7 @@ export class Factory {
           const back = (d + 2) % 4,
             item = n.input.get(back);
           if (!item || n.out.has(d)) continue;
+          (n.receivedPorts ??= new Map()).set(back, item);
           n.input.delete(back);
           n.out.set(d, item);
           n.tick = this.time;
@@ -439,6 +444,7 @@ export class Factory {
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
       if (!l && (this.time - 1) % this.cadence !== 0) continue;
       const args = ports.map((d) => n.input.get(d)!);
+      if (ports.length) n.receivedPorts = new Map(n.input);
       n.input.clear();
       n.err = undefined;
       n.tick = this.time;

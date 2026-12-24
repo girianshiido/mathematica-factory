@@ -389,7 +389,7 @@ export function reference(recipe: string, count = 1) {
   if (stack.length !== 1) throw Error(recipe);
   return stack[0];
 }
-export const spacing = 48;
+export const spacing = 12;
 function freight(d: number, i: number): Mission {
   const t = (n: number, v: string) => Array(n).fill(v).join(' ') + ' mul'.repeat(n - 1);
   const three = t(i + 6, '3'),

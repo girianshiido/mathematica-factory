@@ -334,7 +334,7 @@ function joint(m: Mission, from: number, to: number) {
   return best;
 }
 function plant(m: Mission, index: number) {
-  const hubs = layout(index),
+  const hubs = layout(index, true),
     n = hubs.length;
   const full = compact(joint(m, 0, n), hubs);
   if (full) return full;

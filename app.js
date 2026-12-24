@@ -1,5 +1,899 @@
 "use strict";
 (() => {
+  // src/math.ts
+  function fail(s) {
+    throw new Error(s);
+  }
+  function gcd(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a < 0n ? -a : a;
+  }
+  function q(a, b = 1) {
+    let x = BigInt(a), y = BigInt(b);
+    if (!y) fail("Undefined division by zero");
+    let d = gcd(x, y) * (y < 0n ? -1n : 1n);
+    x /= d;
+    y /= d;
+    if (x.toString().length > 48 || y.toString().length > 48) fail("Number exceeds the 48-digit limit");
+    return [x, y];
+  }
+  var Z = q(0);
+  var U = q(1);
+  var plus = ([a, b], [c2, d]) => q(a * d + c2 * b, b * d);
+  var times = ([a, b], [c2, d]) => q(a * c2, b * d);
+  var opp = ([a, b]) => q(-a, b);
+  var inv = ([a, b]) => q(b, a);
+  var minus = (a, b) => plus(a, opp(b));
+  var fmt = ([a, b]) => String(a) + (b == 1n ? "" : "/" + b);
+  function make(k, ...v) {
+    if (k === "rad") return normalized(make("c", v[0], v[1]), v[2]);
+    if (k === "sqrt") return exactLength(v[0]);
+    if (k === "p") {
+      while (v.length > 1 && !v.at(-1)[0]) v.pop();
+      if (v.length > 17) fail("Polynomial degree exceeds 16");
+      if (v.length === 1) k = "n";
+    }
+    if (k === "c" && !v[1][0]) return make("n", v[0]);
+    return { k, v };
+  }
+  var num = (a, b = 1) => make("n", q(a, b));
+  var vec = (k, ...v) => make(k, ...v.map((x) => q(x)));
+  var I = vec("m", 1, 0, 0, 1);
+  function source(t) {
+    return {
+      i: vec("c", 0, 1),
+      X: vec("p", 0, 1),
+      I,
+      E11: vec("m", 1, 0, 0, 0),
+      E12: vec("m", 0, 1, 0, 0),
+      E21: vec("m", 0, 0, 1, 0),
+      E22: vec("m", 0, 0, 0, 1)
+    }[t] ?? num(Number(t));
+  }
+  var supers = (n) => String(n).split("").map((a) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[+a]).join("");
+  function str({ k, v }) {
+    if (k === "f") return describeFunction({ k, v });
+    const [a, b, c2, d] = v.map(fmt);
+    if (k === "n") return a;
+    if (k === "m") return "[" + a + "  " + b + " ; " + c2 + "  " + d + "]";
+    if (k === "row") return "(" + a + ", " + b + ")";
+    if (k === "sqrt") return "\u221A(" + a + ")";
+    if (k === "rad") {
+      const numerator = str(make("c", v[0], v[1]));
+      return (v[0][0] && v[1][0] ? "(" + numerator + ")" : numerator) + "/\u221A(" + c2 + ")";
+    }
+    if (k === "angle") {
+      if (!v[0][0]) return v[1][0] > 0n ? "\u03C0/2" : "\u2212\u03C0/2";
+      if (!v[1][0]) return "\u03C0";
+      if (a === b || a === fmt(opp(v[1]))) return (v[1][0] < 0n ? "\u2212" : "") + (v[0][0] < 0n ? "3" : "") + "\u03C0/4";
+      return "atan2(" + b + ", " + a + ")";
+    }
+    let out = "";
+    for (let i = 0; i < v.length; i++) {
+      const j = k === "p" ? v.length - 1 - i : i, [x, y] = v[j];
+      if (!x) continue;
+      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
+      if (j) out += k === "c" ? "i" : "X" + (j > 1 ? supers(j) : "");
+    }
+    return out || "0";
+  }
+  var eq = (a, b) => a.k === b.k && a.v.length === b.v.length && a.v.every(([x, y], i) => x === b.v[i][0] && y === b.v[i][1]);
+  var zero = (a) => a.v.every((x) => !x[0]);
+  var scalar = (a) => a.k === "n" ? a.v[0] : fail("Needs a rational scalar");
+  function scale(a, f) {
+    return make(a.k, ...a.v.map((x) => times(x, f)));
+  }
+  function rationalRoot(f) {
+    if (f[0] < 0n) fail("Expected a nonnegative radicand");
+    const r = root(f[0]), s = root(f[1]);
+    return r * r === f[0] && s * s === f[1] ? q(r, s) : void 0;
+  }
+  function exactLength(f) {
+    const r = rationalRoot(f);
+    return r ? make("n", r) : { k: "sqrt", v: [f] };
+  }
+  var radical = (a) => a.k === "sqrt" || a.k === "rad";
+  function unpack(a) {
+    if (a.k === "sqrt") return [num(1), inv(a.v[0])];
+    if (a.k === "rad") return [make("c", a.v[0], a.v[1]), a.v[2]];
+    if (a.k === "n" || a.k === "c") return [a, U];
+    fail("Root arithmetic requires real or complex inputs");
+  }
+  function normalized(a, d) {
+    if (d[0] <= 0n) fail("A radical denominator must be positive");
+    if (zero(a)) return num(0);
+    const r = rationalRoot(d);
+    if (r) return scale(a, inv(r));
+    const [x, y = Z] = a.v;
+    if (!y[0] && x[0] > 0n) return exactLength(times(times(x, x), inv(d)));
+    const u = x[0] * y[1], v = y[0] * x[1], g = gcd(u, v);
+    const factor = q(x[1] * y[1], g);
+    return { k: "rad", v: [q(u / g), q(v / g), times(d, times(factor, factor))] };
+  }
+  function check(a) {
+    if (["angle", "sqrt", "row"].includes(a.k)) fail("Route this result to a depot or compatible assembler");
+  }
+  function terms(a) {
+    if (a.k === "p" || a.k === "n") return a.v.map((c2, j) => [0, j, c2]).filter((t) => t[2][0]);
+    if (a.k !== "f") fail("Needs a function, polynomial or rational number");
+    const list = [];
+    for (let i = 0; i < a.v.length; i += 3) list.push([Number(a.v[i][0]), Number(a.v[i + 1][0]), a.v[i + 2]]);
+    return list;
+  }
+  function canonical(list) {
+    const sum = /* @__PURE__ */ new Map();
+    for (const [k, j, c2] of list) {
+      if (!c2[0]) continue;
+      if (j > 16 || Math.abs(k) > 32) fail("Limit of degree 16 and exponential rate \xB132");
+      const key3 = k * 32 + j;
+      sum.set(key3, [k, j, plus(sum.get(key3)?.[2] ?? Z, c2)]);
+    }
+    const clean = [...sum.values()].filter((t) => t[2][0]).sort(([k, j], [h, l]) => h - k || l - j);
+    if (!clean.length) return num(0);
+    if (!clean.some(([k]) => k)) {
+      const p2 = Array(clean[0][1] + 1).fill(Z);
+      for (const [, j, c2] of clean) p2[j] = c2;
+      return make("p", ...p2);
+    }
+    if (clean.length > 64) fail("Function exceeds 64 terms");
+    return { k: "f", v: clean.flatMap(([k, j, c2]) => [q(k), q(j), c2]) };
+  }
+  function describeFunction(a) {
+    let out = "";
+    for (const [k, j, [x, y]] of terms(a)) {
+      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!k && !j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
+      if (j) out += "X" + (j > 1 ? supers(j) : "");
+      if (k) out += "e" + (k < 0 ? "\u207B" : "") + (Math.abs(k) === 1 ? "" : supers(Math.abs(k))) + "\u02E3";
+    }
+    return out;
+  }
+  function rate(a) {
+    if (zero(a) && a.k === "n") return 0;
+    if (a.k !== "p" || a.v.length !== 2 || a.v[0][0] || a.v[1][1] !== 1n || a.v[1][0] < -32n || a.v[1][0] > 32n)
+      fail("Use kX with an integer k from \u221232 to 32");
+    return Number(a.v[1][0]);
+  }
+  function integrate(a) {
+    const out = [];
+    for (const [k, j, c2] of terms(a)) {
+      if (!k) {
+        out.push([0, j + 1, times(c2, q(1, j + 1))]);
+        continue;
+      }
+      let v = times(c2, q(1, k));
+      for (let i = j; i >= 0; i--) {
+        out.push([k, i, v]);
+        if (i) v = times(v, q(-i, k));
+      }
+    }
+    const constant = out.reduce((s, [, j, c2]) => j ? s : minus(s, c2), Z);
+    return canonical([...out, [0, 0, constant]]);
+  }
+  function add(a, b) {
+    if (a.k === "f" || b.k === "f") return canonical([...terms(a), ...terms(b)]);
+    if (radical(a) || radical(b)) {
+      const [u, d] = unpack(a), [v, e] = unpack(b);
+      if (zero(u)) return b;
+      if (zero(v)) return a;
+      const ratio = rationalRoot(times(d, inv(e)));
+      if (!ratio) fail("Addition needs a shared square-root factor");
+      return normalized(add(u, scale(v, ratio)), d);
+    }
+    check(a);
+    check(b);
+    if (a.k === "n" && b.k !== "n") return add(b, a);
+    if (b.k === "n" && a.k === "m") b = scale(I, b.v[0]);
+    if (a.k !== b.k && b.k !== "n") fail("Incompatible inputs");
+    if (a.v.length < b.v.length) return add(b, a);
+    return make(a.k, ...a.v.map((x, i) => plus(x, b.v[i] ?? Z)));
+  }
+  var dot = (a, b, c2, d) => plus(times(a, b), times(c2, d));
+  function mul(a, b) {
+    if (a.k === "f" || b.k === "f") {
+      const right = terms(b);
+      return canonical(
+        terms(a).flatMap(([k, j, c2]) => right.map(([h, l, d]) => [k + h, j + l, times(c2, d)]))
+      );
+    }
+    if (radical(a) || radical(b)) {
+      const [u2, d] = unpack(a), [v2, e] = unpack(b);
+      return normalized(mul(u2, v2), times(d, e));
+    }
+    check(a);
+    check(b);
+    if (a.k === "n") return scale(b, a.v[0]);
+    if (b.k === "n") return scale(a, b.v[0]);
+    if (a.k !== b.k) fail("Incompatible inputs");
+    const [x, y, z2, w] = a.v, [r, s, t, u] = b.v;
+    if (a.k === "m") return make("m", dot(x, r, y, t), dot(x, s, y, u), dot(z2, r, w, t), dot(z2, s, w, u));
+    if (a.k === "c") return make("c", dot(x, r, opp(y), s), dot(x, s, y, r));
+    const v = Array(a.v.length + b.v.length - 1).fill(Z);
+    a.v.forEach((f, i) => b.v.forEach((g, j) => v[i + j] = plus(v[i + j], times(f, g))));
+    return make("p", ...v);
+  }
+  function root(x) {
+    if (x < 2n) return x;
+    let a = x, b = (x + 1n) / 2n;
+    while (b < a) {
+      a = b;
+      b = (a + x / a) / 2n;
+    }
+    return a;
+  }
+  function op(id2, a, b = num(0)) {
+    const [x, y = Z, z2, w] = a.v, rat = (f) => make("n", f);
+    const matrix2 = () => {
+      if (a.k !== "m") fail("Needs a 2 \xD7 2 matrix");
+    };
+    const complex = () => {
+      if (a.k !== "c" && a.k !== "n") fail("Needs a complex number");
+    };
+    if (radical(a)) {
+      const [u, d] = unpack(a);
+      switch (id2) {
+        case "inv":
+          return normalized(op("inv", u), inv(d));
+        case "conj":
+        case "re":
+        case "im":
+          return normalized(op(id2, u), d);
+        case "arg":
+          return op("arg", u);
+        case "abs": {
+          const [r, s = Z] = u.v;
+          return exactLength(times(dot(r, r, s, s), inv(d)));
+        }
+      }
+    }
+    switch (id2) {
+      case "add":
+        return add(a, b);
+      case "sub":
+        return add(a, mul(b, num(-1)));
+      case "mul":
+        return mul(a, b);
+      case "sq":
+        return mul(a, a);
+      case "cube":
+        return mul(mul(a, a), a);
+      case "mod":
+      case "quo": {
+        const [m2, n] = scalar(a), [r, s] = scalar(b);
+        if (n !== 1n || s !== 1n || !r) fail("Needs integers and a nonzero divisor");
+        const d = r < 0n ? -r : r, h = (m2 % d + d) % d;
+        return rat(q(id2 === "mod" ? h : (m2 - h) / r));
+      }
+      case "inv":
+        if (a.k === "f") {
+          const t = terms(a);
+          if (t.length !== 1 || t[0][1]) fail("Only a single pure exponential can be inverted");
+          return canonical([[-t[0][0], 0, inv(t[0][2])]]);
+        }
+        if (a.k === "m") return scale(make("m", w, opp(y), opp(z2), x), inv(op("det", a).v[0]));
+        complex();
+        return scale(op("conj", a), inv(dot(x, x, y, y)));
+      case "div":
+        return mul(a, op("inv", b));
+      case "conj":
+        complex();
+        return make("c", x, opp(y));
+      case "re":
+      case "im":
+        complex();
+        return rat(id2 === "re" ? x : y);
+      case "abs": {
+        complex();
+        return exactLength(dot(x, x, y, y));
+      }
+      case "arg": {
+        complex();
+        if (zero(a)) fail("Zero has no argument");
+        if (!y[0] && x[0] > 0n) return num(0);
+        const d = inv(x[0] ? x : y), pos = d[0] < 0n ? opp(d) : d;
+        return make("angle", times(x, pos), times(y, pos));
+      }
+      case "exp":
+        return canonical([[rate(a), 0, U]]);
+      case "integrate":
+        return integrate(a);
+      case "origin":
+        return rat(terms(a).reduce((s, [, j, c2]) => j ? s : plus(s, c2), Z));
+      case "diff":
+        if (a.k === "f") {
+          const out = [];
+          for (const [k, j, c2] of terms(a)) {
+            if (j) out.push([k, j - 1, times(q(j), c2)]);
+            if (k) out.push([k, j, times(q(k), c2)]);
+          }
+          return canonical(out);
+        }
+        if (a.k === "n") return num(0);
+        if (a.k !== "p") fail("Needs a polynomial");
+        return make("p", ...a.v.slice(1).map((f, i) => times(f, q(i + 1))));
+      case "comp":
+        if (a.k === "f") {
+          const h = rate(b);
+          return canonical(terms(a).map(([k, j, c2]) => [k * h, j, times(c2, q(BigInt(h) ** BigInt(j)))]));
+        }
+        if (a.k !== "p" && a.k !== "n") fail("Input A must be a polynomial");
+        return a.v.reduceRight((s, f) => add(mul(s, b), rat(f)), num(0));
+      case "row":
+        return make("row", scalar(a), scalar(b));
+      case "mat":
+        if (a.k !== "row" || b.k !== "row") fail("Connect two Row machines");
+        return make("m", ...a.v, ...b.v);
+      case "det":
+        matrix2();
+        return rat(minus(times(x, w), times(y, z2)));
+      case "tr":
+        matrix2();
+        return rat(plus(x, w));
+      case "trans":
+        matrix2();
+        return make("m", x, z2, y, w);
+      default:
+        fail("Unknown operation");
+    }
+  }
+  function cubic(a) {
+    if (a.k !== "p" || a.v.length !== 4) return false;
+    const [d, c2, b, f] = a.v.map(([x, y]) => x * a.v.reduce((s, t) => s * t[1], 1n) / y);
+    return b * b * c2 * c2 - 4n * f * c2 ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c2 * d > 0n;
+  }
+  function samples(f, steps) {
+    const values = terms(f).map(([k, j, [x, y]]) => [k, j, Number(x) / Number(y)]);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const x = 2 * i / steps - 1;
+      return values.reduce((y, [k, j, c2]) => y + c2 * x ** j * Math.exp(k * x), 0);
+    });
+  }
+
+  // src/contracts.ts
+  var real = (v, n) => eq(v, num(n));
+  function isSolution(f, initial, rate2, rhs) {
+    return eq(op("origin", f), num(initial)) && eq(op("sub", op("diff", f), mul(num(rate2), f)), reference(rhs)[0]);
+  }
+  function secondOrder(f, initial, slope, b, c2) {
+    const first = op("diff", f);
+    return eq(op("origin", f), num(initial)) && eq(op("origin", first), num(slope)) && zero(add(add(op("diff", first), mul(num(b), first)), mul(num(c2), f)));
+  }
+  var designs = [
+    [
+      ["Below zero", "2 3 3 mul sub", "Subtract a product from a smaller input."],
+      ["Nine lives", "3 1 add 3 1 add mul", "Square the successor of 3 with a multiplier."],
+      ["Mersenne", "2 2 mul 2 2 mul mul 2 mul 1 sub", "Build a power of two and subtract one."],
+      ["Overtime", "3 2 mul 3 2 mul mul", "A square with two identical production lines."],
+      ["Lucky seven", "3 2 mul 1 add 3 2 mul 1 add mul", "Try two copies of a number you made in order 4."],
+      ["Clean division", "3 2 add 3 2 add mul 3 mul", "Factor the target into a square and a prime."],
+      ["Clockwork", "3 3 mul 3 mul 3 mul 2 add", "Start from a fourth power."],
+      ["Two digits", "3 2 add 2 mul 3 2 add 2 mul mul 1 sub", "Use a difference of squares."],
+      ["Crate count", "3 3 mul 3 2 mul 1 add mul", "Look for two factors separated by 2."],
+      ["Overflow", "2 2 mul 2 mul 2 2 mul 2 mul mul 2 mul", "Use the splitter to share powers of two."],
+      ["Factor hunt", "3 2 add 3 2 mul mul 1 add 2 mul", "Look at half the order."],
+      ["Near miss", "3 3 mul 3 mul 2 sub 3 2 add mul", "Use a cube or a fifth power."],
+      [
+        "Remainder class",
+        "2 2 mul 2 mul 3 mul 1 sub",
+        "Use the residue shared by \u22121 modulo 3 and modulo 4.",
+        "20 < n < 32, n \u2261 \u22121 mod 12",
+        (a) => a.k === "n" && a.v[0][1] === 1n && a.v[0][0] > 20n && a.v[0][0] < 32n && a.v[0][0] % 12n === 11n
+      ],
+      ["Binary shift", "2 2 mul 2 mul 2 2 mul 2 mul mul 2 2 mul mul 1 add", "Use a power of two plus one."],
+      [
+        "Packing list",
+        "3 3 mul 2 mul 2 mul 3 2 add mul 2 2 mul mul",
+        "This is a factorial. Factor out all the twos."
+      ],
+      ["Rail yard", "3 3 mul 3 3 mul mul 3 mul 2 mul 1 sub", "A little less than twice a fifth power."],
+      ["Twin towers", "3 3 mul 1 add 3 3 mul 1 add mul 3 3 mul 1 add mul 1 sub", "A cube minus one."],
+      [
+        "Negative shift",
+        "1 2 3 add 2 mul 3 2 add 2 mul mul 3 2 add 2 mul mul sub 2 mul",
+        "Work from the absolute value and reverse a subtraction."
+      ],
+      [
+        "First millennium",
+        "3 3 mul 1 add 3 3 mul 1 add mul 3 3 mul 1 add mul 3 3 mul 3 mul add",
+        "Separate the decimal block from the cube of 3."
+      ]
+    ],
+    [
+      ["Negative space", "1 3 sub 3 div", "Place the negative number on the numerator line."],
+      ["Mixed cargo", "2 1 3 div add", "Start with the integer part."],
+      ["Common ground", "1 2 div 1 3 div sub", "Compare two unit fractions."],
+      ["Reciprocal shift", "2 1 3 div add inv", "Invert the entire sum."],
+      ["Half life", "2 cube inv 3 2 div add", "Separate a power of two from the target."],
+      ["Half a percent", "2 3 2 add 2 mul sq mul inv", "The denominator is twice a square."],
+      ["Telescoping", "1 3 2 add inv sub", "Calculate the distance from 1."],
+      ["Ratio squared", "3 2 add 3 2 mul div sq", "Take a square root mentally first."],
+      ["Ratio cubed", "3 1 add 3 div cube", "The numerator and denominator are cubes."],
+      ["Nested gears", "1 2 3 inv add inv add", "Unfold a continued fraction."],
+      ["Harmonic mean", "2 2 inv 3 inv add div", "Use the reciprocals of 2 and 3."],
+      [
+        "Farey interval",
+        "3 2 3 add div",
+        "Use the mediant of the endpoints.",
+        "1/2 < x < 2/3, denominator \u2264 8",
+        (a) => a.k === "n" && a.v[0][1] <= 8n && 2n * a.v[0][0] > a.v[0][1] && 3n * a.v[0][0] < 2n * a.v[0][1]
+      ],
+      ["Odd powers", "3 cube 1 sub 3 cube 1 add div", "Look on both sides of 27."],
+      ["Mirror ratios", "3 2 div 2 3 div sub cube", "Cube a difference of reciprocals."],
+      ["Compound rate", "1 2 3 add inv add cube sq", "Apply six equal growth factors."],
+      ["Third approximation", "1 2 2 2 inv add inv add inv add", "Use three successive reciprocals."],
+      ["Egyptian line", "2 inv 3 inv add 3 2 add inv add", "Combine three distinct prime denominators."],
+      ["Close to unity", "2 cube cube 1 sub 2 cube cube div", "Subtract a small reciprocal from unity."],
+      [
+        "Power supply",
+        "3 2 div 2 3 div add cube sq",
+        "Raise the sum of two reciprocal ratios to the sixth power."
+      ]
+    ],
+    [
+      ["Turn left", "i 2 3 i mul add mul", "Rotate a first-quadrant number by \u03C0/2."],
+      ["Over the diagonal", "1 i add inv", "Invert a Gaussian integer."],
+      ["Real extraction", "2 3 i mul add cube re", "Take the real part of (2 + 3i)\xB3."],
+      ["Reflection", "2 i add 1 i sub mul", "Multiply two short Gaussian integers."],
+      ["Unit diagonal", "1 i add 1 i add abs div", "Normalize 1 + i."],
+      ["Clockwise", "1 i sub 1 i sub abs div", "Conjugate a unit vector."],
+      ["Phase shift", "1 1 i add mul 2 i mul sub arg", "Use a fourth-quadrant diagonal."],
+      ["Radial distance", "3 2 i mul add abs", "Find two squares whose sum is 13."],
+      ["Pythagoras", "3 2 sq i mul add 3 2 add div", "Use a 3\u20134\u20135 triangle."],
+      [
+        "Gaussian norm",
+        "2 3 i mul add",
+        "Both coordinates must be nonzero integers.",
+        "Gaussian integer with |z|\xB2 = 13",
+        (a) => a.k === "c" && a.v.every((x) => x[1] === 1n) && real(op("sq", op("abs", a)), 13)
+      ],
+      [
+        "Roots of unity",
+        "1 i add 1 i add abs div",
+        "Bisect the angle between 1 and i.",
+        "z\u2074 = \u22121",
+        (a) => ["c", "rad"].includes(a.k) && real(op("sq", op("sq", a)), -1)
+      ],
+      ["Imaginary axis", "2 3 i mul add sq im i mul", "Multiply an imaginary coefficient by i."],
+      ["Fourth power", "2 i add sq sq", "Rebuild 2 + i and square twice."],
+      ["Two mirrors", "3 i add 3 i sub div", "Divide a number by its reflection."],
+      ["Backwards", "1 i add cube inv", "Take the reciprocal of a cube."],
+      ["Orthogonal", "2 i mul 1 sub 2 i mul 1 sub abs div", "Normalize a vector in quadrant II."],
+      [
+        "Real constraint",
+        "2 i add",
+        "Complete the square.",
+        "z\xB2 \u2212 4z + 5 = 0",
+        (a) => a.k === "c" && zero(add(add(mul(a, a), mul(num(-4), a)), num(5)))
+      ],
+      ["Long orbit", "1 2 i mul add cube sq", "The modulus is a power of \u221A5."],
+      ["Interference", "2 i add cube 3 i sub sq div", "Divide a cube by a square."]
+    ],
+    [
+      ["Difference of squares", "X sq 1 sub", "Use two linear factors or subtract from a square."],
+      ["Double root", "X 2 sub sq", "Complete the square."],
+      ["Translation", "X 1 add cube", "Use the binomial theorem."],
+      ["Odd symmetry", "X cube X 3 mul sub", "Factor out X."],
+      ["Tangent line", "X sq 2 X mul add diff", "Differentiate X\xB2 + 2X."],
+      ["Nested curve", "X sq 1 add sq", "Square an even polynomial."],
+      ["Composition", "X cube 1 add X 2 sub comp", "Compose X\xB3 + 1 with X \u2212 2."],
+      [
+        "Triple contact",
+        "X 2 sub cube",
+        "Use a repeated linear factor.",
+        "Monic cubic with P(2) = P\u2032(2) = 0",
+        (a) => a.k === "p" && a.v.length === 4 && a.v[3][0] === a.v[3][1] && zero(op("comp", a, num(2))) && zero(op("comp", op("diff", a), num(2)))
+      ],
+      ["Second derivative", "X 1 add sq cube diff diff", "Differentiate a translated sixth power twice."],
+      ["Even split", "X sq 1 sub X sq 2 sub mul", "Treat X\xB2 as one variable."],
+      ["Vandermonde", "X X 1 sub mul X 2 sub mul", "Use consecutive roots starting at zero."],
+      ["Chebyshev", "2 sq X cube mul 3 X mul sub", "Recall the triple-angle identity."],
+      ["Cyclotomic", "X sq X add 1 add", "Look at the nontrivial cube roots of unity."],
+      ["Chain reaction", "X sq 1 add cube diff", "Differentiate a cube of a quadratic."],
+      [
+        "Opposite roots",
+        "X sq 2 sub",
+        "Look for a polynomial with roots \xB1\u221A2.",
+        "Monic quadratic vanishing at \u221A2",
+        (a) => a.k === "p" && a.v.length === 3 && a.v[2][0] === a.v[2][1] && !a.v[1][0] && a.v[0][0] === -2n * a.v[0][1]
+      ],
+      ["Interpolation", "X X 1 sub mul 2 div", "Think of the second binomial polynomial."],
+      ["Fourth difference", "X 1 add sq sq X sq sq sub", "Subtract consecutive fourth powers."],
+      ["Iterate", "X sq 1 sub X sq 1 sub comp X sq 1 sub comp", "Compose X\xB2 \u2212 1 with itself three times."],
+      [
+        "Flat top",
+        "X 1 sub cube X 1 add cube mul diff",
+        "Differentiate a product with symmetric triple roots."
+      ]
+    ],
+    [
+      ["Quarter rotation", "E21 E12 sub", "Subtract two off-diagonal matrix units."],
+      ["Shear", "I E12 2 mul add", "Use a scalar multiple of E\u2081\u2082."],
+      ["Weighted diagonal", "2 E11 mul 3 E22 mul add", "Scale the two diagonal units independently."],
+      ["Fibonacci step", "E12 E21 add E22 add", "Start with the exchange matrix."],
+      ["Reflection", "E11 E22 sub", "Reflect across the first axis."],
+      ["Basis change", "1 2 row 2 3 row mat", "Use two Row machines followed by Assemble."],
+      ["Inverse shear", "I 3 E21 mul add inv", "Invert a lower triangular shear."],
+      ["Two shears", "I E12 add I E21 add mul", "Matrix order matters."],
+      ["Half projection", "I E12 add E21 add 2 div", "Divide the all-ones matrix by 2."],
+      [
+        "Zero square",
+        "1 1 row 1 1 row mat 2 E21 mul sub 2 E22 mul sub",
+        "Use opposite rows and equal columns.",
+        "A\xB2 = 0, all four entries nonzero",
+        (a) => a.k === "m" && a.v.every((x) => !!x[0]) && zero(mul(a, a))
+      ],
+      [
+        "Rotation group",
+        "E21 E12 sub",
+        "Use the matrix for multiplication by i.",
+        "A\xB2 = \u2212I",
+        (a) => a.k === "m" && eq(mul(a, a), mul(num(-1), I))
+      ],
+      [
+        "Fifth step",
+        "E12 E21 add E22 add sq E12 E21 add E22 add cube mul",
+        "Raise the Fibonacci matrix to the fifth power."
+      ],
+      [
+        "Symmetric pair",
+        "1 2 row 3 1 row mat 1 2 row 3 1 row mat trans mul",
+        "Build A times its transpose with rows (1, 2) and (3, 1)."
+      ],
+      ["Rational inverse", "1 2 row 3 1 row mat inv", "Invert a small matrix of determinant \u22125."],
+      ["Commutator", "E12 E21 mul E21 E12 mul sub 2 mul", "Scale the difference of the two opposite products."],
+      ["Project a line", "1 2 row 2 2 sq row mat 2 3 add div", "Project onto the line spanned by (1, 2)."],
+      [
+        "Rigid motion",
+        "3 2 sq 1 sub 3 sub 2 sq sub row 2 sq 3 row mat 2 3 add div",
+        "Use a Pythagorean triple with hypotenuse 5."
+      ],
+      [
+        "Order three",
+        "E21 E12 sub E22 sub",
+        "Use a companion matrix with trace \u22121.",
+        "A\xB3 = I, A \u2260 I",
+        (a) => a.k === "m" && !eq(a, I) && eq(op("cube", a), I)
+      ],
+      [
+        "Pell engine",
+        "1 2 row 1 1 row mat cube sq",
+        "Take the sixth power of the matrix with rows (1, 2) and (1, 1)."
+      ]
+    ],
+    [
+      ["Counting", "1 sum", "Send a constant 1 into Accumulator in Sum mode."],
+      ["Even flow", "2 sum", "Accumulate twos."],
+      ["Odd flow", "2 sum 1 sub", "Shift the sequence of even numbers."],
+      ["Triangle", "1 sum sum", "Accumulate the counting sequence again."],
+      ["Squares", "1 sum sq", "Square the counter output."],
+      ["Doubling", "2 prod", "Set the accumulator to Product."],
+      ["Fibonacci", "1 1 rec", "Use Recurrence with A and B both equal to 1."],
+      ["Slopes", "1 sum sq delta", "Take forward differences of squares."],
+      ["Factorials", "1 sum prod", "Multiply consecutive positive integers in an accumulator."],
+      ["Cubic growth", "1 sum cube", "Cube the counting stream."],
+      ["Square sums", "1 sum sq sum", "Accumulate consecutive squares."],
+      ["Tetrahedra", "1 sum sum sum", "Use three successive accumulators."],
+      ["Alternation", "1 2 sub prod", "Accumulate powers of \u22121."],
+      ["Geometric decay", "2 inv prod", "Accumulate a ratio of one half in Product mode."],
+      ["Harmonic series", "1 sum inv sum", "Add reciprocals of consecutive integers."],
+      ["Pell numbers", "2 1 rec", "The new term is twice the last plus the previous term."],
+      ["Second differences", "1 sum cube delta delta", "Differentiate the cubes twice with Difference."],
+      ["Oscillator", "i prod", "Build successive powers of i."],
+      ["Roots and turns", "1 i add prod", "Use a Gaussian ratio with modulus \u221A2."],
+      ["Partial waves", "i prod sum", "Accumulate the powers of i."],
+      ["Polynomial clock", "X 1 add prod", "Use a linear polynomial as a ratio."],
+      ["Pascal stream", "X prod sum", "Sum powers of X starting at X."],
+      ["Matrix powers", "I E12 add prod", "Use powers of a unipotent shear."],
+      ["Fibonacci matrices", "E12 E21 add E22 add prod", "Use successive powers of the Fibonacci matrix."]
+    ],
+    [
+      ["First growth", "X exp", "Choose X from Source and feed it into Exponential."],
+      ["Double speed", "2 X mul exp", "Scale X before applying Exponential, or square exp(X)."],
+      ["Cooling", "X exp inv", "Invert the exponential to reverse the sign of its rate."],
+      ["Pulse", "X X exp mul", "Multiply the raw X stream by a separate exponential."],
+      ["Product rule", "X X exp mul diff", "Differentiate the product from Pulse."],
+      [
+        "First integral",
+        "X exp integrate",
+        "Integral measures area from zero. It removes the value of the primitive at zero."
+      ],
+      [
+        "Back to zero",
+        "2 X mul exp X mul diff diff origin",
+        "Differentiate X exp(2X) twice, then evaluate at zero."
+      ],
+      [
+        "Initial value",
+        "X exp 3 mul",
+        "Start with exp(X) and scale the result to meet the initial condition.",
+        "f\u2032 = f, f(0) = 3",
+        (f) => isSolution(f, 3, 1, "1 1 sub")
+      ],
+      ["Time reversal", "X 1 add X exp mul 1 2 sub X mul comp", "Compose (X + 1) exp(X) with \u2212X."],
+      ["Growth and decay", "X exp X exp inv add 2 div", "Average growth and decay at the same rate."],
+      ["Odd response", "X exp X exp inv sub 2 div", "Use the difference of two opposite exponentials."],
+      ["Turnaround", "X sq X exp inv mul diff", "Differentiate X\xB2 exp(\u2212X)."],
+      [
+        "Area under fire",
+        "X X exp mul integrate",
+        "Use Integral on a product rather than multiplying two integrals."
+      ],
+      ["Vanishing jet", "X exp integrate integrate", "Apply the integral from zero twice."],
+      ["Gain control", "2 X mul exp 3 mul integrate", "Integrate a scaled exponential with rate two."],
+      [
+        "Resonance",
+        "X 2 X mul exp mul",
+        "Multiply the forcing term by X.",
+        "f\u2032 \u2212 2f = e\xB2\u02E3, f(0) = 0",
+        (f) => isSolution(f, 0, 2, "2 X mul exp")
+      ],
+      ["Moving frame", "X sq 1 add X exp mul 3 X mul comp", "Compose (X\xB2 + 1) exp(X) with 3X."],
+      ["Cancellation", "X exp 1 sub cube", "Take a cube after subtracting the constant term."],
+      ["Second pulse", "X cube X exp inv mul diff diff", "Differentiate X\xB3 exp(\u2212X) twice."],
+      [
+        "Opposite poles",
+        "2 X mul exp 3 X mul exp inv sub integrate",
+        "Subtract a decay at rate three from growth at rate two, then integrate."
+      ],
+      [
+        "Forced growth",
+        "X sq X exp mul 2 div",
+        "Factor out exp(X). What must the derivative of the remaining polynomial be?",
+        "f\u2032 \u2212 f = Xe\u02E3, f(0) = 0",
+        (f) => isSolution(f, 0, 1, "X X exp mul")
+      ],
+      [
+        "Free response",
+        "X exp X exp inv add",
+        "Combine the two exponential modes symmetrically.",
+        "f\u2033 = f, f(0) = 2, f\u2032(0) = 0",
+        (f) => secondOrder(f, 2, 0, 0, -1)
+      ],
+      [
+        "Double root",
+        "X 1 add X exp mul",
+        "A repeated root gives a linear factor multiplying an exponential.",
+        "f\u2033 \u2212 2f\u2032 + f = 0, f(0) = 1, f\u2032(0) = 2",
+        (f) => secondOrder(f, 1, 2, -2, 1)
+      ],
+      [
+        "Two modes",
+        "3 2 X mul exp mul 2 3 X mul exp mul sub",
+        "Use rates 2 and 3. Combine them to cancel the initial slope.",
+        "f\u2033 \u2212 5f\u2032 + 6f = 0, f(0) = 1, f\u2032(0) = 0",
+        (f) => secondOrder(f, 1, 0, -5, 6)
+      ]
+    ]
+  ];
+  var unary = /* @__PURE__ */ new Set([
+    "sq",
+    "cube",
+    "inv",
+    "re",
+    "im",
+    "abs",
+    "arg",
+    "conj",
+    "diff",
+    "trans",
+    "delta",
+    "sum",
+    "prod",
+    "origin",
+    "exp",
+    "integrate"
+  ]);
+  function reference(recipe, count = 1) {
+    const stack = [];
+    for (const token of recipe.split(" ")) {
+      if (["1", "2", "3", "i", "X", "I", "E11", "E12", "E21", "E22"].includes(token)) {
+        stack.push(Array(count).fill(source(token)));
+        continue;
+      }
+      const b = stack.pop();
+      if (token === "delta") {
+        stack.push(b.slice(1).map((v, i) => op("sub", v, b[i])));
+        continue;
+      }
+      if (token === "sum" || token === "prod") {
+        let last;
+        stack.push(b.map((v) => last = last ? (token === "sum" ? add : mul)(last, v) : v));
+        continue;
+      }
+      if (unary.has(token)) {
+        stack.push(b.map((v) => op(token, v)));
+        continue;
+      }
+      const a = stack.pop();
+      if (token === "rec") {
+        const seq2 = [num(0), num(1)];
+        for (let j = 2; j < count; j++) seq2.push(add(mul(a[j], seq2[j - 1]), mul(b[j], seq2[j - 2])));
+        stack.push(seq2);
+        continue;
+      }
+      stack.push(a.slice(0, b.length).map((v, i) => op(token, v, b[i])));
+    }
+    if (stack.length !== 1) throw Error(recipe);
+    return stack[0];
+  }
+  var spacing = 12;
+  function freight(d, i) {
+    const t = (n, v) => Array(n).fill(v).join(" ") + " mul".repeat(n - 1);
+    const three = t(i + 6, "3"), two = t(9 - i, "2");
+    const a = ["2 3 add", "3 3 mul 1 sub", "2 3 mul 1 add", "3 sq 2 add", "3 sq 1 add", "2 sq 3 mul 1 add"][i];
+    const b = ["3", "2 3 add", "3 sq", "2 cube", "3 2 mul 1 add", "3 sq 2 add"][i];
+    const make3 = (base2, power2) => base2 + [" sq", " cube", " sq sq", " sq cube", " cube cube", " cube sq sq"][power2];
+    const power = [2, 3, 4, 6, 9, 12][i];
+    const unit = a + " " + b + " i mul add";
+    const shift = "X " + b + " sub";
+    const left = "I " + a + " E12 mul add", right = "I " + b + " E21 mul add";
+    const design = [
+      [
+        three + " " + two + " add",
+        three + " " + two + " sub",
+        three + " " + two + " mul 1 sub",
+        three + " " + two + " 3 2 add mul add",
+        three + " " + two + " add 3 2 add mul",
+        three + " " + two + " mul 3 3 mul 1 add mul 1 add"
+      ][i],
+      make3(a + " " + b + " div", i) + " " + b + " inv add",
+      make3(unit, i) + " " + unit + " conj add",
+      make3(shift, i) + " " + a + " X mul add",
+      make3(left + " " + right + " mul", i)
+    ][d];
+    const hint = [
+      "Use powers of 3 and 2. Try 3^" + (i + 6) + " and 2^" + (9 - i) + " as intermediate values.",
+      "Start with (" + str(reference(a)[0]) + "/" + str(reference(b)[0]) + ")^" + power + " and add a unit fraction.",
+      "Add the conjugate of " + str(reference(unit)[0]) + " to its power of order " + power + ".",
+      "Add a multiple of X to (" + str(reference(shift)[0]) + ")^" + power + ".",
+      "Multiply an upper shear of " + str(reference(a)[0]) + " by a lower shear of " + str(reference(b)[0]) + ", then raise to power " + power + "."
+    ][d];
+    const target = reference(design)[0];
+    return {
+      d,
+      recipe: design,
+      name: "Export " + (i + 1),
+      goal: str(target),
+      hint,
+      target,
+      par: design.split(" ").length,
+      count: 20,
+      test: (v) => eq(v, target)
+    };
+  }
+  var districts = ["Foundry", "Refinery", "Observatory", "Mill", "Assembly", "Clockworks", "Dynamics"];
+  var rounds = [2, 3, 4, 5, 6, 8, 10, 12];
+  function expand(original) {
+    const all = [];
+    designs.forEach((list, d) => {
+      const branch2 = original.filter((m2) => m2.d === d);
+      for (const [name2, recipe, hint, goal, test] of list) {
+        const isStream = d === 5;
+        const count = isStream ? 12 : 8 + Math.floor(branch2.length / 5) * 2;
+        const expected = reference(recipe, isStream ? count + 2 : 1).slice(0, count);
+        const target = expected[0];
+        const desc = expected.slice(0, 4).map(str).join(", ") + " \u2026";
+        branch2.push({
+          name: name2,
+          recipe,
+          hint,
+          d,
+          count,
+          par: recipe.split(" ").length,
+          goal: goal ?? (isStream ? desc : str(target)),
+          target: isStream || goal ? void 0 : target,
+          stream: isStream ? expected : void 0,
+          test: test ?? ((v) => eq(v, target))
+        });
+      }
+      if (branch2.length !== 24) throw Error("Missing orders " + d);
+      const queue = (d === 5 ? [0, 5, 6, 8, 9, 10, 14, 15, 16, 19, 21, 23] : [6, 8, 10, 11, 12, 13, 14, 15, 18, 20, 22, 23]).map((i) => branch2[i]);
+      if (d < 5) for (let k = 0; k < 6; k++) queue[6 + k] = freight(d, k);
+      rounds.forEach((n, j) => {
+        const lanes = queue.slice(0, n);
+        branch2.push({
+          name: districts[d] + " " + (j + 1),
+          d,
+          lanes,
+          goal: n + " production lines",
+          count: d === 5 ? 12 : 12 + j * 4,
+          par: lanes.reduce((sum, m2) => sum + m2.par, 0),
+          hint: "Each numbered depot needs its own line. Tap Depots to see the targets and jump between them. Expand your previous plant or import a saved layout into a free lane. Editing restarts all batches.",
+          test: () => false
+        });
+      });
+      all.push(...branch2);
+    });
+    return all;
+  }
+  function legacyIndex(i) {
+    if (i < 0) return i;
+    return i < 160 && i % 32 < 5 ? Math.floor(i / 32) * 5 + i % 32 : -99;
+  }
+  function orderKey(i) {
+    const old = legacyIndex(i);
+    return old === -99 ? "contract" + i : "map" + old;
+  }
+  function twoStar(m2) {
+    return m2.twoStar ?? Math.ceil(m2.par * 1.25);
+  }
+  function rating(best, m2) {
+    return grade(best, m2.par, twoStar(m2));
+  }
+  function grade(best, par, two = Math.ceil(par * 1.25)) {
+    return !best ? 0 : best <= par ? 3 : best <= two ? 2 : 1;
+  }
+  function progressOf(records2, legacy = 0) {
+    const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter(Boolean).length);
+    const extra = records2.slice(designs.length * 32).filter(Boolean).length;
+    const total = totals.reduce((a, b) => a + b, extra);
+    const foundations = totals.map((_, d) => records2.slice(d * 32, d * 32 + 8).filter(Boolean).length);
+    const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8);
+    const allowed = (i) => {
+      if (i < 0 || i >= designs.length * 32) return true;
+      const d = Math.floor(i / 32), j = i % 32;
+      if (!open[d]) return false;
+      if (records2[i] || j === 0) return true;
+      if (j < 8) return !!records2[i - 1];
+      if (j <= 24) return foundations[d] === 8;
+      return !!records2[i - 1];
+    };
+    return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
+  }
+
+  // src/floor.ts
+  var sameTile = (a, b) => a.x === b.x && a.y === b.y;
+  var tileKey = (p2) => p2.x + "," + p2.y;
+  var constructionLimit = 2500;
+  function relocateCell(cells, from, to) {
+    const index = cells.findIndex((c2) => sameTile(c2, from));
+    if (index < 0 || !Number.isSafeInteger(to.x) || !Number.isSafeInteger(to.y) || cells.some((c2) => sameTile(c2, to)))
+      return;
+    return cells.map((c2, i) => i === index ? { ...c2, x: to.x, y: to.y } : c2);
+  }
+  function depotAt(cells, lane = 0) {
+    return cells.find((c2) => c2.id === "hub" && (c2.lane ?? 0) === lane);
+  }
+  function alignLine(source2, destination) {
+    const hub = depotAt(source2);
+    if (!hub) return [];
+    return source2.filter((c2) => c2.id !== "hub" && c2.id !== "feed").map((c2) => ({ ...c2, x: c2.x + destination.x - hub.x, y: c2.y + destination.y - hub.y }));
+  }
+  function extendPlant(previous, floor2, automatic = true) {
+    const oldHubs = previous.filter((c2) => c2.id === "hub").sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
+    const targets = floor2.filter((c2) => c2.id === "hub").sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
+    if (!oldHubs.length || oldHubs.length >= targets.length || oldHubs.some((h, i) => h.lane !== targets[i].lane))
+      return;
+    const cells = [...previous, ...floor2.filter((c2) => c2.id !== "hub")].map((c2) => ({ ...c2 }));
+    const keys = new Set(cells.map(tileKey));
+    if (keys.size !== cells.length || cells.length + targets.length - oldHubs.length > constructionLimit)
+      return;
+    let last = oldHubs[oldHubs.length - 1];
+    for (const target of targets.slice(oldHubs.length)) {
+      const preferred = automatic ? { x: last.x, y: last.y + spacing } : target;
+      let spot;
+      const clear = (p2) => {
+        for (let dx2 = -1; dx2 <= 1; dx2++)
+          for (let dy2 = -1; dy2 <= 1; dy2++) if (keys.has(tileKey({ x: p2.x + dx2, y: p2.y + dy2 }))) return false;
+        return true;
+      };
+      if (clear(preferred)) spot = preferred;
+      for (let r = 1; !spot; r++) {
+        for (let x = -r; x <= r && !spot; x++)
+          for (let y = -r; y <= r && !spot; y++) {
+            if (Math.max(Math.abs(x), Math.abs(y)) !== r) continue;
+            const p2 = { x: preferred.x + x, y: preferred.y + y };
+            if (clear(p2)) spot = p2;
+          }
+      }
+      cells.push({ ...target, x: spot.x, y: spot.y });
+      keys.add(tileKey(spot));
+      last = spot;
+    }
+    return cells;
+  }
+
   // src/budgets.ts
   var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
 
@@ -1064,356 +1958,6 @@
     }
   ];
 
-  // src/math.ts
-  function fail(s) {
-    throw new Error(s);
-  }
-  function gcd(a, b) {
-    while (b) [a, b] = [b, a % b];
-    return a < 0n ? -a : a;
-  }
-  function q(a, b = 1) {
-    let x = BigInt(a), y = BigInt(b);
-    if (!y) fail("Undefined division by zero");
-    let d = gcd(x, y) * (y < 0n ? -1n : 1n);
-    x /= d;
-    y /= d;
-    if (x.toString().length > 48 || y.toString().length > 48) fail("Number exceeds the 48-digit limit");
-    return [x, y];
-  }
-  var Z = q(0);
-  var U = q(1);
-  var plus = ([a, b], [c2, d]) => q(a * d + c2 * b, b * d);
-  var times = ([a, b], [c2, d]) => q(a * c2, b * d);
-  var opp = ([a, b]) => q(-a, b);
-  var inv = ([a, b]) => q(b, a);
-  var minus = (a, b) => plus(a, opp(b));
-  var fmt = ([a, b]) => String(a) + (b == 1n ? "" : "/" + b);
-  function make(k, ...v) {
-    if (k === "rad") return normalized(make("c", v[0], v[1]), v[2]);
-    if (k === "sqrt") return exactLength(v[0]);
-    if (k === "p") {
-      while (v.length > 1 && !v.at(-1)[0]) v.pop();
-      if (v.length > 17) fail("Polynomial degree exceeds 16");
-      if (v.length === 1) k = "n";
-    }
-    if (k === "c" && !v[1][0]) return make("n", v[0]);
-    return { k, v };
-  }
-  var num = (a, b = 1) => make("n", q(a, b));
-  var vec = (k, ...v) => make(k, ...v.map((x) => q(x)));
-  var I = vec("m", 1, 0, 0, 1);
-  function source(t) {
-    return {
-      i: vec("c", 0, 1),
-      X: vec("p", 0, 1),
-      I,
-      E11: vec("m", 1, 0, 0, 0),
-      E12: vec("m", 0, 1, 0, 0),
-      E21: vec("m", 0, 0, 1, 0),
-      E22: vec("m", 0, 0, 0, 1)
-    }[t] ?? num(Number(t));
-  }
-  var supers = (n) => String(n).split("").map((a) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[+a]).join("");
-  function str({ k, v }) {
-    if (k === "f") return describeFunction({ k, v });
-    const [a, b, c2, d] = v.map(fmt);
-    if (k === "n") return a;
-    if (k === "m") return "[" + a + "  " + b + " ; " + c2 + "  " + d + "]";
-    if (k === "row") return "(" + a + ", " + b + ")";
-    if (k === "sqrt") return "\u221A(" + a + ")";
-    if (k === "rad") {
-      const numerator = str(make("c", v[0], v[1]));
-      return (v[0][0] && v[1][0] ? "(" + numerator + ")" : numerator) + "/\u221A(" + c2 + ")";
-    }
-    if (k === "angle") {
-      if (!v[0][0]) return v[1][0] > 0n ? "\u03C0/2" : "\u2212\u03C0/2";
-      if (!v[1][0]) return "\u03C0";
-      if (a === b || a === fmt(opp(v[1]))) return (v[1][0] < 0n ? "\u2212" : "") + (v[0][0] < 0n ? "3" : "") + "\u03C0/4";
-      return "atan2(" + b + ", " + a + ")";
-    }
-    let out = "";
-    for (let i = 0; i < v.length; i++) {
-      const j = k === "p" ? v.length - 1 - i : i, [x, y] = v[j];
-      if (!x) continue;
-      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
-      if (!j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
-      if (j) out += k === "c" ? "i" : "X" + (j > 1 ? supers(j) : "");
-    }
-    return out || "0";
-  }
-  var eq = (a, b) => a.k === b.k && a.v.length === b.v.length && a.v.every(([x, y], i) => x === b.v[i][0] && y === b.v[i][1]);
-  var zero = (a) => a.v.every((x) => !x[0]);
-  var scalar = (a) => a.k === "n" ? a.v[0] : fail("Needs a rational scalar");
-  function scale(a, f) {
-    return make(a.k, ...a.v.map((x) => times(x, f)));
-  }
-  function rationalRoot(f) {
-    if (f[0] < 0n) fail("Expected a nonnegative radicand");
-    const r = root(f[0]), s = root(f[1]);
-    return r * r === f[0] && s * s === f[1] ? q(r, s) : void 0;
-  }
-  function exactLength(f) {
-    const r = rationalRoot(f);
-    return r ? make("n", r) : { k: "sqrt", v: [f] };
-  }
-  var radical = (a) => a.k === "sqrt" || a.k === "rad";
-  function unpack(a) {
-    if (a.k === "sqrt") return [num(1), inv(a.v[0])];
-    if (a.k === "rad") return [make("c", a.v[0], a.v[1]), a.v[2]];
-    if (a.k === "n" || a.k === "c") return [a, U];
-    fail("Root arithmetic requires real or complex inputs");
-  }
-  function normalized(a, d) {
-    if (d[0] <= 0n) fail("A radical denominator must be positive");
-    if (zero(a)) return num(0);
-    const r = rationalRoot(d);
-    if (r) return scale(a, inv(r));
-    const [x, y = Z] = a.v;
-    if (!y[0] && x[0] > 0n) return exactLength(times(times(x, x), inv(d)));
-    const u = x[0] * y[1], v = y[0] * x[1], g = gcd(u, v);
-    const factor = q(x[1] * y[1], g);
-    return { k: "rad", v: [q(u / g), q(v / g), times(d, times(factor, factor))] };
-  }
-  function check(a) {
-    if (["angle", "sqrt", "row"].includes(a.k)) fail("Route this result to a depot or compatible assembler");
-  }
-  function terms(a) {
-    if (a.k === "p" || a.k === "n") return a.v.map((c2, j) => [0, j, c2]).filter((t) => t[2][0]);
-    if (a.k !== "f") fail("Needs a function, polynomial or rational number");
-    const list = [];
-    for (let i = 0; i < a.v.length; i += 3) list.push([Number(a.v[i][0]), Number(a.v[i + 1][0]), a.v[i + 2]]);
-    return list;
-  }
-  function canonical(list) {
-    const sum = /* @__PURE__ */ new Map();
-    for (const [k, j, c2] of list) {
-      if (!c2[0]) continue;
-      if (j > 16 || Math.abs(k) > 32) fail("Limit of degree 16 and exponential rate \xB132");
-      const key3 = k * 32 + j;
-      sum.set(key3, [k, j, plus(sum.get(key3)?.[2] ?? Z, c2)]);
-    }
-    const clean = [...sum.values()].filter((t) => t[2][0]).sort(([k, j], [h, l]) => h - k || l - j);
-    if (!clean.length) return num(0);
-    if (!clean.some(([k]) => k)) {
-      const p2 = Array(clean[0][1] + 1).fill(Z);
-      for (const [, j, c2] of clean) p2[j] = c2;
-      return make("p", ...p2);
-    }
-    if (clean.length > 64) fail("Function exceeds 64 terms");
-    return { k: "f", v: clean.flatMap(([k, j, c2]) => [q(k), q(j), c2]) };
-  }
-  function describeFunction(a) {
-    let out = "";
-    for (const [k, j, [x, y]] of terms(a)) {
-      out += x < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
-      if (!k && !j || x !== y && x !== -y) out += fmt([x < 0n ? -x : x, y]);
-      if (j) out += "X" + (j > 1 ? supers(j) : "");
-      if (k) out += "e" + (k < 0 ? "\u207B" : "") + (Math.abs(k) === 1 ? "" : supers(Math.abs(k))) + "\u02E3";
-    }
-    return out;
-  }
-  function rate(a) {
-    if (zero(a) && a.k === "n") return 0;
-    if (a.k !== "p" || a.v.length !== 2 || a.v[0][0] || a.v[1][1] !== 1n || a.v[1][0] < -32n || a.v[1][0] > 32n)
-      fail("Use kX with an integer k from \u221232 to 32");
-    return Number(a.v[1][0]);
-  }
-  function integrate(a) {
-    const out = [];
-    for (const [k, j, c2] of terms(a)) {
-      if (!k) {
-        out.push([0, j + 1, times(c2, q(1, j + 1))]);
-        continue;
-      }
-      let v = times(c2, q(1, k));
-      for (let i = j; i >= 0; i--) {
-        out.push([k, i, v]);
-        if (i) v = times(v, q(-i, k));
-      }
-    }
-    const constant = out.reduce((s, [, j, c2]) => j ? s : minus(s, c2), Z);
-    return canonical([...out, [0, 0, constant]]);
-  }
-  function add(a, b) {
-    if (a.k === "f" || b.k === "f") return canonical([...terms(a), ...terms(b)]);
-    if (radical(a) || radical(b)) {
-      const [u, d] = unpack(a), [v, e] = unpack(b);
-      if (zero(u)) return b;
-      if (zero(v)) return a;
-      const ratio = rationalRoot(times(d, inv(e)));
-      if (!ratio) fail("Addition needs a shared square-root factor");
-      return normalized(add(u, scale(v, ratio)), d);
-    }
-    check(a);
-    check(b);
-    if (a.k === "n" && b.k !== "n") return add(b, a);
-    if (b.k === "n" && a.k === "m") b = scale(I, b.v[0]);
-    if (a.k !== b.k && b.k !== "n") fail("Incompatible inputs");
-    if (a.v.length < b.v.length) return add(b, a);
-    return make(a.k, ...a.v.map((x, i) => plus(x, b.v[i] ?? Z)));
-  }
-  var dot = (a, b, c2, d) => plus(times(a, b), times(c2, d));
-  function mul(a, b) {
-    if (a.k === "f" || b.k === "f") {
-      const right = terms(b);
-      return canonical(
-        terms(a).flatMap(([k, j, c2]) => right.map(([h, l, d]) => [k + h, j + l, times(c2, d)]))
-      );
-    }
-    if (radical(a) || radical(b)) {
-      const [u2, d] = unpack(a), [v2, e] = unpack(b);
-      return normalized(mul(u2, v2), times(d, e));
-    }
-    check(a);
-    check(b);
-    if (a.k === "n") return scale(b, a.v[0]);
-    if (b.k === "n") return scale(a, b.v[0]);
-    if (a.k !== b.k) fail("Incompatible inputs");
-    const [x, y, z2, w] = a.v, [r, s, t, u] = b.v;
-    if (a.k === "m") return make("m", dot(x, r, y, t), dot(x, s, y, u), dot(z2, r, w, t), dot(z2, s, w, u));
-    if (a.k === "c") return make("c", dot(x, r, opp(y), s), dot(x, s, y, r));
-    const v = Array(a.v.length + b.v.length - 1).fill(Z);
-    a.v.forEach((f, i) => b.v.forEach((g, j) => v[i + j] = plus(v[i + j], times(f, g))));
-    return make("p", ...v);
-  }
-  function root(x) {
-    if (x < 2n) return x;
-    let a = x, b = (x + 1n) / 2n;
-    while (b < a) {
-      a = b;
-      b = (a + x / a) / 2n;
-    }
-    return a;
-  }
-  function op(id2, a, b = num(0)) {
-    const [x, y = Z, z2, w] = a.v, rat = (f) => make("n", f);
-    const matrix2 = () => {
-      if (a.k !== "m") fail("Needs a 2 \xD7 2 matrix");
-    };
-    const complex = () => {
-      if (a.k !== "c" && a.k !== "n") fail("Needs a complex number");
-    };
-    if (radical(a)) {
-      const [u, d] = unpack(a);
-      switch (id2) {
-        case "inv":
-          return normalized(op("inv", u), inv(d));
-        case "conj":
-        case "re":
-        case "im":
-          return normalized(op(id2, u), d);
-        case "arg":
-          return op("arg", u);
-        case "abs": {
-          const [r, s = Z] = u.v;
-          return exactLength(times(dot(r, r, s, s), inv(d)));
-        }
-      }
-    }
-    switch (id2) {
-      case "add":
-        return add(a, b);
-      case "sub":
-        return add(a, mul(b, num(-1)));
-      case "mul":
-        return mul(a, b);
-      case "sq":
-        return mul(a, a);
-      case "cube":
-        return mul(mul(a, a), a);
-      case "mod":
-      case "quo": {
-        const [m2, n] = scalar(a), [r, s] = scalar(b);
-        if (n !== 1n || s !== 1n || !r) fail("Needs integers and a nonzero divisor");
-        const d = r < 0n ? -r : r, h = (m2 % d + d) % d;
-        return rat(q(id2 === "mod" ? h : (m2 - h) / r));
-      }
-      case "inv":
-        if (a.k === "f") {
-          const t = terms(a);
-          if (t.length !== 1 || t[0][1]) fail("Only a single pure exponential can be inverted");
-          return canonical([[-t[0][0], 0, inv(t[0][2])]]);
-        }
-        if (a.k === "m") return scale(make("m", w, opp(y), opp(z2), x), inv(op("det", a).v[0]));
-        complex();
-        return scale(op("conj", a), inv(dot(x, x, y, y)));
-      case "div":
-        return mul(a, op("inv", b));
-      case "conj":
-        complex();
-        return make("c", x, opp(y));
-      case "re":
-      case "im":
-        complex();
-        return rat(id2 === "re" ? x : y);
-      case "abs": {
-        complex();
-        return exactLength(dot(x, x, y, y));
-      }
-      case "arg": {
-        complex();
-        if (zero(a)) fail("Zero has no argument");
-        if (!y[0] && x[0] > 0n) return num(0);
-        const d = inv(x[0] ? x : y), pos = d[0] < 0n ? opp(d) : d;
-        return make("angle", times(x, pos), times(y, pos));
-      }
-      case "exp":
-        return canonical([[rate(a), 0, U]]);
-      case "integrate":
-        return integrate(a);
-      case "origin":
-        return rat(terms(a).reduce((s, [, j, c2]) => j ? s : plus(s, c2), Z));
-      case "diff":
-        if (a.k === "f") {
-          const out = [];
-          for (const [k, j, c2] of terms(a)) {
-            if (j) out.push([k, j - 1, times(q(j), c2)]);
-            if (k) out.push([k, j, times(q(k), c2)]);
-          }
-          return canonical(out);
-        }
-        if (a.k === "n") return num(0);
-        if (a.k !== "p") fail("Needs a polynomial");
-        return make("p", ...a.v.slice(1).map((f, i) => times(f, q(i + 1))));
-      case "comp":
-        if (a.k === "f") {
-          const h = rate(b);
-          return canonical(terms(a).map(([k, j, c2]) => [k * h, j, times(c2, q(BigInt(h) ** BigInt(j)))]));
-        }
-        if (a.k !== "p" && a.k !== "n") fail("Input A must be a polynomial");
-        return a.v.reduceRight((s, f) => add(mul(s, b), rat(f)), num(0));
-      case "row":
-        return make("row", scalar(a), scalar(b));
-      case "mat":
-        if (a.k !== "row" || b.k !== "row") fail("Connect two Row machines");
-        return make("m", ...a.v, ...b.v);
-      case "det":
-        matrix2();
-        return rat(minus(times(x, w), times(y, z2)));
-      case "tr":
-        matrix2();
-        return rat(plus(x, w));
-      case "trans":
-        matrix2();
-        return make("m", x, z2, y, w);
-      default:
-        fail("Unknown operation");
-    }
-  }
-  function cubic(a) {
-    if (a.k !== "p" || a.v.length !== 4) return false;
-    const [d, c2, b, f] = a.v.map(([x, y]) => x * a.v.reduce((s, t) => s * t[1], 1n) / y);
-    return b * b * c2 * c2 - 4n * f * c2 ** 3n - 4n * b ** 3n * d - 27n * f * f * d * d + 18n * f * b * c2 * d > 0n;
-  }
-  function samples(f, steps) {
-    const values = terms(f).map(([k, j, [x, y]]) => [k, j, Number(x) / Number(y)]);
-    return Array.from({ length: steps + 1 }, (_, i) => {
-      const x = 2 * i / steps - 1;
-      return values.reduce((y, [k, j, c2]) => y + c2 * x ** j * Math.exp(k * x), 0);
-    });
-  }
-
   // src/inputs.ts
   function gcd2(a, b) {
     while (b) [a, b] = [b, a % b];
@@ -1646,498 +2190,6 @@
       return !reason;
     }
   };
-
-  // src/contracts.ts
-  var real = (v, n) => eq(v, num(n));
-  function isSolution(f, initial, rate2, rhs) {
-    return eq(op("origin", f), num(initial)) && eq(op("sub", op("diff", f), mul(num(rate2), f)), reference(rhs)[0]);
-  }
-  function secondOrder(f, initial, slope, b, c2) {
-    const first = op("diff", f);
-    return eq(op("origin", f), num(initial)) && eq(op("origin", first), num(slope)) && zero(add(add(op("diff", first), mul(num(b), first)), mul(num(c2), f)));
-  }
-  var designs = [
-    [
-      ["Below zero", "2 3 3 mul sub", "Subtract a product from a smaller input."],
-      ["Nine lives", "3 1 add 3 1 add mul", "Square the successor of 3 with a multiplier."],
-      ["Mersenne", "2 2 mul 2 2 mul mul 2 mul 1 sub", "Build a power of two and subtract one."],
-      ["Overtime", "3 2 mul 3 2 mul mul", "A square with two identical production lines."],
-      ["Lucky seven", "3 2 mul 1 add 3 2 mul 1 add mul", "Try two copies of a number you made in order 4."],
-      ["Clean division", "3 2 add 3 2 add mul 3 mul", "Factor the target into a square and a prime."],
-      ["Clockwork", "3 3 mul 3 mul 3 mul 2 add", "Start from a fourth power."],
-      ["Two digits", "3 2 add 2 mul 3 2 add 2 mul mul 1 sub", "Use a difference of squares."],
-      ["Crate count", "3 3 mul 3 2 mul 1 add mul", "Look for two factors separated by 2."],
-      ["Overflow", "2 2 mul 2 mul 2 2 mul 2 mul mul 2 mul", "Use the splitter to share powers of two."],
-      ["Factor hunt", "3 2 add 3 2 mul mul 1 add 2 mul", "Look at half the order."],
-      ["Near miss", "3 3 mul 3 mul 2 sub 3 2 add mul", "Use a cube or a fifth power."],
-      [
-        "Remainder class",
-        "2 2 mul 2 mul 3 mul 1 sub",
-        "Use the residue shared by \u22121 modulo 3 and modulo 4.",
-        "20 < n < 32, n \u2261 \u22121 mod 12",
-        (a) => a.k === "n" && a.v[0][1] === 1n && a.v[0][0] > 20n && a.v[0][0] < 32n && a.v[0][0] % 12n === 11n
-      ],
-      ["Binary shift", "2 2 mul 2 mul 2 2 mul 2 mul mul 2 2 mul mul 1 add", "Use a power of two plus one."],
-      [
-        "Packing list",
-        "3 3 mul 2 mul 2 mul 3 2 add mul 2 2 mul mul",
-        "This is a factorial. Factor out all the twos."
-      ],
-      ["Rail yard", "3 3 mul 3 3 mul mul 3 mul 2 mul 1 sub", "A little less than twice a fifth power."],
-      ["Twin towers", "3 3 mul 1 add 3 3 mul 1 add mul 3 3 mul 1 add mul 1 sub", "A cube minus one."],
-      [
-        "Negative shift",
-        "1 2 3 add 2 mul 3 2 add 2 mul mul 3 2 add 2 mul mul sub 2 mul",
-        "Work from the absolute value and reverse a subtraction."
-      ],
-      [
-        "First millennium",
-        "3 3 mul 1 add 3 3 mul 1 add mul 3 3 mul 1 add mul 3 3 mul 3 mul add",
-        "Separate the decimal block from the cube of 3."
-      ]
-    ],
-    [
-      ["Negative space", "1 3 sub 3 div", "Place the negative number on the numerator line."],
-      ["Mixed cargo", "2 1 3 div add", "Start with the integer part."],
-      ["Common ground", "1 2 div 1 3 div sub", "Compare two unit fractions."],
-      ["Reciprocal shift", "2 1 3 div add inv", "Invert the entire sum."],
-      ["Half life", "2 cube inv 3 2 div add", "Separate a power of two from the target."],
-      ["Half a percent", "2 3 2 add 2 mul sq mul inv", "The denominator is twice a square."],
-      ["Telescoping", "1 3 2 add inv sub", "Calculate the distance from 1."],
-      ["Ratio squared", "3 2 add 3 2 mul div sq", "Take a square root mentally first."],
-      ["Ratio cubed", "3 1 add 3 div cube", "The numerator and denominator are cubes."],
-      ["Nested gears", "1 2 3 inv add inv add", "Unfold a continued fraction."],
-      ["Harmonic mean", "2 2 inv 3 inv add div", "Use the reciprocals of 2 and 3."],
-      [
-        "Farey interval",
-        "3 2 3 add div",
-        "Use the mediant of the endpoints.",
-        "1/2 < x < 2/3, denominator \u2264 8",
-        (a) => a.k === "n" && a.v[0][1] <= 8n && 2n * a.v[0][0] > a.v[0][1] && 3n * a.v[0][0] < 2n * a.v[0][1]
-      ],
-      ["Odd powers", "3 cube 1 sub 3 cube 1 add div", "Look on both sides of 27."],
-      ["Mirror ratios", "3 2 div 2 3 div sub cube", "Cube a difference of reciprocals."],
-      ["Compound rate", "1 2 3 add inv add cube sq", "Apply six equal growth factors."],
-      ["Third approximation", "1 2 2 2 inv add inv add inv add", "Use three successive reciprocals."],
-      ["Egyptian line", "2 inv 3 inv add 3 2 add inv add", "Combine three distinct prime denominators."],
-      ["Close to unity", "2 cube cube 1 sub 2 cube cube div", "Subtract a small reciprocal from unity."],
-      [
-        "Power supply",
-        "3 2 div 2 3 div add cube sq",
-        "Raise the sum of two reciprocal ratios to the sixth power."
-      ]
-    ],
-    [
-      ["Turn left", "i 2 3 i mul add mul", "Rotate a first-quadrant number by \u03C0/2."],
-      ["Over the diagonal", "1 i add inv", "Invert a Gaussian integer."],
-      ["Real extraction", "2 3 i mul add cube re", "Take the real part of (2 + 3i)\xB3."],
-      ["Reflection", "2 i add 1 i sub mul", "Multiply two short Gaussian integers."],
-      ["Unit diagonal", "1 i add 1 i add abs div", "Normalize 1 + i."],
-      ["Clockwise", "1 i sub 1 i sub abs div", "Conjugate a unit vector."],
-      ["Phase shift", "1 1 i add mul 2 i mul sub arg", "Use a fourth-quadrant diagonal."],
-      ["Radial distance", "3 2 i mul add abs", "Find two squares whose sum is 13."],
-      ["Pythagoras", "3 2 sq i mul add 3 2 add div", "Use a 3\u20134\u20135 triangle."],
-      [
-        "Gaussian norm",
-        "2 3 i mul add",
-        "Both coordinates must be nonzero integers.",
-        "Gaussian integer with |z|\xB2 = 13",
-        (a) => a.k === "c" && a.v.every((x) => x[1] === 1n) && real(op("sq", op("abs", a)), 13)
-      ],
-      [
-        "Roots of unity",
-        "1 i add 1 i add abs div",
-        "Bisect the angle between 1 and i.",
-        "z\u2074 = \u22121",
-        (a) => ["c", "rad"].includes(a.k) && real(op("sq", op("sq", a)), -1)
-      ],
-      ["Imaginary axis", "2 3 i mul add sq im i mul", "Multiply an imaginary coefficient by i."],
-      ["Fourth power", "2 i add sq sq", "Rebuild 2 + i and square twice."],
-      ["Two mirrors", "3 i add 3 i sub div", "Divide a number by its reflection."],
-      ["Backwards", "1 i add cube inv", "Take the reciprocal of a cube."],
-      ["Orthogonal", "2 i mul 1 sub 2 i mul 1 sub abs div", "Normalize a vector in quadrant II."],
-      [
-        "Real constraint",
-        "2 i add",
-        "Complete the square.",
-        "z\xB2 \u2212 4z + 5 = 0",
-        (a) => a.k === "c" && zero(add(add(mul(a, a), mul(num(-4), a)), num(5)))
-      ],
-      ["Long orbit", "1 2 i mul add cube sq", "The modulus is a power of \u221A5."],
-      ["Interference", "2 i add cube 3 i sub sq div", "Divide a cube by a square."]
-    ],
-    [
-      ["Difference of squares", "X sq 1 sub", "Use two linear factors or subtract from a square."],
-      ["Double root", "X 2 sub sq", "Complete the square."],
-      ["Translation", "X 1 add cube", "Use the binomial theorem."],
-      ["Odd symmetry", "X cube X 3 mul sub", "Factor out X."],
-      ["Tangent line", "X sq 2 X mul add diff", "Differentiate X\xB2 + 2X."],
-      ["Nested curve", "X sq 1 add sq", "Square an even polynomial."],
-      ["Composition", "X cube 1 add X 2 sub comp", "Compose X\xB3 + 1 with X \u2212 2."],
-      [
-        "Triple contact",
-        "X 2 sub cube",
-        "Use a repeated linear factor.",
-        "Monic cubic with P(2) = P\u2032(2) = 0",
-        (a) => a.k === "p" && a.v.length === 4 && a.v[3][0] === a.v[3][1] && zero(op("comp", a, num(2))) && zero(op("comp", op("diff", a), num(2)))
-      ],
-      ["Second derivative", "X 1 add sq cube diff diff", "Differentiate a translated sixth power twice."],
-      ["Even split", "X sq 1 sub X sq 2 sub mul", "Treat X\xB2 as one variable."],
-      ["Vandermonde", "X X 1 sub mul X 2 sub mul", "Use consecutive roots starting at zero."],
-      ["Chebyshev", "2 sq X cube mul 3 X mul sub", "Recall the triple-angle identity."],
-      ["Cyclotomic", "X sq X add 1 add", "Look at the nontrivial cube roots of unity."],
-      ["Chain reaction", "X sq 1 add cube diff", "Differentiate a cube of a quadratic."],
-      [
-        "Opposite roots",
-        "X sq 2 sub",
-        "Look for a polynomial with roots \xB1\u221A2.",
-        "Monic quadratic vanishing at \u221A2",
-        (a) => a.k === "p" && a.v.length === 3 && a.v[2][0] === a.v[2][1] && !a.v[1][0] && a.v[0][0] === -2n * a.v[0][1]
-      ],
-      ["Interpolation", "X X 1 sub mul 2 div", "Think of the second binomial polynomial."],
-      ["Fourth difference", "X 1 add sq sq X sq sq sub", "Subtract consecutive fourth powers."],
-      ["Iterate", "X sq 1 sub X sq 1 sub comp X sq 1 sub comp", "Compose X\xB2 \u2212 1 with itself three times."],
-      [
-        "Flat top",
-        "X 1 sub cube X 1 add cube mul diff",
-        "Differentiate a product with symmetric triple roots."
-      ]
-    ],
-    [
-      ["Quarter rotation", "E21 E12 sub", "Subtract two off-diagonal matrix units."],
-      ["Shear", "I E12 2 mul add", "Use a scalar multiple of E\u2081\u2082."],
-      ["Weighted diagonal", "2 E11 mul 3 E22 mul add", "Scale the two diagonal units independently."],
-      ["Fibonacci step", "E12 E21 add E22 add", "Start with the exchange matrix."],
-      ["Reflection", "E11 E22 sub", "Reflect across the first axis."],
-      ["Basis change", "1 2 row 2 3 row mat", "Use two Row machines followed by Assemble."],
-      ["Inverse shear", "I 3 E21 mul add inv", "Invert a lower triangular shear."],
-      ["Two shears", "I E12 add I E21 add mul", "Matrix order matters."],
-      ["Half projection", "I E12 add E21 add 2 div", "Divide the all-ones matrix by 2."],
-      [
-        "Zero square",
-        "1 1 row 1 1 row mat 2 E21 mul sub 2 E22 mul sub",
-        "Use opposite rows and equal columns.",
-        "A\xB2 = 0, all four entries nonzero",
-        (a) => a.k === "m" && a.v.every((x) => !!x[0]) && zero(mul(a, a))
-      ],
-      [
-        "Rotation group",
-        "E21 E12 sub",
-        "Use the matrix for multiplication by i.",
-        "A\xB2 = \u2212I",
-        (a) => a.k === "m" && eq(mul(a, a), mul(num(-1), I))
-      ],
-      [
-        "Fifth step",
-        "E12 E21 add E22 add sq E12 E21 add E22 add cube mul",
-        "Raise the Fibonacci matrix to the fifth power."
-      ],
-      [
-        "Symmetric pair",
-        "1 2 row 3 1 row mat 1 2 row 3 1 row mat trans mul",
-        "Build A times its transpose with rows (1, 2) and (3, 1)."
-      ],
-      ["Rational inverse", "1 2 row 3 1 row mat inv", "Invert a small matrix of determinant \u22125."],
-      ["Commutator", "E12 E21 mul E21 E12 mul sub 2 mul", "Scale the difference of the two opposite products."],
-      ["Project a line", "1 2 row 2 2 sq row mat 2 3 add div", "Project onto the line spanned by (1, 2)."],
-      [
-        "Rigid motion",
-        "3 2 sq 1 sub 3 sub 2 sq sub row 2 sq 3 row mat 2 3 add div",
-        "Use a Pythagorean triple with hypotenuse 5."
-      ],
-      [
-        "Order three",
-        "E21 E12 sub E22 sub",
-        "Use a companion matrix with trace \u22121.",
-        "A\xB3 = I, A \u2260 I",
-        (a) => a.k === "m" && !eq(a, I) && eq(op("cube", a), I)
-      ],
-      [
-        "Pell engine",
-        "1 2 row 1 1 row mat cube sq",
-        "Take the sixth power of the matrix with rows (1, 2) and (1, 1)."
-      ]
-    ],
-    [
-      ["Counting", "1 sum", "Send a constant 1 into Accumulator in Sum mode."],
-      ["Even flow", "2 sum", "Accumulate twos."],
-      ["Odd flow", "2 sum 1 sub", "Shift the sequence of even numbers."],
-      ["Triangle", "1 sum sum", "Accumulate the counting sequence again."],
-      ["Squares", "1 sum sq", "Square the counter output."],
-      ["Doubling", "2 prod", "Set the accumulator to Product."],
-      ["Fibonacci", "1 1 rec", "Use Recurrence with A and B both equal to 1."],
-      ["Slopes", "1 sum sq delta", "Take forward differences of squares."],
-      ["Factorials", "1 sum prod", "Multiply consecutive positive integers in an accumulator."],
-      ["Cubic growth", "1 sum cube", "Cube the counting stream."],
-      ["Square sums", "1 sum sq sum", "Accumulate consecutive squares."],
-      ["Tetrahedra", "1 sum sum sum", "Use three successive accumulators."],
-      ["Alternation", "1 2 sub prod", "Accumulate powers of \u22121."],
-      ["Geometric decay", "2 inv prod", "Accumulate a ratio of one half in Product mode."],
-      ["Harmonic series", "1 sum inv sum", "Add reciprocals of consecutive integers."],
-      ["Pell numbers", "2 1 rec", "The new term is twice the last plus the previous term."],
-      ["Second differences", "1 sum cube delta delta", "Differentiate the cubes twice with Difference."],
-      ["Oscillator", "i prod", "Build successive powers of i."],
-      ["Roots and turns", "1 i add prod", "Use a Gaussian ratio with modulus \u221A2."],
-      ["Partial waves", "i prod sum", "Accumulate the powers of i."],
-      ["Polynomial clock", "X 1 add prod", "Use a linear polynomial as a ratio."],
-      ["Pascal stream", "X prod sum", "Sum powers of X starting at X."],
-      ["Matrix powers", "I E12 add prod", "Use powers of a unipotent shear."],
-      ["Fibonacci matrices", "E12 E21 add E22 add prod", "Use successive powers of the Fibonacci matrix."]
-    ],
-    [
-      ["First growth", "X exp", "Choose X from Source and feed it into Exponential."],
-      ["Double speed", "2 X mul exp", "Scale X before applying Exponential, or square exp(X)."],
-      ["Cooling", "X exp inv", "Invert the exponential to reverse the sign of its rate."],
-      ["Pulse", "X X exp mul", "Multiply the raw X stream by a separate exponential."],
-      ["Product rule", "X X exp mul diff", "Differentiate the product from Pulse."],
-      [
-        "First integral",
-        "X exp integrate",
-        "Integral measures area from zero. It removes the value of the primitive at zero."
-      ],
-      [
-        "Back to zero",
-        "2 X mul exp X mul diff diff origin",
-        "Differentiate X exp(2X) twice, then evaluate at zero."
-      ],
-      [
-        "Initial value",
-        "X exp 3 mul",
-        "Start with exp(X) and scale the result to meet the initial condition.",
-        "f\u2032 = f, f(0) = 3",
-        (f) => isSolution(f, 3, 1, "1 1 sub")
-      ],
-      ["Time reversal", "X 1 add X exp mul 1 2 sub X mul comp", "Compose (X + 1) exp(X) with \u2212X."],
-      ["Growth and decay", "X exp X exp inv add 2 div", "Average growth and decay at the same rate."],
-      ["Odd response", "X exp X exp inv sub 2 div", "Use the difference of two opposite exponentials."],
-      ["Turnaround", "X sq X exp inv mul diff", "Differentiate X\xB2 exp(\u2212X)."],
-      [
-        "Area under fire",
-        "X X exp mul integrate",
-        "Use Integral on a product rather than multiplying two integrals."
-      ],
-      ["Vanishing jet", "X exp integrate integrate", "Apply the integral from zero twice."],
-      ["Gain control", "2 X mul exp 3 mul integrate", "Integrate a scaled exponential with rate two."],
-      [
-        "Resonance",
-        "X 2 X mul exp mul",
-        "Multiply the forcing term by X.",
-        "f\u2032 \u2212 2f = e\xB2\u02E3, f(0) = 0",
-        (f) => isSolution(f, 0, 2, "2 X mul exp")
-      ],
-      ["Moving frame", "X sq 1 add X exp mul 3 X mul comp", "Compose (X\xB2 + 1) exp(X) with 3X."],
-      ["Cancellation", "X exp 1 sub cube", "Take a cube after subtracting the constant term."],
-      ["Second pulse", "X cube X exp inv mul diff diff", "Differentiate X\xB3 exp(\u2212X) twice."],
-      [
-        "Opposite poles",
-        "2 X mul exp 3 X mul exp inv sub integrate",
-        "Subtract a decay at rate three from growth at rate two, then integrate."
-      ],
-      [
-        "Forced growth",
-        "X sq X exp mul 2 div",
-        "Factor out exp(X). What must the derivative of the remaining polynomial be?",
-        "f\u2032 \u2212 f = Xe\u02E3, f(0) = 0",
-        (f) => isSolution(f, 0, 1, "X X exp mul")
-      ],
-      [
-        "Free response",
-        "X exp X exp inv add",
-        "Combine the two exponential modes symmetrically.",
-        "f\u2033 = f, f(0) = 2, f\u2032(0) = 0",
-        (f) => secondOrder(f, 2, 0, 0, -1)
-      ],
-      [
-        "Double root",
-        "X 1 add X exp mul",
-        "A repeated root gives a linear factor multiplying an exponential.",
-        "f\u2033 \u2212 2f\u2032 + f = 0, f(0) = 1, f\u2032(0) = 2",
-        (f) => secondOrder(f, 1, 2, -2, 1)
-      ],
-      [
-        "Two modes",
-        "3 2 X mul exp mul 2 3 X mul exp mul sub",
-        "Use rates 2 and 3. Combine them to cancel the initial slope.",
-        "f\u2033 \u2212 5f\u2032 + 6f = 0, f(0) = 1, f\u2032(0) = 0",
-        (f) => secondOrder(f, 1, 0, -5, 6)
-      ]
-    ]
-  ];
-  var unary = /* @__PURE__ */ new Set([
-    "sq",
-    "cube",
-    "inv",
-    "re",
-    "im",
-    "abs",
-    "arg",
-    "conj",
-    "diff",
-    "trans",
-    "delta",
-    "sum",
-    "prod",
-    "origin",
-    "exp",
-    "integrate"
-  ]);
-  function reference(recipe, count = 1) {
-    const stack = [];
-    for (const token of recipe.split(" ")) {
-      if (["1", "2", "3", "i", "X", "I", "E11", "E12", "E21", "E22"].includes(token)) {
-        stack.push(Array(count).fill(source(token)));
-        continue;
-      }
-      const b = stack.pop();
-      if (token === "delta") {
-        stack.push(b.slice(1).map((v, i) => op("sub", v, b[i])));
-        continue;
-      }
-      if (token === "sum" || token === "prod") {
-        let last;
-        stack.push(b.map((v) => last = last ? (token === "sum" ? add : mul)(last, v) : v));
-        continue;
-      }
-      if (unary.has(token)) {
-        stack.push(b.map((v) => op(token, v)));
-        continue;
-      }
-      const a = stack.pop();
-      if (token === "rec") {
-        const seq2 = [num(0), num(1)];
-        for (let j = 2; j < count; j++) seq2.push(add(mul(a[j], seq2[j - 1]), mul(b[j], seq2[j - 2])));
-        stack.push(seq2);
-        continue;
-      }
-      stack.push(a.slice(0, b.length).map((v, i) => op(token, v, b[i])));
-    }
-    if (stack.length !== 1) throw Error(recipe);
-    return stack[0];
-  }
-  var spacing = 48;
-  function freight(d, i) {
-    const t = (n, v) => Array(n).fill(v).join(" ") + " mul".repeat(n - 1);
-    const three = t(i + 6, "3"), two = t(9 - i, "2");
-    const a = ["2 3 add", "3 3 mul 1 sub", "2 3 mul 1 add", "3 sq 2 add", "3 sq 1 add", "2 sq 3 mul 1 add"][i];
-    const b = ["3", "2 3 add", "3 sq", "2 cube", "3 2 mul 1 add", "3 sq 2 add"][i];
-    const make3 = (base2, power2) => base2 + [" sq", " cube", " sq sq", " sq cube", " cube cube", " cube sq sq"][power2];
-    const power = [2, 3, 4, 6, 9, 12][i];
-    const unit = a + " " + b + " i mul add";
-    const shift = "X " + b + " sub";
-    const left = "I " + a + " E12 mul add", right = "I " + b + " E21 mul add";
-    const design = [
-      [
-        three + " " + two + " add",
-        three + " " + two + " sub",
-        three + " " + two + " mul 1 sub",
-        three + " " + two + " 3 2 add mul add",
-        three + " " + two + " add 3 2 add mul",
-        three + " " + two + " mul 3 3 mul 1 add mul 1 add"
-      ][i],
-      make3(a + " " + b + " div", i) + " " + b + " inv add",
-      make3(unit, i) + " " + unit + " conj add",
-      make3(shift, i) + " " + a + " X mul add",
-      make3(left + " " + right + " mul", i)
-    ][d];
-    const hint = [
-      "Use powers of 3 and 2. Try 3^" + (i + 6) + " and 2^" + (9 - i) + " as intermediate values.",
-      "Start with (" + str(reference(a)[0]) + "/" + str(reference(b)[0]) + ")^" + power + " and add a unit fraction.",
-      "Add the conjugate of " + str(reference(unit)[0]) + " to its power of order " + power + ".",
-      "Add a multiple of X to (" + str(reference(shift)[0]) + ")^" + power + ".",
-      "Multiply an upper shear of " + str(reference(a)[0]) + " by a lower shear of " + str(reference(b)[0]) + ", then raise to power " + power + "."
-    ][d];
-    const target = reference(design)[0];
-    return {
-      d,
-      recipe: design,
-      name: "Export " + (i + 1),
-      goal: str(target),
-      hint,
-      target,
-      par: design.split(" ").length,
-      count: 20,
-      test: (v) => eq(v, target)
-    };
-  }
-  var districts = ["Foundry", "Refinery", "Observatory", "Mill", "Assembly", "Clockworks", "Dynamics"];
-  var rounds = [2, 3, 4, 5, 6, 8, 10, 12];
-  function expand(original) {
-    const all = [];
-    designs.forEach((list, d) => {
-      const branch2 = original.filter((m2) => m2.d === d);
-      for (const [name2, recipe, hint, goal, test] of list) {
-        const isStream = d === 5;
-        const count = isStream ? 12 : 8 + Math.floor(branch2.length / 5) * 2;
-        const expected = reference(recipe, isStream ? count + 2 : 1).slice(0, count);
-        const target = expected[0];
-        const desc = expected.slice(0, 4).map(str).join(", ") + " \u2026";
-        branch2.push({
-          name: name2,
-          recipe,
-          hint,
-          d,
-          count,
-          par: recipe.split(" ").length,
-          goal: goal ?? (isStream ? desc : str(target)),
-          target: isStream || goal ? void 0 : target,
-          stream: isStream ? expected : void 0,
-          test: test ?? ((v) => eq(v, target))
-        });
-      }
-      if (branch2.length !== 24) throw Error("Missing orders " + d);
-      const queue = (d === 5 ? [0, 5, 6, 8, 9, 10, 14, 15, 16, 19, 21, 23] : [6, 8, 10, 11, 12, 13, 14, 15, 18, 20, 22, 23]).map((i) => branch2[i]);
-      if (d < 5) for (let k = 0; k < 6; k++) queue[6 + k] = freight(d, k);
-      rounds.forEach((n, j) => {
-        const lanes = queue.slice(0, n);
-        branch2.push({
-          name: districts[d] + " " + (j + 1),
-          d,
-          lanes,
-          goal: n + " production lines",
-          count: d === 5 ? 12 : 12 + j * 4,
-          par: lanes.reduce((sum, m2) => sum + m2.par, 0),
-          hint: "Each numbered depot needs its own line. Tap Depots to see the targets and jump between them. Expand your previous plant or import a saved layout into a free lane. Editing restarts all batches.",
-          test: () => false
-        });
-      });
-      all.push(...branch2);
-    });
-    return all;
-  }
-  function legacyIndex(i) {
-    if (i < 0) return i;
-    return i < 160 && i % 32 < 5 ? Math.floor(i / 32) * 5 + i % 32 : -99;
-  }
-  function orderKey(i) {
-    const old = legacyIndex(i);
-    return old === -99 ? "contract" + i : "map" + old;
-  }
-  function twoStar(m2) {
-    return m2.twoStar ?? Math.ceil(m2.par * 1.25);
-  }
-  function rating(best, m2) {
-    return grade(best, m2.par, twoStar(m2));
-  }
-  function grade(best, par, two = Math.ceil(par * 1.25)) {
-    return !best ? 0 : best <= par ? 3 : best <= two ? 2 : 1;
-  }
-  function progressOf(records2, legacy = 0) {
-    const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter(Boolean).length);
-    const extra = records2.slice(designs.length * 32).filter(Boolean).length;
-    const total = totals.reduce((a, b) => a + b, extra);
-    const foundations = totals.map((_, d) => records2.slice(d * 32, d * 32 + 8).filter(Boolean).length);
-    const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8);
-    const allowed = (i) => {
-      if (i < 0 || i >= designs.length * 32) return true;
-      const d = Math.floor(i / 32), j = i % 32;
-      if (!open[d]) return false;
-      if (records2[i] || j === 0) return true;
-      if (j < 8) return !!records2[i - 1];
-      if (j <= 24) return foundations[d] === 8;
-      return !!records2[i - 1];
-    };
-    return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
-  }
 
   // src/daily-index.ts
   var deck = [
@@ -2669,7 +2721,7 @@
     ...d >= 4 ? ["I", "E11", "E12", "E21", "E22"] : []
   ];
   var catalog = {
-    feed: ["Input", "X", 0, 0, "Fixed input. Sends one value per row."],
+    feed: ["Input", "X", 0, 0, "Input station. Sends one value per row."],
     belt: ["Belt", "\xBB", 1, 0, "Drag a path. Corners follow your finger."],
     cross: ["Crossing", "\u21E2", 2, 0, "Two independent straight belts. Rotate to align both arrows. Free."],
     src: ["Source", "2", 0, 0, "Produces one raw item every three ticks."],
@@ -2724,7 +2776,7 @@
     exp: ["Exponential", "e\u02E3", 1, 6, "Send X or kX to produce exp(kX), for integer k."],
     integrate: ["Integral", "\u222B", 1, 6, "Integrate from 0 to X. The answer vanishes at zero."],
     origin: ["At zero", "f(0)", 1, 6, "Evaluate a polynomial or function at zero."],
-    hub: ["Depot", "", 1, 0, "Each correct shipment counts toward the order."]
+    hub: ["Depot", "", 1, 0, "Deliver consecutive correct shipments to complete the order."]
   };
   var filters = [
     "Nonzero",
@@ -2920,7 +2972,7 @@
   var dx = [1, 0, -1, 0];
   var dy = [0, 1, 0, -1];
   var key = (x, y) => x + "," + y;
-  function layout(i) {
+  function layout(i, referenceFloor = false) {
     const cells = [];
     const put = (x, y, id2 = "belt", dir2 = 0, res2) => cells.push({ x, y, id: id2, dir: dir2, res: res2 });
     const task2 = levels[i]?.task;
@@ -2928,7 +2980,7 @@
     if (levels[i]?.lanes)
       return levels[i].lanes.map((_, lane) => ({
         x: 5,
-        y: lane * spacing - (levels[i].d === 0 ? Math.min(lane, 5) * (spacing - 12) : 0),
+        y: referenceFloor ? lane * 48 - (levels[i].d === 0 ? Math.min(lane, 5) * 36 : 0) : lane * spacing,
         id: "hub",
         dir: 0,
         lane
@@ -2998,6 +3050,7 @@
           for (const d of n.exits) {
             const back = (d + 2) % 4, item = n.input.get(back);
             if (!item || n.out.has(d)) continue;
+            (n.receivedPorts ??= /* @__PURE__ */ new Map()).set(back, item);
             n.input.delete(back);
             n.out.set(d, item);
             n.tick = this.time;
@@ -3019,6 +3072,7 @@
         if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
         if (!l && (this.time - 1) % this.cadence !== 0) continue;
         const args = ports.map((d) => n.input.get(d));
+        if (ports.length) n.receivedPorts = new Map(n.input);
         n.input.clear();
         n.err = void 0;
         n.tick = this.time;
@@ -3806,11 +3860,11 @@
         c.fillStyle = n.err ? "#be4927" : n.id === "belt" ? "#798385" : n.id === "feed" ? "#297eb4" : n.id === "src" ? "#158068" : n.id === "hub" ? "#d68215" : "#38414b";
         c.fillRect(n.x * 100 - 48, n.y * 100 - 48, 96, 96);
       }
-      let last = -Infinity;
-      for (const n of nodes)
-        if (n.id === "hub" && n.lane !== void 0 && n.y * s - last >= 21) {
+      const shown = [];
+      for (const n of nodes.filter((n2) => n2.id === "hub" && n2.lane !== void 0).sort((a, b) => a.lane - b.lane))
+        if (shown.every((other) => Math.abs(other.x - n.x) * s >= 32 || Math.abs(other.y - n.y) * s >= 21)) {
           marker(n);
-          last = n.y * s;
+          shown.push(n);
         }
       c.restore();
       return;
@@ -3916,6 +3970,7 @@
     toastId = window.setTimeout(() => $("toast").hidden = true, 2700);
   }
   function show(title2, s) {
+    cancelRelocation();
     closeInspect();
     $("toast").hidden = true;
     modal.innerHTML = '<div class="sectiontop"><h2>' + esc(title2) + "</h2>" + btn("close", svg("close"), "Close", "close") + "</div>" + s;
@@ -3925,7 +3980,7 @@
   function hide() {
     modal.close();
   }
-  var version = "3.1.0";
+  var version = "3.2.0";
   var prefix = "mf:1:";
   var storageOK = true;
   function read(id2, def) {
@@ -4163,6 +4218,7 @@
   function title() {
     if (!home) save();
     cancelCopy();
+    cancelRelocation();
     home = true;
     hide();
     closeInspect();
@@ -4267,8 +4323,18 @@
     if (!ok) {
       if (mission.task || mission.stream || mission.lanes?.[lane]?.stream) {
         badLane = lane;
-        progress();
+      } else if (mission.count) {
+        const before = mission.lanes ? laneCounts[lane] : state.count;
+        if (mission.lanes) {
+          laneCounts[lane] = 0;
+          state.count = Math.min(...laneCounts);
+        } else state.count = 0;
+        if (before) {
+          save();
+          toast("Rejected shipment \xB7 Streak reset");
+        }
       }
+      progress();
       return;
     }
     times2.push(sim.time);
@@ -4293,7 +4359,7 @@
   function rebuild() {
     fastTicks = 0;
     laneCounts = mission.lanes?.map(() => state.done ? mission.count : 0) ?? [];
-    if ((mission.task || mission.lanes || mission.stream) && !state.done) state.count = 0;
+    if (!state.done && (mission.task || mission.lanes || mission.stream || state.cells.some((c2) => ["sum", "lag", "delta", "rec", "register"].includes(c2.id)))) state.count = 0;
     badLane = -1;
     sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3, state.seed);
     if (state.done && sim.batch) {
@@ -4314,6 +4380,7 @@
     if (!available(i)) return;
     if (!home) save();
     cancelCopy();
+    cancelRelocation();
     home = false;
     document.body.classList.remove("home");
     hide();
@@ -4337,18 +4404,12 @@
         state.count = 0;
       }
     }
-    if (mission.lanes && mission.d === 0 && prior && state.cells.every((c2) => c2.id === "hub"))
-      state.cells = layout(i);
     if (mission.task) state.seed = i === -2 ? dayOffset(key3.slice(-10)) + 1 : state.seed ?? randomSeed();
     focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.lanes && levels[i - 1]?.lanes) {
       const prev = read(orderKey(i - 1), void 0);
       if (prev?.best) {
-        const additions2 = state.cells.slice(levels[i - 1].lanes.length);
-        const lastY = Math.max(...prev.cells.filter((c2) => c2.id === "hub").map((c2) => c2.y));
-        if (additions2[0]?.y <= lastY) additions2.forEach((c2, j) => c2.y = lastY + (j + 1) * spacing);
-        if (prev.cells.length + additions2.length <= 2500 && !additions2.some((h) => prev.cells.some((c2) => c2.x === h.x && c2.y === h.y)))
-          state.cells = [...prev.cells, ...additions2];
+        state.cells = extendPlant(prev.cells, state.cells) ?? state.cells;
       }
     }
     undo = [];
@@ -4442,10 +4503,11 @@
     $("edits").innerHTML = ib("undo", "Undo (Ctrl+Z)") + ib("redo", "Redo (Ctrl+Shift+Z)") + btn("duplicate", svg("duplicate"), "Copy block (C)", copyMode ? "dark" : "");
     $("edits").children[0].disabled = !undo.length;
     $("edits").children[1].disabled = !redo.length;
-    world.style.cursor = tool === "pan" ? "grab" : "crosshair";
+    world.style.cursor = relocating || tool !== "pan" ? "crosshair" : "grab";
   }
   function choose(t) {
     cancelCopy();
+    cancelRelocation();
     hide();
     closeInspect();
     tool = t;
@@ -4750,46 +4812,41 @@
       '<h3>Source speed</h3><p>All campaign sources start at one item per three ticks. Complete 8 orders for one every two ticks and 24 for one every tick. Changes apply when a line starts.</p><div class="output">' + tree.total + " orders \xB7 one item every " + tree.cadence + " tick(s)</div><h3>Stars</h3><p>\u2605 Finish the order<br>\u2605\u2605 Stay within 125% of the target, rounded up. Expansions also allow the cost of optimized independent lines if higher.<br>\u2605\u2605\u2605 Match or beat the tested machine count</p><p>Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Open the light bulb to see both limits for free. Scores use your best machine count under the current limits. Earned hint credits are permanent.</p><h3>Industrial expansion</h3><p>Orders 25\u201332 add depots to a growing plant. Your previous completed plant is copied when you enter the next expansion for the first time. Every depot must deliver its batch on the same layout.</p>" + btn("menu", "Factory map", "", "outline")
     );
   }
-  function depotY(lane) {
-    return state.cells.find((c2) => c2.id === "hub" && c2.lane === lane)?.y ?? lane * spacing;
+  function currentDepot(lane = focusLane) {
+    return depotAt(state.cells, lane) ?? depotAt(state.cells) ?? { x: 5, y: 0 };
   }
   function jump(lane) {
     focusLane = lane;
     hide();
     closeInspect();
+    cancelRelocation();
+    const hub = currentDepot(lane);
     cam.s = Math.min(88, Math.max(40, innerWidth / 14));
-    cam.x = Math.min(innerWidth * 0.5, innerWidth * 0.84 - 5 * cam.s);
-    cam.y = innerHeight * 0.56 - depotY(lane) * cam.s;
+    cam.x = innerWidth * 0.77 - hub.x * cam.s;
+    cam.y = innerHeight * 0.56 - hub.y * cam.s;
     order();
     scaleUI();
   }
   function carry() {
     const prev = read(orderKey(id - 1), void 0);
     if (!mission.lanes || !levels[id - 1]?.lanes || !prev?.best) return;
-    const incoming = prev.cells.filter((c2) => c2.id !== "hub");
-    if (incoming.some((c2) => find(c2)) || state.cells.length + incoming.length > 2500) {
+    const combined = extendPlant(prev.cells, state.cells, false);
+    if (!combined) {
       show(
         "No free space",
-        "<p>Some tiles are occupied. Clear the destination first or import individual lines.</p>" + btn("depots", "Back to depots", "", "outline")
-      );
-      return;
-    }
-    if (prev.cells.some((c2) => c2.id === "hub" && c2.lane !== void 0 && depotY(c2.lane) !== c2.y)) {
-      show(
-        "Different depot spacing",
-        "<p>Import one line at a time to match this floor.</p>" + btn("reuse", "Reuse a line")
+        "<p>Some tiles overlap, or the combined plant exceeds the construction limit. Clear the destination first or import individual lines.</p>" + btn("depots", "Back to depots", "", "outline")
       );
       return;
     }
     const before = snapshot();
-    state.cells.push(...incoming);
+    state.cells = combined;
     updateMap(before);
     jump(focusLane);
   }
   function depots() {
     show(
       "Production lines",
-      "<p>Each depot needs " + mission.count + " deliveries on this same floor. Select a depot to move the camera. Editing restarts every counter.</p>" + mission.lanes.map(
+      "<p>Each depot needs " + mission.count + " deliveries on this same floor. Select a depot to locate it. Tap its machine, then Move, to relocate it. Editing restarts every counter.</p>" + mission.lanes.map(
         (m2, i) => btn(
           "jump" + i,
           "<b>D" + (i + 1) + "</b><span>" + m2.name + "<small>" + goalHTML(m2) + "</small></span><em>" + laneCounts[i] + "/" + mission.count + "</em>",
@@ -4812,9 +4869,8 @@
   function importLine(i) {
     const source2 = read(orderKey(i), void 0);
     if (!source2 || levels[i].task || levels[i].d > mission.d || levels[i].lanes) return;
-    const oldHub = source2.cells.find((c2) => c2.id === "hub");
-    const add2 = source2.cells.filter((c2) => c2.id !== "hub").map((c2) => ({ ...c2, x: c2.x + 5 - oldHub.x, y: c2.y + depotY(focusLane) - oldHub.y }));
-    if (!add2.length || add2.some((c2) => find(c2)) || state.cells.length + add2.length > 2500) {
+    const add2 = alignLine(source2.cells, currentDepot());
+    if (!add2.length || add2.some((c2) => find(c2)) || state.cells.length + add2.length > constructionLimit) {
       show(
         "Cannot copy line",
         "<p>Choose a nonempty layout that fits. Clear the destination area or choose another depot.</p>" + btn("reuse", "Other lines", "", "outline")
@@ -4876,12 +4932,12 @@
       const sides = ["right", "bottom", "left", "top"];
       current.innerHTML = sim.outputs(n).map((d) => {
         const back = (d + 2) % 4;
-        const item = n.out.get(d) ?? n.input.get(back) ?? sim.near(n, back)?.last;
+        const item = n.out.get(d) ?? n.input.get(back) ?? n.receivedPorts?.get(back);
         return '<div class="reading"><span>' + sides[back] + " \u2192 " + sides[d] + "</span><b>" + (item ? notation(item, true) : "\u2026") + "</b></div>";
       }).join("");
       return;
     }
-    const inputs = a.map((d) => sim.near(n, d)?.last);
+    const inputs = a.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
     const arrayMode = [...inputs, n.last, ...n.received ?? []].some((v) => v?.k === "m" || v?.k === "row");
     const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
     const ports = inputs.map(
@@ -4905,7 +4961,7 @@
     selected = c2;
     const n = sim.at(c2.x, c2.y), k = c2.id;
     const act = (a, t) => btn(a, t, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + name(k) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.task ? "Restart batch" : "Reset") : k === "hub" ? act("editor", "Create order") : act("replace", "Replace")) + (k !== "hub" ? act("turn", "Rotate") + act("remove", "Remove") : "") + (k !== "cross" && sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c2.lane !== void 0 ? "Depot D" + (c2.lane + 1) : k === "feed" ? "Input " + c2.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c2.dir] + ". Each connected output receives a copy." : catalog[k][4]) + '</p><div class="output" id="current"></div><div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c2.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c2.program || ["sq"]).map((t) => catalog[t][1]).join(" \u203A ")) : k === "filter" ? act("mode", filters[c2.mode || 0]) : k === "sum" ? act("mode", c2.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.task ? "batch" : "editor", mission.task ? "Batch log" : "Create order") : k === "feed" ? act("batch", "Batch log") : act("replace", "Replace")) + act("relocate", "Move") + (k !== "hub" ? act("turn", "Rotate") : "") + (!isFixed(c2) ? act("remove", "Remove") : "") + (k !== "cross" && sim.arity(n) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -4947,13 +5003,16 @@
     tools();
   }
   function replay(from, to) {
+    cancelRelocation();
     if (!from.length) return;
+    state.done = false;
+    state.count = 0;
     to.push(snapshot());
     state.cells = from.pop();
     changed();
   }
   function edit(c2, props, again = false) {
-    if (isFixed(c2)) return;
+    if (isFixed(c2) && (!props || Object.keys(props).some((k) => k !== "dir" && k !== "flip"))) return;
     const before = snapshot();
     if (props) Object.assign(c2, props);
     else state.cells.splice(state.cells.indexOf(c2), 1);
@@ -4973,7 +5032,7 @@
     $("percent").textContent = Math.round(cam.s / base * 100) + "%";
     const guide = $("guide");
     const x = cam.x + 2 * cam.s, y = cam.y - 0.74 * cam.s;
-    guide.hidden = !(gap() && x > 70 && x < innerWidth - 70 && y > 110 && y < innerHeight - 60 && !selected);
+    guide.hidden = !(gap() && x > 70 && x < innerWidth - 70 && y > 110 && y < innerHeight - 60 && !selected && !relocating);
     guide.style.left = x + "px";
     guide.style.top = y + "px";
     guide.textContent = "Place a belt here";
@@ -4990,13 +5049,19 @@
   }
   function fit() {
     if (home) return;
-    let x1 = -5, x2 = 5, y1 = -2, y2 = 2;
+    const anchor = state.cells[0] ?? { x: 0, y: 0 };
+    let x1 = anchor.x, x2 = anchor.x, y1 = anchor.y, y2 = anchor.y;
     for (const c2 of state.cells) {
       x1 = Math.min(x1, c2.x);
       x2 = Math.max(x2, c2.x);
       y1 = Math.min(y1, c2.y);
       y2 = Math.max(y2, c2.y);
     }
+    const padX = Math.max(0, (10 - (x2 - x1)) / 2), padY = Math.max(0, (4 - (y2 - y1)) / 2);
+    x1 -= padX;
+    x2 += padX;
+    y1 -= padY;
+    y2 += padY;
     const card = $("order").getBoundingClientRect();
     const top = card.bottom + 10;
     const toolbar = $("tools").getBoundingClientRect().top;
@@ -5025,6 +5090,11 @@
   var points2 = /* @__PURE__ */ new Map();
   var gesture;
   var pinching = false;
+  var holdTimer;
+  function cancelHold() {
+    if (holdTimer !== void 0) window.clearTimeout(holdTimer);
+    holdTimer = void 0;
+  }
   var find = (p2) => state.cells.find((a) => a.x === p2.x && a.y === p2.y);
   function place(p2, t, d = dir) {
     const old = find(p2);
@@ -5036,11 +5106,68 @@
       if (old.id === "belt" && t === "belt") old.dir = d;
       return;
     }
-    if (state.cells.length >= 2500) {
+    if (state.cells.length >= constructionLimit) {
       toast("Construction limit reached");
       return;
     }
     state.cells.push({ ...p2, id: t, dir: d, res: t === "src" ? res : void 0 });
+  }
+  var relocating;
+  var previousTool;
+  function cancelRelocation() {
+    if (!relocating) return;
+    relocating = void 0;
+    $("moveHint").hidden = true;
+    tool = previousTool ?? "pan";
+    previousTool = void 0;
+    tools();
+  }
+  function beginRelocation(c2, held = false) {
+    if (!c2 || relocating) return;
+    cancelCopy();
+    closeInspect();
+    previousTool = tool;
+    tool = "pan";
+    relocating = { x: c2.x, y: c2.y };
+    hover = void 0;
+    const title2 = c2.id === "hub" && c2.lane !== void 0 ? "D" + (c2.lane + 1) : c2.id === "feed" ? "Input " + c2.res : name(c2.id);
+    $("moveHint").textContent = "Move " + title2 + (held ? " \xB7 Drag and release" : " \xB7 Tap a free tile") + " \xB7 Cancel";
+    $("moveHint").hidden = false;
+    tools();
+    scaleUI();
+  }
+  function finishRelocation(p2) {
+    if (!relocating) return;
+    if (sameTile(relocating, p2)) {
+      cancelRelocation();
+      scaleUI();
+      return;
+    }
+    const next = relocateCell(state.cells, relocating, p2);
+    if (!next) {
+      toast("Choose an empty tile");
+      return;
+    }
+    const before = snapshot();
+    state.cells = next;
+    state.done = false;
+    state.count = 0;
+    cancelRelocation();
+    updateMap(before);
+    toast("Moved \xB7 Batch restarted");
+    scaleUI();
+  }
+  function relocationOverlay() {
+    if (!relocating) return;
+    const draw = (p2, bad = false) => {
+      ctx.fillStyle = bad ? "#d64c4144" : "#13896545";
+      ctx.strokeStyle = bad ? "#b3322b" : "#087b60";
+      ctx.lineWidth = 2;
+      ctx.fillRect(cam.x + (p2.x - 0.5) * cam.s, cam.y + (p2.y - 0.5) * cam.s, cam.s, cam.s);
+      ctx.strokeRect(cam.x + (p2.x - 0.5) * cam.s, cam.y + (p2.y - 0.5) * cam.s, cam.s, cam.s);
+    };
+    draw(relocating);
+    if (hover && !sameTile(relocating, hover)) draw(hover, !!find(hover));
   }
   var copyMode = false;
   var corner;
@@ -5054,7 +5181,7 @@
   function copyAction(p2) {
     if (clipboard.length) {
       const next = clipboard.map((c2) => ({ ...c2, x: c2.x + p2.x, y: c2.y + p2.y }));
-      if (next.some((c2) => sim.at(c2.x, c2.y)) || next.length + state.cells.length > 2500) {
+      if (next.some((c2) => sim.at(c2.x, c2.y)) || next.length + state.cells.length > constructionLimit) {
         toast("Block does not fit. Choose a free area.");
         return;
       }
@@ -5098,15 +5225,15 @@
     else draw(p2.x, p2.y, 1, 1);
   }
   function tap(p2) {
+    if (relocating) {
+      finishRelocation(p2);
+      return;
+    }
     if (copyMode) {
       copyAction(p2);
       return;
     }
     const c2 = find(p2);
-    if (c2 && isFixed(c2) && mission.task && tool !== "erase") {
-      showBatch();
-      return;
-    }
     if (c2?.id === "hub" && mission.lanes) {
       focusLane = c2.lane ?? 0;
       order();
@@ -5145,6 +5272,7 @@
     points2.set(e.pointerId, p2);
     hover = void 0;
     if (points2.size > 1) {
+      cancelHold();
       if (!copyMode && gesture?.drag && !gesture.pan && (gesture.del || tool === "belt")) {
         state.cells = gesture.before;
         rebuild();
@@ -5153,7 +5281,7 @@
       pinching = true;
       return;
     }
-    const del = e.button === 2 || tool === "erase";
+    const del = !relocating && (e.button === 2 || tool === "erase");
     gesture = {
       start: p2,
       prev: p2,
@@ -5163,6 +5291,17 @@
       drag: false,
       before: snapshot()
     };
+    if (!del && !relocating && !copyMode && e.button === 0 && !e.shiftKey) {
+      const chosen = find(gesture.last), g = gesture;
+      if (chosen)
+        holdTimer = window.setTimeout(() => {
+          holdTimer = void 0;
+          if (gesture !== g || g.drag || points2.size !== 1 || modal.open) return;
+          g.holding = true;
+          beginRelocation(chosen, true);
+          hover = { ...chosen };
+        }, 450);
+    }
   };
   world.onpointermove = (e) => {
     const p2 = { x: e.clientX, y: e.clientY }, g = gesture, cell = grid2(p2);
@@ -5184,7 +5323,15 @@
       return;
     }
     if (!g) return;
-    if (Math.hypot(p2.x - g.start.x, p2.y - g.start.y) > 6) g.drag = true;
+    if (g.holding && relocating) {
+      hover = { ...cell, id: "pan", dir: 0 };
+      g.prev = p2;
+      return;
+    }
+    if (Math.hypot(p2.x - g.start.x, p2.y - g.start.y) > 6) {
+      g.drag = true;
+      cancelHold();
+    }
     if (g.drag) {
       closeInspect();
       if (copyMode && !clipboard.length && !e.shiftKey) {
@@ -5204,11 +5351,18 @@
   };
   world.onpointerleave = () => hover = void 0;
   world.onpointerup = (e) => {
+    cancelHold();
     const g = gesture;
     points2.delete(e.pointerId);
     if (!points2.size) pinching = false;
     gesture = void 0;
     if (!g) return;
+    if (g.holding && relocating) {
+      const p2 = grid2({ x: e.clientX, y: e.clientY });
+      if (!sameTile(relocating, p2)) finishRelocation(p2);
+      if (relocating) $("moveHint").textContent = "Tap a free tile \xB7 Cancel";
+      return;
+    }
     if (copyMode) {
       if (e.button === 2) {
         dispatch("duplicate");
@@ -5221,12 +5375,19 @@
       updateMap(g.before);
       return;
     }
+    if (e.button === 2 && relocating) {
+      cancelRelocation();
+      scaleUI();
+      return;
+    }
     if (e.button === 2) {
       place(g.last, "erase");
       updateMap(g.before);
     } else tap(g.last);
   };
   world.onpointercancel = (e) => {
+    cancelHold();
+    if (gesture?.holding) cancelRelocation();
     points2.delete(e.pointerId);
     if (!points2.size) pinching = false;
     if (gesture?.drag) updateMap(gesture.before);
@@ -5357,13 +5518,13 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots and inputs can be moved but cannot be removed or duplicated. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + " \xB7 " + (storageOK ? "Autosave on this device" : "Storage unavailable") + '</p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("manual", "Save now", "", "outline") + '</div><h3>Current floor</h3><p>Reset returns to the starting layout. Clear keeps fixed inputs and depots. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + " \xB7 " + (storageOK ? "Autosave on this device" : "Storage unavailable") + '</p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("manual", "Save now", "", "outline") + '</div><h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a) {
@@ -5467,7 +5628,14 @@
         rebuild();
         order();
         return;
+      case "relocate":
+        beginRelocation(c2);
+        break;
+      case "cancelRelocation":
+        cancelRelocation();
+        break;
       case "duplicate":
+        cancelRelocation();
         if (copyMode) cancelCopy();
         else {
           closeInspect();
@@ -5507,7 +5675,9 @@
       case "resetYes":
       case "clearYes": {
         const before = snapshot();
-        state.cells = floor(a === "clearYes" && !mission.lanes && !mission.task ? -1 : id);
+        cancelCopy();
+        cancelRelocation();
+        state.cells = a === "clearYes" ? state.cells.filter(isFixed) : floor(id);
         state.done = false;
         state.count = 0;
         updateMap(before);
@@ -5628,21 +5798,21 @@
         edit(c2, { mode: ((c2.mode || 0) + 1) % (c2.id === "sum" ? 2 : filters.length) }, true);
         break;
       case "resetAcc": {
-        if (mission.task) {
-          dispatch("rerun");
-          return;
+        if (!mission.count) {
+          const n = sim.at(c2.x, c2.y);
+          if (n) n.acc = void 0;
+          toast("Accumulator reset");
+          break;
         }
-        const n = sim.at(c2.x, c2.y);
-        n.acc = void 0;
-        toast("Accumulator reset");
+        dispatch("opt");
+        toast("Batch restarted \xB7 All machines reset");
         break;
       }
       case "turn":
         edit(c2, { dir: (c2.dir + 1) % 4 }, true);
         break;
       case "rotate":
-        if (c2 && !isFixed(c2)) dispatch("turn");
-        else if (c2?.id === "feed") showBatch();
+        if (c2 && c2.id !== "hub") dispatch("turn");
         else {
           dir = (dir + 1) % 4;
           if (!catalog[tool]) tool = "belt";
@@ -5660,7 +5830,12 @@
     }
     scaleUI();
   }
+  var clickFromFloor = false;
+  document.addEventListener("pointerdown", (e) => {
+    clickFromFloor = e.target === world;
+  }, true);
   document.addEventListener("click", (e) => {
+    if (clickFromFloor && (e.detail !== 0 || e.pointerType)) return;
     const b = e.target.closest("button");
     if (b?.dataset.a === "magnify") {
       const value = b.querySelector(".math-array");
@@ -5688,6 +5863,7 @@
     }
     const a = {
       c: "duplicate",
+      g: "relocate",
       v: "pan",
       s: "src",
       b: "belt",
@@ -5844,7 +6020,7 @@
       requestAnimationFrame(render);
       return;
     }
-    if (speed && !sim.batch?.failure && !sim.batch?.complete && !modal.open && !gesture?.drag && !pinching && !document.hidden) {
+    if (speed && !sim.batch?.failure && !sim.batch?.complete && !modal.open && !gesture?.drag && !pinching && !relocating && !document.hidden) {
       if (fastTicks) {
         const stop = performance.now() + 9;
         let budget = 80;
@@ -5872,8 +6048,11 @@
       scaleUI();
       lastGap = gap();
     }
-    paint(ctx, innerWidth, innerHeight, cam, sim, phase, copyMode ? void 0 : hover, gap(), labels);
+    const ghost = relocating && hover ? find(relocating) : void 0;
+    const preview = ghost && hover ? { ...ghost, x: hover.x, y: hover.y } : copyMode || relocating ? void 0 : hover;
+    paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap(), labels);
     copyOverlay();
+    relocationOverlay();
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);

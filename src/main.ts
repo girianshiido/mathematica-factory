@@ -1,3 +1,4 @@
+import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit } from './floor';
 import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
 import { isFixed, terminals } from './inputs';
 import {
@@ -12,7 +13,7 @@ import {
 } from './daily';
 import { PROBES, archive, sections, labIds, probeError, query } from './laboratory';
 import { recordOf, recordsFor, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
-import { spacing, progressOf, grade, rating, twoStar, orderKey } from './contracts';
+import { progressOf, grade, rating, twoStar, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
 import { type V, type Kind, make, q, str, source as simSource } from './math';
 import {
@@ -101,6 +102,7 @@ function toast(s: string) {
   toastId = window.setTimeout(() => ($('toast').hidden = true), 2700);
 }
 function show(title: string, s: string) {
+  cancelRelocation();
   closeInspect();
   $('toast').hidden = true;
   modal.innerHTML =
@@ -116,7 +118,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '3.1.0';
+const version = '3.2.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -464,6 +466,7 @@ function newProfile(name: string) {
 function title() {
   if (!home) save();
   cancelCopy();
+  cancelRelocation();
   home = true;
   hide();
   closeInspect();
@@ -624,8 +627,18 @@ function deliver(ok: boolean, values: V[], lane: number) {
   if (!ok) {
     if (mission.task || mission.stream || mission.lanes?.[lane]?.stream) {
       badLane = lane;
-      progress();
+    } else if (mission.count) {
+      const before = mission.lanes ? laneCounts[lane] : state.count;
+      if (mission.lanes) {
+        laneCounts[lane] = 0;
+        state.count = Math.min(...laneCounts);
+      } else state.count = 0;
+      if (before) {
+        save();
+        toast('Rejected shipment · Streak reset');
+      }
     }
+    progress();
     return;
   }
   times.push(sim.time);
@@ -650,7 +663,11 @@ function deliver(ok: boolean, values: V[], lane: number) {
 function rebuild() {
   fastTicks = 0;
   laneCounts = mission.lanes?.map(() => (state.done ? mission.count : 0)) ?? [];
-  if ((mission.task || mission.lanes || mission.stream) && !state.done) state.count = 0;
+  if (
+    !state.done &&
+    (mission.task || mission.lanes || mission.stream ||
+      state.cells.some((c) => ['sum', 'lag', 'delta', 'rec', 'register'].includes(c.id)))
+  ) state.count = 0;
   badLane = -1;
   sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3, state.seed);
   if (state.done && sim.batch) {
@@ -671,6 +688,7 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   if (!available(i)) return;
   if (!home) save();
   cancelCopy();
+  cancelRelocation();
   home = false;
   document.body.classList.remove('home');
   hide();
@@ -701,22 +719,12 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
       state.count = 0;
     }
   }
-  if (mission.lanes && mission.d === 0 && prior && state.cells.every((c) => c.id === 'hub'))
-    state.cells = layout(i);
   if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
   focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
   if (!prior && mission.lanes && levels[i - 1]?.lanes) {
     const prev = read<Save | undefined>(orderKey(i - 1), undefined);
     if (prev?.best) {
-      const additions = state.cells.slice(levels[i - 1].lanes!.length);
-      // Old factories may still have the original 48-tile spacing.
-      const lastY = Math.max(...prev.cells.filter((c) => c.id === 'hub').map((c) => c.y));
-      if (additions[0]?.y <= lastY) additions.forEach((c, j) => (c.y = lastY + (j + 1) * spacing));
-      if (
-        prev.cells.length + additions.length <= 2500 &&
-        !additions.some((h) => prev.cells.some((c) => c.x === h.x && c.y === h.y))
-      )
-        state.cells = [...prev.cells, ...additions];
+      state.cells = extendPlant(prev.cells, state.cells) ?? state.cells;
     }
   }
   undo = [];
@@ -894,10 +902,11 @@ function tools() {
     btn('duplicate', svg('duplicate'), 'Copy block (C)', copyMode ? 'dark' : '');
   ($('edits').children[0] as HTMLButtonElement).disabled = !undo.length;
   ($('edits').children[1] as HTMLButtonElement).disabled = !redo.length;
-  world.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
+  world.style.cursor = relocating || tool !== 'pan' ? 'crosshair' : 'grab';
 }
 function choose(t: string) {
   cancelCopy();
+  cancelRelocation();
   hide();
   closeInspect();
   tool = t;
@@ -1589,40 +1598,35 @@ function upgrades() {
       btn('menu', 'Factory map', '', 'outline'),
   );
 }
-function depotY(lane: number) {
-  return state.cells.find((c) => c.id === 'hub' && c.lane === lane)?.y ?? lane * spacing;
+function currentDepot(lane = focusLane) {
+  return depotAt(state.cells, lane) ?? depotAt(state.cells) ?? { x: 5, y: 0 };
 }
 function jump(lane: number) {
   focusLane = lane;
   hide();
   closeInspect();
+  cancelRelocation();
+  const hub = currentDepot(lane);
   cam.s = Math.min(88, Math.max(40, innerWidth / 14));
-  cam.x = Math.min(innerWidth * 0.5, innerWidth * 0.84 - 5 * cam.s);
-  cam.y = innerHeight * 0.56 - depotY(lane) * cam.s;
+  cam.x = innerWidth * 0.77 - hub.x * cam.s;
+  cam.y = innerHeight * 0.56 - hub.y * cam.s;
   order();
   scaleUI();
 }
 function carry() {
   const prev = read<Save | undefined>(orderKey(id - 1), undefined);
   if (!mission.lanes || !levels[id - 1]?.lanes || !prev?.best) return;
-  const incoming = prev.cells.filter((c) => c.id !== 'hub');
-  if (incoming.some((c) => find(c)) || state.cells.length + incoming.length > 2500) {
+  const combined = extendPlant(prev.cells, state.cells, false);
+  if (!combined) {
     show(
       'No free space',
-      '<p>Some tiles are occupied. Clear the destination first or import individual lines.</p>' +
+      '<p>Some tiles overlap, or the combined plant exceeds the construction limit. Clear the destination first or import individual lines.</p>' +
         btn('depots', 'Back to depots', '', 'outline'),
     );
     return;
   }
-  if (prev.cells.some((c) => c.id === 'hub' && c.lane !== undefined && depotY(c.lane) !== c.y)) {
-    show(
-      'Different depot spacing',
-      '<p>Import one line at a time to match this floor.</p>' + btn('reuse', 'Reuse a line'),
-    );
-    return;
-  }
   const before = snapshot();
-  state.cells.push(...incoming);
+  state.cells = combined;
   updateMap(before);
   jump(focusLane);
 }
@@ -1631,7 +1635,7 @@ function depots() {
     'Production lines',
     '<p>Each depot needs ' +
       mission.count +
-      ' deliveries on this same floor. Select a depot to move the camera. Editing restarts every counter.</p>' +
+      ' deliveries on this same floor. Select a depot to locate it. Tap its machine, then Move, to relocate it. Editing restarts every counter.</p>' +
       mission
         .lanes!.map((m, i) =>
           btn(
@@ -1680,11 +1684,8 @@ function reuse() {
 function importLine(i: number) {
   const source = read<Save | undefined>(orderKey(i), undefined);
   if (!source || levels[i].task || levels[i].d > mission.d || levels[i].lanes) return;
-  const oldHub = source.cells.find((c) => c.id === 'hub')!;
-  const add = source.cells
-    .filter((c) => c.id !== 'hub')
-    .map((c) => ({ ...c, x: c.x + 5 - oldHub.x, y: c.y + depotY(focusLane) - oldHub.y }));
-  if (!add.length || add.some((c) => find(c)) || state.cells.length + add.length > 2500) {
+  const add = alignLine(source.cells, currentDepot());
+  if (!add.length || add.some((c) => find(c)) || state.cells.length + add.length > constructionLimit) {
     show(
       'Cannot copy line',
       '<p>Choose a nonempty layout that fits. Clear the destination area or choose another depot.</p>' +
@@ -1782,7 +1783,7 @@ function live() {
       .outputs(n)
       .map((d) => {
         const back = (d + 2) % 4;
-        const item = n.out.get(d) ?? n.input.get(back) ?? sim.near(n, back)?.last;
+        const item = n.out.get(d) ?? n.input.get(back) ?? n.receivedPorts?.get(back);
         return (
           '<div class="reading"><span>' +
           sides[back] +
@@ -1796,7 +1797,7 @@ function live() {
       .join('');
     return;
   }
-  const inputs = a.map((d) => sim.near(n, d)?.last);
+  const inputs = a.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
   const arrayMode = [...inputs, n.last, ...(n.received ?? [])].some((v) => v?.k === 'm' || v?.k === 'row');
   const line = (caption: string, value: string, result = false) =>
     '<div class="reading' +
@@ -1844,7 +1845,11 @@ function inspect(c: Cell) {
   const act = (a: string, t: string) => btn(a, t, '', 'outline');
   $('inspect').innerHTML =
     '<div class="sectiontop"><h2>' +
-    name(k) +
+    (k === 'hub' && c.lane !== undefined
+      ? 'Depot D' + (c.lane + 1)
+      : k === 'feed'
+        ? 'Input ' + c.res
+        : name(k)) +
     '</h2>' +
     btn('dismiss', svg('close'), 'Close') +
     '</div><p>' +
@@ -1863,12 +1868,15 @@ function inspect(c: Cell) {
           : k === 'filter'
             ? act('mode', filters[c.mode || 0])
             : k === 'sum'
-              ? act('mode', c.mode ? 'Product' : 'Sum') +
-                act('resetAcc', mission.task ? 'Restart batch' : 'Reset')
+              ? act('mode', c.mode ? 'Product' : 'Sum') + act('resetAcc', mission.count ? 'Restart batch' : 'Reset')
               : k === 'hub'
-                ? act('editor', 'Create order')
-                : act('replace', 'Replace')) +
-    (k !== 'hub' ? act('turn', 'Rotate') + act('remove', 'Remove') : '') +
+                ? act(mission.task ? 'batch' : 'editor', mission.task ? 'Batch log' : 'Create order')
+                : k === 'feed'
+                  ? act('batch', 'Batch log')
+                  : act('replace', 'Replace')) +
+    act('relocate', 'Move') +
+    (k !== 'hub' ? act('turn', 'Rotate') : '') +
+    (!isFixed(c) ? act('remove', 'Remove') : '') +
     (k !== 'cross' && sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
     '</div>';
   $('inspect').hidden = false;
@@ -1940,13 +1948,16 @@ function changed() {
   tools();
 }
 function replay(from: Cell[][], to: Cell[][]) {
+  cancelRelocation();
   if (!from.length) return;
+  state.done = false;
+  state.count = 0;
   to.push(snapshot());
   state.cells = from.pop()!;
   changed();
 }
 function edit(c: Cell, props?: Partial<Cell>, again = false) {
-  if (isFixed(c)) return;
+  if (isFixed(c) && (!props || Object.keys(props).some((k) => k !== 'dir' && k !== 'flip'))) return;
   const before = snapshot();
   if (props) Object.assign(c, props);
   else state.cells.splice(state.cells.indexOf(c), 1);
@@ -1967,7 +1978,15 @@ function scaleUI() {
   const guide = $('guide');
   const x = cam.x + 2 * cam.s,
     y = cam.y - 0.74 * cam.s;
-  guide.hidden = !(gap() && x > 70 && x < innerWidth - 70 && y > 110 && y < innerHeight - 60 && !selected);
+  guide.hidden = !(
+    gap() &&
+    x > 70 &&
+    x < innerWidth - 70 &&
+    y > 110 &&
+    y < innerHeight - 60 &&
+    !selected &&
+    !relocating
+  );
   guide.style.left = x + 'px';
   guide.style.top = y + 'px';
   guide.textContent = 'Place a belt here';
@@ -1984,16 +2003,25 @@ function zoom(f: number, x = innerWidth / 2, y = innerHeight / 2) {
 }
 function fit() {
   if (home) return;
-  let x1 = -5,
-    x2 = 5,
-    y1 = -2,
-    y2 = 2;
+  const anchor = state.cells[0] ?? { x: 0, y: 0 };
+  let x1 = anchor.x,
+    x2 = anchor.x,
+    y1 = anchor.y,
+    y2 = anchor.y;
   for (const c of state.cells) {
     x1 = Math.min(x1, c.x);
     x2 = Math.max(x2, c.x);
     y1 = Math.min(y1, c.y);
     y2 = Math.max(y2, c.y);
   }
+  // Fit around the actual relocated floor, while keeping enough open room
+  // to build when a player has only the required terminals.
+  const padX = Math.max(0, (10 - (x2 - x1)) / 2),
+    padY = Math.max(0, (4 - (y2 - y1)) / 2);
+  x1 -= padX;
+  x2 += padX;
+  y1 -= padY;
+  y2 += padY;
   const card = $('order').getBoundingClientRect();
   const top = card.bottom + 10;
   const toolbar = $('tools').getBoundingClientRect().top;
@@ -2023,9 +2051,23 @@ const grid = ({ x, y }: Point) => ({
 });
 const points = new Map<number, Point>();
 let gesture:
-  | { start: Point; prev: Point; last: Point; drag: boolean; pan: boolean; del: boolean; before: Cell[] }
+  | {
+      start: Point;
+      prev: Point;
+      last: Point;
+      drag: boolean;
+      pan: boolean;
+      del: boolean;
+      before: Cell[];
+      holding?: boolean;
+    }
   | undefined;
 let pinching = false;
+let holdTimer: number | undefined;
+function cancelHold() {
+  if (holdTimer !== undefined) window.clearTimeout(holdTimer);
+  holdTimer = undefined;
+}
 const find = (p: Point) => state.cells.find((a) => a.x === p.x && a.y === p.y);
 function place(p: Point, t: string, d = dir) {
   const old = find(p);
@@ -2037,11 +2079,73 @@ function place(p: Point, t: string, d = dir) {
     if (old.id === 'belt' && t === 'belt') old.dir = d;
     return;
   }
-  if (state.cells.length >= 2500) {
+  if (state.cells.length >= constructionLimit) {
     toast('Construction limit reached');
     return;
   }
   state.cells.push({ ...p, id: t, dir: d, res: t === 'src' ? res : undefined });
+}
+let relocating: Point | undefined, previousTool: string | undefined;
+function cancelRelocation() {
+  if (!relocating) return;
+  relocating = undefined;
+  $('moveHint').hidden = true;
+  tool = previousTool ?? 'pan';
+  previousTool = undefined;
+  tools();
+}
+function beginRelocation(c: Cell, held = false) {
+  if (!c || relocating) return;
+  cancelCopy();
+  closeInspect();
+  previousTool = tool;
+  tool = 'pan';
+  relocating = { x: c.x, y: c.y };
+  hover = undefined;
+  const title =
+    c.id === 'hub' && c.lane !== undefined
+      ? 'D' + (c.lane + 1)
+      : c.id === 'feed'
+        ? 'Input ' + c.res
+        : name(c.id);
+  $('moveHint').textContent =
+    'Move ' + title + (held ? ' · Drag and release' : ' · Tap a free tile') + ' · Cancel';
+  $('moveHint').hidden = false;
+  tools();
+  scaleUI();
+}
+function finishRelocation(p: Point) {
+  if (!relocating) return;
+  if (sameTile(relocating, p)) {
+    cancelRelocation();
+    scaleUI();
+    return;
+  }
+  const next = relocateCell(state.cells, relocating, p);
+  if (!next) {
+    toast('Choose an empty tile');
+    return;
+  }
+  const before = snapshot();
+  state.cells = next;
+  state.done = false;
+  state.count = 0;
+  cancelRelocation();
+  updateMap(before);
+  toast('Moved · Batch restarted');
+  scaleUI();
+}
+function relocationOverlay() {
+  if (!relocating) return;
+  const draw = (p: Point, bad = false) => {
+    ctx.fillStyle = bad ? '#d64c4144' : '#13896545';
+    ctx.strokeStyle = bad ? '#b3322b' : '#087b60';
+    ctx.lineWidth = 2;
+    ctx.fillRect(cam.x + (p.x - 0.5) * cam.s, cam.y + (p.y - 0.5) * cam.s, cam.s, cam.s);
+    ctx.strokeRect(cam.x + (p.x - 0.5) * cam.s, cam.y + (p.y - 0.5) * cam.s, cam.s, cam.s);
+  };
+  draw(relocating);
+  if (hover && !sameTile(relocating, hover)) draw(hover, !!find(hover));
 }
 let copyMode = false,
   corner: Point | undefined,
@@ -2055,7 +2159,7 @@ function cancelCopy() {
 function copyAction(p: Point) {
   if (clipboard.length) {
     const next = clipboard.map((c) => ({ ...c, x: c.x + p.x, y: c.y + p.y }));
-    if (next.some((c) => sim.at(c.x, c.y)) || next.length + state.cells.length > 2500) {
+    if (next.some((c) => sim.at(c.x, c.y)) || next.length + state.cells.length > constructionLimit) {
       toast('Block does not fit. Choose a free area.');
       return;
     }
@@ -2107,15 +2211,15 @@ function copyOverlay() {
   else draw(p.x, p.y, 1, 1);
 }
 function tap(p: Point) {
+  if (relocating) {
+    finishRelocation(p);
+    return;
+  }
   if (copyMode) {
     copyAction(p);
     return;
   }
   const c = find(p);
-  if (c && isFixed(c) && mission.task && tool !== 'erase') {
-    showBatch();
-    return;
-  }
   if (c?.id === 'hub' && mission.lanes) {
     focusLane = c.lane ?? 0;
     order();
@@ -2162,6 +2266,7 @@ world.onpointerdown = (e) => {
   points.set(e.pointerId, p);
   hover = undefined;
   if (points.size > 1) {
+    cancelHold();
     if (!copyMode && gesture?.drag && !gesture.pan && (gesture.del || tool === 'belt')) {
       state.cells = gesture.before;
       rebuild();
@@ -2170,7 +2275,7 @@ world.onpointerdown = (e) => {
     pinching = true;
     return;
   }
-  const del = e.button === 2 || tool === 'erase';
+  const del = !relocating && (e.button === 2 || tool === 'erase');
   gesture = {
     start: p,
     prev: p,
@@ -2180,6 +2285,18 @@ world.onpointerdown = (e) => {
     drag: false,
     before: snapshot(),
   };
+  if (!del && !relocating && !copyMode && e.button === 0 && !e.shiftKey) {
+    const chosen = find(gesture.last),
+      g = gesture;
+    if (chosen)
+      holdTimer = window.setTimeout(() => {
+        holdTimer = undefined;
+        if (gesture !== g || g.drag || points.size !== 1 || modal.open) return;
+        g.holding = true;
+        beginRelocation(chosen, true);
+        hover = { ...chosen };
+      }, 450);
+  }
 };
 world.onpointermove = (e) => {
   const p = { x: e.clientX, y: e.clientY },
@@ -2206,7 +2323,15 @@ world.onpointermove = (e) => {
     return;
   }
   if (!g) return;
-  if (Math.hypot(p.x - g.start.x, p.y - g.start.y) > 6) g.drag = true;
+  if (g.holding && relocating) {
+    hover = { ...cell, id: 'pan', dir: 0 };
+    g.prev = p;
+    return;
+  }
+  if (Math.hypot(p.x - g.start.x, p.y - g.start.y) > 6) {
+    g.drag = true;
+    cancelHold();
+  }
   if (g.drag) {
     closeInspect();
     if (copyMode && !clipboard.length && !e.shiftKey) {
@@ -2226,11 +2351,18 @@ world.onpointermove = (e) => {
 };
 world.onpointerleave = () => (hover = undefined);
 world.onpointerup = (e) => {
+  cancelHold();
   const g = gesture;
   points.delete(e.pointerId);
   if (!points.size) pinching = false;
   gesture = undefined;
   if (!g) return;
+  if (g.holding && relocating) {
+    const p = grid({ x: e.clientX, y: e.clientY });
+    if (!sameTile(relocating, p)) finishRelocation(p);
+    if (relocating) $('moveHint').textContent = 'Tap a free tile · Cancel';
+    return;
+  }
   if (copyMode) {
     if (e.button === 2) {
       dispatch('duplicate');
@@ -2243,12 +2375,19 @@ world.onpointerup = (e) => {
     updateMap(g.before);
     return;
   }
+  if (e.button === 2 && relocating) {
+    cancelRelocation();
+    scaleUI();
+    return;
+  }
   if (e.button === 2) {
     place(g.last, 'erase');
     updateMap(g.before);
   } else tap(g.last);
 };
 world.onpointercancel = (e) => {
+  cancelHold();
+  if (gesture?.holding) cancelRelocation();
   points.delete(e.pointerId);
   if (!points.size) pinching = false;
   if (gesture?.drag) updateMap(gesture.before);
@@ -2422,7 +2561,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. A change to the layout restarts the current batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station to see the batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Use Move or Shift-drag to pan. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots stay fixed. Right-click removes a tile. R turns the build direction, V selects Move, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders and industrial batches restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to every numbered depot. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) lets you drag a rectangle or tap two corners. Tap to place copies, then tap Copy again to exit. Depots and inputs can be moved but cannot be removed or duplicated. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its own layouts in this browser. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function settings() {
@@ -2435,7 +2574,7 @@ function settings() {
       '</p><div class="actions">' +
       btn('labels', 'Labels · ' + (labels ? 'On' : 'Off'), '', 'outline') +
       btn('manual', 'Save now', '', 'outline') +
-      '</div><h3>Current floor</h3><p>Reset returns to the starting layout. Clear keeps fixed inputs and depots. Both keep your best score.</p><div class="actions">' +
+      '</div><h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' +
       btn('reset', 'Reset layout', '', 'outline') +
       btn('clear', 'Clear floor', '', 'outline') +
       '</div><div class="actions">' +
@@ -2546,7 +2685,14 @@ function dispatch(a: string) {
       rebuild();
       order();
       return;
+    case 'relocate':
+      beginRelocation(c);
+      break;
+    case 'cancelRelocation':
+      cancelRelocation();
+      break;
     case 'duplicate':
+      cancelRelocation();
       if (copyMode) cancelCopy();
       else {
         closeInspect();
@@ -2589,7 +2735,9 @@ function dispatch(a: string) {
     case 'resetYes':
     case 'clearYes': {
       const before = snapshot();
-      state.cells = floor(a === 'clearYes' && !mission.lanes && !mission.task ? -1 : id);
+      cancelCopy();
+      cancelRelocation();
+      state.cells = a === 'clearYes' ? state.cells.filter(isFixed) : floor(id);
       state.done = false;
       state.count = 0;
       updateMap(before);
@@ -2713,21 +2861,21 @@ function dispatch(a: string) {
       edit(c, { mode: ((c.mode || 0) + 1) % (c.id === 'sum' ? 2 : filters.length) }, true);
       break;
     case 'resetAcc': {
-      if (mission.task) {
-        dispatch('rerun');
-        return;
+      if (!mission.count) {
+        const n = sim.at(c.x, c.y);
+        if (n) n.acc = undefined;
+        toast('Accumulator reset');
+        break;
       }
-      const n = sim.at(c.x, c.y)!;
-      n.acc = undefined;
-      toast('Accumulator reset');
+      dispatch('opt');
+      toast('Batch restarted · All machines reset');
       break;
     }
     case 'turn':
       edit(c, { dir: (c.dir + 1) % 4 }, true);
       break;
     case 'rotate':
-      if (c && !isFixed(c)) dispatch('turn');
-      else if (c?.id === 'feed') showBatch();
+      if (c && c.id !== 'hub') dispatch('turn');
       else {
         dir = (dir + 1) % 4;
         if (!catalog[tool]) tool = 'belt';
@@ -2745,7 +2893,14 @@ function dispatch(a: string) {
   }
   scaleUI();
 }
+// Mobile browsers can retarget the synthetic click to an inspector opened
+// beneath the finger by pointerup. Only dispatch UI clicks begun on the UI.
+let clickFromFloor = false;
+document.addEventListener('pointerdown', (e) => {
+  clickFromFloor = e.target === world;
+}, true);
 document.addEventListener('click', (e) => {
+  if (clickFromFloor && (e.detail !== 0 || (e as PointerEvent).pointerType)) return;
   const b = (e.target as HTMLElement).closest('button');
   if (b?.dataset.a === 'magnify') {
     const value = b.querySelector('.math-array')!;
@@ -2781,6 +2936,7 @@ window.addEventListener('keydown', (e) => {
   const a = (
     {
       c: 'duplicate',
+      g: 'relocate',
       v: 'pan',
       s: 'src',
       b: 'belt',
@@ -2956,6 +3112,7 @@ function render(now: number) {
     !modal.open &&
     !gesture?.drag &&
     !pinching &&
+    !relocating &&
     !document.hidden
   ) {
     if (fastTicks) {
@@ -2985,8 +3142,12 @@ function render(now: number) {
     scaleUI();
     lastGap = gap();
   }
-  paint(ctx, innerWidth, innerHeight, cam, sim, phase, copyMode ? undefined : hover, gap(), labels);
+  const ghost = relocating && hover ? find(relocating) : undefined;
+  const preview =
+    ghost && hover ? { ...ghost, x: hover.x, y: hover.y } : copyMode || relocating ? undefined : hover;
+  paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap(), labels);
   copyOverlay();
+  relocationOverlay();
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);

@@ -1311,7 +1311,8 @@ dialog .row b {
   }
 }
 
-#copyHint {
+#copyHint,
+#moveHint {
   position: fixed;
   left: 50%;
   bottom: calc(var(--edge) + var(--dock) + 60px);
@@ -2022,4 +2023,11 @@ table.batch {
     padding: 1px 3px;
     min-height: 23px;
   }
+}
+
+.home #moveHint {display:none;}
+#world {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }

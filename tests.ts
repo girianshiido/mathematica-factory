@@ -325,7 +325,7 @@ let tested = 0;
 for (const [i, m] of levels.entries()) {
   if (!m.recipe && !m.lanes) continue;
   const lanes = m.lanes ?? [m];
-  const hubs = m.lanes ? layout(i) : layout(-1);
+  const hubs = m.lanes ? layout(i, true) : layout(-1);
   const cells = hubs.slice();
   hubs.forEach((h, j) => assemble(lanes[j], h.x - 1, h.y, cells));
   assert.ok(cells.length < 2500);
@@ -679,4 +679,47 @@ console.log(
     ' unique goals, ' +
     families.size +
     ' titles across 3840 daily dates. Verified on wired factories.',
+);
+
+import { relocateCell, depotAt, alignLine, extendPlant } from './src/floor';
+for (let d = 0; d < 7; d++)
+  for (let n = 24; n < 32; n++) {
+    const hubs = layout(d * 32 + n);
+    assert.deepEqual(
+      hubs.map((h) => h.y),
+      hubs.map((_, i) => i * 12),
+    );
+  }
+const initialPlant = layout(24);
+const moved = relocateCell(initialPlant, initialPlant[0], { x: -7, y: 8 })!;
+assert.equal(initialPlant[0].x, 5);
+assert.deepEqual(depotAt(moved, 0), { id: 'hub', dir: 0, lane: 0, x: -7, y: 8 });
+assert.equal(relocateCell(moved, moved[0], moved[1]), undefined);
+const extended = extendPlant([...moved, { id: 'src', res: '1', dir: 0, x: 5, y: 24 }], layout(25))!;
+assert.deepEqual(depotAt(extended, 0), depotAt(moved, 0));
+assert.deepEqual(depotAt(extended, 1), depotAt(moved, 1));
+assert.equal(extended.filter((c) => c.id === 'hub').length, 3);
+assert.equal(new Set(extended.map((c) => c.x + ',' + c.y)).size, extended.length);
+const plant2 = extendPlant(extended, layout(26))!;
+assert.equal(plant2.filter((c) => c.id === 'hub').length, 4);
+const testLab = layout(224);
+const feed = testLab.find((c) => c.id === 'feed')!,
+  depot = testLab.find((c) => c.id === 'hub')!;
+const relocated = relocateCell(testLab, feed, { x: 10, y: 14 })!;
+assert.deepEqual(
+  relocated.find((c) => c.id === 'feed'),
+  { ...feed, x: 10, y: 14 },
+);
+assert.deepEqual(depotAt(relocated), depot);
+const aLine = [
+  { id: 'hub', dir: 0, x: 9, y: 11 },
+  { id: 'src', res: '3', dir: 2, x: 10, y: 11 },
+];
+assert.deepEqual(alignLine(aLine, { x: -5, y: 8 }), [{ id: 'src', res: '3', dir: 2, x: -4, y: 8 }]);
+const programCell = { id: 'program', dir: 3, flip: true, program: ['sq', 'inv'], x: 1, y: 2 };
+assert.deepEqual(relocateCell([programCell], programCell, { x: 10, y: 11 }), [
+  { ...programCell, x: 10, y: 11 },
+]);
+console.log(
+  'Compact defaults, relocation, identity preservation, collisions, expansion and shifted line imports passed.',
 );

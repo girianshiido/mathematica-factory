@@ -8,9 +8,9 @@ A browser game about building production lines. Turn a handful of raw materials 
 
 Choose **New Game** to create a named local save, **Load Game** to resume or manage saved games, or **Continue** to open the most recent one. Existing 1.x saves appear under Original factory. Each game is stored in this browser on this device. Choose Save & quit from the factory map to return to the title.
 
-The campaign includes 224 orders in seven branches plus 64 Input Lab challenges. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. Previously started orders remain playable. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch.
+The campaign includes 224 orders in seven branches plus 64 Input Lab challenges. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. Previously started orders remain playable. Opening a new expansion copies the preceding completed layout where space permits. You can also import previously completed lines. Each depot needs its full batch on the same layout. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch, as does loading an unfinished factory containing stateful machines such as a register or accumulator.
 
-In **Foundry 1**, use the same floor to deliver twelve 16s to D1 and twelve 36s to D2. The two lines can run at different speeds. The depot selector opens **Production lines**. Select a depot to zoom in or choose **Show all depots**. The eight expansions have 2, 3, 4, 5, 6, 8, 10 and 12 depots respectively. On new integer floors, D1 through D6 are spaced 12 tiles apart. Later lines have more room. Existing builds keep their original positions.
+In **Foundry 1**, use the same floor to deliver twelve 16s to D1 and twelve 36s to D2. The two lines can run at different speeds. The depot selector opens **Production lines**. Select a depot to zoom in or choose **Show all depots**. The eight expansions have 2, 3, 4, 5, 6, 8, 10 and 12 depots respectively. New expansion depots are placed every 12 tiles in every domain. Existing builds keep their original positions. You may move depots and input stations, without changing their identity or machine cost. New expansions preserve existing depot locations and place the next depot near the last one if space permits.
 
 One star rewards completion. Three stars require matching or beating the machine count of a tested factory. Two stars allow 125% of that count, rounded up. Industrial orders also accept the sum of optimized independent lines for two stars if that allowance is higher. For example, Foundry 8 accepts 135 machines for two stars and 76 for three across all twelve depots. Belts, crossings and fixed stations are free. Every source you place, splitter and processor counts once.
 
@@ -59,7 +59,7 @@ Open **Factory map → Input Lab** or use the shortcut in Integers. Choose any s
 | 49–60 | Mystery Lab | Infer twelve rules from examples and your own experiments |
 | 61–64 | Mystery Streams | Infer four rules that depend on the input history |
 
-**Regular batches.** Blue input stations are fixed, free and send ten numbers each. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station or **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch. Where available, **Fast-forward batch** advances the simulation until an error, a win or a time limit. Press pause to stop early.
+**Regular batches.** Blue input stations are mandatory, movable and free, and send ten numbers each. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station and choose **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch. Where available, **Fast-forward batch** advances the simulation until an error, a win or a time limit. Press pause to stop early.
 
 **Streams.** Send an updated answer after each row, including the first one. Each batch starts with empty accumulators. Lag returns the previous value, starting at zero. In **Triangle census**, the last answer includes all 120 triples of the ten points. Repeated coordinates still represent different rows.
 
@@ -67,7 +67,7 @@ Open **Factory map → Input Lab** or use the shortcut in Integers. Choose any s
 
 Choose **Crossing** from the machine library to run two straight belts through one tile. Rotate until both arrows point along the intended routes. A jam on one lane leaves the other lane running.
 
-The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Campaign sources initially emit every three ticks, then every two ticks after eight completed orders and every tick after 24. An unavailable output blocks a machine until the downstream tile accepts its item. A batch counts only items matching the exact target or order predicate.
+The engine uses BigInt with up to 48 digits per reduced numerator or denominator. Campaign sources initially emit every three ticks, then every two ticks after eight completed orders and every tick after 24. An unavailable output blocks a machine until the downstream tile accepts its item. Ordinary orders require consecutive correct deliveries to each depot. A wrong shipment resets that depot’s streak. Manually restarting an accumulator restarts the entire scored batch.
 
 ## Controls
 
@@ -76,7 +76,8 @@ The engine uses BigInt with up to 48 digits per reduced numerator or denominator
 | Choose a source | S, then select an item and tap a free tile |
 | Lay belts | B, then drag from an outlet to a machine |
 | Inspect or change a machine | Tap it |
-| Pan the map | Move tool (V) or Shift-drag |
+| Move an element | Hold a machine, belt, depot or input for about half a second, then drag to an empty tile and release. Alternatively, inspect it and select Move (G), then tap an empty tile. |
+| Pan the map | Hand tool (V) or Shift-drag |
 | Zoom the floor | Pinch, scroll, or use the plus and minus controls |
 | Fit the whole line | 0 or the frame icon |
 | Rotate output | R |
@@ -85,6 +86,8 @@ The engine uses BigInt with up to 48 digits per reduced numerator or denominator
 | Remove | X or right-click |
 | Pause | Space |
 | Undo / redo | Ctrl or Command + Z / Shift + Z |
+
+A short drag keeps the usual belt drawing or camera behavior. To cancel a relocation, tap its banner, press Escape or select another tool. Undo restores the previous layout. Clear floor retains the mandatory stations at their current positions; Reset floor restores the original defaults. Mandatory stations cannot be removed or copied. Moving a station or machine restarts the batch and preserves the best score.
 
 Feed the sides of each machine other than its outlet. Tap a machine to check A and B or swap them. The fifth matrix order needs two independent feeds to the same depot. Splitters copy items arriving at the rear to connected front and side outlets. Use a register to start a feedback loop with a seed value. The Program machine applies up to four unary operations.
 
