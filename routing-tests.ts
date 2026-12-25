@@ -46,7 +46,7 @@ export function runRoutingTests(){
   assert.equal(industrialStart,328);assert.equal(industrialEnd,339);assert.equal(routingStart,339);
   assert.equal(orderKey(industrialStart),'contract328');
   assert.equal(orderKey(labSlotIndex(105)),'contract339');
-  assert.equal(inputOrders.length,104);assert.equal(labIds.length,104);
+  assert.equal(inputOrders.length,104);assert.equal(labIds.length,114);
   assert(technologyAllowed('distributor',[],'lab'));assert(!technologyAllowed('distributor',[],'standard'));assert(!technologyAllowed('tunnelIn',[],'lab'));
   const r=routingTasks[0];
   const sample=new Batch(r,1,[[5,0],[5,0],[5,0],[5,0]]);

@@ -2,6 +2,7 @@ import { budgets } from './budgets';
 import { additions } from './laboratory';
 import { advanced } from './advanced';
 import { routingTasks } from './routing-lab';
+import { congruenceTasks } from './congruence-lab';
 import { objectTasks } from './object-lab';
 import { type V, num, str, eq } from './math';
 import type { Cell, Mission } from './game';
@@ -15,6 +16,8 @@ export type Task = {
   domain?: [number, number][];
   cases?: [number, number][];
   history?: boolean;
+  dispatch?: (x:number,y:number)=>number;
+  batchSize?:number;
   routing?: {period:number;active:(row:number,lane:number)=>boolean;origins:(row:number,lane:number)=>number[]};
   name: string;
   goal: string;
@@ -153,7 +156,7 @@ const tasks: Task[] = [
 tasks.forEach((task, i) => {
   task.par = budgets.lab[i];
 });
-export const batchLength=(task:Task)=>task.routing?task.routing.period*4:task.box?(task.history?24:task.domain!.length):10;
+export const batchLength=(task:Task)=>task.batchSize??(task.routing?task.routing.period*4:task.box?(task.history?24:task.domain!.length):10);
 const inputMission=(task:Task):Mission=>({
   name: task.name,
   goal: task.goal,
@@ -166,6 +169,7 @@ const inputMission=(task:Task):Mission=>({
 });
 export const inputOrders=[...tasks,...objectTasks].map(inputMission);
 export const routingOrders=routingTasks.map(inputMission);
+export const congruenceOrders=congruenceTasks.map(inputMission);
 export const isFixed = (c: Cell) => c.id === 'feed' || c.id === 'hub';
 export function terminals(task: Task): Cell[] {
   const count = task.pair ? 2 : 1;
@@ -196,6 +200,8 @@ export class Batch {
   private tags = new WeakMap<V, Tag>();
   failure?: { lane: number; row: number; reason: string; actual?: string };
   next: number[];
+  private emitted:number[];
+  private delivered=0;
   constructor(
     public task: Task,
     seed: number,
@@ -206,6 +212,7 @@ export class Batch {
       return Math.floor((seed / 4294967296) * max);
     };
     this.next = task.outputs.map(() => 0);
+    this.emitted=Array(task.pair?2:1).fill(0);
     if (scenario) {
       const history: {input: number[]}[] = [];
       this.rows = scenario.map(([x,y]) => {
@@ -218,6 +225,11 @@ export class Batch {
     const history: { input: number[] }[] = [];
     // Sample without replacement for independent rows. Streams allow repeated values.
     const drawn = new Set<string>();
+    const groups = new Map<number,[number,number][]>();
+    if(task.dispatch)for(const p of task.domain!){
+      const lane=task.dispatch(p[0],p[1]);const list=groups.get(lane)??[];list.push(p);groups.set(lane,list);
+    }
+    const classes=[...groups.values()];
     // A black box validates its full domain in a shuffled order. The clue
     // table and the player's probes never change the validation inputs.
     const hidden = task.box && !task.history ? task.domain!.slice() : undefined;
@@ -242,6 +254,12 @@ export class Batch {
       }
       if (task.domain) {
         let pick = hidden?.[i] ?? task.cases?.[i];
+        if (!pick && classes.length) {
+          // Deliberately sample every available class. Rare solutions should
+          // appear in practice even when their density in the domain is tiny.
+          const options=classes[i%classes.length].filter(p=>!drawn.has(p.join(',')));
+          if(options.length)pick=options[roll(options.length)];
+        }
         if (!pick) {
           let index = roll(task.domain.length);
           while (!task.history && drawn.has(task.domain[index].join(',')))
@@ -257,23 +275,31 @@ export class Batch {
     });
     this.skipInactive();
   }
-  active(row:number,lane:number){return this.task.routing?.active(row,lane)??true;}
-  private skipInactive(){
-    if(this.task.routing)for(let lane=0;lane<this.next.length;lane++)while(this.next[lane]<this.rows.length&&!this.active(this.next[lane],lane))this.next[lane]++;
+  active(row:number,lane:number){
+    const t=this.task;
+    if(t.dispatch){const [x,y=0]=this.rows[row].input;return t.dispatch(x,y)===lane;}
+    return t.routing?.active(row,lane)??true;
   }
-  get processed(){const n=Math.min(...this.next);return this.task.routing?Math.floor(n/this.task.routing.period)*this.task.routing.period:n;}
-  get shipments(){return this.task.routing?this.next.reduce((sum,last,lane)=>sum+this.rows.slice(0,last).filter((_,row)=>this.active(row,lane)).length,0):this.next.reduce((a,b)=>a+b,0);}
+  private skipInactive(){
+    if(this.task.routing||this.task.dispatch)for(let lane=0;lane<this.next.length;lane++)while(this.next[lane]<this.rows.length&&!this.active(this.next[lane],lane))this.next[lane]++;
+  }
+  get processed(){const n=Math.min(...this.next,...(this.task.dispatch?this.emitted:[]));return this.task.routing?Math.floor(n/this.task.routing.period)*this.task.routing.period:n;}
+  get shipments(){return this.delivered;}
   private makeRow(input:number[],history:{input:number[]}[]):BatchRow{
     const spec=this.task.object;
     if(!spec)return {input,expected:this.task.evaluate(input[0],input[1]??0,history),actual:[]};
     const objects=input.map((index,lane)=>spec.banks[lane]![index]);
     return {input,objects,expected:spec.expected(objects[0],objects[1]??num(0)),actual:[]};
   }
+  get inputProgress(){return Math.min(...this.emitted);}
   get complete() {
-    return this.next.every((n) => n === this.rows.length);
+    return this.next.every((n) => n === this.rows.length)&&(!this.task.dispatch||this.inputProgress===this.rows.length);
   }
+  restoreComplete(){this.next.fill(this.rows.length);this.emitted.fill(this.rows.length);this.delivered=this.rows.reduce((n,_,row)=>n+this.task.outputs.filter((_,lane)=>this.active(row,lane)).length,0);}
+
   emit(lane: number, row: number) {
     const r=this.rows[row];
+    this.emitted[lane]=Math.max(this.emitted[lane],row+1);
     // Clone the value wrapper even if the same object occurs in several rows:
     // a shared bank object must never overwrite another row's provenance tag.
     const v = r.objects?{...r.objects[lane]}:num(r.input[lane]);
@@ -291,13 +317,18 @@ export class Batch {
     return result;
   }
   receive(lane: number, v: V) {
+    const tag = this.tags.get(v);
+    if(this.task.dispatch&&tag&&tag.row>=0&&tag.row<this.rows.length&&!this.active(tag.row,lane)){
+      const [x,y=0]=this.rows[tag.row].input,correct=this.task.dispatch(x,y);
+      this.failure={lane,row:tag.row,reason:correct<0?'This input must be discarded.':'Wrong destination. Send this input to D'+(correct+1)+'.',actual:str(v)};
+      return false;
+    }
     if(this.next[lane] >= this.rows.length) {
       this.failure={lane,row:this.rows.length-1,reason:'Extra shipment after the final row.',actual:str(v)};
       return false;
     }
     const row = this.next[lane],
-      entry = this.rows[row],
-      tag = this.tags.get(v);
+      entry = this.rows[row];
     entry.actual[lane] = str(v);
     if(this.task.object)(entry.received??=[])[lane]=v;
     const reason = !tag
@@ -310,7 +341,7 @@ export class Batch {
             ? 'Wrong value.'
             : '';
     if (reason) this.failure = { lane, row, reason };
-    else {this.next[lane]++;this.skipInactive();}
+    else {this.next[lane]++;this.delivered++;this.skipInactive();}
     return !reason;
   }
 }

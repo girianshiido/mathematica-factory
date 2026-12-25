@@ -141,7 +141,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '5.0.1';
+const version = '5.1.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -748,15 +748,24 @@ function deliver(ok: boolean, values: V[], lane: number) {
   } else state.count++;
   if (mission.count && state.count >= mission.count) {
     if (mission.task) {
-      fastTicks = 0;
-      certification = new Certification(state.cells, mission, sim.cadence, id === -2 ? (dayOffset(slot.slice(-10)) ^ 0x6ba7735d) : randomSeed());
-      phase = 0;
-      toast('Practice passed · Validating factory');
+      beginCertification();
     } else finishOrder(false);
   } else if (!mission.lanes && !mission.stream && state.count % 5 === 0) save();
   progress();
 }
 let certification: Certification | undefined;
+function beginCertification(){
+  if(certification||state.done||!sim.batch?.complete||sim.batch.failure)return;
+  fastTicks=0;
+  certification=new Certification(state.cells,mission,sim.cadence,id===-2?(dayOffset(slot.slice(-10))^0x6ba7735d):randomSeed());
+  phase=0;toast('Practice passed · Validating factory');
+}
+function dispatchProgress(){
+  const b=sim.batch;
+  if(!b?.task.dispatch||b.failure||state.done||certification)return;
+  if(state.count!==b.processed){state.count=b.processed;progress();}
+  if(b.complete){beginCertification();progress();}
+}
 function finishOrder(certified: boolean) {
   const before = grant().total;
   if (id === -2) solvedDays.add('day' + slot.slice(-10));
@@ -790,7 +799,7 @@ function rebuild() {
   sim = new Factory(state.cells, mission, deliver, mission.industrial?benchmarkCadence:id >= 0 ? tree.cadence : 3, state.seed);
   if (state.done && sim.batch) {
     for (const [j,row] of sim.batch.rows.entries()) {row.actual = row.expected.map((v,lane)=>sim.batch!.active(j,lane)?batchValue(v):'');if(sim.batch.task.object)row.received=row.expected.map(asValue);}
-    sim.batch.next.fill(mission.count);
+    sim.batch.restoreComplete();
   }
   phase = 0;
   times = [];
@@ -1230,7 +1239,9 @@ function win(reward = 0) {
             : mission.stream
               ? ' terms'
               : ' items') +
-      (mission.task && certification?.complete ? ' delivered. Independent validation passed. ' : ' delivered. ')) +
+      (mission.task?.dispatch
+        ? ' processed. '+(mission.task.outputs.length===1&&sim.batch?sim.batch.shipments+' solutions delivered. ':'')+(certification?.complete?'Independent validation passed. ':'')
+        : mission.task && certification?.complete ? ' delivered. Independent validation passed. ' : ' delivered. ')) +
       (!total
         ? 'Replay to set a machine record.'
         : total <= mission.par
@@ -1297,7 +1308,7 @@ const totalOrders = baseOrders.length + labIds.length + industrialOrders.length;
 function labLink() {
   return btn(
     'lab',
-    '<b>XY</b><span>Input Lab<small>Integers · Mathematical objects · Black boxes</small></span><em>' +
+    '<b>XY</b><span>Input Lab<small>Integers · Objects · Routing & congruences</small></span><em>' +
       completedLab() +
       ' / ' +
       labIds.length +
@@ -1310,7 +1321,7 @@ let labTab = 0;
 function labMenu(tab?: number) {
   const active = sections.findIndex((s) => s.ids.includes(currentLab()));
   labTab = tab ?? (mission.task && id >= 0 ? (active < 0 ? sections.length : active) : labTab);
-  const routingGroup=labTab===routingSection,objectGroup=labTab>=integerSectionCount&&labTab<routingSection;
+  const routingGroup=labTab>=routingSection&&labTab<sections.length,objectGroup=labTab>=integerSectionCount&&labTab<routingSection;
   const part = sections[labTab] ?? {
     ids: archive, name: 'Archive',
     intro:'Earlier exercises. Your records and hint credits are preserved. These do not count toward the '+labIds.length+' orders.',
@@ -1319,8 +1330,8 @@ function labMenu(tab?: number) {
   show('Input Lab',
     '<div class="row">'+btn('menu','Factory map','','outline')+'<b>'+completedLab()+' / '+labIds.length+'</b></div>'+
     '<div class="lab-groups">'+btn('labTab0','Integer Lab<small>'+won(labIds.slice(0,64))+' / 64</small>','','outline '+(!objectGroup&&!routingGroup?'chosen':''))+
-      btn('labTab'+integerSectionCount,'Object Lab<small>'+won(labIds.slice(64,96))+' / 32</small>','','outline '+(objectGroup?'chosen':''))+btn('labTab'+routingSection,'Routing Lab<small>'+won(sections[routingSection].ids)+' / '+sections[routingSection].ids.length+'</small>','','outline '+(routingGroup?'chosen':''))+'</div>'+
-    '<div class="lab-tabs">'+sections.map((s,i)=>({s,i})).filter(({i})=>routingGroup?i===routingSection:objectGroup?i>=integerSectionCount&&i<routingSection:i<integerSectionCount)
+      btn('labTab'+integerSectionCount,'Object Lab<small>'+won(labIds.slice(64,96))+' / 32</small>','','outline '+(objectGroup?'chosen':''))+btn('labTab'+routingSection,'Routing Lab<small>'+won(sections.slice(routingSection).flatMap(s=>s.ids))+' / '+sections.slice(routingSection).reduce((n,s)=>n+s.ids.length,0)+'</small>','','outline '+(routingGroup?'chosen':''))+'</div>'+
+    '<div class="lab-tabs">'+sections.map((s,i)=>({s,i})).filter(({i})=>routingGroup?i>=routingSection:objectGroup?i>=integerSectionCount&&i<routingSection:i<integerSectionCount)
       .map(({s,i})=>btn('labTab'+i,s.name+'<small>'+won(s.ids)+' / '+s.ids.length+'</small>','','outline '+(labTab===i?'chosen':''))).join('')+'</div>'+
     '<p class="lab-intro">'+part.intro+'</p>'+
     part.ids.map(slot=>{
@@ -1493,7 +1504,7 @@ function showBatch() {
       ' · ' +
       fail.reason +
       ' Expected ' +
-      esc(fail.reason.startsWith('Extra shipment')?'no shipment':batchValue(b.rows[fail.row].expected[fail.lane])) +
+      esc((fail.reason.startsWith('Extra shipment')||!b.active(fail.row,fail.lane))?'no shipment':batchValue(b.rows[fail.row].expected[fail.lane])) +
       ', got ' +
       esc(fail.actual ?? b.rows[fail.row].actual[fail.lane] ?? '—') +
       '.</div>'
@@ -1503,6 +1514,7 @@ function showBatch() {
     '<div class="tag">' +
       (id === -2 ? 'Daily' : task.fixed ? 'Fixed' : 'Random') +
       ' batch · '+b.rows.length+' rows</div>' +
+      (task.dispatch&&task.outputs.length===1?'<p class="lab-note"><b>Solutions · '+b.shipments+' / '+b.rows.filter((_,i)=>b.active(i,0)).length+'</b></p>':'')+
       (task.brief
         ? '<p>' + esc(task.brief) + '</p><p class="lab-note">' + esc(task.range!) + '</p>'
         : '<p>Connect ' +
@@ -1511,6 +1523,7 @@ function showBatch() {
           task.outputs.map((name, i) => 'D' + (i + 1) + ' needs ' + name.toLowerCase() + '.').join(' ') +
           (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
           '</p>') +
+      (task.dispatch?'<p class="lab-note">'+(task.outputs.length===1?'Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions.':'Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.')+'</p>':'')+
       (task.routing?'<p class="lab-note">A dash means no shipment is due at this depot for that input position. Deliveries are validated by both value and original input positions. Each completed block counts '+task.routing.period+' input rows.</p>':'')+
       explain +
       validationPanel() +
@@ -2491,6 +2504,7 @@ function live() {
   const html =
     (n.id === 'hub' && arrayMode && n.received && l === a.length ? '' : ports) +
     summary + extra +
+    (n.id==='hub'&&mission.lanes?.[n.lane??0]&&!mission.task?line('D'+((n.lane??0)+1)+' needs',goalHTML(mission.lanes[n.lane??0],true)): '')+
     plot(n.last) +
     (status ? '<div class="reading-status' + (n.err ? ' error' : '') + '">' + esc(status) + '</div>' : '');
   // Do not replace a button under a finger as the next delivery comes in.
@@ -4225,6 +4239,7 @@ function render(now: number) {
       let budget = 80;
       do {
         sim.step();
+        dispatchProgress();
         fastTicks--;
         if (sim.batch?.failure || sim.batch?.complete) {
           fastTicks = 0;
@@ -4239,6 +4254,7 @@ function render(now: number) {
     while (phase >= 1 && !modal.open) {
       phase--;
       sim.step();
+      dispatchProgress();
       if(mission.industrial)progress();
       stats();
       live();

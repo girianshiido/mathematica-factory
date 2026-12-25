@@ -1,4 +1,5 @@
 import { routingSlots } from './routing-lab';
+import { congruenceSlots } from './congruence-lab';
 import type { Task } from './inputs';
 type Pair = [number, number];
 const seq = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => i + lo);
@@ -651,5 +652,7 @@ sections.push(
 );
 export const routingSection=sections.length;
 sections.push({name:'Stream routing',ids:routingSlots,intro:'Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research.'});
+export const congruenceSection=sections.length;
+sections.push({name:'Congruences',ids:congruenceSlots,intro:'Check simultaneous congruences, route or sieve variable inputs, and reconstruct residues using the Chinese remainder theorem. Every admissible input is independently validated.'});
 export const labIds = sections.flatMap((s) => s.ids);
 export const archive = [2, 3, 4, 5, 6, 7, 9, 10];

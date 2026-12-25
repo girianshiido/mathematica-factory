@@ -263,8 +263,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 347);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 347);
+assert.equal(levels.length, 357);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 357);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -538,10 +538,10 @@ runLab();
 import { archive, sections, labIds, probeError, query } from './src/laboratory';
 assert.deepEqual(
   sections.map((s) => s.ids.length),
-  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8, 8],
+  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8, 8, 10],
 );
-assert.equal(labIds.length, 104);
-assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length+8);
+assert.equal(labIds.length, 114);
+assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length+18);
 assert(!labIds.includes(5) && !labIds.includes(6));
 assert.equal(inputOrders.filter((m) => m.task?.box).length, 16);
 assert.deepEqual(
@@ -761,3 +761,6 @@ runPerformanceTests();
 
 import {runCampaign5Tests} from './campaign5-tests';
 runCampaign5Tests();
+
+import {runCongruenceTests} from './congruence-tests';
+runCongruenceTests();

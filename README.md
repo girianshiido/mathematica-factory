@@ -263,3 +263,13 @@ The five core worlds now have four eight-order sections. Foundations (1–8) unl
 Every replaced order has a new save key; its earlier editions, unfinished layouts, best plans and purchased hints remain accessible under **Earlier saved orders**. Earlier progress counts once; a newly completed edition can improve but cannot duplicate the order's campaign stars and research credit. All new machine thresholds are backed by physical simulations; they are constructive targets, not proofs of global optimality. The offline references are not included in the running PWA.
 
 Generate the mathematical and industrial reference layouts with the bundled `build-campaign5.ts --generate50 --math` and `--generate50 --pilot`, then tighten them with `optimize-campaign5.ts --optimize50` (all bundled for Node using esbuild). The offline witness tables and generated target table are committed; `npm test` revalidates the 58 mathematical layouts at all three cadences and commissions all 40 pilot layouts, alongside prior regression tests and save compatibility checks.
+
+## Congruence Lab (5.1)
+
+Open **Input Lab → Routing Lab → Congruences**. Ten new orders (stable Lab slots 113–122, appended after the previous industrial and routing orders) use bounded variable integer inputs and simultaneous modular conditions. Seven classification orders route every item to one of two, three or four depots; one reconstructs an integer from two residues. Two sieves deliver only matching inputs and discard the others, including a zero-safe sieve in which zero is a valid solution.
+
+Practice batches contain multiple classes and draw additional random inputs; full finite domains are independently certified. Sieves additionally certify all-reject, repeated-solution and mixed batches. Delivery checks enforce original row provenance, ordering within each depot, correct cargo and destination, and reject surplus deliveries during a bounded drain. For paired orders both source rows must contribute. All input stations must emit their complete batch before a selective order can finish. No earlier mission IDs, records, scores or hints are changed. Three-star targets have tested physical references, not proofs of global minimality.
+
+The depot inspector also displays the expected value of a fixed multi-depot order. The existing *Reciprocal pair* requires 5/6 at D1 and 6/5 at D2.
+
+Bundle `congruence-tests.ts` with esbuild for Node and run with `--congruences` to revalidate all ten physical references at two source cadences. The same tests are part of `npm test`.

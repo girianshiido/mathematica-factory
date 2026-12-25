@@ -65,7 +65,17 @@ export function validationSuite(t: Task, seed: number): Suite {
     else if(t.euclid) domain=Array.from({length:12},(_,i)=>i+1).flatMap(x=>Array.from({length:x},(_,i):Pair=>[x,i+1]));
     else domain=Array.from({length:1000},(_,x):Pair=>[x,0]);
     scenarios=[shuffle(domain,roll)];
-    description=domain.length+' inputs · full domain';
+    if(t.dispatch&&t.outputs.length===1){
+      const matches=domain.filter(([x,y])=>t.dispatch!(x,y)===0),rejects=domain.filter(([x,y])=>t.dispatch!(x,y)<0);
+      if(matches.length&&rejects.length){
+        // Exercise all-reject, repeated matches and an alternating stream
+        // independently of the exhaustive domain permutation.
+        scenarios.push(Array.from({length:10},(_,i)=>rejects[i%rejects.length]),
+          Array.from({length:10},(_,i)=>matches[Math.floor(i/2)%matches.length]),
+          Array.from({length:12},(_,i)=>i%2?matches[(i>>1)%matches.length]:rejects[(i>>1)%rejects.length]));
+      }
+    }
+    description=domain.length+' inputs · full domain'+(scenarios.length>1?' + independent batches':'');
   } else {
     // Older pair tasks have tens of thousands of possible inputs. Sample
     // independently with systematic boundaries and both signs if admissible.
@@ -116,7 +126,7 @@ export class Certification {
     const r=b.rows[Math.min(row,b.rows.length-1)];
     this.issue={test:this.index+1,row:row+1,lane:lane+1,reason,input:r.input,
       ...(b.task.history?{prefix:b.rows.slice(0,row+1).map(r=>r.input)}:{}),
-      expected:reason.startsWith('Extra shipment')?'No shipment':typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
+      expected:(reason.startsWith('Extra shipment')||!b.active(Math.min(row,b.rows.length-1),lane))?'No shipment':typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
       ...(r.objects?{objects:r.objects.map(str)}:{}),actual:b.failure?.actual??r.actual[lane]};
   }
   step() {
@@ -130,14 +140,15 @@ export class Certification {
     if(b.complete) {
       // Check for surplus deliveries after the final row; other lines may
       // still contain items. Keep the check bounded for large factories.
-      if(++this.drainTicks < Math.min(96,Math.max(12,this.cells.length))) return;
+      const drain=b.task.dispatch?Math.min(4000,Math.max(96,this.cells.length*4)):Math.min(96,Math.max(12,this.cells.length));
+      if(++this.drainTicks < drain) return;
       this.accepted+=b.rows.length;
       this.index++;
       if(this.index===this.suite.scenarios.length)this.complete=true;
       else this.restart();
       return;
     }
-    const delivered=b.shipments;
+    const delivered=b.shipments+(b.task.dispatch?b.inputProgress:0);
     if(delivered!==this.lastDelivered) {
       this.lastDelivered=delivered;
       this.lastProgress=f.time;
