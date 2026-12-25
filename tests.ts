@@ -263,8 +263,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 328);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 328);
+assert.equal(levels.length, 339);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 339);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -327,7 +327,7 @@ function assemble(m: Mission, x: number, y: number, cells: Cell[]) {
 }
 let tested = 0;
 for (const [i, m] of levels.entries()) {
-  if (!m.recipe && !m.lanes) continue;
+  if (m.industrial || (!m.recipe && !m.lanes)) continue;
   const lanes = m.lanes ?? [m];
   const hubs = m.lanes ? layout(i, true) : layout(-1);
   const cells = hubs.slice();
@@ -733,3 +733,6 @@ runCertificationTests();
 
 import { runStorageTests } from './storage-tests';
 void runStorageTests().catch(e=>{console.error(e);process.exitCode=1;});
+
+import { runIndustrialTests } from './industrial-tests';
+runIndustrialTests();

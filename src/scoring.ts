@@ -3,7 +3,7 @@ import { levels } from './game';
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 31;
+export const scoreVersion = 32;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.

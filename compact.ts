@@ -8,7 +8,7 @@ const stride = 128,
 const key = (c: Cell) => c.x + 64 + (c.y + 128) * stride;
 const point = (k: number) => ({ x: (k % stride) - 64, y: Math.floor(k / stride) - 128 });
 const exit = (e: Link) => (e.side === 1 ? 3 : e.side === 2 ? 1 : 0);
-const inlet = (e: Link) => (e.dest.id === 'hub' ? 2 : e.top ? 3 : 2);
+const inlet = (e: Link) => e.inlet??(e.dest.id === 'hub' ? 2 : e.top ? 3 : 2);
 function place(cells: Cell[], links: Link[], seed: number) {
   const units = cells.filter((c) => c.id !== 'hub');
   const slots: Cell[] = [];

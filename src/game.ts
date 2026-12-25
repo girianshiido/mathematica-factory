@@ -1,4 +1,5 @@
 import { budgets } from './budgets';
+import { industrialOrders, industrialFloor } from './industrial';
 import { capacities, delays, compare, flag, counterValue } from './control';
 import { Batch, inputOrders, terminals } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
@@ -130,6 +131,7 @@ export type Mission = {
   recipe?: string;
   stream?: V[];
   lanes?: Mission[];
+  industrial?: {index:number; quotas:number[]};
 };
 export const exact = (name: string, d: number, target: V, hint: string, par: number, count = 8): Mission => ({
   name,
@@ -279,7 +281,8 @@ baseOrders.forEach((m, i) => {
     m.twoStar = Math.max(Math.ceil(m.par * 1.25), independent);
   }
 });
-export const levels = [...baseOrders, ...inputOrders];
+export const industrialStart = baseOrders.length + inputOrders.length;
+export const levels = [...baseOrders, ...inputOrders, ...industrialOrders];
 export const sandbox: Mission = {
   name: 'Open workshop',
   d: 6,
@@ -348,6 +351,7 @@ export function layout(i: number, referenceFloor = false): Cell[] {
   const cells: Cell[] = [];
   const put = (x: number, y: number, id = 'belt', dir = 0, res?: string) =>
     cells.push({ x, y, id, dir, res });
+  if(levels[i]?.industrial)return industrialFloor(levels[i]);
   const task = levels[i]?.task;
   if (task) return terminals(task);
   if (levels[i]?.lanes)

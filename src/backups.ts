@@ -5,7 +5,7 @@ import { constructionLimit } from './floor';
 import { costOf, unpack } from './plans';
 import { validView } from './minimap';
 import { controlIds, modeCount } from './control';
-import { sampleTicks, benchmarkCadence } from './production';
+import { sampleTicks, benchmarkCadence, windowTicks, windowCount } from './production';
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
@@ -26,7 +26,7 @@ function validCells(cells:unknown):cells is Cell[]{
   const keys=new Set<string>(),hubs=new Set<number>(),feeds=new Set<number>();
   for(const c of cells){
     if(!object(c)||!int(c.x,-1e9,1e9)||!int(c.y,-1e9,1e9)||typeof c.id!=='string'||
-      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,11)||!numberField(c,'mode',0,(modeCount(c.id)??filters.length)-1)||
+      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,14)||!numberField(c,'mode',0,(modeCount(c.id)??filters.length)-1)||
       (c.flip!==undefined&&typeof c.flip!=='boolean'))return false;
     if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(6).includes(c.res)&&!/^[-+]?\d{1,9}$/.test(String(c.res)))return false;
     if(c.id==='src'&&typeof c.res!=='string')return false;
@@ -55,22 +55,29 @@ function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
 function validWorkshop(v:unknown,slot:string){
   if(!object(v)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
     (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
-    !numberField(v,'best',0,2500)||!numberField(v,'finishedCost',0,2500)||!numberField(v,'seed',0,4294967295)||!numberField(v,'compactBest',1,constructionLimit)||
+    !numberField(v,'best',0,constructionLimit)||!numberField(v,'finishedCost',0,constructionLimit)||!numberField(v,'seed',0,4294967295)||!numberField(v,'compactBest',1,constructionLimit)||
     (v.view!==undefined&&!validView(v.view)))return false;
   const expected=expectedTerminals(slot);
   if(!topology(v.cells,expected))return false;
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
   if(v.plan!==undefined){
-    if(!object(v.plan)||!int(v.plan.cost,0,2500)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
+    if(!object(v.plan)||!int(v.plan.cost,0,constructionLimit)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
     if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
     try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost)return false;}catch{return false;}
   }
+  if(ordersBySlot.get(slot)?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
   if(v.production!==undefined){
     const r=v.production;
     if(!object(r)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
+    const industry=ordersBySlot.get(slot)?.industrial;
+    if(industry){
+      if(r.cadence!==benchmarkCadence||!Array.isArray(r.windows)||r.windows.length!==windowCount||
+        r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
+        r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
+    }
     try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost)return false;}catch{return false;}
   }
   return true;

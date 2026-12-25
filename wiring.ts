@@ -41,7 +41,7 @@ export function merge(outputs: Wire[], leaves = true) {
   }
   return outputs.map(visit);
 }
-export type Link = { source: Cell; dest: Cell; top: boolean; side: number };
+export type Link = { source: Cell; dest: Cell; top: boolean; side: number; inlet?:number };
 export function wire(outputs: Wire[], terminals: Cell[], three = true, compact = false, links?: Link[]) {
   const cells = terminals.slice(),
     hubs = cells.filter((c) => c.id === 'hub');
@@ -62,9 +62,9 @@ export function wire(outputs: Wire[], terminals: Cell[], three = true, compact =
       cells.push(t);
     }
   }
-  function route(source: Cell, dest: Cell, top: boolean, side: number, lane = 0) {
+  function route(source: Cell, dest: Cell, top: boolean, side: number, lane = 0, inlet?:number) {
     if (links) {
-      links.push({ source, dest, top, side });
+      links.push({ source, dest, top, side, inlet });
       return;
     }
     const start = source.x + (side === 1 ? 0 : side === 2 ? 2 : source.id === 'feed' ? 1 + source.lane! : 1);
@@ -119,10 +119,11 @@ export function wire(outputs: Wire[], terminals: Cell[], three = true, compact =
       if (w.id === 'X' || w.id === 'Y') sites.set(w, cells.find((c) => c.id === 'feed' && c.res === w.id)!);
       else {
         const args = w.args.map(fetch);
-        assert.equal(args.length, catalog[w.id === 'prod' ? 'sum' : w.id][2]);
+        if(w.id==='merger'){assert(links&&args.length>=2&&args.length<=3);}
+        else assert.equal(args.length, catalog[w.id === 'prod' ? 'sum' : w.id][2]);
         const cell = machine(w.id, w.res, w.program, w.mode);
         sites.set(w, cell);
-        args.forEach(([a, side], j) => route(a, cell, args.length === 2 && j === 0, side));
+        args.forEach(([a, side], j) => route(a, cell, args.length === 2 && j === 0, side, 0, w.id==='merger'?[3,2,1][j]:undefined));
       }
     }
     const left = remaining.get(w)!;

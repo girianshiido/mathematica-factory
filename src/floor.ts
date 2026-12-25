@@ -4,7 +4,7 @@ import { spacing } from './contracts';
 export type Point = { x: number; y: number };
 export const sameTile = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 const tileKey = (p: Point) => p.x + ',' + p.y;
-export const constructionLimit = 2500;
+export const constructionLimit = 7000;
 
 // Relocating is an atomic layout edit. The destination must be free, and
 // the complete machine configuration travels with it (including fixed lane IDs).

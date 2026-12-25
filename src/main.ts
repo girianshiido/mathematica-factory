@@ -1,5 +1,6 @@
 import { controlGroups, controlIds, controlUnlocked, controlSetting, modeCount, statefulIds } from './control';
-import { ProductionTest, type ProductionRecord, supportsBenchmark, speedRate, minCount, speedTier, compactTarget, isBetterProduction, sampleTicks, benchmarkCadence } from './production';
+import { industrialProjects, industrialOrders, industrialUnlocked } from './industrial';
+import { ProductionTest, quotaRate, windowTicks, windowCount, type ProductionRecord, supportsBenchmark, speedRate, minCount, speedTier, compactTarget, isBetterProduction, sampleTicks, benchmarkCadence } from './production';
 import { FactoryStorage, profileIndex, type Entry } from './storage';
 import { makeBackup, parseBackup, type Backup } from './backups';
 import { mapProjection, mapPoint, drawMinimap, cameraView, cameraFromView, validView, type View, type MapProjection } from './minimap';
@@ -29,6 +30,7 @@ import {
   Factory,
   levels,
   baseOrders,
+  industrialStart,
   sandbox,
   daily,
   classicDaily,
@@ -127,7 +129,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '4.1.0';
+const version = '4.2.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -198,6 +200,7 @@ let profiles: Profile[] = [],
   home = true;
 let records: (number | undefined)[] = [],
   tree = progressOf([]);
+let industrialTimes:number[][]=[], industrialRejected:number[]= [];
 let focusLane = 0,
   laneCounts: number[] = [],
   badLane = -1;
@@ -218,7 +221,7 @@ function scanProfiles() {
         regrade(p, scores);
         p.completed =
           scores.slice(0, baseOrders.length).filter(Boolean).length +
-          labIds.filter((i) => scores[labIndex(i)]).length;
+          labIds.filter((i) => scores[labIndex(i)]).length + scores.slice(industrialStart).filter(Boolean).length;
         p.lab64 = true;
         migrated = true;
       }
@@ -558,7 +561,7 @@ async function copyProfile(backup:Backup,suffix:string){
   const data=new Map(backup.entries.map(([k,v])=>[key+k,v]));
   const scores=recordsFor({getItem:k=>data.get(k)??null},key);
   regrade(p,scores);
-  p.completed=scores.slice(0,baseOrders.length).filter(Boolean).length+labIds.filter(i=>scores[labIndex(i)]).length;
+  p.completed=scores.slice(0,baseOrders.length).filter(Boolean).length+labIds.filter(i=>scores[labIndex(i)]).length+scores.slice(industrialStart).filter(Boolean).length;
   profiles.unshift(p);
   entries.push([indexKey,JSON.stringify(profiles)]);
   dataStore.setMany(entries);
@@ -657,7 +660,7 @@ function save() {
     tree = progressOf(records, profile.legacy);
   }
   profile.lab64 = true;
-  profile.completed = tree.total - tree.extra + completedLab();
+  profile.completed = tree.total - tree.extra + completedLab() + completedIndustrial();
   regrade(profile, records);
   if (id !== -3) profile.active = id;
   if (id === -2) profile.dailySlot = slot;
@@ -666,6 +669,11 @@ function save() {
 }
 function deliver(ok: boolean, values: V[], lane: number) {
   lastOutput = values;
+  if(mission.industrial){
+    if(ok){times.push(sim.time);industrialTimes[lane].push(sim.time);}
+    else industrialRejected[lane]++;
+    return; // Industrial orders ONLY clear through an independent commissioning test.
+  }
   if (state.done || certification) {
     if (ok) times.push(sim.time);
     return;
@@ -731,7 +739,9 @@ function rebuild() {
       state.cells.some((c) => statefulIds.includes(c.id)))
   ) state.count = 0;
   badLane = -1;
-  sim = new Factory(state.cells, mission, deliver, id >= 0 ? tree.cadence : 3, state.seed);
+  industrialTimes=mission.industrial?mission.industrial.quotas.map(()=>[]):[];
+  industrialRejected=industrialTimes.map(()=>0);
+  sim = new Factory(state.cells, mission, deliver, mission.industrial?benchmarkCadence:id >= 0 ? tree.cadence : 3, state.seed);
   if (state.done && sim.batch) {
     for (const row of sim.batch.rows) {row.actual = row.expected.map(batchValue);if(sim.batch.task.object)row.received=row.expected.map(asValue);}
     sim.batch.next.fill(mission.count);
@@ -744,6 +754,7 @@ function rebuild() {
   stats();
 }
 function available(i: number) {
+  if(levels[i]?.industrial)return industrialUnlocked(i-industrialStart,tree.foundations,j=>!!records[industrialStart+j])||!!read(orderKey(i),null);
   return i < 0 || (!!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null)));
 }
 function start(i: number, dailySlot?: string, replaySolved = false) {
@@ -785,8 +796,8 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
     }
   }
   if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
-  focusLane = i === 24 ? 0 : (mission.lanes?.length ?? 1) - 1;
-  if (!prior && mission.lanes && levels[i - 1]?.lanes) {
+  focusLane = i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
+  if (!prior && mission.lanes && !mission.industrial && levels[i - 1]?.lanes) {
     const prev = read<Save | undefined>(orderKey(i - 1), undefined);
     if (prev?.best) {
       state.cells = extendPlant(savedLayout(prev) ?? prev.cells, state.cells) ?? state.cells;
@@ -800,7 +811,7 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   $('menu').innerHTML =
     svg(i >= 0 ? 'campaign' : i === -1 ? 'box' : i === -2 ? 'daily' : 'edit') +
     '<span>' +
-    (i >= 0 ? 'Campaign' : i === -1 ? 'Sandbox' : i === -2 ? 'Daily' : 'Custom') +
+    (mission.industrial?'Industry':i >= 0 ? 'Campaign' : i === -1 ? 'Sandbox' : i === -2 ? 'Daily' : 'Custom') +
     '</span>' +
     svg('down');
   $('menu').title = 'Game modes and missions';
@@ -809,7 +820,7 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   tools();
   setSpeed(1);
   fit();
-  if (mission.lanes && i !== 24) jump(focusLane);
+  if (mission.lanes && !mission.industrial && i !== 24) jump(focusLane);
   if(validView(state.view))Object.assign(cam,cameraFromView(state.view,innerWidth,innerHeight));
   scaleUI();
   if (state.cells.length === 1) toast('Choose Source to start a new line');
@@ -833,6 +844,7 @@ function order() {
   const header =
     id === -2
       ? dayLabel(slot.slice(-10), 'short')
+      : mission.industrial?'Contract '+String(mission.industrial.index+1).padStart(2,'0')
       : mission.task
         ? labNumber()
           ? 'Lab ' + String(labNumber()).padStart(2, '0')
@@ -864,6 +876,11 @@ function order() {
     (mission.count ? '<div class="track"><i id="bar"></i></div>' : '') +
     '<div id="extra"></div><div id="done"></div>';
   if (mission.task) return progress();
+  if (mission.industrial) {
+    $('extra').innerHTML=btn('depots','D'+(focusLane+1)+' / '+mission.lanes!.length+' ▾','','outline')+
+      btn('industrialReport','Commission','','primary');
+    return progress();
+  }
   if (mission.lanes)
     $('extra').innerHTML =
       btn('depots', 'D' + (focusLane + 1) + ' of ' + mission.lanes.length + ' ▾', '', 'outline') +
@@ -878,6 +895,16 @@ function order() {
 function progress() {
   const current = mission.lanes?.[focusLane] ?? mission;
   const count = laneCounts[focusLane] ?? state.count;
+  if(mission.industrial){
+    const quotas=mission.industrial.quotas,counts=industrialLiveCounts();
+    const ready=counts.filter((n,i)=>n>=quotas[i]).length;
+    $('counter').textContent=quotaRate(counts[focusLane]??0)+' / '+quotaRate(quotas[focusLane])+'/min';
+    $('bar').style.width=Math.min(...counts.map((n,i)=>Math.min(1,n/quotas[i])))*100+'%';
+    $('bar').style.background=ready===quotas.length?'':'#c37a36';
+    const html=state.done?btn('win','✓ Contract certified · Review','','dark'):'<small class="industry-status">'+ready+' / '+quotas.length+' depots at target · '+(sim.time<windowTicks?'Warming up':'Live rate')+'</small>';
+    if($('done').dataset.industry!==html){$('done').dataset.industry=html;$('done').innerHTML=html;}
+    return;
+  }
   if (sim.batch) {
     const failure = sim.batch.failure;
     const c = certification;
@@ -938,6 +965,7 @@ function stats() {
 let latestProduction: {slot:string;test:ProductionTest}|undefined;
 let benchmarkRun=0;
 function productionReport(test?:ProductionTest) {
+  if(mission.industrial){industrialReport(test);return;}
   const continuous=supportsBenchmark(mission), fixed=state.cells.filter(isFixed).length;
   const compact=state.compactBest??savedLayout(state)?.length;
   const record=state.production?.cadence===benchmarkCadence?state.production:undefined;
@@ -967,7 +995,7 @@ function productionReport(test?:ProductionTest) {
 function runBenchmark(){
   if(!supportsBenchmark(mission))return;
   const serial=++benchmarkRun,test=new ProductionTest(cloneCells(state.cells),mission),key=slot;
-  show('Benchmark running','<p>Testing an independent copy at standard source speed. Your current floor and score will not change.</p>'+
+  show(mission.industrial?'Commissioning factory':'Benchmark running','<p>Testing an independent copy at standard source speed. '+(mission.industrial?'Every depot must meet its required rate throughout three consecutive measurement windows.':'Your current floor and score will not change.')+'</p>'+
     '<progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up…</p>'+
     '<div class="actions">'+btn('production','Cancel','','outline')+'</div>');
   const work=()=>{
@@ -982,6 +1010,7 @@ function runBenchmark(){
     if(record){
       if(isBetterProduction(record,state.production))state.production=record;
       state.compactBest=Math.min(state.compactBest??(savedLayout(state)?.length??Infinity),record.footprint);
+      if(mission.industrial){finishOrder(false);return;}
       save();
     }
     productionReport(test);
@@ -1055,12 +1084,13 @@ function win(reward = 0) {
   const next =
     id === -2
       ? false
+      : mission.industrial?false
       : mission.task
         ? labNumber() > 0 && labNumber() < labIds.length
         : id >= 0 && id % 32 !== 31 && available(id + 1);
-  const unlock = !mission.task && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
+  const unlock = !mission.task && !mission.industrial && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
   show(
-    'Order complete',
+    mission.industrial?'Contract certified':'Order complete',
     '<div class="tag">' +
       svg('flag') +
       esc(mission.name) +
@@ -1079,7 +1109,7 @@ function win(reward = 0) {
           credits() +
           ' available</div>'
         : '') +
-      '<p>' +
+      (mission.industrial?'<p>All '+mission.lanes!.length+' depots met their quotas in three consecutive windows. Zero rejected shipments. ':'<p>' +
       mission.count +
       (mission.task
         ? ' rows'
@@ -1090,7 +1120,7 @@ function win(reward = 0) {
             : mission.stream
               ? ' terms'
               : ' items') +
-      (mission.task && certification?.complete ? ' delivered. Independent validation passed. ' : ' delivered. ') +
+      (mission.task && certification?.complete ? ' delivered. Independent validation passed. ' : ' delivered. ')) +
       (!total
         ? 'Replay to set a machine record.'
         : total <= mission.par
@@ -1107,6 +1137,7 @@ function win(reward = 0) {
       '</div>' +
       (id === -2
         ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
+        : mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+industrialOrders.length+' certified.</p>'
         : mission.task
           ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
           : id >= 0
@@ -1120,10 +1151,10 @@ function win(reward = 0) {
                 : '') +
               '</p>'
             : '') +
-      (id >= 0 && [8, 24].includes(tree.total)
+      (id >= 0 && !mission.industrial && [8, 24].includes(tree.total)
         ? '<p>Source upgrade active from your next line. One item every ' + tree.cadence + ' tick(s).</p>'
         : '') +
-      (id>=0&&!mission.task&&[4,8,16,24,32].includes(engineeringWins())?
+      (id>=0&&!mission.task&&!mission.industrial&&[4,8,16,24,32].includes(engineeringWins())?
         '<p>Engineering milestone · '+({4:'Comparator and Merger',8:'Selector and Switch',16:'Buffer, Delay and Counter',24:'16-slot Buffer',32:'32-slot Buffer'}[engineeringWins()]??'')+'</p>':'')+
       '<div class="actions">' + btn('production','Production report','','outline') + '</div>' +
       (state.plan ? '<div class="actions">' + btn('bestFactory', 'Best factory · ' + state.plan.cost + ' machines', '', 'outline') + '</div>' : '') +
@@ -1132,8 +1163,8 @@ function win(reward = 0) {
       btn('opt', 'Optimize', '', 'outline') +
       (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
       btn(
-        id === -2 ? 'calendar' : next ? 'next' : mission.task ? 'lab' : 'menu',
-        id === -2 ? 'Calendar' : next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
+        id === -2 ? 'calendar' : mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu',
+        id === -2 ? 'Calendar' : mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
         '',
         'primary',
       ) +
@@ -1151,7 +1182,8 @@ function labNumber() {
 function completedLab() {
   return labIds.filter((i) => records[labIndex(i)]).length;
 }
-const totalOrders = baseOrders.length + labIds.length;
+const completedIndustrial=()=>records.slice(industrialStart).filter(Boolean).length;
+const totalOrders = baseOrders.length + labIds.length + industrialOrders.length;
 function labLink() {
   return btn(
     'lab',
@@ -1608,6 +1640,54 @@ function navigateDaily(action: string) {
   return false;
 }
 
+function industrialLiveCounts(){
+  const start=sim.time-windowTicks;
+  for(const row of industrialTimes)while(row.length&&row[0]<=start)row.shift();
+  return industrialTimes.map(row=>row.length);
+}
+function industrialLink(d?:number){
+  const all=d===undefined,indices=all?industrialOrders.map((_,i)=>i):[d*2,d*2+1],complete=indices.filter(i=>records[industrialStart+i]).length;
+  return btn('industry',svg('machine')+'<span>Industrial Contracts<small>'+(all?'Multi-depot throughput & megafactories':'Continuous production projects')+'</small></span><em>'+complete+' / '+indices.length+'</em>','','calendar-link industry-link');
+}
+function industrialMenu(){
+  show('Industrial Contracts',
+    '<div class="row">'+btn('menu','Factory map','','outline')+'<b>'+completedIndustrial()+' / '+industrialOrders.length+'</b></div>'+
+    '<p>Build large factories that supply every customer at the same time. Each depot has its own minimum production rate. Commissioning verifies three consecutive windows without a single rejected shipment. Fewer machines earn more stars; belts and crossings remain free.</p>'+
+    industrialOrders.map((m,i)=>{
+      const p=industrialProjects[i],open=available(industrialStart+i);
+      const quota=m.industrial!.quotas;
+      const req=p.stage===2?'Certify the first contract in each of the five domains':p.stage===0?'Complete 8 '+domains[p.d]+' foundations':'Certify '+industrialProjects[i-1].name;
+      return (p.stage!==1?'<h3>'+(p.stage===2?'Interdisciplinary':domains[p.d])+'</h3>':'')+
+        btn('load'+(industrialStart+i),'<b>'+String(i+1).padStart(2,'0')+'</b><span>'+esc(m.name)+'<small>'+
+          (open?quota.length+' depots · '+quotaRate(Math.min(...quota))+'–'+quotaRate(Math.max(...quota))+'/min · ★★★ ≤ '+m.par:esc(req))+
+          '</small></span><em>'+(open?stars(industrialStart+i):'Locked')+'</em>','','level '+(id===industrialStart+i?'chosen':'')).replace('<button',open?'<button':'<button disabled');
+    }).join(''));
+}
+function industrialReport(test?:ProductionTest){
+  const quota=mission.industrial!.quotas,live=industrialLiveCounts(),record=state.production;
+  const windows=test?.windows??record?.windows;
+  const ready=live.filter((n,i)=>n>=quota[i]).length;
+  const passed=test?.qualified??!!record?.windows;
+  const totalRate=quota.reduce((a,b)=>a+b,0);
+  const testResult=windows?'<div class="output '+(passed?'':'industry-fail')+'"><b>'+(passed?'Commissioning passed':'Commissioning failed')+'</b><br>'+
+    (test?'Latest test · '+test.rejected+' rejected shipments':'Archived certified factory · '+record!.plan.cost+' machines')+'</div>':'';
+  show('Production lines',
+    '<div class="metric-cards"><div><small>Live depots at target</small><b>'+ready+' / '+quota.length+'</b></div><div><small>Required total output</small><b>'+quotaRate(totalRate)+'/min</b></div></div>'+
+    '<div class="actions benchmark-actions">'+btn('benchmark','Commission factory','','primary')+btn('seeAll','Show all depots','','outline')+'</div>'+
+    '<details class="benchmark-info"><summary>Commissioning rules</summary><p>Standard source speed: 1 item / 3 ticks. Live rates reflect the last 60 ticks. The independent test checks 3 consecutive 60-tick windows, with zero rejections anywhere, even during warm-up. Changes require a new test.</p></details>'+
+    testResult+
+    '<div class="industry-lanes">'+mission.lanes!.map((m,i)=>{
+      const good=live[i]>=quota[i],worst=windows?Math.min(...windows.map(w=>w[i])):undefined;
+      const pass=worst!==undefined&&worst>=quota[i];
+      const result=windows?'<small class="industry-window '+(pass?'good':'bad')+'">Test windows: '+windows.map(w=>w[i]).join(' / ')+' · need '+quota[i]+'</small>':'';
+      return btn('jump'+i,'<b>D'+(i+1)+'</b><span>'+esc(m.name)+'<small>'+goalHTML(m)+'</small>'+
+        '<span class="industry-rate-track"><i style="width:'+Math.min(100,100*live[i]/quota[i])+'%"></i></span>'+result+
+        '</span><em class="'+(good?'good':'bad')+'">'+quotaRate(live[i])+' / '+quotaRate(quota[i])+'<small>/min'+(industrialRejected[i]?' · '+industrialRejected[i]+' rejected':'')+'</small></em>','','level industry-lane '+(focusLane===i?'chosen':''));
+    }).join('')+'</div>'+
+    '<p class="target-line">'+thresholds(mission)+' · Current '+machineCount()+' machines</p>'+
+    '<div class="actions">'+btn('reuse','Reuse a line','','outline')+(state.plan?btn('bestFactory','Best factory','','outline'):'')+
+      (record?btn('restoreProductionAsk','Restore best benchmark','','outline'):'')+btn('hint','Current hint','','outline')+'</div>');
+}
 function menu() {
   show(
     'Factory map',
@@ -1641,7 +1721,7 @@ function menu() {
         '',
         'calendar-link',
       ) +
-      labLink() +
+      industrialLink()+labLink() +
       '<h3>Campaign</h3>' +
       domains
         .map((name, d) => {
@@ -1665,7 +1745,7 @@ function menu() {
                 : 'Locked') +
               '</em>',
             '',
-            'level ' + (id >= 0 && !mission.task && mission.d === d ? 'chosen' : ''),
+            'level ' + (id >= 0 && !mission.task && !mission.industrial && mission.d === d ? 'chosen' : ''),
           ).replace('<button', '<button ' + (!open ? 'disabled' : ''));
         })
         .join('') +
@@ -1697,6 +1777,7 @@ function branch(d: number) {
         : 'Choose any order from 9–24. Expand your plant in order from 25 to 32.') +
       '</p>' +
       (d===0?labLink():d>=1&&d<=4?btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>records[labIndex(s)]).length+' / 8</em>','','lab-link'):'') +
+      (d<5?industrialLink(d):'')+
       levels
         .slice(d * 32, d * 32 + 32)
         .map((m, j) => {
@@ -1762,7 +1843,7 @@ function jump(lane: number) {
 }
 function carry() {
   const prev = read<Save | undefined>(orderKey(id - 1), undefined);
-  if (!mission.lanes || !levels[id - 1]?.lanes || !prev?.best) return;
+  if (!mission.lanes || mission.industrial || !levels[id - 1]?.lanes || !prev?.best) return;
   const combined = extendPlant(savedLayout(prev) ?? prev.cells, state.cells, false);
   if (!combined) {
     show(
@@ -1778,6 +1859,7 @@ function carry() {
   jump(focusLane);
 }
 function depots() {
+  if(mission.industrial){industrialReport();return;}
   show(
     'Production lines',
     '<p>Each depot needs ' +
@@ -1858,7 +1940,7 @@ function streamDetails(m: Mission) {
 }
 
 const engineeringWins = () => tree.total - tree.extra;
-const allControl = () => id<0||!!mission.task;
+const allControl = () => id<0||!!mission.task||!!mission.industrial;
 const canBuildControl = (k:string) => controlUnlocked(k,engineeringWins(),allControl());
 const controlLibrary = () => '<h3>Control & logistics</h3>'+controlGroups.map(g=>
   '<h4>'+g.title+(allControl()||engineeringWins()>=g.wins?'':' · Complete '+g.wins+' campaign orders')+'</h4><div class="grid">'+
@@ -2020,7 +2102,7 @@ function inspect(c: Cell) {
       ? 'Feed from the ' +
         ['left', 'top', 'right', 'bottom'][c.dir] +
         '. Each connected output receives a copy.'
-      : k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
+      : k==='hub'&&mission.industrial?'Meet this depot’s continuous rate quota, then commission the whole factory.':k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
       : k==='selector'?'Select A if C=1, B if C=0. Each operation consumes A, B and C.'
       : catalog[k][4]) +
     '</p><div class="output" id="current"></div>'+ 
@@ -2038,7 +2120,7 @@ function inspect(c: Cell) {
             : k === 'sum'
               ? act('mode', c.mode ? 'Product' : 'Sum') + act('resetAcc', mission.count ? 'Restart batch' : 'Reset')
               : k === 'hub'
-                ? act(mission.task ? 'batch' : 'editor', mission.task ? 'Batch log' : 'Create order')
+                ? act(mission.industrial?'industrialReport':mission.task ? 'batch' : 'editor', mission.industrial?'Production lines':mission.task ? 'Batch log' : 'Create order')
                 : k === 'feed'
                   ? act('batch', 'Batch log')
                   : act('replace', 'Replace')) +
@@ -2911,6 +2993,12 @@ function dispatch(a: string) {
     case 'depots':
       depots();
       return;
+    case 'industry':
+      industrialMenu();
+      return;
+    case 'industrialReport':
+      industrialReport(latestProduction?.slot===slot?latestProduction.test:undefined);
+      return;
     case 'lab':
       labMenu();
       return;
@@ -3490,6 +3578,7 @@ function render(now: number) {
     while (phase >= 1 && !modal.open) {
       phase--;
       sim.step();
+      if(mission.industrial)progress();
       stats();
       live();
     }

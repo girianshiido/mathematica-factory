@@ -2140,3 +2140,19 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .object-bank>span { background:#e8ece3; padding:6px; border-radius:5px; font-size:.75rem; min-width:0; overflow-wrap:anywhere; }
 .object-domain { margin:12px 0; }
 .object-domain summary { cursor:pointer; font-size:.86rem; font-weight:600; color:#42615b; }
+
+/* Industrial contracts: live quotas and independent commissioning. */
+.industry-link { margin-block: 8px; }
+.industry-status { font-family: var(--mono, monospace); color: #53645d; display:block; font-size: .73rem; margin-top: 6px; }
+.industry-lanes { display: grid; gap: 7px; }
+.industry-lane { align-items: center; grid-template-columns: auto minmax(0,1fr) auto; }
+.industry-lane > span { min-width: 0; overflow-wrap: anywhere; }
+.industry-lane em { font-family: 'IBM Plex Mono',monospace; white-space: normal; text-align:right; font-size: .8rem; }
+.industry-lane em small { font-size: .68rem; display:block; }
+.industry-lane .good { color:#147765; }
+.industry-lane .bad { color:#aa4b28; }
+.industry-rate-track { display:block; height:5px; background:#d8dfd7; border-radius:4px; overflow:hidden; margin-block:6px; }
+.industry-rate-track i { display:block; background:#188a76; height:100%; }
+.industry-window { display:block; font-family: 'IBM Plex Mono',monospace; }
+.industry-fail { border-left:3px solid #aa4b28; }
+@media(max-width:450px){.industry-lane { padding:9px 7px; gap:8px; }.industry-lane em{font-size:.72rem;}}
