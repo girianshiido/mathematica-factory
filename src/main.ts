@@ -24,7 +24,8 @@ import {
   shiftMonth,
 } from './daily';
 import { PROBES, archive, sections, integerSectionCount, labIds, probeError, query } from './laboratory';
-import { recordOf, recordsFor, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
+import { revised, revisionKey, revisionFloor } from './revisions';
+import { recordOf, campaignScores, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
 import { progressOf, grade, rating, twoStar, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
 import { type V, type Kind, make, q, str, source as simSource } from './math';
@@ -133,7 +134,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '4.4.1';
+const version = '4.5.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -160,8 +161,9 @@ function refreshStorageStatus(){
   if(label)label.textContent=dataStore.status;
 }
 dataStore.onChange=refreshStorageStatus;
-const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : layout(i));
+const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
+const isRevised=()=>id>=0&&revised.has(id)&&slot===revisionKey(id);
 let id = 0,
   mission: Mission = levels[0],
   slot = '',
@@ -199,12 +201,13 @@ type Profile = ScoreSummary & {
   guided?: boolean;
   lab64?: boolean;
   dailySlot?: string;
+  activeClassic?: boolean;
 };
 const indexKey = profileIndex;
 let profiles: Profile[] = [],
   profile: Profile | undefined,
   home = true;
-let records: (number | undefined)[] = [],
+let records: (number | undefined)[] = [], grades:number[] = [],
   tree = progressOf([]);
 let industrialTimes:number[][]=[], industrialRejected:number[]= [];
 let focusLane = 0,
@@ -223,8 +226,8 @@ function scanProfiles() {
       let migrated = false;
       for (const p of profiles) {
         if (p.scoreVersion === scoreVersion) continue;
-        const scores = recordsFor(dataStore, p.key);
-        regrade(p, scores);
+        const {records:scores,grades}=campaignScores(dataStore,p.key);
+        regrade(p, scores,grades);
         p.completed =
           scores.slice(0, baseOrders.length).filter(Boolean).length +
           labIds.filter((i) => scores[labIndex(i)]).length + scores.slice(industrialStart).filter(Boolean).length;
@@ -252,7 +255,8 @@ function scanProfiles() {
           lab64: true,
         },
       ];
-      regrade(profiles[0], recordsFor(dataStore, prefix));
+      const scores=campaignScores(dataStore,prefix);
+      regrade(profiles[0],scores.records,scores.grades);
       writeIndex();
     }
   } catch {
@@ -458,10 +462,10 @@ function selectProfile(p: Profile) {
   mapOverride=undefined;
   pendingBlueprint=undefined;
   try {
-    records = recordsFor(dataStore, prefix);
+    ({records,grades}=campaignScores(dataStore,prefix));
   } catch {
     toast('Some save data could not be read. Export a backup.');
-    records = levels.map(() => undefined);
+    records = levels.map(() => undefined); grades=levels.map(()=>0);
   }
   // Keep old campaigns playable even when their eight wins came from mixed tiers.
   for (let d = 0; d < domains.length - 1; d++)
@@ -469,7 +473,7 @@ function selectProfile(p: Profile) {
       p.legacy = Math.max(p.legacy, d + 1);
   p.guided = true;
   tree = progressOf(records, p.legacy);
-  regrade(p, records);
+  regrade(p, records,grades);
   purchases = read<Purchases>('hints', {});
   growthCredits=read<Save|undefined>(growthSlot,undefined)?.growth?.records.length??0;
   try {
@@ -570,8 +574,8 @@ async function copyProfile(backup:Backup,suffix:string){
   const key=newKey(),p:Profile={...backup.profile,key,name:backup.profile.name.slice(0,28-suffix.length)+suffix,last:Date.now()};
   const entries:Entry[]=backup.entries.map(([k,v])=>[key+k,v]);
   const data=new Map(backup.entries.map(([k,v])=>[key+k,v]));
-  const scores=recordsFor({getItem:k=>data.get(k)??null},key);
-  regrade(p,scores);
+  const {records:scores,grades}=campaignScores({getItem:k=>data.get(k)??null},key);
+  regrade(p,scores,grades);
   p.completed=scores.slice(0,baseOrders.length).filter(Boolean).length+labIds.filter(i=>scores[labIndex(i)]).length+scores.slice(industrialStart).filter(Boolean).length;
   profiles.unshift(p);
   entries.push([indexKey,JSON.stringify(profiles)]);
@@ -635,7 +639,7 @@ function profileAction(a: string) {
       if(!home)title();
       selectProfile(p);
       const oldSlot = 'day' + new Date(p.last).toLocaleDateString('sv-SE');
-      start(available(p.active)?p.active:0, p.dailySlot ?? (p.active === -2 && read(oldSlot, null) ? oldSlot : undefined));
+      start(available(p.active)?p.active:0, p.dailySlot ?? (p.active === -2 && read(oldSlot, null) ? oldSlot : undefined),false, p.activeClassic ?? (revised.has(p.active)&&!!read(orderKey(p.active),null)&&!read(revisionKey(p.active),null)));
     }
     if (action === 'manage') manageProfile(p);
     if (action === 'exportProfile') downloadProfile(p);
@@ -668,13 +672,14 @@ function save() {
   state.view=cameraView(cam,innerWidth,innerHeight);
   if(id===growthId)growthCredits=state.growth?.records.length??0;
   if (state.best && id >= 0) {
-    records[id] = state.best;
+    records[id] = records[id]??state.best;
+    grades[id]=Math.max(grades[id]??0,rating(state.best,mission));
     tree = progressOf(records, profile.legacy);
   }
   profile.lab64 = true;
   profile.completed = tree.total - tree.extra + completedLab() + completedIndustrial();
-  regrade(profile, records);
-  if (id !== -3) profile.active = id;
+  regrade(profile, records,grades);
+  if (id !== -3) {profile.active = id;profile.activeClassic=id>=0&&revised.has(id)&&!isRevised();}
   if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
   dataStore.setMany([[prefix+slot,JSON.stringify(compactSave(state))],[indexKey,JSON.stringify(profiles)]]);
@@ -768,9 +773,9 @@ function rebuild() {
 }
 function available(i: number) {
   if(levels[i]?.industrial)return industrialUnlocked(i-industrialStart,tree.foundations,j=>!!records[industrialStart+j])||!!read(orderKey(i),null);
-  return i < 0 || (!!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null)));
+  return i < 0 || (!!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null) || (revised.has(i)&&!!read(revisionKey(i),null))));
 }
-function start(i: number, dailySlot?: string, replaySolved = false) {
+function start(i: number, dailySlot?: string, replaySolved = false, original=false) {
   if (!available(i)) return;
   if (!home) save();
   cancelCopy();
@@ -783,13 +788,13 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
     history.replaceState(null, '', location.pathname + location.search);
   if (i === -3) history.replaceState(null, '', '#order=' + encodeURIComponent(customCode));
   const key = dailySlot && savedDate(dailySlot) ? dailySlot : 'daily' + todayISO();
-  slot = i === growthId ? growthSlot : i === -2 ? key : i === -3 ? 'build' + customCode : orderKey(i);
+  slot = i === growthId ? growthSlot : i === -2 ? key : i === -3 ? 'build' + customCode : revised.has(i)&&!original ? revisionKey(i) : orderKey(i);
   const prior = read<Save | undefined>(slot, undefined);
   mission =
     i === growthId
       ? growthOrders[validGrowthStage(prior?.growth?.stage)?prior!.growth!.stage:0]
       : i >= 0
-      ? levels[i]
+      ? (isRevised()?revised.get(i)!:levels[i])
       : i === -1
         ? sandbox
         : i === -2
@@ -813,8 +818,8 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
     }
   }
   if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
-  focusLane = i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
-  if (!prior && mission.lanes && !mission.industrial && levels[i - 1]?.lanes) {
+  focusLane = isRevised() || i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
+  if (!prior && !isRevised() && mission.lanes && !mission.industrial && levels[i - 1]?.lanes) {
     const prev = read<Save | undefined>(orderKey(i - 1), undefined);
     if (prev?.best) {
       state.cells = extendPlant(savedLayout(prev) ?? prev.cells, state.cells) ?? state.cells;
@@ -837,7 +842,7 @@ function start(i: number, dailySlot?: string, replaySolved = false) {
   tools();
   setSpeed(1);
   fit();
-  if (mission.lanes && !mission.industrial && i !== 24) jump(focusLane);
+  if (mission.lanes && !mission.industrial && i !== 24 && !isRevised()) jump(focusLane);
   if(validView(state.view))Object.assign(cam,cameraFromView(state.view,innerWidth,innerHeight));
   scaleUI();
   if (state.cells.length === 1) toast('Choose Source to start a new line');
@@ -878,7 +883,7 @@ function order() {
     svg('flag') +
     '<b>' +
     header +
-    '</b> · ' +
+    '</b> · '+(id>=0&&revised.has(id)&&!isRevised()?'Original · ':'') +
     (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : domains[mission.d]) +
     '</div>' +
     hintBadge() +
@@ -1098,8 +1103,9 @@ function choose(t: string) {
   else if (t === 'erase') toast('Tap or drag across machines to remove them');
   else toast(name(t) + ' · Output ' + ['right', 'down', 'left', 'up'][dir]);
 }
-function stars(i: number) {
-  const n = rating(records[i], levels[i]);
+function stars(i: number, original=false) {
+  const m=original?levels[i]:revised.get(i)??levels[i];
+  const n=rating(recordOf(read<Save|null>(!original&&revised.has(i)?revisionKey(i):orderKey(i),null)),m);
   return n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
 }
 function win(reward = 0) {
@@ -1121,7 +1127,7 @@ function win(reward = 0) {
       esc(mission.name) +
       '</div>' +
       (id >= 0 || id === -2
-        ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id)) + '</div>'
+        ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id,!isRevised())) + '</div>'
         : '') +
       (reward
         ? '<div class="hint-earned">' +
@@ -2003,10 +2009,13 @@ function branch(d: number) {
       '</p>' +
       (d===0?labLink():d>=1&&d<=4?btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>records[labIndex(s)]).length+' / 8</em>','','lab-link'):'') +
       (d<5?industrialLink(d):'')+
+      (d<5&&Array.from(revised.keys()).some(i=>Math.floor(i/32)===d&&!!read(orderKey(i),null))?
+        '<p class="lab-note">Revised orders have new factories and medals. Original records still count toward your progression.</p>'+btn('originalBranch'+d,'Original saved orders','','outline'):'')+
       levels
         .slice(d * 32, d * 32 + 32)
-        .map((m, j) => {
+        .map((old, j) => {
           const i = d * 32 + j,
+            m=revised.get(i)??old,
             locked = !available(i);
           return (
             (j % 8 === 0
@@ -2023,7 +2032,7 @@ function branch(d: number) {
                   ? j < 8 || j > 24
                     ? 'Complete order ' + j
                     : 'Finish orders 1–8'
-                  : goalHTML(m) + ' · ★★★ ≤ ' + m.par) +
+                  : goalHTML(m) + ' · ★★★ ≤ ' + m.par + (revised.has(i)&&recordOf(read<Save|null>(orderKey(i),null))?' · Original '+stars(i,true):'')) +
                 '</small></span><em>' +
                 (locked ? 'Locked' : stars(i)) +
                 '</em>',
@@ -2036,6 +2045,13 @@ function branch(d: number) {
   );
   const active = modal.querySelector('.level.chosen') as HTMLElement;
   if (active && active.offsetTop > modal.clientHeight - 85) modal.scrollTop = active.offsetTop - 120;
+}
+function originalBranch(d:number){
+  show(domains[d]+' · Original orders',
+    '<p>Your earlier factories and medals are preserved here. These records count once per order toward campaign unlocks and hint rewards.</p>'+
+    btn('branch'+d,'Revised campaign','','outline')+
+    [...revised.keys()].filter(i=>Math.floor(i/32)===d&&!!read(orderKey(i),null)).map(i=>
+      btn('originalLoad'+i,'<b>'+String(i%32+1).padStart(2,'0')+'</b><span>'+esc(levels[i].name)+'<small>'+goalHTML(levels[i])+'</small></span><em>'+stars(i,true)+'</em>','','level')).join(''));
 }
 function upgrades() {
   show(
@@ -2068,7 +2084,7 @@ function jump(lane: number) {
 }
 function carry() {
   const prev = read<Save | undefined>(orderKey(id - 1), undefined);
-  if (!mission.lanes || mission.industrial || !levels[id - 1]?.lanes || !prev?.best) return;
+  if (isRevised() || !mission.lanes || mission.industrial || !levels[id - 1]?.lanes || !prev?.best) return;
   const combined = extendPlant(savedLayout(prev) ?? prev.cells, state.cells, false);
   if (!combined) {
     show(
@@ -2114,18 +2130,19 @@ function depots() {
       btn('seeAll', 'Show all depots', '', 'dark') +
       btn('reuse', 'Reuse a line', '', 'outline') +
       btn('hint', 'Current hint', '', 'outline') +
-      (levels[id - 1]?.lanes && records[id - 1]
+      (!isRevised() && levels[id - 1]?.lanes && records[id - 1]
         ? btn('importPrevious', 'Copy previous plant', '', 'outline')
         : '') +
       '</div>',
   );
 }
 function reuse() {
-  const choices = levels
-    .map((m, i) => {
-      if (m.task || m.lanes || m.d > mission.d || !records[i] || i === id) return '';
-      const prior=read<Save|undefined>(orderKey(i),undefined);
-      return btn('import' + i, '<span>' + m.name + '<small>' + goalHTML(m) +
+  const options=levels.flatMap((m,i)=>[{m,i,original:true},...(revised.has(i)?[{m:revised.get(i)!,i,original:false}]:[])]);
+  const choices = options
+    .map(({m,i,original}) => {
+      const prior=read<Save|undefined>(original?orderKey(i):revisionKey(i),undefined);
+      if (m.task || m.lanes || m.d > mission.d || !recordOf(prior) || i === id) return '';
+      return btn((original?'import':'reuseRev') + i, '<span>' + m.name + '<small>' + goalHTML(m) +
         ' · ' + (prior?.plan ? 'Best factory · ' + prior.plan.cost : 'Legacy layout · unverified') + '</small></span>', '', 'level');
     })
     .join('');
@@ -2137,9 +2154,10 @@ function reuse() {
       (choices || '<p>Complete a compatible single-depot order first.</p>'),
   );
 }
-function importLine(i: number) {
-  const source = read<Save | undefined>(orderKey(i), undefined);
-  if (!source || levels[i].task || levels[i].d > mission.d || levels[i].lanes) return;
+function importLine(i: number,original=true) {
+  const m=original?levels[i]:revised.get(i);
+  const source = read<Save | undefined>(original?orderKey(i):revisionKey(i), undefined);
+  if (!source || !m || m.task || m.d > mission.d || m.lanes) return;
   const add = alignLine(savedLayout(source) ?? source.cells, currentDepot());
   if (!add.length || add.some((c) => find(c)) || state.cells.length + add.length > constructionLimit) {
     show(
@@ -3265,6 +3283,9 @@ function dispatch(a: string) {
     return;
   }
   if(/^labTab\d+$/.test(a)){labMenu(Number(a.slice(6)));return;}
+  if(/^originalBranch\d+$/.test(a)){originalBranch(Number(a.slice(14)));return;}
+  if(/^originalLoad\d+$/.test(a)){const i=Number(a.slice(12));if(revised.has(i)&&read(orderKey(i),null))start(i,undefined,false,true);return;}
+  if(/^reuseRev\d+$/.test(a)){importLine(Number(a.slice(8)),false);return;}
   if (a.startsWith('branch')) {
     branch(+a.slice(6));
     return;

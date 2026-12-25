@@ -1,9 +1,10 @@
 import { orderKey, rating } from './contracts';
 import { levels } from './game';
+import { revised, revisionKey } from './revisions';
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 32;
+export const scoreVersion = 33;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -29,9 +30,22 @@ export function recordsFor(store: Pick<Storage, 'getItem'>, key: string) {
   });
 }
 
-export function regrade(p: ScoreSummary, records: (number | undefined)[]) {
+// Preserve earned progression without granting a second completion or comparing
+// an old factory's cost against a different mathematical objective.
+export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
+  const records = recordsFor(store,key);
+  const grades:number[] = records.map((best,i)=>rating(best,levels[i]));
+  for(const [i,m] of revised){
+    let best:number|undefined;
+    try{best=recordOf(JSON.parse(store.getItem(key+revisionKey(i))??'null'));}catch{}
+    if(best) records[i]=records[i]??best;
+    grades[i]=Math.max(grades[i],rating(best,m));
+  }
+  return {records,grades};
+}
+export function regrade(p: ScoreSummary, records: (number | undefined)[], grades?:number[]) {
   const prior = p.stars;
-  p.stars = records.reduce<number>((sum, best, i) => sum + rating(best, levels[i]), 0);
+  p.stars = grades ? grades.reduce((a,b)=>a+b,0) : records.reduce<number>((sum, best, i) => sum + rating(best, levels[i]), 0);
   // A milestone already paid under an earlier scale cannot pay a second time.
   p.starCredits = Math.max(p.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p.stars / 10));
   p.scoreVersion = scoreVersion;

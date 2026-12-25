@@ -26,7 +26,7 @@ export function balance(earned: number, owned: Purchases) {
   return earned - Object.values(owned).reduce((a, b) => a + b, 0);
 }
 export function buy(earned: number, owned: Purchases, slot: string, tier: Tier) {
-  if (!/^(map\d+|contract\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
+  if (!/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
   const mask = owned[slot] ?? 0;
   if (mask & tier || balance(earned, owned) < tier) return;
   return { ...owned, [slot]: mask | tier };

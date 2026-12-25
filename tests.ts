@@ -742,3 +742,6 @@ runEngineeringTests();
 
 import { runGrowthTests } from './growth-tests';
 runGrowthTests();
+
+import {runRevisionTests} from './revision-tests';
+runRevisionTests();

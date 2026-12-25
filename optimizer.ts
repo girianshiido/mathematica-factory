@@ -472,3 +472,38 @@ export function benchmarks() {
   return { campaign, independent, lab, classic, days };
 }
 import { levels } from './src/game';
+
+// Revised independent contracts: no cache or foundry assumptions shared between
+// unrelated objectives. Moveable depots permit a wider reference floor.
+export function revisedSolution(m:Mission){
+  const lanes=m.lanes??[m];
+  const variants=lanes.map(l=>plans(l).map(p=>p[0]));
+  const candidates:Wire[][]=[];
+  for(const initial of [0,-1,-2]){
+    const current=variants.map(v=>v.at(initial)??v[0]);
+    for(const order of [variants.keys(),Array.from(variants.keys()).reverse()]){
+      for(const i of order){
+        let best=current[i],low=Infinity;
+        for(const x of variants[i]){current[i]=x;const score=cost(merge(current));if(score<low){best=x;low=score;}}
+        current[i]=best;
+      }
+    }
+    candidates.push(merge(current),merge(current,false),current);
+  }
+  candidates.sort((a,b)=>cost(a)-cost(b));
+  const hubs=lanes.map((_,lane):Cell=>({id:'hub',dir:0,x:5,y:lane*9,lane}));
+  for(const roots of candidates){
+    for(const cells of [compact(roots,hubs),wire(roots,hubs.map((h,i)=>({...h,y:i*48})),true,true)]){
+      if(!cells||cells.length>2500)continue;
+      try{prove(m,cells);return cells;}catch{}
+    }
+  }
+  // Independent lines remain a valid (but sometimes more expensive) witness.
+  const cells:Cell[]=[];
+  for(let i=0;i<lanes.length;i++){
+    const line=wire(plans(lanes[i])[0],[{...hubs[i],y:0}]);
+    const shift=cells.length?Math.max(...cells.map(c=>c.y))+4-Math.min(...line.map(c=>c.y)):0;
+    cells.push(...line.map(c=>({...c,y:c.y+shift})));
+  }
+  prove(m,cells);return cells;
+}
