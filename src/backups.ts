@@ -74,7 +74,8 @@ function validWorkshop(v:unknown,slot:string){
   if(!object(v)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
     (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
     !numberField(v,'best',0,constructionLimit)||!numberField(v,'finishedCost',0,constructionLimit)||!numberField(v,'seed',0,4294967295)||!numberField(v,'compactBest',1,constructionLimit)||
-    (v.view!==undefined&&!validView(v.view)))return false;
+    (v.view!==undefined&&!validView(v.view))||
+    (v.viewpoints!==undefined&&(!Array.isArray(v.viewpoints)||v.viewpoints.length>12||v.viewpoints.some((m:unknown)=>!object(m)||typeof m.name!=='string'||!m.name.trim()||m.name.length>24||!validView(m.view)))))return false;
   const growth=slot===growthSlot?v.growth:undefined;
   if(slot===growthSlot){
     if(!object(growth)||!validGrowthStage(growth.stage)||!Array.isArray(growth.records)||!Array.isArray(growth.archives)||
@@ -130,7 +131,8 @@ export function parseBackup(text:string):Backup{
     let valid=false;
     if(workshopSlot(key))valid=validWorkshop(value,key);
     else if(key==='blueprints')valid=validBlueprints(value);
-    else if(key==='labels')valid=typeof value==='boolean';
+    else if(key==='labels'||key==='compactHUD')valid=typeof value==='boolean';
+    else if(key==='graphics')valid=['auto','full','economy'].includes(value);
     else if(key==='minimap')valid=['auto','always','off','hidden'].includes(value);
     else if(key==='research')valid=validResearch(value);
     else if(key==='active')valid=int(value,growthId,levels.length-1);

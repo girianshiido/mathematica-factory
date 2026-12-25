@@ -357,6 +357,14 @@ export type Node = Cell & {
   sent?: number;
   queue?: {v: V; ready: number}[];
   turn?: number;
+  neighbors?: (Node|undefined)[];
+  activeExits?: number[];
+  priorityPorts?: number[];
+  arityCount?: number;
+  rawValue?: V;
+  memoA?: V;
+  memoB?: V;
+  memoValue?: V;
 };
 export const dx = [1, 0, -1, 0],
   dy = [0, 1, 0, -1],
@@ -431,13 +439,22 @@ export class Factory {
       }
     }
     // The topology is immutable until a layout edit constructs a new Factory.
-    for (const n of this.nodes.values()) n.inlets = this.ports(n);
+    for (const n of this.nodes.values()) n.neighbors=dx.map((x,d)=>this.at(n.x+x,n.y+dy[d]));
+    for (const n of this.nodes.values()) {n.inlets = this.ports(n);n.arityCount=this.arity(n);}
+    for (const n of this.nodes.values()) {
+      if(n.id==='split')n.activeExits=n.exits.filter(d=>{
+        const other=this.near(n,d);return other&&!other.exits.includes((d+2)%4);
+      });
+      else if(n.id==='distributor'||n.id==='overflow')n.activeExits=n.exits.filter(d=>this.near(n,d)?.inlets.includes((d+2)%4));
+      else n.activeExits=n.exits;
+      if(n.id==='priorityMerger')n.priorityPorts=[(n.dir+2)%4,(n.dir+3)%4,(n.dir+1)%4].filter(d=>n.inlets.includes(d));
+    }
   }
   at(x: number, y: number) {
     return this.nodes.get(key(x, y));
   }
   near(n: Cell, d: number) {
-    return this.at(n.x + dx[d], n.y + dy[d]);
+    const neighbors=(n as Node).neighbors;return neighbors?neighbors[d]:this.at(n.x + dx[d], n.y + dy[d]);
   }
   outlet(n:Cell,d:number){
     return n.id==='tunnelIn'?this.tunnelPairs.get(key(n.x,n.y)):this.near(n,d);
@@ -476,6 +493,7 @@ export class Factory {
     const batch = this.batch;
     if (batch?.failure || (batch?.complete && !drain)) return;
     this.time++;
+    const sourceTick=(this.time-1)%this.cadence===0;
     for (const n of this.nodes.values()) {
       if (n.id === 'cross') {
         // Each belt advances independently, even if the other outlet is blocked.
@@ -515,8 +533,20 @@ export class Factory {
         if(!this.tunnelPartner(n)){n.err='No aligned tunnel partner within 12 tiles';continue;}
       }
       if (n.out.size) continue;
+      // Preserve the single-input transport semantics without building argument
+      // arrays and maps on every belt transfer.
+      if(n.id==='belt'||n.id==='tunnelIn'||n.id==='tunnelOut'){
+        const ports=n.inlets;
+        if(ports.length>1){n.err='Too many inputs';continue;}
+        const item=n.input.get(ports[0]);
+        if(!item)continue;
+        const received=n.receivedPorts??=new Map();
+        received.clear();for(const [d,v] of n.input)received.set(d,v);
+        n.input.clear();n.err=undefined;n.tick=this.time;n.last=item;n.out.set(n.dir,item);
+        continue;
+      }
       if(n.id==='merger'||n.id==='priorityMerger'){
-        const ports=n.id==='priorityMerger'?[(n.dir+2)%4,(n.dir+3)%4,(n.dir+1)%4].filter(d=>n.inlets.includes(d)):n.inlets;
+        const ports=n.priorityPorts??n.inlets;
         for(let i=0;i<ports.length;i++){
           const j=((n.id==='priorityMerger'?0:n.turn??0)+i)%ports.length,d=ports[j],v=n.input.get(d);
           if(!v)continue;
@@ -535,9 +565,7 @@ export class Factory {
       if(n.id==='distributor'||n.id==='overflow'){
         const rear=(n.dir+2)%4,item=n.input.get(rear);
         if(!item)continue;
-        const connected=n.exits.filter(d=>{
-          const t=this.near(n,d);return t?.inlets.includes((d+2)%4);
-        });
+        const connected=n.activeExits!;
         if(!connected.length){n.err='Connect an outlet';continue;}
         n.err=undefined;
         // A strict distributor waits for its selected outlet. Overflow
@@ -549,13 +577,13 @@ export class Factory {
         continue;
       }
       const ports = n.inlets,
-        l = this.arity(n);
+        l = n.arityCount!;
       if (l && ports.length > l) {
         n.err = 'Too many inputs';
         continue;
       }
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
-      if (!l && (this.time - 1) % this.cadence !== 0) continue;
+      if (!l && !sourceTick) continue;
       const args = ports.map((d) => n.input.get(d)!);
       if (ports.length) n.receivedPorts = new Map(n.input);
       n.input.clear();
@@ -590,7 +618,7 @@ export class Factory {
           if (!batch || row >= batch.rows.length) continue;
           v = batch.emit(n.lane!, row);
           n.sent = row + 1;
-        } else if (n.id === 'src') v = source(n.res!);
+        } else if (n.id === 'src') v = batch?source(n.res!):(n.rawValue??=source(n.res!));
         else if (n.id === 'lag') {
           v = n.previous ?? num(0);
           n.previous = a;
@@ -615,16 +643,19 @@ export class Factory {
         }
         else if(n.id==='counter')v=counterValue(n.sent=(n.sent??0)+1);
         else if (n.id === 'program') {
-          for (const k of n.program || ['sq']) v = op(k, v);
+          if(!batch&&n.memoA===a&&n.memoValue)v=n.memoValue;
+          else {for (const k of n.program || ['sq']) v = op(k, v);
+            if(!batch){n.memoA=a;n.memoValue=v;}}
         } else if (n.id === 'filter') {
           if (!accept(a, n.mode || 0)) continue;
         } else if (n.id === 'sum') v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
-        else if (!['belt', 'split', 'register','tunnelIn','tunnelOut'].includes(n.id)) v = op(n.id, a, b);
+        else if (n.id!=='split'&&n.id!=='register') {
+          if(!batch&&n.memoA===a&&n.memoB===b&&n.memoValue)v=n.memoValue;
+          else {v=op(n.id,a,b);if(!batch){n.memoA=a;n.memoB=b;n.memoValue=v;}}
+        }
         if (batch && args.length && !['belt','split','tunnelIn','tunnelOut'].includes(n.id)) v = batch.trace(v, args);
         n.last = v;
-        for (const d of n.exits)
-          if (n.id !== 'split' || (this.near(n, d) && !this.outputs(this.near(n, d)!).includes((d + 2) % 4)))
-            n.out.set(d, v);
+        for (const d of n.activeExits!) n.out.set(d,v);
       } catch (e) {
         n.err = (e as Error).message;
       }

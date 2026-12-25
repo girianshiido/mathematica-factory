@@ -1,3 +1,4 @@
+import { SpatialIndex } from './spatial';
 import { type Cell, type Node, Factory, catalog, dx, dy } from './game';
 import { type V, str } from './math';
 import { controlIds, comparisons } from './control';
@@ -279,6 +280,33 @@ function chip(v: V, x: number, y: number, zoom: number) {
     'Mono',
   );
 }
+export type Graphics='auto'|'full'|'economy';
+const spatial=new WeakMap<Factory,SpatialIndex<Node>>();
+const motionIndexes=new WeakMap<Factory,{moves:Factory['moves'];index:SpatialIndex<Factory['moves'][number]>}>();
+const sprites=new Map<string,HTMLCanvasElement>();
+export function clearArtCaches(){sprites.clear();}
+function sprite(key:string,draw:()=>void){
+  let image=sprites.get(key);
+  if(image){sprites.delete(key);sprites.set(key,image);}
+  else{
+    image=document.createElement('canvas');image.width=image.height=160;
+    const prev=c;c=image.getContext('2d')!;
+    try{c.scale(160/120,160/120);c.translate(60,60);c.lineJoin='round';c.lineCap='round';draw();}
+    finally{c=prev;}
+    sprites.set(key,image);
+    if(sprites.size>192)sprites.delete(sprites.keys().next().value!);
+  }
+  c.drawImage(image,-60,-60,120,120);
+}
+function visibleNodes(f:Factory,x0:number,x1:number,y0:number,y1:number){
+  let index=spatial.get(f);if(!index){index=new SpatialIndex(f.nodes.values());spatial.set(f,index);}
+  return index.query(x0,x1,y0,y1);
+}
+function visibleMoves(f:Factory,x0:number,x1:number,y0:number,y1:number){
+  if(f.moves.length<500)return f.moves.filter(m=>m.x>=x0&&m.x<=x1&&m.y>=y0&&m.y<=y1);
+  let entry=motionIndexes.get(f);if(entry?.moves!==f.moves){entry={moves:f.moves,index:new SpatialIndex(f.moves)};motionIndexes.set(f,entry);}
+  return entry.index.query(x0,x1,y0,y1);
+}
 export type Camera = { x: number; y: number; s: number };
 export function paint(
   ctx: C,
@@ -290,6 +318,7 @@ export function paint(
   hover: Cell | undefined,
   gap: boolean,
   showLabels: boolean,
+  quality:Graphics='auto',
 ) {
   c = ctx;
   c.lineJoin = 'round';
@@ -305,7 +334,12 @@ export function paint(
     y0 = Math.floor(-cy / s) - 1,
     y1 = y0 + Math.ceil(H / s) + 3;
   const stride = s < 20 ? 5 * Math.ceil(8 / s) : 1;
-  for (let x = Math.floor(x0 / stride) * stride; x <= x1; x += stride)
+  if(stride>1){
+    c.beginPath();
+    for(let x=Math.floor(x0/stride)*stride;x<=x1;x+=stride){c.moveTo(x*100-50,y0*100-50);c.lineTo(x*100-50,y1*100+50);}
+    for(let y=Math.floor(y0/stride)*stride;y<=y1;y+=stride){c.moveTo(x0*100-50,y*100-50);c.lineTo(x1*100+50,y*100-50);}
+    c.strokeStyle='#cbd0c8';c.lineWidth=5;c.stroke();
+  } else for (let x = Math.floor(x0 / stride) * stride; x <= x1; x += stride)
     for (let y = Math.floor(y0 / stride) * stride; y <= y1; y += stride) {
       const h = Math.abs(Math.sin(39 * x + 97 * y) * 75237) % 1,
         a = 100 * x - 50,
@@ -354,7 +388,7 @@ export function paint(
     fn();
     c.restore();
   };
-  const nodes = [...f.nodes.values()].filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1);
+  const nodes=visibleNodes(f,x0,x1,y0,y1);
   function marker(n: Cell) {
     if (n.id !== 'hub' || n.lane === undefined) return;
     here(n, () => {
@@ -364,7 +398,7 @@ export function paint(
       label('D' + (n.lane! + 1), 0, 0, 12, white, width - 3, 'Mono');
     });
   }
-  if (s < 14) {
+  if (s < 14 || (quality==='economy'&&s<26) || (quality==='auto'&&s<24&&nodes.length>600)) {
     for (const n of nodes) {
       c.fillStyle = n.err
         ? '#be4927'
@@ -390,16 +424,21 @@ export function paint(
     c.restore();
     return;
   }
-  for (const n of nodes) if (n.id === 'belt') here(n, () => belt(n, f.ports(n), (t * 6.25) % 1));
-  for (const m of f.moves)
-    if (m.x >= x0 - 1 && m.x <= x1 + 1 && m.y >= y0 - 1 && m.y <= y1 + 1)
+  const raster=s<=100&&quality!=='full';
+  const frame=Math.floor(((t*6.25)%1)*8);
+  for (const n of nodes) if (n.id === 'belt') here(n, () => {
+    if(raster)sprite('belt/'+n.dir+'/'+n.inlets.join(',')+'/'+frame,()=>belt(n,n.inlets,frame/8));
+    else belt(n,n.inlets,(t*6.25)%1);
+  });
+  for (const m of visibleMoves(f,x0-1,x1+1,y0-1,y1+1))
       chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100);
   for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100, s / 100);
   for (const n of nodes)
     if (n.id !== 'belt')
       here(n, () => {
         const hot = n.tick !== undefined && f.time - n.tick < 1;
-        block(n, hot, !!n.err);
+        if(raster)sprite(JSON.stringify([n.id,n.dir,n.res,n.lane,n.mode,hot,!!n.err]),()=>block(n,hot,!!n.err));
+        else block(n,hot,!!n.err);
         if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
           const name = n.id === 'feed' ? 'INPUT ' + n.res : catalog[n.id][0].toUpperCase();
           label(name, 0, n.id === 'hub' ? 75 : 69, Math.min(21, 1350 / s), '#52605f', 116, 'Mono');
@@ -413,7 +452,7 @@ export function paint(
   if (s >= 46)
     for (const n of nodes)
       if (n.id !== 'cross' && f.arity(n) === 2) {
-        const ports = f.ports(n);
+        const ports = n.inlets;
         if (ports.length !== 2) continue;
         here(n, () =>
           ports.forEach((side, i) => {

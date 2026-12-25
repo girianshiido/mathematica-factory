@@ -3562,7 +3562,20 @@
           break;
         }
       }
-      for (const n2 of this.nodes.values()) n2.inlets = this.ports(n2);
+      for (const n2 of this.nodes.values()) n2.neighbors = dx.map((x2, d) => this.at(n2.x + x2, n2.y + dy[d]));
+      for (const n2 of this.nodes.values()) {
+        n2.inlets = this.ports(n2);
+        n2.arityCount = this.arity(n2);
+      }
+      for (const n2 of this.nodes.values()) {
+        if (n2.id === "split") n2.activeExits = n2.exits.filter((d) => {
+          const other = this.near(n2, d);
+          return other && !other.exits.includes((d + 2) % 4);
+        });
+        else if (n2.id === "distributor" || n2.id === "overflow") n2.activeExits = n2.exits.filter((d) => this.near(n2, d)?.inlets.includes((d + 2) % 4));
+        else n2.activeExits = n2.exits;
+        if (n2.id === "priorityMerger") n2.priorityPorts = [(n2.dir + 2) % 4, (n2.dir + 3) % 4, (n2.dir + 1) % 4].filter((d) => n2.inlets.includes(d));
+      }
     }
     batch;
     nodes = /* @__PURE__ */ new Map();
@@ -3574,7 +3587,8 @@
       return this.nodes.get(key(x2, y2));
     }
     near(n2, d) {
-      return this.at(n2.x + dx[d], n2.y + dy[d]);
+      const neighbors = n2.neighbors;
+      return neighbors ? neighbors[d] : this.at(n2.x + dx[d], n2.y + dy[d]);
     }
     outlet(n2, d) {
       return n2.id === "tunnelIn" ? this.tunnelPairs.get(key(n2.x, n2.y)) : this.near(n2, d);
@@ -3612,6 +3626,7 @@
       const batch = this.batch;
       if (batch?.failure || batch?.complete && !drain) return;
       this.time++;
+      const sourceTick = (this.time - 1) % this.cadence === 0;
       for (const n2 of this.nodes.values()) {
         if (n2.id === "cross") {
           for (const d of n2.exits) {
@@ -3658,8 +3673,26 @@
           }
         }
         if (n2.out.size) continue;
+        if (n2.id === "belt" || n2.id === "tunnelIn" || n2.id === "tunnelOut") {
+          const ports2 = n2.inlets;
+          if (ports2.length > 1) {
+            n2.err = "Too many inputs";
+            continue;
+          }
+          const item = n2.input.get(ports2[0]);
+          if (!item) continue;
+          const received = n2.receivedPorts ??= /* @__PURE__ */ new Map();
+          received.clear();
+          for (const [d, v] of n2.input) received.set(d, v);
+          n2.input.clear();
+          n2.err = void 0;
+          n2.tick = this.time;
+          n2.last = item;
+          n2.out.set(n2.dir, item);
+          continue;
+        }
         if (n2.id === "merger" || n2.id === "priorityMerger") {
-          const ports2 = n2.id === "priorityMerger" ? [(n2.dir + 2) % 4, (n2.dir + 3) % 4, (n2.dir + 1) % 4].filter((d) => n2.inlets.includes(d)) : n2.inlets;
+          const ports2 = n2.priorityPorts ?? n2.inlets;
           for (let i2 = 0; i2 < ports2.length; i2++) {
             const j = ((n2.id === "priorityMerger" ? 0 : n2.turn ?? 0) + i2) % ports2.length, d = ports2[j], v = n2.input.get(d);
             if (!v) continue;
@@ -3682,10 +3715,7 @@
         if (n2.id === "distributor" || n2.id === "overflow") {
           const rear = (n2.dir + 2) % 4, item = n2.input.get(rear);
           if (!item) continue;
-          const connected = n2.exits.filter((d) => {
-            const t3 = this.near(n2, d);
-            return t3?.inlets.includes((d + 2) % 4);
-          });
+          const connected = n2.activeExits;
           if (!connected.length) {
             n2.err = "Connect an outlet";
             continue;
@@ -3700,13 +3730,13 @@
           if (n2.id === "distributor") n2.turn = ((n2.turn ?? 0) + 1) % connected.length;
           continue;
         }
-        const ports = n2.inlets, l = this.arity(n2);
+        const ports = n2.inlets, l = n2.arityCount;
         if (l && ports.length > l) {
           n2.err = "Too many inputs";
           continue;
         }
         if (l && (ports.length < l || ports.some((d) => !n2.input.has(d)))) continue;
-        if (!l && (this.time - 1) % this.cadence !== 0) continue;
+        if (!l && !sourceTick) continue;
         const args = ports.map((d) => n2.input.get(d));
         if (ports.length) n2.receivedPorts = new Map(n2.input);
         n2.input.clear();
@@ -3740,7 +3770,7 @@
             if (!batch || row >= batch.rows.length) continue;
             v = batch.emit(n2.lane, row);
             n2.sent = row + 1;
-          } else if (n2.id === "src") v = source(n2.res);
+          } else if (n2.id === "src") v = batch ? source(n2.res) : n2.rawValue ??= source(n2.res);
           else if (n2.id === "lag") {
             v = n2.previous ?? num(0);
             n2.previous = a2;
@@ -3765,16 +3795,31 @@
             continue;
           } else if (n2.id === "counter") v = counterValue(n2.sent = (n2.sent ?? 0) + 1);
           else if (n2.id === "program") {
-            for (const k of n2.program || ["sq"]) v = op(k, v);
+            if (!batch && n2.memoA === a2 && n2.memoValue) v = n2.memoValue;
+            else {
+              for (const k of n2.program || ["sq"]) v = op(k, v);
+              if (!batch) {
+                n2.memoA = a2;
+                n2.memoValue = v;
+              }
+            }
           } else if (n2.id === "filter") {
             if (!accept(a2, n2.mode || 0)) continue;
           } else if (n2.id === "sum") v = n2.acc = n2.acc ? (n2.mode ? mul : add)(n2.acc, a2) : a2;
-          else if (!["belt", "split", "register", "tunnelIn", "tunnelOut"].includes(n2.id)) v = op(n2.id, a2, b2);
+          else if (n2.id !== "split" && n2.id !== "register") {
+            if (!batch && n2.memoA === a2 && n2.memoB === b2 && n2.memoValue) v = n2.memoValue;
+            else {
+              v = op(n2.id, a2, b2);
+              if (!batch) {
+                n2.memoA = a2;
+                n2.memoB = b2;
+                n2.memoValue = v;
+              }
+            }
+          }
           if (batch && args.length && !["belt", "split", "tunnelIn", "tunnelOut"].includes(n2.id)) v = batch.trace(v, args);
           n2.last = v;
-          for (const d of n2.exits)
-            if (n2.id !== "split" || this.near(n2, d) && !this.outputs(this.near(n2, d)).includes((d + 2) % 4))
-              n2.out.set(d, v);
+          for (const d of n2.activeExits) n2.out.set(d, v);
         } catch (e) {
           n2.err = e.message;
         }
@@ -4971,7 +5016,7 @@
     const a2 = v;
     return !!a2 && Number.isFinite(a2.x) && Number.isFinite(a2.y) && Math.abs(a2.x) <= 1e9 && Math.abs(a2.y) <= 1e9 && Number.isFinite(a2.s) && a2.s >= 0.1 && a2.s <= 220;
   }
-  function drawMinimap(ctx2, p2, cells, cam2, width, height, focus, failed) {
+  function drawMinimapBase(ctx2, p2, cells) {
     const { scale: scale2, left, top } = p2;
     ctx2.clearRect(0, 0, p2.width, p2.height);
     ctx2.fillStyle = "#e3e7df";
@@ -4980,8 +5025,19 @@
     const tile = Math.max(1.15, Math.min(11, scale2 * 0.86));
     for (const c3 of cells) {
       if (c3.id === "hub" || c3.id === "feed") continue;
+      const { x: x2, y: y2 } = marker(c3);
+      ctx2.fillStyle = c3.id === "belt" || c3.id === "cross" ? "#61777b" : c3.id === "src" ? "#248b74" : "#cb7440";
+      ctx2.fillRect(x2 - tile / 2, y2 - tile / 2, tile, tile);
+    }
+  }
+  function drawMinimapOverlay(ctx2, p2, terminals2, cam2, width, height, focus, failed) {
+    const { scale: scale2, left, top } = p2;
+    const marker = (c3) => ({ x: left + c3.x * scale2, y: top + c3.y * scale2 });
+    const tile = Math.max(1.15, Math.min(11, scale2 * 0.86));
+    ctx2.fillStyle = "#c44938";
+    for (const c3 of failed) {
+      if (c3.id === "hub" || c3.id === "feed") continue;
       const { x: x3, y: y3 } = marker(c3);
-      ctx2.fillStyle = failed.has(c3.x + "," + c3.y) ? "#c44938" : c3.id === "belt" || c3.id === "cross" ? "#61777b" : c3.id === "src" ? "#248b74" : "#cb7440";
       ctx2.fillRect(x3 - tile / 2, y3 - tile / 2, tile, tile);
     }
     const v = cameraView(cam2, width, height);
@@ -4991,7 +5047,6 @@
     ctx2.strokeStyle = "#167b65";
     ctx2.lineWidth = 1.5;
     ctx2.strokeRect(x2, y2, w2, h2);
-    const terminals2 = cells.filter((c3) => c3.id === "hub" || c3.id === "feed");
     for (const c3 of terminals2) {
       const { x: x3, y: y3 } = marker(c3), r2 = Math.max(3, Math.min(6, scale2 * 0.5));
       ctx2.beginPath();
@@ -5085,7 +5140,7 @@
     return true;
   }
   function validWorkshop(v, slot2) {
-    if (!object(v) || !validCells(v.cells) || !int(v.count ?? 0, 0, 1e9) || v.done !== void 0 && typeof v.done !== "boolean" || v.cleared !== void 0 && typeof v.cleared !== "boolean" || !numberField(v, "best", 0, constructionLimit) || !numberField(v, "finishedCost", 0, constructionLimit) || !numberField(v, "seed", 0, 4294967295) || !numberField(v, "compactBest", 1, constructionLimit) || v.view !== void 0 && !validView(v.view)) return false;
+    if (!object(v) || !validCells(v.cells) || !int(v.count ?? 0, 0, 1e9) || v.done !== void 0 && typeof v.done !== "boolean" || v.cleared !== void 0 && typeof v.cleared !== "boolean" || !numberField(v, "best", 0, constructionLimit) || !numberField(v, "finishedCost", 0, constructionLimit) || !numberField(v, "seed", 0, 4294967295) || !numberField(v, "compactBest", 1, constructionLimit) || v.view !== void 0 && !validView(v.view) || v.viewpoints !== void 0 && (!Array.isArray(v.viewpoints) || v.viewpoints.length > 12 || v.viewpoints.some((m4) => !object(m4) || typeof m4.name !== "string" || !m4.name.trim() || m4.name.length > 24 || !validView(m4.view)))) return false;
     const growth = slot2 === growthSlot ? v.growth : void 0;
     if (slot2 === growthSlot) {
       if (!object(growth) || !validGrowthStage(growth.stage) || !Array.isArray(growth.records) || !Array.isArray(growth.archives) || growth.records.length < growth.stage || growth.records.length > growth.stage + 1 || growth.archives.length !== growth.records.length) return false;
@@ -5149,7 +5204,8 @@
       let valid = false;
       if (workshopSlot(key2)) valid = validWorkshop(value, key2);
       else if (key2 === "blueprints") valid = validBlueprints(value);
-      else if (key2 === "labels") valid = typeof value === "boolean";
+      else if (key2 === "labels" || key2 === "compactHUD") valid = typeof value === "boolean";
+      else if (key2 === "graphics") valid = ["auto", "full", "economy"].includes(value);
       else if (key2 === "minimap") valid = ["auto", "always", "off", "hidden"].includes(value);
       else if (key2 === "research") valid = validResearch(value);
       else if (key2 === "active") valid = int(value, growthId, levels.length - 1);
@@ -5728,6 +5784,33 @@
     return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y2(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y2(points4[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
   }
 
+  // src/spatial.ts
+  var SpatialIndex = class {
+    constructor(values, size2 = 16) {
+      this.size = size2;
+      for (const v of values) {
+        const k = this.key(Math.floor(v.x / size2), Math.floor(v.y / size2));
+        let b2 = this.buckets.get(k);
+        if (!b2) this.buckets.set(k, b2 = []);
+        b2.push(v);
+        this.all.push(v);
+      }
+    }
+    buckets = /* @__PURE__ */ new Map();
+    all = [];
+    key(x2, y2) {
+      return x2 + "," + y2;
+    }
+    query(x0, x1, y0, y1) {
+      const a2 = Math.floor(x0 / this.size), b2 = Math.floor(x1 / this.size), c3 = Math.floor(y0 / this.size), d = Math.floor(y1 / this.size);
+      const inside = (v) => v.x >= x0 && v.x <= x1 && v.y >= y0 && v.y <= y1;
+      if ((b2 - a2 + 1) * (d - c3 + 1) > this.buckets.size * 2) return this.all.filter(inside);
+      const out = [];
+      for (let x2 = a2; x2 <= b2; x2++) for (let y2 = c3; y2 <= d; y2++) for (const v of this.buckets.get(this.key(x2, y2)) ?? []) if (inside(v)) out.push(v);
+      return out;
+    }
+  };
+
   // src/art.ts
   var ink = "#233139";
   var white = "#fffcf0";
@@ -5989,7 +6072,54 @@
       "Mono"
     );
   }
-  function paint(ctx2, W, H2, cam2, f2, t3, hover2, gap3, showLabels) {
+  var spatial = /* @__PURE__ */ new WeakMap();
+  var motionIndexes = /* @__PURE__ */ new WeakMap();
+  var sprites = /* @__PURE__ */ new Map();
+  function clearArtCaches() {
+    sprites.clear();
+  }
+  function sprite(key2, draw) {
+    let image = sprites.get(key2);
+    if (image) {
+      sprites.delete(key2);
+      sprites.set(key2, image);
+    } else {
+      image = document.createElement("canvas");
+      image.width = image.height = 160;
+      const prev = c2;
+      c2 = image.getContext("2d");
+      try {
+        c2.scale(160 / 120, 160 / 120);
+        c2.translate(60, 60);
+        c2.lineJoin = "round";
+        c2.lineCap = "round";
+        draw();
+      } finally {
+        c2 = prev;
+      }
+      sprites.set(key2, image);
+      if (sprites.size > 192) sprites.delete(sprites.keys().next().value);
+    }
+    c2.drawImage(image, -60, -60, 120, 120);
+  }
+  function visibleNodes(f2, x0, x1, y0, y1) {
+    let index = spatial.get(f2);
+    if (!index) {
+      index = new SpatialIndex(f2.nodes.values());
+      spatial.set(f2, index);
+    }
+    return index.query(x0, x1, y0, y1);
+  }
+  function visibleMoves(f2, x0, x1, y0, y1) {
+    if (f2.moves.length < 500) return f2.moves.filter((m3) => m3.x >= x0 && m3.x <= x1 && m3.y >= y0 && m3.y <= y1);
+    let entry3 = motionIndexes.get(f2);
+    if (entry3?.moves !== f2.moves) {
+      entry3 = { moves: f2.moves, index: new SpatialIndex(f2.moves) };
+      motionIndexes.set(f2, entry3);
+    }
+    return entry3.index.query(x0, x1, y0, y1);
+  }
+  function paint(ctx2, W, H2, cam2, f2, t3, hover2, gap3, showLabels, quality = "auto") {
     c2 = ctx2;
     c2.lineJoin = "round";
     c2.lineCap = "round";
@@ -6001,7 +6131,20 @@
     c2.scale(s / 100, s / 100);
     const x0 = Math.floor(-cx / s) - 1, x1 = x0 + Math.ceil(W / s) + 3, y0 = Math.floor(-cy / s) - 1, y1 = y0 + Math.ceil(H2 / s) + 3;
     const stride = s < 20 ? 5 * Math.ceil(8 / s) : 1;
-    for (let x2 = Math.floor(x0 / stride) * stride; x2 <= x1; x2 += stride)
+    if (stride > 1) {
+      c2.beginPath();
+      for (let x2 = Math.floor(x0 / stride) * stride; x2 <= x1; x2 += stride) {
+        c2.moveTo(x2 * 100 - 50, y0 * 100 - 50);
+        c2.lineTo(x2 * 100 - 50, y1 * 100 + 50);
+      }
+      for (let y2 = Math.floor(y0 / stride) * stride; y2 <= y1; y2 += stride) {
+        c2.moveTo(x0 * 100 - 50, y2 * 100 - 50);
+        c2.lineTo(x1 * 100 + 50, y2 * 100 - 50);
+      }
+      c2.strokeStyle = "#cbd0c8";
+      c2.lineWidth = 5;
+      c2.stroke();
+    } else for (let x2 = Math.floor(x0 / stride) * stride; x2 <= x1; x2 += stride)
       for (let y2 = Math.floor(y0 / stride) * stride; y2 <= y1; y2 += stride) {
         const h2 = Math.abs(Math.sin(39 * x2 + 97 * y2) * 75237) % 1, a2 = 100 * x2 - 50, b2 = 100 * y2 - 50;
         if (stride > 1) {
@@ -6046,7 +6189,7 @@
       fn();
       c2.restore();
     };
-    const nodes = [...f2.nodes.values()].filter((n2) => n2.x >= x0 && n2.x <= x1 && n2.y >= y0 && n2.y <= y1);
+    const nodes = visibleNodes(f2, x0, x1, y0, y1);
     function marker(n2) {
       if (n2.id !== "hub" || n2.lane === void 0) return;
       here(n2, () => {
@@ -6056,7 +6199,7 @@
         label("D" + (n2.lane + 1), 0, 0, 12, white, width - 3, "Mono");
       });
     }
-    if (s < 14) {
+    if (s < 14 || quality === "economy" && s < 26 || quality === "auto" && s < 24 && nodes.length > 600) {
       for (const n2 of nodes) {
         c2.fillStyle = n2.err ? "#be4927" : n2.id === "belt" ? "#798385" : n2.id === "feed" ? "#297eb4" : n2.id === "src" ? "#158068" : n2.id === "hub" ? "#d68215" : "#38414b";
         c2.fillRect(n2.x * 100 - 48, n2.y * 100 - 48, 96, 96);
@@ -6070,16 +6213,21 @@
       c2.restore();
       return;
     }
-    for (const n2 of nodes) if (n2.id === "belt") here(n2, () => belt(n2, f2.ports(n2), t3 * 6.25 % 1));
-    for (const m3 of f2.moves)
-      if (m3.x >= x0 - 1 && m3.x <= x1 + 1 && m3.y >= y0 - 1 && m3.y <= y1 + 1)
-        chip(m3.v, (m3.x + dx[m3.d] * t3) * 100, (m3.y + dy[m3.d] * t3) * 100, s / 100);
+    const raster = s <= 100 && quality !== "full";
+    const frame = Math.floor(t3 * 6.25 % 1 * 8);
+    for (const n2 of nodes) if (n2.id === "belt") here(n2, () => {
+      if (raster) sprite("belt/" + n2.dir + "/" + n2.inlets.join(",") + "/" + frame, () => belt(n2, n2.inlets, frame / 8));
+      else belt(n2, n2.inlets, t3 * 6.25 % 1);
+    });
+    for (const m3 of visibleMoves(f2, x0 - 1, x1 + 1, y0 - 1, y1 + 1))
+      chip(m3.v, (m3.x + dx[m3.d] * t3) * 100, (m3.y + dy[m3.d] * t3) * 100, s / 100);
     for (const n2 of nodes) if (n2.id === "belt" && n2.out.size) chip(n2.last, n2.x * 100, n2.y * 100, s / 100);
     for (const n2 of nodes)
       if (n2.id !== "belt")
         here(n2, () => {
           const hot = n2.tick !== void 0 && f2.time - n2.tick < 1;
-          block(n2, hot, !!n2.err);
+          if (raster) sprite(JSON.stringify([n2.id, n2.dir, n2.res, n2.lane, n2.mode, hot, !!n2.err]), () => block(n2, hot, !!n2.err));
+          else block(n2, hot, !!n2.err);
           if (s > 35 && showLabels && !f2.at(n2.x, n2.y + 1) && n2.dir !== 1) {
             const name2 = n2.id === "feed" ? "INPUT " + n2.res : catalog[n2.id][0].toUpperCase();
             label(name2, 0, n2.id === "hub" ? 75 : 69, Math.min(21, 1350 / s), "#52605f", 116, "Mono");
@@ -6093,7 +6241,7 @@
     if (s >= 46) {
       for (const n2 of nodes)
         if (n2.id !== "cross" && f2.arity(n2) === 2) {
-          const ports = f2.ports(n2);
+          const ports = n2.inlets;
           if (ports.length !== 2) continue;
           here(
             n2,
@@ -6183,7 +6331,7 @@
   function hide() {
     modal.close();
   }
-  var version = "4.8.0";
+  var version = "4.9.0";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
@@ -6231,10 +6379,14 @@
   var base = 80;
   var mapMode = "auto";
   var mapOverride;
+  var graphics = "auto";
+  var compactHUD = false;
+  var previousView;
   var miniProjection;
   var mapLast = 0;
   var viewTimer;
   var screenSize = { width: innerWidth, height: innerHeight };
+  var floorCost = 0;
   var machineCount = () => costOf(state.cells);
   var indexKey = profileIndex;
   var profiles = [];
@@ -6407,6 +6559,9 @@
     prefix = p2.key;
     labels = read("labels", false);
     mapMode = read("minimap", "auto");
+    graphics = read("graphics", "auto");
+    if (!["auto", "full", "economy"].includes(graphics)) graphics = "auto";
+    compactHUD = read("compactHUD", false) === true;
     if (!["auto", "always", "off", "hidden"].includes(mapMode)) mapMode = "auto";
     mapOverride = void 0;
     pendingBlueprint = void 0;
@@ -6599,7 +6754,7 @@
     }
   }
   function save() {
-    if (home || !slot || !profile || !state) return;
+    if (home || !slot || !profile || !state || gesture?.draft?.size) return;
     state.view = cameraView(cam, innerWidth, innerHeight);
     if (id === growthId) growthCredits = state.growth?.records.length ?? 0;
     if (state.best && id >= 0) {
@@ -6682,6 +6837,8 @@
     win(grant().total - before);
   }
   function rebuild() {
+    floorIndexCells = void 0;
+    floorCost = costOf(state.cells);
     benchmarkRun++;
     latestProduction = void 0;
     clearFlowOverlay();
@@ -6728,6 +6885,7 @@
     const prior = read(slot, void 0);
     mission = i2 === growthId ? growthOrders[validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0] : i2 >= 0 ? isRevised() ? revised.get(i2) : levels[i2] : i2 === -1 ? sandbox : i2 === -2 ? (isClassic(key2) ? classicDaily : daily)(key2.slice(-10)) : custom;
     state = materialize(prior ?? fresh(i2));
+    previousView = void 0;
     if (i2 === growthId && !state.growth) state.growth = { stage: 0, records: [], archives: [] };
     if (mission.industrial && state.production?.windows) state.engineering = archiveEngineering(state.engineering, state.production);
     state.count = Number.isSafeInteger(state.count) && state.count >= 0 ? state.count : 0;
@@ -6790,7 +6948,8 @@
     const current = mission.lanes?.[focusLane] ?? mission;
     const header = id === -2 ? dayLabel(slot.slice(-10), "short") : id === growthId ? "Phase " + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? "Foundry " + (mission.foundry.stage + 1) + "/8" : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id >= 0 && revised.has(id) && !isRevised() ? "Original \xB7 " : "") + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : domains[mission.d]) + "</div>" + hintBadge() + "</div><h1>" + esc(mission.name) + '</h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").classList.toggle("compact-hud", compactHUD);
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id >= 0 && revised.has(id) && !isRevised() ? "Original \xB7 " : "") + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !compactHUD + '" title="' + (compactHUD ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (compactHUD ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.industrial) {
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " / " + mission.lanes.length + " \u25BE", "", "outline") + btn("industrialReport", "Commission", "", "primary");
@@ -6850,10 +7009,10 @@
   var oldStats = "";
   function stats() {
     times2 = times2.filter((t3) => sim.time - t3 < 30);
-    const statKey = times2.length + "|" + machineCount() + "|" + slot;
+    const statKey = times2.length + "|" + floorCost + "|" + slot;
     if (statKey === oldStats) return;
     oldStats = statKey;
-    $("stats").innerHTML = '<button data-a="production" class="stat-button" aria-label="Production report" title="Production report \xB7 accepted shipments per simulated minute"><span id="rate">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' + svg("machine") + machineCount() + "</span></button>";
+    $("stats").innerHTML = '<button data-a="production" class="stat-button" aria-label="Production report" title="Production report \xB7 accepted shipments per simulated minute"><span id="rate">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' + svg("machine") + floorCost + "</span></button>";
   }
   var latestProduction;
   var benchmarkRun = 0;
@@ -7657,6 +7816,7 @@
     return depotAt(state.cells, lane) ?? depotAt(state.cells) ?? { x: 5, y: 0 };
   }
   function jump(lane) {
+    rememberView();
     focusLane = lane;
     hide();
     closeInspect();
@@ -7910,6 +8070,7 @@
     if (mapMode === "off") return false;
     return innerHeight >= 490 && (innerWidth >= 900 || !!mission.lanes || state.cells.length >= 65);
   }
+  var miniCache;
   function refreshMinimap() {
     const panel = $("minimap"), canvas = $("miniCanvas");
     panel.hidden = home || mapMode === "hidden";
@@ -7938,10 +8099,23 @@
     const con = canvas.getContext("2d");
     if (!con) return;
     con.setTransform(r2, 0, 0, r2, 0, 0);
-    miniProjection = mapProjection(state.cells, width, height);
-    const errors = /* @__PURE__ */ new Set();
-    for (const n2 of sim.nodes.values()) if (n2.err) errors.add(key(n2.x, n2.y));
-    drawMinimap(con, miniProjection, state.cells, cam, innerWidth, innerHeight, focusLane, errors);
+    if (!miniCache || miniCache.factory !== sim || miniCache.w !== width || miniCache.h !== height || miniCache.r !== r2) {
+      const base2 = document.createElement("canvas");
+      base2.width = canvas.width;
+      base2.height = canvas.height;
+      const background = base2.getContext("2d");
+      background.setTransform(r2, 0, 0, r2, 0, 0);
+      const cells = [...sim.nodes.values()], projection2 = mapProjection(cells, width, height);
+      drawMinimapBase(background, projection2, cells);
+      miniCache = { factory: sim, w: width, h: height, r: r2, base: base2, projection: projection2, terminals: cells.filter((c3) => c3.id === "hub" || c3.id === "feed"), errors: [], time: -1 };
+    }
+    miniProjection = miniCache.projection;
+    if (miniCache.time !== sim.time) {
+      miniCache.time = sim.time;
+      miniCache.errors = [...sim.nodes.values()].filter((n2) => !!n2.err);
+    }
+    con.drawImage(miniCache.base, 0, 0, width, height);
+    drawMinimapOverlay(con, miniProjection, miniCache.terminals, cam, innerWidth, innerHeight, focusLane, miniCache.errors);
   }
   function mapNavigate(e, selectDepot = false) {
     if (home || mapMode === "hidden" || !miniProjection) return;
@@ -7961,7 +8135,6 @@
     cam.x = x2 - p2.x * cam.s;
     cam.y = y2 - p2.y * cam.s;
     scaleUI();
-    refreshMinimap();
   }
   var miniCanvas = $("miniCanvas");
   miniCanvas.onpointerdown = (e) => {
@@ -7985,7 +8158,6 @@
   function scaleUI() {
     if (home) return;
     $("percent").textContent = Math.round(cam.s / base * 100) + "%";
-    refreshMinimap();
     scheduleView();
     const guide = $("guide");
     const x2 = cam.x + 2 * cam.s, y2 = cam.y - 0.74 * cam.s;
@@ -8052,22 +8224,73 @@
     if (holdTimer !== void 0) window.clearTimeout(holdTimer);
     holdTimer = void 0;
   }
-  var find = (p2) => state.cells.find((a2) => a2.x === p2.x && a2.y === p2.y);
+  var floorIndexCells;
+  var floorIndex = /* @__PURE__ */ new Map();
+  var find = (p2) => {
+    if (floorIndexCells !== state.cells) {
+      floorIndexCells = state.cells;
+      floorIndex = new Map(state.cells.map((c3) => [key(c3.x, c3.y), c3]));
+    }
+    return floorIndex.get(key(p2.x, p2.y));
+  };
+  function draftTile(p2) {
+    gesture?.draft?.set(key(p2.x, p2.y), p2);
+  }
+  function drawDraft() {
+    if (!gesture?.draft?.size) return;
+    ctx.save();
+    for (const p2 of gesture.draft.values()) {
+      const x2 = cam.x + p2.x * cam.s, y2 = cam.y + p2.y * cam.s, r2 = cam.s * 0.46;
+      if (x2 + r2 < 0 || x2 - r2 > innerWidth || y2 + r2 < 0 || y2 - r2 > innerHeight) continue;
+      const c3 = find(p2);
+      ctx.fillStyle = c3 ? "#b8e3d6e8" : "#e7e9e1eb";
+      ctx.strokeStyle = c3 ? "#16836c" : "#bd4837";
+      ctx.lineWidth = Math.max(1, cam.s * 0.035);
+      ctx.fillRect(x2 - r2, y2 - r2, 2 * r2, 2 * r2);
+      ctx.strokeRect(x2 - r2, y2 - r2, 2 * r2, 2 * r2);
+      ctx.beginPath();
+      if (c3) {
+        const d = c3.dir, ax = dx[d] * r2 * 0.55, ay = dy[d] * r2 * 0.55;
+        ctx.moveTo(x2 - ax, y2 - ay);
+        ctx.lineTo(x2 + ax, y2 + ay);
+        ctx.lineTo(x2 + ax - ax * 0.65 - ay * 0.6, y2 + ay - ay * 0.65 + ax * 0.6);
+        ctx.moveTo(x2 + ax, y2 + ay);
+        ctx.lineTo(x2 + ax - ax * 0.65 + ay * 0.6, y2 + ay - ay * 0.65 - ax * 0.6);
+      } else {
+        ctx.moveTo(x2 - r2 * 0.5, y2 - r2 * 0.5);
+        ctx.lineTo(x2 + r2 * 0.5, y2 + r2 * 0.5);
+        ctx.moveTo(x2 + r2 * 0.5, y2 - r2 * 0.5);
+        ctx.lineTo(x2 - r2 * 0.5, y2 + r2 * 0.5);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   function place(p2, t3, d = dir) {
     const old = find(p2);
     if (t3 === "erase") {
-      if (old && !isFixed(old)) state.cells.splice(state.cells.indexOf(old), 1);
+      if (old && !isFixed(old)) {
+        state.cells.splice(state.cells.indexOf(old), 1);
+        floorIndex.delete(key(p2.x, p2.y));
+        draftTile(p2);
+      }
       return;
     }
     if (old) {
-      if (old.id === "belt" && t3 === "belt") old.dir = d;
+      if (old.id === "belt" && t3 === "belt" && old.dir !== d) {
+        old.dir = d;
+        draftTile(p2);
+      }
       return;
     }
     if (state.cells.length >= constructionLimit) {
       toast("Construction limit reached");
       return;
     }
-    state.cells.push({ ...p2, id: t3, dir: d, res: t3 === "src" ? res : void 0 });
+    const newCell = { ...p2, id: t3, dir: d, res: t3 === "src" ? res : void 0 };
+    state.cells.push(newCell);
+    floorIndex.set(key(p2.x, p2.y), newCell);
+    draftTile(p2);
   }
   var relocating;
   var previousTool;
@@ -8440,8 +8663,10 @@
     while (x2 !== to.x || y2 !== to.y) {
       const d = Math.abs(to.x - x2) >= Math.abs(to.y - y2) ? to.x > x2 ? 0 : 2 : to.y > y2 ? 1 : 3;
       const p2 = { x: x2, y: y2 }, old = find(p2);
-      if (old && !["feed", "hub", "belt", "split", "distributor", "cross", "switch", "overflow"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y)
+      if (old && !["feed", "hub", "belt", "split", "distributor", "cross", "switch", "overflow"].includes(old.id) && !del && p2.x === start2.x && p2.y === start2.y) {
         old.dir = d;
+        draftTile(p2);
+      }
       place(p2, del ? "erase" : "belt", d);
       x2 += dx[d];
       y2 += dy[d];
@@ -8458,9 +8683,10 @@
     hover = void 0;
     if (points3.size > 1) {
       cancelHold();
-      if (!copyMode && gesture?.drag && !gesture.pan && (gesture.del || tool === "belt")) {
+      if (gesture?.draft && gesture.before && gesture.draft.size) {
         state.cells = gesture.before;
-        rebuild();
+        sim.cells = state.cells;
+        floorIndexCells = void 0;
       }
       gesture = void 0;
       pinching = true;
@@ -8473,8 +8699,7 @@
       last: grid2(p2),
       pan: !del && (tool === "pan" || e.button === 1 || e.shiftKey),
       del,
-      drag: false,
-      before: snapshot()
+      drag: false
     };
     if (!del && !relocating && !copyMode && e.button === 0 && !e.shiftKey) {
       const chosen = find(gesture.last), g2 = gesture;
@@ -8527,9 +8752,10 @@
         cam.y += p2.y - g2.prev.y;
         scaleUI();
       } else if (g2.last.x !== cell.x || g2.last.y !== cell.y) {
+        g2.before ??= snapshot();
+        g2.draft ??= /* @__PURE__ */ new Map();
         stroke(g2.last, cell, g2.del, grid2(g2.start));
         g2.last = cell;
-        rebuild();
       }
     }
     g2.prev = p2;
@@ -8557,7 +8783,8 @@
       return;
     }
     if (g2.drag) {
-      updateMap(g2.before);
+      if (g2.before && g2.draft?.size) updateMap(g2.before);
+      else scheduleView();
       return;
     }
     if (e.button === 2 && relocating) {
@@ -8566,8 +8793,9 @@
       return;
     }
     if (e.button === 2) {
+      const before = snapshot();
       place(g2.last, "erase");
-      updateMap(g2.before);
+      updateMap(before);
     } else tap(g2.last);
   };
   world.onpointercancel = (e) => {
@@ -8575,8 +8803,10 @@
     if (gesture?.holding) cancelRelocation();
     points3.delete(e.pointerId);
     if (!points3.size) pinching = false;
-    if (gesture?.drag) updateMap(gesture.before);
+    const g2 = gesture;
     gesture = void 0;
+    if (g2?.before && g2.draft?.size) updateMap(g2.before);
+    else scheduleView();
   };
   world.addEventListener(
     "wheel",
@@ -8706,13 +8936,116 @@
       "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics permanently in each saved game. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair an aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Daily retains its original roster; Input Lab also grants Distributor. Sandbox grants all technologies.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
+  function rememberView() {
+    previousView = cameraView(cam, innerWidth, innerHeight);
+  }
+  function navigateView(view) {
+    rememberView();
+    hide();
+    closeInspect();
+    Object.assign(cam, cameraFromView(view, innerWidth, innerHeight));
+    scaleUI();
+  }
+  function navigateTile(x2, y2) {
+    rememberView();
+    hide();
+    closeInspect();
+    const orderRect = $("order").getBoundingClientRect(), bottom = $("zoom").getBoundingClientRect().top - 10;
+    const wide = innerWidth > innerHeight && orderRect.right < innerWidth * 0.7;
+    const top = wide ? $("menu").getBoundingClientRect().bottom + 10 : orderRect.bottom + 10;
+    cam.s = Math.max(36, Math.min(76, innerWidth / 8));
+    cam.x = (wide ? (orderRect.right + innerWidth) / 2 : innerWidth / 2) - x2 * cam.s;
+    cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.54) - y2 * cam.s;
+    scaleUI();
+  }
+  function factoryNavigator() {
+    const view = cameraView(cam, innerWidth, innerHeight), marks = state.viewpoints ?? [];
+    const terminals2 = state.cells.filter((c3) => c3.id === "hub" || c3.id === "feed").sort((a2, b2) => a2.id.localeCompare(b2.id) || (a2.lane ?? 0) - (b2.lane ?? 0));
+    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i2) => '<div class="nav-entry">' + btn("navView" + i2, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base * 100) + "%</small>", "", "outline") + btn("navDelete" + i2, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c3) => btn("navAt" + c3.x + "," + c3.y, "<span>" + (c3.id === "hub" ? "D" + ((c3.lane ?? 0) + 1) : "Input " + esc(c3.res ?? "X")) + "</span><small>" + c3.x + ", " + c3.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="X coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Y coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
+  }
+  function handleNavigator(a2) {
+    if (a2 === "navigator") {
+      factoryNavigator();
+      return true;
+    }
+    if (a2 === "navOverview") {
+      rememberView();
+      hide();
+      fit();
+      return true;
+    }
+    if (a2 === "navBuild") {
+      const view = cameraView(cam, innerWidth, innerHeight);
+      navigateTile(Math.round(view.x), Math.round(view.y));
+      return true;
+    }
+    if (a2 === "navBack") {
+      if (previousView) navigateView(previousView);
+      return true;
+    }
+    if (a2 === "navSave") {
+      const marks = state.viewpoints ??= [], name2 = $("viewName").value.trim();
+      if (!name2 || marks.length >= 12) {
+        toast(!name2 ? "Enter a view name" : "Maximum 12 saved views");
+        return true;
+      }
+      state.viewpoints = [...marks, { name: name2, view: cameraView(cam, innerWidth, innerHeight) }];
+      save();
+      factoryNavigator();
+      return true;
+    }
+    if (a2 === "navGo" || /^navAt-?\d+,-?\d+$/.test(a2)) {
+      const [x2, y2] = a2 === "navGo" ? ["navX", "navY"].map((id2) => Number($(id2).value)) : a2.slice(5).split(",").map(Number);
+      if ([x2, y2].every((n2) => Number.isSafeInteger(n2) && Math.abs(n2) <= 1e9)) {
+        const term = find({ x: x2, y: y2 });
+        if (term?.id === "hub") {
+          focusLane = term.lane ?? 0;
+          order2();
+        }
+        navigateTile(x2, y2);
+      } else toast("Enter valid coordinates");
+      return true;
+    }
+    const m3 = /^nav(View|Delete)(\d+)$/.exec(a2);
+    if (m3) {
+      const i2 = +m3[2], marks = state.viewpoints ?? [];
+      if (marks[i2]) {
+        if (m3[1] === "View") navigateView(marks[i2].view);
+        else {
+          state.viewpoints = marks.filter((_, j) => i2 !== j);
+          save();
+          factoryNavigator();
+        }
+      }
+      return true;
+    }
+    return false;
+  }
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Production report", "", "outline") + btn("optimize", "Optimization report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (mission.industrial ? btn("engineering", "Engineering records", "", "outline") : "") + (id === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Production report", "", "outline") + btn("optimize", "Optimization report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (mission.industrial ? btn("engineering", "Engineering records", "", "outline") : "") + (id === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a2) {
+    if (handleNavigator(a2)) return;
+    if (a2 === "toggleHUD") {
+      compactHUD = !compactHUD;
+      write("compactHUD", compactHUD);
+      order2();
+      scaleUI();
+      return;
+    }
+    if (/^graphics-(auto|full|economy)$/.test(a2)) {
+      graphics = a2.slice(9);
+      write("graphics", graphics);
+      settings();
+      return;
+    }
+    if (a2 === "graphicsSettings") {
+      show("Graphics", '<p>Rendering options only. Production speed and exact mathematics are unchanged.</p><div class="minimap-options">' + [["auto", "Auto", "Cached machine art and adaptive detail on broad views"], ["full", "Full", "Original vector rendering at all normal zoom levels"], ["economy", "Economy", "30 fps and simpler distant views"]].map(([m3, title2, desc]) => btn("graphics-" + m3, "<span><b>" + title2 + "</b><small>" + desc + "</small></span><em>" + (graphics === m3 ? "\u2713" : "") + "</em>", "", "level " + (graphics === m3 ? "chosen" : ""))).join("") + "</div>" + btn("settings", "Back to settings", "", "outline"));
+      return;
+    }
     fastTicks = 0;
     const c3 = selected;
     if (a2.startsWith("optAt")) {
@@ -9054,6 +9387,7 @@
         zoom(1 / 1.2);
         break;
       case "fit":
+        rememberView();
         fit();
         break;
       case "undo":
@@ -9320,7 +9654,7 @@
   for (const a2 of ["install", "update", "settings", "help"])
     $(a2).innerHTML = svg(a2) + (["install", "update"].includes(a2) ? "<span>" + (a2 === "install" ? "Install" : "Update") + "</span>" : "");
   $("install").hidden = !!installed();
-  $("zoom").innerHTML = ib("minus", "Zoom out") + '<span id="percent"></span>' + ib("plus", "Zoom in") + ib("fit", "Fit factory (0)");
+  $("zoom").innerHTML = ib("minus", "Zoom out") + '<button id="percent" data-a="navigator" title="Factory navigator \xB7 Saved views and depots" aria-label="Factory navigator"></button>' + ib("plus", "Zoom in") + ib("fit", "Fit factory (0)");
   var init = () => {
     if (location.hash.startsWith("#order=")) {
       try {
@@ -9388,6 +9722,8 @@
   };
   var then = performance.now();
   var lastGap = false;
+  var lastPaint = 0;
+  void document.fonts.ready.then(clearArtCaches);
   function render(now) {
     if (screenSize.width !== innerWidth || screenSize.height !== innerHeight) resize();
     const elapsed = Math.min(250, now - then);
@@ -9457,9 +9793,20 @@
       scaleUI();
       lastGap = gap2();
     }
+    if (document.hidden || modal.open) {
+      requestAnimationFrame(render);
+      return;
+    }
+    const lowFPS = graphics === "economy" || graphics === "auto" && sim.nodes.size > 2e3 && cam.s < 24;
+    if (lowFPS && now - lastPaint < 29) {
+      requestAnimationFrame(render);
+      return;
+    }
+    lastPaint = now;
     const ghost = relocating && hover ? find(relocating) : void 0;
     const preview = ghost && hover ? { ...ghost, x: hover.x, y: hover.y } : copyMode || relocating ? void 0 : hover;
-    paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap2(), labels);
+    paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap2(), labels, graphics);
+    drawDraft();
     if (selected && ["tunnelIn", "tunnelOut"].includes(selected.id)) {
       const partner = sim.tunnelPartner(selected);
       if (partner) {

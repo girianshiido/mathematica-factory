@@ -2292,3 +2292,51 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .optimization-metrics>div small{font-family:Space,sans-serif;overflow-wrap:normal;letter-spacing:0;font-size:.75rem}
 .optimization-counts small{font-family:Space,sans-serif;overflow-wrap:normal}
 @media(max-width:420px){.optimization-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.optimization-counts>div{grid-template-columns:auto 1fr;align-items:center;text-align:left;padding:9px 10px;gap:8px}.optimization-counts small{font-size:.76rem;line-height:1.15}.optimization-metrics>div{padding:9px 6px}}
+
+/* Large-floor navigation and compact order HUD. */
+#zoom #percent {width:auto;min-width:42px;padding-inline:4px;cursor:pointer;font:700 .83rem Mono,monospace;}
+#zoom #percent:hover {background:#e2eee8;}
+#order h1 .order-title {display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:0;border:0;text-align:left;background:none;color:inherit;font:inherit;min-height:0;}
+.order-title span {min-width:0;overflow-wrap:anywhere;}
+.order-title i {font-size:.8rem;font-style:normal;color:#61776d;flex:none;}
+#order.compact-hud {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;padding:8px 10px;overflow:hidden;}
+#order.compact-hud h1 {margin:0;font-size:1rem;min-width:0;}
+#order.compact-hud .order-title span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+#order.compact-hud .sectiontop,#order.compact-hud #extra,#order.compact-hud #done,#order.compact-hud .row>div {display:none;}
+#order.compact-hud .row {margin:0;min-width:0;gap:0;display:block;}
+#order.compact-hud #counter {font-size:.75rem;white-space:nowrap;}
+#order.compact-hud .track {grid-column:1/-1;margin:0;height:5px;}
+.nav-input,.nav-entry {display:flex;gap:6px;align-items:center;margin:5px 0;}
+.nav-input input {flex:1;min-width:0;width:0;}
+.nav-input button,.nav-entry button:last-child {flex:none;}
+.nav-entry button:first-child {flex:1;min-width:0;text-align:left;}
+.nav-entry button small,.nav-terminals button small {display:block;font:500 .72rem Mono,monospace;color:#61776d;overflow-wrap:anywhere;}
+.nav-entry button span {display:block;overflow-wrap:anywhere;}
+.nav-terminals {display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:5px;}
+.nav-terminals button {min-width:0;padding:7px 4px;white-space:normal;}
+@media (max-height:430px) {
+  #order h1 {display:block;font-size:.95rem;margin:2px 0;}
+  #order.compact-hud h1 {margin:0;}
+}
+/* The previous phone breakpoint hid the percentage and title entirely.
+   Both are interactive now, including on 320px-wide portrait screens. */
+#zoom #percent {display:inline-flex;align-items:center;justify-content:center;}
+#order h1 {display:block;}
+#order.compact-hud {max-width:calc(100vw - 104px);}
+@media (max-width:350px) {
+  #order {max-width:calc(100vw - 92px);}
+  #zoom #percent {min-width:36px;font-size:.72rem;padding-inline:2px;}
+  #zoom,#edits {gap:2px;padding:3px;}
+}
+@media (max-height:620px) {
+  #order h1 {font-size:1.04rem;margin:2px 0 4px;}
+  #order.compact-hud h1 {margin:0;}
+}
+@media (max-width:350px) {
+  header {gap:2px;}
+  header button {min-width:26px;padding-inline:3px;gap:3px;}
+  header .right {gap:2px;}
+  header svg {width:18px;height:18px;}
+  #speed button {min-width:23px;padding-inline:2px;}
+  header .brand img {width:28px;}
+}

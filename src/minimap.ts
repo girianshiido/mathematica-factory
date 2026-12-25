@@ -18,7 +18,7 @@ export function validView(v:unknown):v is View{
   const a=v as View|undefined;
   return !!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Math.abs(a.x)<=1e9&&Math.abs(a.y)<=1e9&&Number.isFinite(a.s)&&a.s>=0.1&&a.s<=220;
 }
-export function drawMinimap(ctx:CanvasRenderingContext2D,p:MapProjection,cells:Cell[],cam:View,width:number,height:number,focus:number,failed:Set<string>){
+export function drawMinimapBase(ctx:CanvasRenderingContext2D,p:MapProjection,cells:Cell[]){
   const {scale,left,top}=p;
   ctx.clearRect(0,0,p.width,p.height);
   ctx.fillStyle='#e3e7df';ctx.fillRect(0,0,p.width,p.height);
@@ -27,14 +27,20 @@ export function drawMinimap(ctx:CanvasRenderingContext2D,p:MapProjection,cells:C
   for(const c of cells){
     if(c.id==='hub'||c.id==='feed')continue;
     const {x,y}=marker(c);
-    ctx.fillStyle=failed.has(c.x+','+c.y)?'#c44938':c.id==='belt'||c.id==='cross'?'#61777b':c.id==='src'?'#248b74':'#cb7440';
+    ctx.fillStyle=c.id==='belt'||c.id==='cross'?'#61777b':c.id==='src'?'#248b74':'#cb7440';
     ctx.fillRect(x-tile/2,y-tile/2,tile,tile);
   }
+}
+export function drawMinimapOverlay(ctx:CanvasRenderingContext2D,p:MapProjection,terminals:Cell[],cam:View,width:number,height:number,focus:number,failed:Iterable<Cell>){
+  const {scale,left,top}=p;
+  const marker=(c:Cell)=>({x:left+c.x*scale,y:top+c.y*scale});
+  const tile=Math.max(1.15,Math.min(11,scale*.86));
+  ctx.fillStyle='#c44938';
+  for(const c of failed){if(c.id==='hub'||c.id==='feed')continue;const {x,y}=marker(c);ctx.fillRect(x-tile/2,y-tile/2,tile,tile);}
   const v=cameraView(cam,width,height);
   const x=left+(v.x-width/(2*cam.s))*scale,y=top+(v.y-height/(2*cam.s))*scale,w=width/cam.s*scale,h=height/cam.s*scale;
   ctx.fillStyle='#fbfff838';ctx.fillRect(x,y,w,h);
   ctx.strokeStyle='#167b65';ctx.lineWidth=1.5;ctx.strokeRect(x,y,w,h);
-  const terminals=cells.filter(c=>c.id==='hub'||c.id==='feed');
   for(const c of terminals){
     const {x,y}=marker(c),r=Math.max(3,Math.min(6,scale*.5));
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
@@ -53,4 +59,9 @@ export function drawMinimap(ctx:CanvasRenderingContext2D,p:MapProjection,cells:C
     ctx.fillStyle='#243139';ctx.font='700 10px Space, sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
     ctx.fillText('View outside map',p.width/2,4);
   }
+}
+
+export function drawMinimap(ctx:CanvasRenderingContext2D,p:MapProjection,cells:Cell[],cam:View,width:number,height:number,focus:number,failed:Set<string>){
+  drawMinimapBase(ctx,p,cells);
+  drawMinimapOverlay(ctx,p,cells.filter(c=>c.id==='hub'||c.id==='feed'),cam,width,height,focus,cells.filter(c=>failed.has(c.x+','+c.y)));
 }

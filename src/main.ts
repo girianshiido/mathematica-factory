@@ -9,7 +9,7 @@ import { industrialProjects, industrialOrders, industrialUnlocked } from './indu
 import { ProductionTest, quotaRate, windowTicks, windowCount, type ProductionRecord, supportsBenchmark, speedRate, minCount, speedTier, compactTarget, isBetterProduction, sampleTicks, benchmarkCadence } from './production';
 import { FactoryStorage, profileIndex, type Entry } from './storage';
 import { makeBackup, parseBackup, type Backup } from './backups';
-import { mapProjection, mapPoint, drawMinimap, cameraView, cameraFromView, validView, type View, type MapProjection } from './minimap';
+import { mapProjection, mapPoint, drawMinimapBase, drawMinimapOverlay, cameraView, cameraFromView, validView, type View, type MapProjection } from './minimap';
 import { Certification } from './certification';
 import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, unpack, type SavedPlan } from './plans';
 import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock } from './floor';
@@ -56,7 +56,7 @@ import {
   dx,
   dy,
 } from './game';
-import { paint, icon } from './art';
+import { paint, icon, clearArtCaches, type Graphics } from './art';
 const $ = (id: string) => document.getElementById(id)!;
 const world = $('world') as HTMLCanvasElement,
   ctx = world.getContext('2d')!,
@@ -140,11 +140,12 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '4.8.0';
+const version = '4.9.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
   view?: View;
+  viewpoints?: {name:string;view:View}[];
   plan?: SavedPlan;
   compactBest?: number;
   production?: ProductionRecord;
@@ -193,9 +194,11 @@ let custom: Mission,
 const cam = { x: 0, y: 0, s: 80 };
 const base = 80;
 let mapMode:'auto'|'always'|'off'|'hidden'='auto',mapOverride:boolean|undefined;
+let graphics:Graphics='auto',compactHUD=false,previousView:View|undefined;
 let miniProjection:MapProjection|undefined,mapLast=0,viewTimer:number|undefined;
 let screenSize={width:innerWidth,height:innerHeight};
 
+let floorCost=0;
 const machineCount = () => costOf(state.cells);
 type Profile = ScoreSummary & {
   key: string;
@@ -465,6 +468,8 @@ function selectProfile(p: Profile) {
   prefix = p.key;
   labels = read('labels', false);
   mapMode=read('minimap','auto');
+  graphics=read('graphics','auto');if(!['auto','full','economy'].includes(graphics))graphics='auto';
+  compactHUD=read<boolean>('compactHUD',false)===true;
   if(!['auto','always','off','hidden'].includes(mapMode))mapMode='auto';
   mapOverride=undefined;
   pendingBlueprint=undefined;
@@ -675,7 +680,7 @@ function profileAction(a: string) {
   }
 }
 function save() {
-  if (home || !slot || !profile || !state) return;
+  if (home || !slot || !profile || !state || gesture?.draft?.size) return;
   state.view=cameraView(cam,innerWidth,innerHeight);
   if(id===growthId)growthCredits=state.growth?.records.length??0;
   if (state.best && id >= 0) {
@@ -753,6 +758,7 @@ function finishOrder(certified: boolean) {
   win(grant().total - before);
 }
 function rebuild() {
+  floorIndexCells=undefined;floorCost=costOf(state.cells);
   benchmarkRun++; latestProduction=undefined;
   clearFlowOverlay();
   certification = undefined;
@@ -808,6 +814,7 @@ function start(i: number, dailySlot?: string, replaySolved = false, original=fal
           ? (isClassic(key) ? classicDaily : daily)(key.slice(-10))
           : custom;
   state = materialize(prior ?? fresh(i));
+  previousView=undefined;
   if(i===growthId&&!state.growth)state.growth={stage:0,records:[],archives:[]};
   if(mission.industrial&&state.production?.windows)state.engineering=archiveEngineering(state.engineering,state.production);
   state.count=Number.isSafeInteger(state.count)&&state.count>=0?state.count:0;
@@ -895,6 +902,7 @@ function order() {
             ? 'Sandbox'
             : 'Custom';
   $('order').classList.toggle('lab-order', !!mission.task);
+  $('order').classList.toggle('compact-hud',compactHUD);
   $('order').innerHTML =
     '<div class="sectiontop"><div class="tag">' +
     svg('flag') +
@@ -904,9 +912,9 @@ function order() {
     (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : domains[mission.d]) +
     '</div>' +
     hintBadge() +
-    '</div><h1>' +
+    '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="'+!compactHUD+'" title="'+(compactHUD?'Expand order':'Collapse order')+'"><span>' +
     esc(mission.name) +
-    '</h1><div class="row"><div class="' +
+    '</span><i>'+(compactHUD?'▾':'▴')+'</i></button></h1><div class="row"><div class="' +
     (current.target?.k === 'm' ? 'matrix-target' : '') +
     '">' +
     (current.target ? 'Deliver ' : '') +
@@ -990,7 +998,7 @@ function progress() {
 let oldStats = '';
 function stats() {
   times = times.filter((t) => sim.time - t < 30);
-  const statKey = times.length + '|' + machineCount() + '|' + slot;
+  const statKey = times.length + '|' + floorCost + '|' + slot;
   if (statKey === oldStats) return;
   oldStats = statKey;
   $('stats').innerHTML =
@@ -999,7 +1007,7 @@ function stats() {
     Math.round((times.length * 60000) / (350 * 30)) +
     '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' +
     svg('machine') +
-    machineCount() +
+    floorCost +
     '</span></button>';
 }
 let latestProduction: {slot:string;test:ProductionTest}|undefined;
@@ -2170,6 +2178,7 @@ function currentDepot(lane = focusLane) {
   return depotAt(state.cells, lane) ?? depotAt(state.cells) ?? { x: 5, y: 0 };
 }
 function jump(lane: number) {
+  rememberView();
   focusLane = lane;
   hide();
   closeInspect();
@@ -2594,6 +2603,7 @@ function mapExpanded(){
   if(mapMode==='off')return false;
   return innerHeight>=490&&(innerWidth>=900||!!mission.lanes||state.cells.length>=65);
 }
+let miniCache:{factory:Factory;w:number;h:number;r:number;base:HTMLCanvasElement;projection:MapProjection;terminals:Cell[];errors:Cell[];time:number}|undefined;
 function refreshMinimap(){
   const panel=$('minimap'),canvas=$('miniCanvas') as HTMLCanvasElement;
   panel.hidden=home||mapMode==='hidden';
@@ -2617,10 +2627,17 @@ function refreshMinimap(){
   }
   const con=canvas.getContext('2d');if(!con)return;
   con.setTransform(r,0,0,r,0,0);
-  miniProjection=mapProjection(state.cells,width,height);
-  const errors=new Set<string>();
-  for(const n of sim.nodes.values())if(n.err)errors.add(key(n.x,n.y));
-  drawMinimap(con,miniProjection,state.cells,cam,innerWidth,innerHeight,focusLane,errors);
+  if(!miniCache||miniCache.factory!==sim||miniCache.w!==width||miniCache.h!==height||miniCache.r!==r){
+    const base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height;
+    const background=base.getContext('2d')!;background.setTransform(r,0,0,r,0,0);
+    const cells=[...sim.nodes.values()],projection=mapProjection(cells,width,height);
+    drawMinimapBase(background,projection,cells);
+    miniCache={factory:sim,w:width,h:height,r,base,projection,terminals:cells.filter(c=>c.id==='hub'||c.id==='feed'),errors:[],time:-1};
+  }
+  miniProjection=miniCache.projection;
+  if(miniCache.time!==sim.time){miniCache.time=sim.time;miniCache.errors=[...sim.nodes.values()].filter(n=>!!n.err);}
+  con.drawImage(miniCache.base,0,0,width,height);
+  drawMinimapOverlay(con,miniProjection,miniCache.terminals,cam,innerWidth,innerHeight,focusLane,miniCache.errors);
 }
 function mapNavigate(e:PointerEvent,selectDepot=false){
   if(home||mapMode==='hidden'||!miniProjection)return;
@@ -2636,7 +2653,7 @@ function mapNavigate(e:PointerEvent,selectDepot=false){
   const x=wide?(orderRect.right+innerWidth)/2:innerWidth*.5;
   const top=wide?$('menu').getBoundingClientRect().bottom+12:orderRect.bottom+10;
   const y=zoomTop>top?(zoomTop+top)/2:innerHeight*.54;
-  cam.x=x-p.x*cam.s;cam.y=y-p.y*cam.s;scaleUI();refreshMinimap();
+  cam.x=x-p.x*cam.s;cam.y=y-p.y*cam.s;scaleUI();
 }
 const miniCanvas=$('miniCanvas') as HTMLCanvasElement;
 miniCanvas.onpointerdown=e=>{e.preventDefault();miniCanvas.setPointerCapture(e.pointerId);mapNavigate(e,true);};
@@ -2651,7 +2668,6 @@ function scheduleView(){
 function scaleUI() {
   if (home) return;
   $('percent').textContent = Math.round((cam.s / base) * 100) + '%';
-  refreshMinimap();
   scheduleView();
   const guide = $('guide');
   const x = cam.x + 2 * cam.s,
@@ -2736,7 +2752,8 @@ let gesture:
       drag: boolean;
       pan: boolean;
       del: boolean;
-      before: Cell[];
+      before?: Cell[];
+      draft?: Map<string,Point>;
       holding?: boolean;
     }
   | undefined;
@@ -2746,22 +2763,45 @@ function cancelHold() {
   if (holdTimer !== undefined) window.clearTimeout(holdTimer);
   holdTimer = undefined;
 }
-const find = (p: Point) => state.cells.find((a) => a.x === p.x && a.y === p.y);
+let floorIndexCells:Cell[]|undefined,floorIndex=new Map<string,Cell>();
+const find=(p:Point)=>{
+  if(floorIndexCells!==state.cells){floorIndexCells=state.cells;floorIndex=new Map(state.cells.map(c=>[key(c.x,c.y),c]));}
+  return floorIndex.get(key(p.x,p.y));
+};
+function draftTile(p:Point){gesture?.draft?.set(key(p.x,p.y),p);}
+function drawDraft(){
+  if(!gesture?.draft?.size)return;
+  ctx.save();
+  for(const p of gesture.draft.values()){
+    const x=cam.x+p.x*cam.s,y=cam.y+p.y*cam.s,r=cam.s*.46;
+    if(x+r<0||x-r>innerWidth||y+r<0||y-r>innerHeight)continue;
+    const c=find(p);ctx.fillStyle=c?'#b8e3d6e8':'#e7e9e1eb';ctx.strokeStyle=c?'#16836c':'#bd4837';
+    ctx.lineWidth=Math.max(1,cam.s*.035);ctx.fillRect(x-r,y-r,2*r,2*r);ctx.strokeRect(x-r,y-r,2*r,2*r);
+    ctx.beginPath();
+    if(c){const d=c.dir,ax=dx[d]*r*.55,ay=dy[d]*r*.55;
+      ctx.moveTo(x-ax,y-ay);ctx.lineTo(x+ax,y+ay);ctx.lineTo(x+ax-ax*.65-ay*.6,y+ay-ay*.65+ax*.6);
+      ctx.moveTo(x+ax,y+ay);ctx.lineTo(x+ax-ax*.65+ay*.6,y+ay-ay*.65-ax*.6);
+    }else{ctx.moveTo(x-r*.5,y-r*.5);ctx.lineTo(x+r*.5,y+r*.5);ctx.moveTo(x+r*.5,y-r*.5);ctx.lineTo(x-r*.5,y+r*.5);}
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function place(p: Point, t: string, d = dir) {
   const old = find(p);
   if (t === 'erase') {
-    if (old && !isFixed(old)) state.cells.splice(state.cells.indexOf(old), 1);
+    if (old && !isFixed(old)){state.cells.splice(state.cells.indexOf(old),1);floorIndex.delete(key(p.x,p.y));draftTile(p);}
     return;
   }
   if (old) {
-    if (old.id === 'belt' && t === 'belt') old.dir = d;
+    if (old.id === 'belt' && t === 'belt'&&old.dir!==d){old.dir=d;draftTile(p);}
     return;
   }
   if (state.cells.length >= constructionLimit) {
     toast('Construction limit reached');
     return;
   }
-  state.cells.push({ ...p, id: t, dir: d, res: t === 'src' ? res : undefined });
+  const newCell={ ...p, id:t,dir:d,res:t==='src'?res:undefined };
+  state.cells.push(newCell);floorIndex.set(key(p.x,p.y),newCell);draftTile(p);
 }
 let relocating: Point | undefined, previousTool: string | undefined;
 function cancelRelocation() {
@@ -3070,7 +3110,7 @@ function stroke(from: Point, to: Point, del: boolean, start: Point) {
       p.x === start.x &&
       p.y === start.y
     )
-      old.dir = d;
+      {old.dir = d;draftTile(p);}
     place(p, del ? 'erase' : 'belt', d);
     x += dx[d];
     y += dy[d];
@@ -3087,9 +3127,8 @@ world.onpointerdown = (e) => {
   hover = undefined;
   if (points.size > 1) {
     cancelHold();
-    if (!copyMode && gesture?.drag && !gesture.pan && (gesture.del || tool === 'belt')) {
-      state.cells = gesture.before;
-      rebuild();
+    if (gesture?.draft&&gesture.before&&gesture.draft.size) {
+      state.cells = gesture.before;sim.cells=state.cells;floorIndexCells=undefined;
     }
     gesture = undefined;
     pinching = true;
@@ -3103,7 +3142,6 @@ world.onpointerdown = (e) => {
     pan: !del && (tool === 'pan' || e.button === 1 || e.shiftKey),
     del,
     drag: false,
-    before: snapshot(),
   };
   if (!del && !relocating && !copyMode && e.button === 0 && !e.shiftKey) {
     const chosen = find(gesture.last),
@@ -3162,9 +3200,9 @@ world.onpointermove = (e) => {
       cam.y += p.y - g.prev.y;
       scaleUI();
     } else if (g.last.x !== cell.x || g.last.y !== cell.y) {
-      stroke(g.last, cell, g.del, grid(g.start));
-      g.last = cell;
-      rebuild();
+      g.before??=snapshot();g.draft??=new Map();
+      stroke(g.last,cell,g.del,grid(g.start));
+      g.last=cell;
     }
   }
   g.prev = p;
@@ -3192,7 +3230,7 @@ world.onpointerup = (e) => {
     return;
   }
   if (g.drag) {
-    updateMap(g.before);
+    if(g.before&&g.draft?.size)updateMap(g.before);else scheduleView();
     return;
   }
   if (e.button === 2 && relocating) {
@@ -3201,8 +3239,8 @@ world.onpointerup = (e) => {
     return;
   }
   if (e.button === 2) {
-    place(g.last, 'erase');
-    updateMap(g.before);
+    const before=snapshot();place(g.last, 'erase');
+    updateMap(before);
   } else tap(g.last);
 };
 world.onpointercancel = (e) => {
@@ -3210,8 +3248,8 @@ world.onpointercancel = (e) => {
   if (gesture?.holding) cancelRelocation();
   points.delete(e.pointerId);
   if (!points.size) pinching = false;
-  if (gesture?.drag) updateMap(gesture.before);
-  gesture = undefined;
+  const g=gesture;gesture=undefined;
+  if(g?.before&&g.draft?.size)updateMap(g.before);else scheduleView();
 };
 world.addEventListener(
   'wheel',
@@ -3384,6 +3422,51 @@ function help() {
     '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics permanently in each saved game. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair an aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Daily retains its original roster; Input Lab also grants Distributor. Sandbox grants all technologies.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
+function rememberView(){previousView=cameraView(cam,innerWidth,innerHeight);}
+function navigateView(view:View){
+  rememberView();hide();closeInspect();Object.assign(cam,cameraFromView(view,innerWidth,innerHeight));scaleUI();
+}
+function navigateTile(x:number,y:number){
+  rememberView();hide();closeInspect();
+  const orderRect=$('order').getBoundingClientRect(),bottom=$('zoom').getBoundingClientRect().top-10;
+  const wide=innerWidth>innerHeight&&orderRect.right<innerWidth*.7;
+  const top=wide?$('menu').getBoundingClientRect().bottom+10:orderRect.bottom+10;
+  cam.s=Math.max(36,Math.min(76,innerWidth/8));cam.x=(wide?(orderRect.right+innerWidth)/2:innerWidth/2)-x*cam.s;
+  cam.y=(bottom>top?(top+bottom)/2:innerHeight*.54)-y*cam.s;
+  scaleUI();
+}
+function factoryNavigator(){
+  const view=cameraView(cam,innerWidth,innerHeight),marks=state.viewpoints??[];
+  const terminals=state.cells.filter(c=>c.id==='hub'||c.id==='feed').sort((a,b)=>a.id.localeCompare(b.id)||(a.lane??0)-(b.lane??0));
+  show('Factory navigator','<div class="actions">'+btn('navOverview','Overview','','outline')+btn('navBuild','Build view','','outline')+
+    (previousView?btn('navBack','Previous view','','outline'):'')+'</div><h3>Saved views</h3>'+
+    '<div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View '+(marks.length+1)+'">'+btn('navSave','Save view','','primary')+'</div>'+
+    (marks.length?marks.map((m,i)=>'<div class="nav-entry">'+btn('navView'+i,'<span>'+esc(m.name)+'</span><small>'+Math.round(m.view.x)+', '+Math.round(m.view.y)+' · '+Math.round(m.view.s/base*100)+'%</small>','','outline')+btn('navDelete'+i,svg('erase'),'Remove saved view','outline')+'</div>').join(''):'<p>No saved views yet.</p>')+
+    '<h3>Depots &amp; inputs</h3><div class="nav-terminals">'+terminals.map(c=>btn('navAt'+c.x+','+c.y,'<span>'+(c.id==='hub'?'D'+((c.lane??0)+1):'Input '+esc(c.res??'X'))+'</span><small>'+c.x+', '+c.y+'</small>','','outline')).join('')+'</div>'+
+    '<h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="'+Math.round(view.x)+'" aria-label="X coordinate"><input id="navY" type="number" step="1" value="'+Math.round(view.y)+'" aria-label="Y coordinate">'+btn('navGo','Go','','primary')+'</div>');
+}
+function handleNavigator(a:string){
+  if(a==='navigator'){factoryNavigator();return true;}
+  if(a==='navOverview'){rememberView();hide();fit();return true;}
+  if(a==='navBuild'){const view=cameraView(cam,innerWidth,innerHeight);navigateTile(Math.round(view.x),Math.round(view.y));return true;}
+  if(a==='navBack'){if(previousView)navigateView(previousView);return true;}
+  if(a==='navSave'){
+    const marks=state.viewpoints??=[],name=($('viewName') as HTMLInputElement).value.trim();
+    if(!name||marks.length>=12){toast(!name?'Enter a view name':'Maximum 12 saved views');return true;}
+    state.viewpoints=[...marks,{name,view:cameraView(cam,innerWidth,innerHeight)}];save();factoryNavigator();return true;
+  }
+  if(a==='navGo'||/^navAt-?\d+,-?\d+$/.test(a)){
+    const [x,y]=a==='navGo'?['navX','navY'].map(id=>Number(($(id) as HTMLInputElement).value)):a.slice(5).split(',').map(Number);
+    if([x,y].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e9)){
+      const term=find({x,y});if(term?.id==='hub'){focusLane=term.lane??0;order();}
+      navigateTile(x,y);
+    }else toast('Enter valid coordinates');
+    return true;
+  }
+  const m=/^nav(View|Delete)(\d+)$/.exec(a);
+  if(m){const i=+m[2],marks=state.viewpoints??[];if(marks[i]){if(m[1]==='View')navigateView(marks[i].view);else{state.viewpoints=marks.filter((_,j)=>i!==j);save();factoryNavigator();}}return true;}
+  return false;
+}
 function settings() {
   show(
     'Workshop settings',
@@ -3393,6 +3476,8 @@ function settings() {
       '<span id="storageStatus">'+esc(dataStore.status)+'</span>' +
       '</p><div class="actions">' +
       btn('labels', 'Labels · ' + (labels ? 'On' : 'Off'), '', 'outline') +
+      btn('graphicsSettings','Graphics · '+({auto:'Auto',full:'Full',economy:'Economy'}[graphics]),'','outline') +
+      btn('navigator','Factory navigator','','outline') +
       btn('minimapSettings','Minimap · '+({auto:'Auto',always:'Expanded',off:'Collapsed',hidden:'Off'}[mapMode]??'Auto'),'','outline') +
       btn('manual', 'Save now', '', 'outline') +
       btn('saves','Saved games','','outline') +
@@ -3413,6 +3498,13 @@ function settings() {
   );
 }
 function dispatch(a: string) {
+  if(handleNavigator(a))return;
+  if(a==='toggleHUD'){compactHUD=!compactHUD;write('compactHUD',compactHUD);order();scaleUI();return;}
+  if(/^graphics-(auto|full|economy)$/.test(a)){graphics=a.slice(9) as Graphics;write('graphics',graphics);settings();return;}
+  if(a==='graphicsSettings'){
+    show('Graphics','<p>Rendering options only. Production speed and exact mathematics are unchanged.</p><div class="minimap-options">'+
+      ([['auto','Auto','Cached machine art and adaptive detail on broad views'],['full','Full','Original vector rendering at all normal zoom levels'],['economy','Economy','30 fps and simpler distant views']] as const).map(([m,title,desc])=>btn('graphics-'+m,'<span><b>'+title+'</b><small>'+desc+'</small></span><em>'+(graphics===m?'✓':'')+'</em>','','level '+(graphics===m?'chosen':''))).join('')+'</div>'+btn('settings','Back to settings','','outline'));return;
+  }
   fastTicks = 0;
   const c = selected!;
   if(a.startsWith('optAt')){
@@ -3713,7 +3805,7 @@ function dispatch(a: string) {
       zoom(1 / 1.2);
       break;
     case 'fit':
-      fit();
+      rememberView();fit();
       break;
     case 'undo':
       replay(undo, redo);
@@ -3984,7 +4076,7 @@ for (const a of ['install', 'update', 'settings', 'help'])
 $('install').hidden = !!installed();
 $('zoom').innerHTML =
   ib('minus', 'Zoom out') +
-  '<span id="percent"></span>' +
+  '<button id="percent" data-a="navigator" title="Factory navigator · Saved views and depots" aria-label="Factory navigator"></button>' +
   ib('plus', 'Zoom in') +
   ib('fit', 'Fit factory (0)');
 const init = () => {
@@ -4039,6 +4131,8 @@ document.onvisibilitychange = () => {
 };
 let then = performance.now(),
   lastGap = false;
+let lastPaint=0;
+void document.fonts.ready.then(clearArtCaches);
 function render(now: number) {
   if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();
   const elapsed = Math.min(250, now - then);
@@ -4113,10 +4207,15 @@ function render(now: number) {
     scaleUI();
     lastGap = gap();
   }
+  if(document.hidden||modal.open){requestAnimationFrame(render);return;}
+  const lowFPS=graphics==='economy'||(graphics==='auto'&&sim.nodes.size>2000&&cam.s<24);
+  if(lowFPS&&now-lastPaint<29){requestAnimationFrame(render);return;}
+  lastPaint=now;
   const ghost = relocating && hover ? find(relocating) : undefined;
   const preview =
     ghost && hover ? { ...ghost, x: hover.x, y: hover.y } : copyMode || relocating ? undefined : hover;
-  paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap(), labels);
+  paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap(), labels,graphics);
+  drawDraft();
   if(selected&&['tunnelIn','tunnelOut'].includes(selected.id)){
     const partner=sim.tunnelPartner(selected);
     if(partner){
