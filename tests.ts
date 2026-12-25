@@ -758,3 +758,6 @@ import {runOptimizationTests} from './optimization-tests';
 runOptimizationTests();
 import {runPerformanceTests} from './performance-tests';
 runPerformanceTests();
+
+import {runCampaign5Tests} from './campaign5-tests';
+runCampaign5Tests();

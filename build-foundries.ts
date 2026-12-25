@@ -127,7 +127,7 @@ function parallelLine(unit:Cell[],factor:number):Cell[]{
   return cells;
 }
 function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
-  const local=groupMission(m,from,to),key=[m.d,from,to,legacy?1:0,...local.industrial!.quotas].join('/');
+  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.d,from,to,legacy?1:0,...local.industrial!.quotas].join('/');
   if(legacy)local.lanes=local.lanes!.map(l=>({...l,recipe:foundryLegacyRecipe(l.name)??l.recipe}));
   const old=cache.get(key);if(old)return old;
   const hubs=local.lanes!.map((_,lane):Cell=>({id:'hub',dir:0,x:5,y:lane*9,lane}));
@@ -200,6 +200,21 @@ export function foundryPlant(d:number,stage:number,reserve=false){
   }
   assert(best,'No reference foundry '+d+'/'+stage+' reserve '+reserve);
   return best;
+}
+// The same physical commissioning search is used for the smaller pilot sites.
+export function pilotPlant(m:Mission){
+  const n=m.lanes!.length;
+  let best:{cells:Cell[];test:ProductionTest;cost:number}|undefined;
+  for(const size of [4,3]){
+    const ends=Array.from({length:Math.ceil(n/size)},(_,j)=>Math.min(n,(j+1)*size));
+    try{
+      const cells=assemble(m,ends),price=machineCount(cells);
+      if(cells.length>constructionLimit||best&&price>=best.cost&&cells.length>=best.cells.length)continue;
+      const test=qualify(cells,m);
+      if(test.qualified&&(!best||price<best.cost||price===best.cost&&cells.length<best.cells.length))best={cells,test,cost:price};
+    }catch(e){if(!best&&size===3)throw e;}
+  }
+  assert(best,'No qualifying pilot '+m.name);return best;
 }
 if(process.argv.includes('--generate')){
   const pars:Record<number,{machines:number;compact:number;sources:number}>={};

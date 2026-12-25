@@ -4,6 +4,7 @@ import { validBlueprints } from './blueprints';
 import { catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
 import { orderKey } from './contracts';
 import { revised, revisionKey } from './revisions';
+import { campaign5, campaign5Key } from './campaign5';
 import { validDate, firstDay } from './daily';
 import { constructionLimit } from './floor';
 import { costOf, unpack } from './plans';
@@ -13,13 +14,14 @@ import { sampleTicks, benchmarkCadence, windowTicks, windowCount } from './produ
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
-  guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;activeClassic?:boolean;
+  guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;activeClassic?:boolean;campaign5?:boolean;activeEdition?:'current'|'revision4'|'original';
 };
 export type Backup={
   format:'mathematica-factory-save'; schema:1; created:string; profile:ProfileData; entries:[string,string][];
 };
 const ordersBySlot=new Map(levels.map((m,i)=>[orderKey(i),m]));
 for(const [i,m] of revised)ordersBySlot.set(revisionKey(i),m);
+for(const [i,m] of campaign5)ordersBySlot.set(campaign5Key(i),m);
 const orderSlots=new Set(ordersBySlot.keys());
 const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
 const workshopSlot=(s:string)=>s===growthSlot||orderSlots.has(s)||/^map-[123]$/.test(s)||dateSlot(s)||(s.startsWith('build[')&&s.length<=1805);
@@ -110,9 +112,9 @@ function validWorkshop(v:unknown,slot:string){
   return true;
 }
 export function makeBackup(profile:ProfileData,entries:[string,string][]):Backup{
-  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic}=profile;
+  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition}=profile;
   return {format:'mathematica-factory-save',schema:1,created:new Date().toISOString(),
-    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic},entries};
+    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition},entries};
 }
 export function parseBackup(text:string):Backup{
   if(text.length>64*1024*1024)throw Error('Backup exceeds the 64 MB import limit.');
@@ -121,6 +123,7 @@ export function parseBackup(text:string):Backup{
   const p=b.profile;
   if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||(!int(p.active,growthId,levels.length-1)||p.active===-3)||!int(p.legacy,0,6)||
     !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||
+    (p.campaign5!==undefined&&typeof p.campaign5!=='boolean')||(p.activeEdition!==undefined&&!['current','revision4','original'].includes(p.activeEdition))||
     (p.dailySlot!==undefined&&(typeof p.dailySlot!=='string'||!dateSlot(p.dailySlot))))throw Error('Invalid profile metadata.');
   const seen=new Set<string>();
   for(const row of b.entries){
@@ -141,5 +144,5 @@ export function parseBackup(text:string):Backup{
   }
   // Normalize only metadata. All validated workshop records are retained verbatim.
   return makeBackup({name:p.name.trim(),last:Date.now(),completed:int(p.completed,0,10000)?p.completed:0,
-    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot,activeClassic:typeof p.activeClassic==='boolean'?p.activeClassic:undefined},b.entries);
+    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot,activeClassic:typeof p.activeClassic==='boolean'?p.activeClassic:undefined,campaign5:p.campaign5,activeEdition:p.activeEdition},b.entries);
 }

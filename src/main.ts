@@ -27,6 +27,7 @@ import {
 } from './daily';
 import { PROBES, archive, sections, integerSectionCount, routingSection, labIds, probeError, query } from './laboratory';
 import { revised, revisionKey, revisionFloor } from './revisions';
+import { campaign5, campaign5Key, campaign5Floor, activeOrderKey, activeMission } from './campaign5';
 import { foundries } from './foundries';
 import { recordOf, campaignScores, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
 import { progressOf, grade, rating, twoStar, orderKey } from './contracts';
@@ -140,7 +141,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '4.9.0';
+const version = '5.0.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -168,9 +169,11 @@ function refreshStorageStatus(){
   if(label)label.textContent=dataStore.status;
 }
 dataStore.onChange=refreshStorageStatus;
-const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : isRevised() ? revisionFloor(mission) : layout(i));
+const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
-const isRevised=()=>id>=0&&revised.has(id)&&slot===revisionKey(id);
+const isV5=()=>id>=0&&campaign5.has(id)&&slot===campaign5Key(id);
+const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
+const editionLabel=()=>id>=0&&campaign5.has(id)&&!isV5()?(isRevised()?'4.x archive':'Original archive'):id>=0&&revised.has(id)&&!isRevised()?'Original':'';
 let id = 0,
   mission: Mission = levels[0],
   slot = '',
@@ -211,6 +214,8 @@ type Profile = ScoreSummary & {
   lab64?: boolean;
   dailySlot?: string;
   activeClassic?: boolean;
+  campaign5?:boolean;
+  activeEdition?:'current'|'revision4'|'original';
 };
 const indexKey = profileIndex;
 let profiles: Profile[] = [],
@@ -498,7 +503,7 @@ function newKey(){return 'mf:save:'+Date.now().toString(36)+Math.random().toStri
 function newProfile(name: string) {
   if(!home)title();
   const key = newKey();
-  const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0 };
+  const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0, campaign5:true };
   profiles.unshift(p);
   writeIndex();
   selectProfile(p);
@@ -651,7 +656,12 @@ function profileAction(a: string) {
       if(!home)title();
       selectProfile(p);
       const oldSlot = 'day' + new Date(p.last).toLocaleDateString('sv-SE');
-      start(available(p.active)?p.active:0, p.dailySlot ?? (p.active === -2 && read(oldSlot, null) ? oldSlot : undefined),false, p.activeClassic===true || (revised.has(p.active)&&!!read(orderKey(p.active),null)&&!read(revisionKey(p.active),null)));
+      const i=p.active,hasOriginal=i>=0&&!!read(orderKey(i),null),hasRevision=i>=0&&revised.has(i)&&!!read(revisionKey(i),null);
+      // A 4.x in-progress workshop resumes exactly as saved. The new
+      // campaign is always the default when selecting an order on the map.
+      const legacy4=campaign5.has(i)&&(p.activeEdition==='revision4'||(!p.activeEdition&&!p.activeClassic&&hasRevision));
+      const original=p.activeEdition==='original'||(!p.activeEdition&&!legacy4&&(p.activeClassic===true||((revised.has(i)||campaign5.has(i))&&hasOriginal&&!hasRevision&&!read(campaign5Key(i),null))));
+      start(available(i)||legacy4||original?i:0,p.dailySlot??(i===-2&&read(oldSlot,null)?oldSlot:undefined),false,original,legacy4);
     }
     if (action === 'manage') manageProfile(p);
     if (action === 'exportProfile') downloadProfile(p);
@@ -691,7 +701,7 @@ function save() {
   profile.lab64 = true;
   profile.completed = tree.total - tree.extra + completedLab() + completedIndustrial();
   regrade(profile, records,grades);
-  if (id !== -3) {profile.active = id;profile.activeClassic=id>=0&&revised.has(id)&&!isRevised();}
+  if (id !== -3) {profile.active = id;profile.activeClassic=id>=0&&(revised.has(id)||campaign5.has(id))&&!isRevised();profile.activeEdition=id>=0&&campaign5.has(id)&&!isV5()?(isRevised()?'revision4':'original'):profile.activeClassic?'original':'current';}
   if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
   dataStore.setMany([[prefix+slot,JSON.stringify(compactSave(state))],[indexKey,JSON.stringify(profiles)]]);
@@ -784,12 +794,31 @@ function rebuild() {
   closeInspect();
   stats();
 }
+function pilotCertified(i:number){const s=read<Save|undefined>(campaign5Key(i),undefined);return !!(s?.production?.windows&&s.plan&&recordOf(s));}
+function masteryCount(d:number){return records.slice(d*32+8,d*32+16).filter(Boolean).length;}
+function lockReason(i:number):string|undefined{
+  if(i<0||!levels[i]||i>=160)return;
+  const d=Math.floor(i/32),j=i%32,m=campaign5.get(i);
+  if(!tree.open[d])return 'Unlock '+domains[d];
+  if(read(activeOrderKey(i),null))return;
+  if(m?.foundry?.pilot){
+    if(tree.foundations[d]<8)return 'Finish orders 1–8';
+    if(m.foundry.stage===0&&masteryCount(d)<4)return 'Complete 4 of orders 9–16';
+    if(m.foundry.stage>0&&!pilotCertified(i-1))return 'Certify pilot phase '+m.foundry.stage;
+    return;
+  }
+  if(j===24&&profile?.campaign5&&!pilotCertified(i-1))return 'Finish the pilot plant (order 24)';
+  if(!tree.allowed(i))return j<8||j>24?'Complete order '+j:'Finish orders 1–8';
+}
 function available(i: number) {
   if(levels[i]?.industrial)return industrialUnlocked(i-industrialStart,tree.foundations,j=>!!records[industrialStart+j])||!!read(orderKey(i),null);
-  return i < 0 || (!!levels[i] && (tree.allowed(i) || !!read(orderKey(i), null) || (revised.has(i)&&!!read(revisionKey(i),null))));
+  if(i<0)return true;if(!levels[i])return false;
+  if(i<160)return !lockReason(i);
+  return tree.allowed(i)||!!read(orderKey(i),null);
 }
-function start(i: number, dailySlot?: string, replaySolved = false, original=false) {
-  if (!available(i)) return;
+function start(i: number, dailySlot?: string, replaySolved = false, original=false,legacy4=false) {
+  const archived=original&&i>=0&&!!read(orderKey(i),null)||legacy4&&i>=0&&revised.has(i)&&!!read(revisionKey(i),null);
+  if (!available(i)&&!archived) return;
   if (!home) save();
   cancelCopy();
   cancelRelocation();
@@ -801,13 +830,13 @@ function start(i: number, dailySlot?: string, replaySolved = false, original=fal
     history.replaceState(null, '', location.pathname + location.search);
   if (i === -3) history.replaceState(null, '', '#order=' + encodeURIComponent(customCode));
   const key = dailySlot && savedDate(dailySlot) ? dailySlot : 'daily' + todayISO();
-  slot = i === growthId ? growthSlot : i === -2 ? key : i === -3 ? 'build' + customCode : revised.has(i)&&!original ? revisionKey(i) : orderKey(i);
+  slot = i === growthId ? growthSlot : i === -2 ? key : i === -3 ? 'build' + customCode : original?orderKey(i):legacy4?revisionKey(i):activeOrderKey(i);
   const prior = read<Save | undefined>(slot, undefined);
   mission =
     i === growthId
       ? growthOrders[validGrowthStage(prior?.growth?.stage)?prior!.growth!.stage:0]
       : i >= 0
-      ? (isRevised()?revised.get(i)!:levels[i])
+      ? (isV5()?campaign5.get(i)!:isRevised()?revised.get(i)!:levels[i])
       : i === -1
         ? sandbox
         : i === -2
@@ -832,12 +861,12 @@ function start(i: number, dailySlot?: string, replaySolved = false, original=fal
     }
   }
   if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
-  focusLane = mission.foundry&&!prior&&mission.foundry.stage>0?mission.foundry.previous:isRevised() || i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
+  focusLane = mission.foundry&&!prior&&mission.foundry.stage>0?(mission.foundry.previous<mission.lanes!.length?mission.foundry.previous:Math.max(0,mission.industrial!.quotas.findIndex((q,j)=>q>activeMission(i-1,levels[i-1]).industrial!.quotas[j]))):isRevised() || i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
   if(!prior&&mission.foundry&&mission.foundry.stage>0){
-    const previous=read<Save|undefined>(revisionKey(i-1),undefined);
+    const previous=read<Save|undefined>(activeOrderKey(i-1),undefined);
     const carried=previous?.production&&previous.plan?(previous.done?previous.cells:savedLayout(previous)):undefined;
     if(carried){
-      const combined=extendPlant(carried,state.cells,false);
+      const combined=expandCampaignFloor(carried,mission);
       if(combined)state.cells=combined;
     }
   }
@@ -890,7 +919,7 @@ function order() {
     id === -2
       ? dayLabel(slot.slice(-10), 'short')
       : id===growthId?'Phase '+(mission.growthStage!+1)+'/'+growthStages.length
-      : mission.foundry?'Foundry '+(mission.foundry.stage+1)+'/8'
+      : mission.foundry?(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+'/8'
       : mission.industrial?'Contract '+String(mission.industrial.index+1).padStart(2,'0')
       : mission.task
         ? labNumber()
@@ -908,7 +937,7 @@ function order() {
     svg('flag') +
     '<b>' +
     header +
-    '</b> · '+(id>=0&&revised.has(id)&&!isRevised()?'Original · ':'') +
+    '</b> · '+(editionLabel()?editionLabel()+' · ':'') +
     (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : domains[mission.d]) +
     '</div>' +
     hintBadge() +
@@ -933,6 +962,7 @@ function order() {
     $('extra').innerHTML =
       btn('depots', 'D' + (focusLane + 1) + ' of ' + mission.lanes.length + ' ▾', '', 'outline') +
       btn('reuse', 'Reuse', '', 'outline');
+  else if(mission.paired)$('extra').innerHTML='<small class="lab-note">Feed A and B into the same depot. Inspect it to see the input order.</small>';
   else if (current.stream) $('extra').innerHTML = btn('hint', 'View sequence', '', 'outline');
   else if (id >= 0 && id % 32 >= 3 && !state.done)
     $('extra').innerHTML = btn('reuse', 'Reuse a line', '', 'outline');
@@ -949,7 +979,7 @@ function progress() {
     $('counter').textContent=quotaRate(counts[focusLane]??0)+' / '+quotaRate(quotas[focusLane])+'/min';
     $('bar').style.width=Math.min(...counts.map((n,i)=>Math.min(1,n/quotas[i])))*100+'%';
     $('bar').style.background=ready===quotas.length?'':'#c37a36';
-    const html=state.done?btn('win',id===growthId?'✓ Phase certified · Review':mission.foundry?'✓ Foundry certified · Review':'✓ Contract certified · Review','','dark'):'<small class="industry-status">'+ready+' / '+quotas.length+' depots at target · '+(sim.time<windowTicks?'Warming up':'Live rate')+'</small>';
+    const html=state.done?btn('win',id===growthId?'✓ Phase certified · Review':mission.foundry?(mission.foundry.pilot?'✓ Pilot certified · Review':'✓ Foundry certified · Review'):'✓ Contract certified · Review','','dark'):'<small class="industry-status">'+ready+' / '+quotas.length+' depots at target · '+(sim.time<windowTicks?'Warming up':'Live rate')+'</small>';
     if($('done').dataset.industry!==html){$('done').dataset.industry=html;$('done').innerHTML=html;}
     return;
   }
@@ -1147,10 +1177,10 @@ function choose(t: string) {
   else if (t === 'erase') toast('Tap or drag across machines to remove them');
   else toast(name(t) + ' · Output ' + ['right', 'down', 'left', 'up'][dir]);
 }
-function stars(i: number, original=false) {
-  const m=original?levels[i]:revised.get(i)??levels[i];
-  const n=rating(recordOf(read<Save|null>(!original&&revised.has(i)?revisionKey(i):orderKey(i),null)),m);
-  return n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
+function medals(n:number){return n?'★'.repeat(n)+'☆'.repeat(3-n):'';}
+function stars(i:number,original=false,legacy4=false){
+  const m=original?levels[i]:legacy4?revised.get(i)!:activeMission(i,levels[i]);
+  return medals(rating(recordOf(read<Save|null>(original?orderKey(i):legacy4?revisionKey(i):activeOrderKey(i),null)),m));
 }
 function win(reward = 0) {
   if(id===growthId){growthWin(reward);return;}
@@ -1165,13 +1195,13 @@ function win(reward = 0) {
         : id >= 0 && id % 32 !== 31 && available(id + 1);
   const unlock = !mission.task && !mission.industrial && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
   show(
-    mission.foundry?'Foundry certified':mission.industrial?'Contract certified':'Order complete',
+    mission.foundry?(mission.foundry.pilot?'Pilot phase certified':'Foundry certified'):mission.industrial?'Contract certified':'Order complete',
     '<div class="tag">' +
       svg('flag') +
       esc(mission.name) +
       '</div>' +
       (id >= 0 || id === -2
-        ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : stars(id,!isRevised())) + '</div>'
+        ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state),mission))) + '</div>'
         : '') +
       (reward
         ? '<div class="hint-earned">' +
@@ -1212,7 +1242,7 @@ function win(reward = 0) {
       '</div>' +
       (id === -2
         ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
-        : mission.foundry?'<p>'+esc(domains[d])+' · Foundry '+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+industrialOrders.length+' certified.</p>'
+        : mission.foundry?'<p>'+esc(domains[d])+' · '+(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+industrialOrders.length+' certified.</p>'
         : mission.task
           ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
           : id >= 0
@@ -1238,8 +1268,8 @@ function win(reward = 0) {
       btn('optimize', 'Optimize', '', 'outline') +
       (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
       btn(
-        id === -2 ? 'calendar' : mission.foundry?(next?'foundryExpand':'branch'+d):mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu',
-        id === -2 ? 'Calendar' : mission.foundry?(next?'Expand foundry':'World map'):mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
+        id === -2 ? 'calendar' : mission.foundry?(next?(mission.foundry.stage<7?'foundryExpand':'next'):'branch'+d):mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu',
+        id === -2 ? 'Calendar' : mission.foundry?(next?(mission.foundry.stage<7?'Accept next phase':'Start foundry'):'World map'):mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
         '',
         'primary',
       ) +
@@ -1855,7 +1885,7 @@ function engineeringPanel(){
     '<p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>'+
     card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c?'restoreEngineeringCompact':'','Reduce the footprint, including belts, crossings and depots.')+
     card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s?'restoreEngineeringSupply':'','Share intermediate streams instead of duplicating raw supply.')+
-    card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(id===growthId||mission.foundry)?'Target · one extra tier at the newest depots':'Target · one extra tier at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(id===growthId||mission.foundry)?'The newest depots must reach the next tier; all older customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at 171/min.')+
+    card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · one extra tier at rebalanced depots':(id===growthId||mission.foundry)?'Target · one extra tier at the newest depots':'Target · one extra tier at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach the next tier while all other customers retain their quotas.':(id===growthId||mission.foundry)?'The newest depots must reach the next tier; all older customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at 171/min.')+
     '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>'+reserveQuotas(mission).map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+quotaRate(mission.industrial!.quotas[i])+' → '+quotaRate(n)+'/min</b></div>').join('')+'</details>');
 }
 function handleEngineering(a:string){
@@ -1935,32 +1965,37 @@ function flowOverlay(){
     ctx.fillRect(x-s*.49,y-s*.49,s*.98,s*.98);ctx.strokeRect(x-s*.47,y-s*.47,s*.94,s*.94);
   }
 }
+function expandCampaignFloor(previous:Cell[],m:Mission){
+  const old=previous.filter(c=>c.id==='hub').sort((a,b)=>(a.lane??0)-(b.lane??0)),floor=revisionFloor(m);
+  if(m.foundry?.pilot&&old.length===floor.length&&old.every((h,i)=>(h.lane??0)===i))return cloneCells(previous);
+  return extendPlant(previous,floor,false);
+}
 function foundryExpansion(){
   if(!mission.foundry||!state.done||!state.production||mission.foundry.stage>=7)return;
-  const m=foundries[mission.d][mission.foundry.stage+1],previous=mission.industrial!.quotas,quota=m.industrial!.quotas;
+  const m=activeMission(id+1,levels[id+1]),previous=mission.industrial!.quotas,quota=m.industrial!.quotas;
   const raised=previous.map((n,i)=>n<quota[i]?i:-1).filter(i=>i>=0);
-  const existing=read<Save|undefined>(revisionKey(id+1),undefined);
-  if(!existing&&!extendPlant(state.cells,revisionFloor(m),false)){
+  const existing=read<Save|undefined>(activeOrderKey(id+1),undefined);
+  if(!existing&&!expandCampaignFloor(state.cells,m)){
     show('No room for new depots','<p>Free enough space to add '+(quota.length-previous.length)+' depots, commission again and then expand. This factory has not changed.</p>'+btn('close','Back to floor','','primary'));return;
   }
-  show('Expand foundry','<div class="tag">Foundry '+(m.foundry!.stage+1)+' / 8 · '+esc(m.name)+'</div><p>'+esc(m.foundry!.brief)+'</p>'+
-    '<h3>New products</h3>'+m.lanes!.slice(previous.length).map((l,j)=>'<div class="growth-contract"><div class="row"><b>D'+(previous.length+j+1)+' · '+esc(l.name)+'</b><span>'+quotaRate(quota[previous.length+j])+'/min</span></div><div class="output">'+goalHTML(l,true)+'</div></div>').join('')+
+  show(m.foundry!.pilot?'Expand pilot plant':'Expand foundry','<div class="tag">'+(m.foundry!.pilot?'Pilot ':'Foundry ')+(m.foundry!.stage+1)+' / 8 · '+esc(m.name)+'</div><p>'+esc(m.foundry!.brief)+'</p>'+
+    (quota.length>previous.length?'<h3>New products</h3>':'<p>No additional depots. Increase capacity on the existing floor.</p>')+m.lanes!.slice(previous.length).map((l,j)=>'<div class="growth-contract"><div class="row"><b>D'+(previous.length+j+1)+' · '+esc(l.name)+'</b><span>'+quotaRate(quota[previous.length+j])+'/min</span></div><div class="output">'+goalHTML(l,true)+'</div></div>').join('')+
     (raised.length?'<h3>Increased quotas</h3>'+raised.map(i=>'<div class="reading"><span>D'+(i+1)+' · '+esc(m.lanes![i].name)+'</span><b>'+quotaRate(previous[i])+' → '+quotaRate(quota[i])+'/min</b></div>').join(''):'')+
     '<p>'+(existing?'This stage already has a saved factory. Resume it without replacing your work.':'Your certified equipment and depot positions carry forward. The earlier factory remains saved as a separate checkpoint.')+'</p>'+
     '<div class="actions">'+btn('win','Not yet','','outline')+btn('foundryExpandYes',existing?'Resume foundry':'Accept contracts','','primary')+'</div>');
 }
 function foundryCheckpoint(){
   if(!mission.foundry||!mission.foundry.stage)return;
-  const previous=read<Save|undefined>(revisionKey(id-1),undefined);
+  const previous=read<Save|undefined>(activeOrderKey(id-1),undefined);
   if(!previous?.production||!previous.plan)return;
   show('Restore earlier factory','<p>Use the best certified factory from the previous foundry as a construction base. New depots are kept as mandatory customers, but current production machinery will be replaced. Your score and archives are retained. The change can be undone.</p>'+
     '<div class="actions">'+btn('industrialReport','Cancel','','outline')+btn('foundryRestoreYes','Restore checkpoint','','primary')+'</div>');
 }
 function restoreFoundryCheckpoint(){
   if(!mission.foundry||!mission.foundry.stage)return;
-  const previous=read<Save|undefined>(revisionKey(id-1),undefined);
+  const previous=read<Save|undefined>(activeOrderKey(id-1),undefined);
   const base=previous?.production?savedLayout(previous):undefined;
-  const combined=base?extendPlant(base,revisionFloor(mission),false):undefined;
+  const combined=base?expandCampaignFloor(base,mission):undefined;
   if(!combined){toast('Cannot fit the previous factory');return;}
   const before=snapshot();state.cells=combined;updateMap(before);hide();fit();scaleUI();save();
 }
@@ -1985,14 +2020,14 @@ function industrialReport(test?:ProductionTest){
     '<div class="metric-cards"><div><small>Live depots at target</small><b>'+ready+' / '+quota.length+'</b></div><div><small>Required total output</small><b>'+quotaRate(totalRate)+'/min</b></div></div>'+
     '<div class="actions benchmark-actions">'+btn('benchmark','Commission factory','','primary')+btn('seeAll','Show all depots','','outline')+'</div>'+
     (id===growthId&&state.done&&mission.growthStage!+1<growthStages.length?'<div class="actions">'+btn('growthExpand','Expand factory','','primary')+'</div>':'')+
-    (mission.foundry&&state.done&&mission.foundry.stage<7?'<div class="actions">'+btn('foundryExpand','Expand foundry','','primary')+'</div>':'')+
+    (mission.foundry&&state.done&&mission.foundry.stage<7?'<div class="actions">'+btn('foundryExpand',mission.foundry?.pilot?'Expand pilot':'Expand foundry','','primary')+'</div>':'')+
     '<div class="actions industry-secondary">'+btn('scores','Technology','','outline')+btn('optimize','Optimization report','','outline')+btn('engineering','Engineering records','','outline')+(test?.diagnostics?btn('flowReport','Inspect measured flow','','outline'):'')+'</div>'+
     '<details class="benchmark-info"><summary>Commissioning rules</summary><p>Standard source speed: 1 item / 3 ticks. Live rates reflect the last 60 ticks. The independent test checks 3 consecutive 60-tick windows, with zero rejections anywhere, even during warm-up. Changes require a new test.</p></details>'+
     testResult+
     '<div class="industry-lanes">'+mission.lanes!.map((m,i)=>{
       const good=live[i]>=quota[i],worst=windows?Math.min(...windows.map(w=>w[i])):undefined;
       const pass=worst!==undefined&&worst>=quota[i];
-      const change=mission.foundry&&mission.foundry.stage>0?(i>=mission.foundry.previous?' · New':quota[i]>foundries[mission.d][mission.foundry.stage-1].industrial!.quotas[i]?' · Higher quota':''):'';
+      const change=mission.foundry&&mission.foundry.stage>0?(i>=mission.foundry.previous?' · New':quota[i]>activeMission(id-1,levels[id-1]).industrial!.quotas[i]?' · Higher quota':''):'';
       const result=windows?'<small class="industry-window '+(pass?'good':'bad')+'">Test windows: '+windows.map(w=>w[i]).join(' / ')+' · need '+quota[i]+'</small>':'';
       return btn('jump'+i,'<b>D'+(i+1)+'</b><span>'+esc(m.name)+esc(change)+'<small>'+goalHTML(m)+'</small>'+
         '<span class="industry-rate-track"><i style="width:'+Math.min(100,100*live[i]/quota[i])+'%"></i></span>'+result+
@@ -2001,7 +2036,7 @@ function industrialReport(test?:ProductionTest){
     '<p class="target-line">'+thresholds(mission)+' · Current '+machineCount()+' machines</p>'+
     '<div class="actions">'+btn('reuse','Reuse a line','','outline')+(state.plan?btn('bestFactory','Best factory','','outline'):'')+
       (record?btn('restoreProductionAsk','Restore best benchmark','','outline'):'')+
-      (mission.foundry&&mission.foundry.stage>0&&read<Save|undefined>(revisionKey(id-1),undefined)?.plan?btn('foundryRestore','Previous checkpoint','','outline'):'')+btn('hint','Current hint','','outline')+'</div>');
+      (mission.foundry&&mission.foundry.stage>0&&read<Save|undefined>(activeOrderKey(id-1),undefined)?.plan?btn('foundryRestore','Previous checkpoint','','outline'):'')+btn('hint','Current hint','','outline')+'</div>');
 }
 function menu() {
   show(
@@ -2042,7 +2077,7 @@ function menu() {
       domains
         .map((name, d) => {
           const open = tree.open[d];
-          return btn(
+          return (d===5?'<h3>Advanced mathematics · optional</h3>':'')+btn(
             'branch' + d,
             '<b>' +
               symbols[d] +
@@ -2055,9 +2090,7 @@ function menu() {
               '</small></span><em>' +
               (open
                 ? '★ ' +
-                  records
-                    .slice(d * 32, d * 32 + 32)
-                    .reduce<number>((s, b, i) => s + rating(b, levels[d * 32 + i]), 0)
+                  grades.slice(d*32,d*32+32).reduce((s,n)=>s+n,0)
                 : 'Locked') +
               '</em>',
             '',
@@ -2074,6 +2107,7 @@ function menu() {
 }
 function branch(d: number) {
   if (!tree.open[d]) return;
+  const archives=archiveEntries(d);
   show(
     domains[d],
     '<div class="row">' +
@@ -2087,24 +2121,23 @@ function branch(d: number) {
           ? 'Build sums of polynomials times exp(kX). '
           : '') +
       (tree.foundations[d] < 8
-        ? 'Finish the first eight orders in sequence to unlock orders 9–25' +
+        ? (d<5?'Finish the first eight orders in sequence to unlock mathematical mastery':'Finish the first eight orders in sequence to unlock orders 9–25') +
           (d < domains.length - 1 && !tree.open[d + 1] ? ' and ' + domains[d + 1] : '') +
           '.'
-        : ('Choose any order from 9–24. '+(d<5?'Foundries 25–32 require certified sustained rates. New customers and higher quotas are added at each stage.':'Expand your plant in order from 25 to 32.'))) +
+        : (d<5?'Choose any mastery order from 9–16. Complete four to open the pilot plant (17–24). Commission all stages in sequence, then develop the large foundry (25–32).':'Choose orders 9–24, then expand your plant in order from 25 to 32.')) +
       '</p>' +
       (d===0?labLink():d>=1&&d<=4?btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>records[labIndex(s)]).length+' / 8</em>','','lab-link'):'') +
       (d<5?industrialLink(d):'')+
-      (d<5&&Array.from(revised.keys()).some(i=>Math.floor(i/32)===d&&!!read(orderKey(i),null))?
-        '<p class="lab-note">Revised orders have new factories and medals. Original records still count toward your progression.</p>'+btn('originalBranch'+d,'Original saved orders','','outline'):'')+
+      (d<5&&archives.length?'<p class="lab-note">Earlier records count toward unlocks once. Each 5.0 order has its own layout and medal record.</p>'+btn('originalBranch'+d,'Earlier saved orders · '+archives.length,'','outline'):'')+
       levels
         .slice(d * 32, d * 32 + 32)
         .map((old, j) => {
           const i = d * 32 + j,
-            m=revised.get(i)??old,
+            m=activeMission(i,old),
             locked = !available(i);
           return (
             (j % 8 === 0
-              ? '<h3>' + ['Foundations', 'Techniques', 'Mastery', d<5?'Foundries · continuous production':'Industrial expansion'][j / 8] + '</h3>'
+              ? '<h3>' + (d<5?['Foundations','Mathematical mastery','Pilot plant · continuous production','Foundry · expansion']:['Foundations','Techniques','Mastery','Industrial expansion'])[j/8] + '</h3>'
               : '') +
             btn(
               'load' + i,
@@ -2114,10 +2147,8 @@ function branch(d: number) {
                 m.name +
                 '<small>' +
                 (locked
-                  ? j < 8 || j > 24
-                    ? 'Complete order ' + j
-                    : 'Finish orders 1–8'
-                  : goalHTML(m) + (m.foundry?' · '+quotaRate(m.industrial!.quotas.reduce((a,b)=>a+b,0))+'/min':'') + ' · ★★★ ≤ ' + m.par + (revised.has(i)&&recordOf(read<Save|null>(orderKey(i),null))?' · Original '+stars(i,true):'')) +
+                  ? lockReason(i)??(j<8||j>24?'Complete order '+j:'Finish orders 1–8')
+                  : (m.foundry?m.lanes!.length+' depots · '+quotaRate(m.industrial!.quotas.reduce((a,b)=>a+b,0))+'/min':goalHTML(m)) + ' · ★★★ ≤ ' + m.par + (campaign5.has(i)&&archives.some(a=>a.i===i&&a.best)?' · Archive ✓':revised.has(i)&&recordOf(read<Save|null>(orderKey(i),null))?' · Archive ✓':'')) +
                 '</small></span><em>' +
                 (locked ? 'Locked' : stars(i)) +
                 '</em>',
@@ -2131,12 +2162,24 @@ function branch(d: number) {
   const active = modal.querySelector('.level.chosen') as HTMLElement;
   if (active && active.offsetTop > modal.clientHeight - 85) modal.scrollTop = active.offsetTop - 120;
 }
+function archiveEntries(d:number){
+  const out:{i:number;m:Mission;edition:'original'|'revision4';best:number|undefined}[]=[];
+  for(let i=d*32;i<d*32+32;i++){
+    if(campaign5.has(i)&&revised.has(i)){
+      const saved=read<Save|null>(revisionKey(i),null);if(saved)out.push({i,m:revised.get(i)!,edition:'revision4',best:recordOf(saved)});
+    }
+    if(revised.has(i)||campaign5.has(i)){
+      const saved=read<Save|null>(orderKey(i),null);if(saved)out.push({i,m:levels[i],edition:'original',best:recordOf(saved)});
+    }
+  }
+  return out;
+}
 function originalBranch(d:number){
-  show(domains[d]+' · Original orders',
-    '<p>Your earlier factories and medals are preserved here. These records count once per order toward campaign unlocks and hint rewards.</p>'+
-    btn('branch'+d,'Revised campaign','','outline')+
-    [...revised.keys()].filter(i=>Math.floor(i/32)===d&&!!read(orderKey(i),null)).map(i=>
-      btn('originalLoad'+i,'<b>'+String(i%32+1).padStart(2,'0')+'</b><span>'+esc(levels[i].name)+'<small>'+goalHTML(levels[i])+'</small></span><em>'+stars(i,true)+'</em>','','level')).join(''));
+  show(domains[d]+' · Saved archives',
+    '<p>Your earlier factories, hints and medals are preserved. A completed order counts only once toward campaign progression and research.</p>'+
+    btn('branch'+d,'5.0 campaign','','outline')+
+    archiveEntries(d).map(a=>btn((a.edition==='revision4'?'revision4Load':'originalLoad')+a.i,
+      '<b>'+String(a.i%32+1).padStart(2,'0')+'</b><span>'+esc(a.m.name)+'<small>'+(a.edition==='revision4'?'4.x edition':'Original edition')+' · '+goalHTML(a.m)+'</small></span><em>'+medals(rating(a.best,a.m))+'</em>','','level')).join(''));
 }
 function upgrades(){
   const research=currentResearch(),p=researchProgress(),earned=researchEarned(p),spent=researchSpent(research),balance=researchBalance(p,research);
@@ -2245,12 +2288,12 @@ function depots() {
   );
 }
 function reuse() {
-  const options=levels.flatMap((m,i)=>[{m,i,original:true},...(revised.has(i)?[{m:revised.get(i)!,i,original:false}]:[])]);
+  const options=levels.flatMap((m,i)=>[{m,i,edition:'original'},...(revised.has(i)?[{m:revised.get(i)!,i,edition:'revision4'}]:[]),...(campaign5.has(i)?[{m:campaign5.get(i)!,i,edition:'v5'}]:[])]);
   const choices = options
-    .map(({m,i,original}) => {
-      const prior=read<Save|undefined>(original?orderKey(i):revisionKey(i),undefined);
-      if (m.task || m.lanes || m.d > mission.d || !recordOf(prior) || i === id) return '';
-      return btn((original?'import':'reuseRev') + i, '<span>' + m.name + '<small>' + goalHTML(m) +
+    .map(({m,i,edition}) => {
+      const prior=read<Save|undefined>(edition==='original'?orderKey(i):edition==='revision4'?revisionKey(i):campaign5Key(i),undefined);
+      if (m.task || m.lanes || m.paired || m.d > mission.d || !recordOf(prior) || i === id) return '';
+      return btn((edition==='original'?'import':edition==='revision4'?'reuseRev':'reuseV5') + i, '<span>' + m.name + '<small>' + goalHTML(m) +
         ' · ' + (prior?.plan ? 'Best factory · ' + prior.plan.cost : 'Legacy layout · unverified') + '</small></span>', '', 'level');
     })
     .join('');
@@ -2262,10 +2305,10 @@ function reuse() {
       (choices || '<p>Complete a compatible single-depot order first.</p>'),
   );
 }
-function importLine(i: number,original=true) {
-  const m=original?levels[i]:revised.get(i);
-  const source = read<Save | undefined>(original?orderKey(i):revisionKey(i), undefined);
-  if (!source || !m || m.task || m.d > mission.d || m.lanes) return;
+function importLine(i:number,original=true,v5=false) {
+  const m=v5?campaign5.get(i):original?levels[i]:revised.get(i);
+  const source=read<Save|undefined>(v5?campaign5Key(i):original?orderKey(i):revisionKey(i),undefined);
+  if (!source || !m || m.task || m.d > mission.d || m.lanes || m.paired) return;
   const add = alignLine(savedLayout(source) ?? source.cells, currentDepot());
   const locked=add.find(c=>machineTechnology(c.id)&&!canBuildControl(c.id));
   if(locked){toast(catalog[locked.id][0]+' is unavailable in this order');return;}
@@ -3531,7 +3574,9 @@ function dispatch(a: string) {
   }
   if(/^labTab\d+$/.test(a)){labMenu(Number(a.slice(6)));return;}
   if(/^originalBranch\d+$/.test(a)){originalBranch(Number(a.slice(14)));return;}
-  if(/^originalLoad\d+$/.test(a)){const i=Number(a.slice(12));if(revised.has(i)&&read(orderKey(i),null))start(i,undefined,false,true);return;}
+  if(/^originalLoad\d+$/.test(a)){const i=Number(a.slice(12));if((revised.has(i)||campaign5.has(i))&&read(orderKey(i),null))start(i,undefined,false,true);return;}
+  if(/^revision4Load\d+$/.test(a)){const i=Number(a.slice(13));if(campaign5.has(i)&&revised.has(i)&&read(revisionKey(i),null))start(i,undefined,false,false,true);return;}
+  if(/^reuseV5\d+$/.test(a)){importLine(Number(a.slice(7)),false,true);return;}
   if(/^reuseRev\d+$/.test(a)){importLine(Number(a.slice(8)),false);return;}
   if (a.startsWith('branch')) {
     branch(+a.slice(6));
