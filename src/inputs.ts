@@ -1,6 +1,7 @@
 import { budgets } from './budgets';
 import { additions } from './laboratory';
 import { advanced } from './advanced';
+import { routingTasks } from './routing-lab';
 import { objectTasks } from './object-lab';
 import { type V, num, str, eq } from './math';
 import type { Cell, Mission } from './game';
@@ -14,6 +15,7 @@ export type Task = {
   domain?: [number, number][];
   cases?: [number, number][];
   history?: boolean;
+  routing?: {period:number;active:(row:number,lane:number)=>boolean;origins:(row:number,lane:number)=>number[]};
   name: string;
   goal: string;
   hint: string;
@@ -151,16 +153,19 @@ const tasks: Task[] = [
 tasks.forEach((task, i) => {
   task.par = budgets.lab[i];
 });
-export const inputOrders: Mission[] = [...tasks,...objectTasks].map((task) => ({
+export const batchLength=(task:Task)=>task.routing?task.routing.period*4:task.box?(task.history?24:task.domain!.length):10;
+const inputMission=(task:Task):Mission=>({
   name: task.name,
   goal: task.goal,
   par: task.par,
   hint: task.hint,
   d: task.object?.d??0,
-  count: task.box ? (task.history ? 24 : task.domain!.length) : 10,
+  count: batchLength(task),
   task,
   test: () => false,
-}));
+});
+export const inputOrders=[...tasks,...objectTasks].map(inputMission);
+export const routingOrders=routingTasks.map(inputMission);
 export const isFixed = (c: Cell) => c.id === 'feed' || c.id === 'hub';
 export function terminals(task: Task): Cell[] {
   const count = task.pair ? 2 : 1;
@@ -177,12 +182,12 @@ export function terminals(task: Task): Cell[] {
       id: 'hub',
       dir: 0,
       x: 5,
-      y: task.outputs.length === 1 ? 0 : lane ? 2 : -2,
+      y: task.outputs.length === 1 ? 0 : (2*lane-task.outputs.length+1)*2,
       lane,
     })),
   ];
 }
-type Tag = { row: number; mask: number };
+type Tag = { row: number; mask: number; origins?: number[] };
 export type BatchRow = {input:number[];expected:(number|V)[];actual:string[];objects?:V[];received?:V[]};
 export const asValue=(v:number|V):V=>typeof v==='number'?num(v):v;
 export const batchValue=(v:number|V):string=>str(asValue(v));
@@ -208,7 +213,7 @@ export class Batch {
         history.push({input});
         return this.makeRow(input,history);
       });
-      return;
+      this.skipInactive();return;
     }
     const history: { input: number[] }[] = [];
     // Sample without replacement for independent rows. Streams allow repeated values.
@@ -221,7 +226,7 @@ export class Batch {
         const j = roll(i + 1);
         [hidden[i], hidden[j]] = [hidden[j], hidden[i]];
       }
-    this.rows = Array.from({ length: hidden?.length ?? (task.box ? 24 : 10) }, (_, i) => {
+    this.rows = Array.from({ length: hidden?.length ?? batchLength(task) }, (_, i) => {
       let x =
         task.fixed?.[i] ??
         (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1000));
@@ -250,7 +255,14 @@ export class Batch {
       history.push({ input });
       return this.makeRow(input,history);
     });
+    this.skipInactive();
   }
+  active(row:number,lane:number){return this.task.routing?.active(row,lane)??true;}
+  private skipInactive(){
+    if(this.task.routing)for(let lane=0;lane<this.next.length;lane++)while(this.next[lane]<this.rows.length&&!this.active(this.next[lane],lane))this.next[lane]++;
+  }
+  get processed(){const n=Math.min(...this.next);return this.task.routing?Math.floor(n/this.task.routing.period)*this.task.routing.period:n;}
+  get shipments(){return this.task.routing?this.next.reduce((sum,last,lane)=>sum+this.rows.slice(0,last).filter((_,row)=>this.active(row,lane)).length,0):this.next.reduce((a,b)=>a+b,0);}
   private makeRow(input:number[],history:{input:number[]}[]):BatchRow{
     const spec=this.task.object;
     if(!spec)return {input,expected:this.task.evaluate(input[0],input[1]??0,history),actual:[]};
@@ -265,7 +277,7 @@ export class Batch {
     // Clone the value wrapper even if the same object occurs in several rows:
     // a shared bank object must never overwrite another row's provenance tag.
     const v = r.objects?{...r.objects[lane]}:num(r.input[lane]);
-    this.tags.set(v, { row, mask: 1 << lane });
+    this.tags.set(v, { row, mask: 1 << lane,...(this.task.routing?{origins:[row]}:{}) });
     return v;
   }
   // An untagged constant may join any row. Preserve provenance across belts and splitters.
@@ -274,7 +286,8 @@ export class Batch {
     if (!tags.length) return v;
     const row = tags.every((t) => t.row === tags[0].row) ? tags[0].row : -1;
     const result = { ...v };
-    this.tags.set(result, { row, mask: tags.reduce((m, t) => m | t.mask, 0) });
+    const origins=this.task.routing?[...new Set(tags.flatMap(t=>t.origins??[t.row]))].sort((a,b)=>a-b):undefined;
+    this.tags.set(result, { row, mask: tags.reduce((m, t) => m | t.mask, 0),...(origins?{origins}:{}) });
     return result;
   }
   receive(lane: number, v: V) {
@@ -289,15 +302,15 @@ export class Batch {
     if(this.task.object)(entry.received??=[])[lane]=v;
     const reason = !tag
       ? 'Connect the blue input.'
-      : tag.row !== row
-        ? 'Input rows out of order.'
+      : (this.task.routing?JSON.stringify(tag.origins)!==JSON.stringify(this.task.routing.origins(row,lane)):tag.row!==row)
+        ? this.task.routing?'Wrong input positions or block.':'Input rows out of order.'
         : tag.mask !== (this.task.pair ? 3 : 1)
           ? 'Use both X and Y.'
           : !eq(v, asValue(entry.expected[lane]))
             ? 'Wrong value.'
             : '';
     if (reason) this.failure = { lane, row, reason };
-    else this.next[lane]++;
+    else {this.next[lane]++;this.skipInactive();}
     return !reason;
   }
 }

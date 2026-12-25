@@ -1,5 +1,5 @@
 import { Factory, type Cell, type Mission } from './game';
-import { batchValue, type Task } from './inputs';
+import { batchValue, batchLength, type Task } from './inputs';
 import { str } from './math';
 import { cloneCells } from './plans';
 type Pair = [number,number];
@@ -25,7 +25,7 @@ export function validationSuite(t: Task, seed: number): Suite {
   const roll = rng(seed);
   let scenarios: Pair[][], description: string;
   if (t.history) {
-    const domain = t.domain!, n = t.box ? 24 : 10;
+    const domain = t.domain!, n = batchLength(t);
     const min=domain[0],max=domain.at(-1)!;
     const zero=domain.find(([x,y])=>x===0&&y===0)??min;
     const complete=shuffle(domain,roll);
@@ -44,8 +44,18 @@ export function validationSuite(t: Task, seed: number): Suite {
       ...blocks,
       ...Array.from({length:8},()=>Array.from({length:n},()=>domain[roll(domain.length)])),
     ];
+    if(t.routing){
+      const size=t.routing.period, combinations=domain.length**size;
+      // Every pair, small triple or binary quartet appears in an independent
+      // block. Larger four-tuples use a ternary boundary grid plus random histories.
+      const alphabet=combinations<=1500?domain:[min,zero,max];
+      const count=alphabet.length**size;
+      const allBlocks:Pair[][]=Array.from({length:count},(_,code)=>Array.from({length:size},(_,j)=>alphabet[Math.floor(code/alphabet.length**j)%alphabet.length]));
+      const perm=shuffle(allBlocks,roll),blocksPerHistory=n/size;
+      for(let i=0;i<perm.length;i+=blocksPerHistory)scenarios.push(Array.from({length:blocksPerHistory},(_,j)=>perm[(i+j)%perm.length]).flat());
+    }
     // Exercise every possible six-bit prefix in the binary history task.
-    if (domain.length===2) for(let k=0;k<64;k++)
+    if (domain.length===2&&!t.routing) for(let k=0;k<64;k++)
       scenarios.push(Array.from({length:n},(_,j)=>domain[j<6?(k>>j)&1:roll(2)]));
     scenarios= [...new Map(scenarios.map(s=>[s.map(p=>p.join(',')).join(';'),s])).values()];
     description = scenarios.length + ' independent histories';
@@ -93,7 +103,7 @@ export class Certification {
     this.restart();
   }
   get processed() {
-    return this.accepted + (this.complete ? 0 : Math.min(...this.factory.batch!.next));
+    return this.accepted + (this.complete ? 0 : this.factory.batch!.processed);
   }
   private restart() {
     this.factory=new Factory(this.cells,this.mission,()=>{},this.cadence,1,this.suite.scenarios[this.index]);
@@ -106,7 +116,7 @@ export class Certification {
     const r=b.rows[Math.min(row,b.rows.length-1)];
     this.issue={test:this.index+1,row:row+1,lane:lane+1,reason,input:r.input,
       ...(b.task.history?{prefix:b.rows.slice(0,row+1).map(r=>r.input)}:{}),
-      expected:typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
+      expected:reason.startsWith('Extra shipment')?'No shipment':typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
       ...(r.objects?{objects:r.objects.map(str)}:{}),actual:b.failure?.actual??r.actual[lane]};
   }
   step() {
@@ -127,7 +137,7 @@ export class Certification {
       else this.restart();
       return;
     }
-    const delivered=b.next.reduce((a,x)=>a+x,0);
+    const delivered=b.shipments;
     if(delivered!==this.lastDelivered) {
       this.lastDelivered=delivered;
       this.lastProgress=f.time;

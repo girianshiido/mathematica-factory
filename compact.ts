@@ -48,9 +48,12 @@ function place(cells: Cell[], links: Link[], seed: number) {
   }
 }
 export function compact(outputs: Wire[], hubs: Cell[]) {
+  return compactGraph(()=>{const edges:Link[]=[];const cells=wire(outputs,hubs,true,false,edges);return {cells,edges};});
+}
+// Explicit multi-output physical graphs (not expression fan-out).
+export function compactGraph(make:()=>{cells:Cell[];edges:Link[]}) {
   for (let seed = 1; seed <= 12; seed++) {
-    const edges: Link[] = [];
-    const cells = wire(outputs, hubs, true, false, edges);
+    const {cells,edges}=make();
     place(cells, edges, seed);
     const W = stride * 800,
       blocked = new Uint8Array(W),
@@ -60,7 +63,7 @@ export function compact(outputs: Wire[], hubs: Cell[]) {
     for (const c of cells) {
       const k = key(c);
       blocked[k] = 1;
-      if (c.id === 'split') for (const s of step) blocked[k + s] = 1;
+      if (c.id === 'split'||c.id==='distributor') for (const s of step) blocked[k + s] = 1;
     }
     for (const e of edges) {
       blocked[key(e.source) + step[exit(e)]] = 1;

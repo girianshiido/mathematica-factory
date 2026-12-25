@@ -1,3 +1,4 @@
+import { routingSlots } from './routing-lab';
 import type { Task } from './inputs';
 type Pair = [number, number];
 const seq = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => i + lo);
@@ -648,5 +649,7 @@ sections.push(
   {name:'Polynomials',ids:seq(89,96),intro:'Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object.'},
   {name:'Matrices',ids:seq(97,104),intro:'Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases.'},
 );
+export const routingSection=sections.length;
+sections.push({name:'Stream routing',ids:routingSlots,intro:'Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research.'});
 export const labIds = sections.flatMap((s) => s.ids);
 export const archive = [2, 3, 4, 5, 6, 7, 9, 10];

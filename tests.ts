@@ -263,8 +263,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 339);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 339);
+assert.equal(levels.length, 347);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 347);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -538,10 +538,10 @@ runLab();
 import { archive, sections, labIds, probeError, query } from './src/laboratory';
 assert.deepEqual(
   sections.map((s) => s.ids.length),
-  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8],
+  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8, 8],
 );
-assert.equal(labIds.length, 96);
-assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length);
+assert.equal(labIds.length, 104);
+assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length+8);
 assert(!labIds.includes(5) && !labIds.includes(6));
 assert.equal(inputOrders.filter((m) => m.task?.box).length, 16);
 assert.deepEqual(
@@ -555,7 +555,7 @@ for (let i = 24; i < 32; i++)
       .map((c) => c.y),
     [0, 12],
   );
-for (const id of labIds) {
+for (const id of labIds.filter(id=>id<=inputOrders.length)) {
   const m = inputOrders[id - 1],
     t = m.task!;
   if (!t.box) continue;
@@ -751,3 +751,6 @@ runFoundryTests();
 
 import {runResearchTests} from './research-tests';
 runResearchTests();
+
+import {runRoutingTests} from './routing-tests';
+runRoutingTests();

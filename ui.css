@@ -2273,3 +2273,8 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .minimap-options .level span{min-width:0;text-align:left;white-space:normal}
 .minimap-options .level em{flex-shrink:0;color:#18806b}
 #minimap[hidden]{display:none!important}
+
+.lab-groups{display:flex;flex-wrap:wrap;gap:6px}
+.lab-groups>button{flex:1 1 95px;min-width:0;white-space:normal}
+.batch td.routing-inactive{color:#87918b;background:#eef0e9;text-align:center}
+.routing-shortcut{margin:8px 0}

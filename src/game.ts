@@ -1,7 +1,7 @@
 import { budgets } from './budgets';
 import { industrialOrders, industrialFloor } from './industrial';
 import { capacities, delays, compare, flag, counterValue } from './control';
-import { Batch, inputOrders, terminals } from './inputs';
+import { Batch, inputOrders, routingOrders, terminals } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
 export const domains = [
@@ -289,7 +289,14 @@ baseOrders.forEach((m, i) => {
   }
 });
 export const industrialStart = baseOrders.length + inputOrders.length;
-export const levels = [...baseOrders, ...inputOrders, ...industrialOrders];
+// Preserve all 4.7 campaign, Lab and industrial storage IDs. New Lab
+// orders append after the existing industrial slots.
+export const industrialEnd=industrialStart+industrialOrders.length;
+export const routingStart=industrialEnd;
+export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders];
+export const labSlotIndex=(slot:number)=>slot<=inputOrders.length?baseOrders.length+slot-1:routingStart+slot-inputOrders.length-1;
+export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.length+index-routingStart+1:index-baseOrders.length+1;
+
 export const sandbox: Mission = {
   name: 'Open workshop',
   d: 6,
