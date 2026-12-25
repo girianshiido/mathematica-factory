@@ -141,7 +141,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '5.0.0';
+const version = '5.0.1';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -423,7 +423,12 @@ function hintPanel() {
   );
 }
 function offer(t: Tier) {
-  if (!priced() || !buy(grant().total, purchases, hintKey(), t)) return hintPanel();
+  if (!priced()) return;
+  if (!buy(grant().total, purchases, hintKey(), t)) {
+    hintPanel();
+    toast('Hint unavailable · no credits spent');
+    return;
+  }
   show(
     'Unlock this hint?',
     '<div class="tag">' +

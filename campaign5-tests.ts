@@ -16,8 +16,33 @@ import {revised,revisionKey,revisionFloor} from './src/revisions';
 import {campaignScores,regrade} from './src/scoring';
 import {makeBackup,parseBackup} from './src/backups';
 import {rating,orderKey,progressOf} from './src/contracts';
+import {buy,balance,hintsFor} from './src/hints';
+
+export function runCampaign5HintTests(){
+ for(const [i,m] of campaign5){
+  const key=campaign5Key(i),earlier={[revisionKey(i)]:1};
+  const first=buy(6,earlier,key,1);assert(first,m.name);
+  assert.equal(balance(6,first),4);assert(!buy(6,first,key,1));
+  const both=buy(6,first,key,2);assert(both,m.name);
+  assert.equal(both[key],3);assert.equal(both[revisionKey(i)],1);
+  assert.equal(balance(6,both),2);assert(!buy(6,both,key,2));
+  assert(!buy(2,earlier,key,2));
+  const advanced=buy(5,{},key,2);assert(advanced,m.name);
+  assert.equal(balance(5,advanced),3);
+  assert.equal(buy(5,advanced,key,1)?.[key],3);
+  for(const lane of m.lanes??[m]){
+   const [basic,method]=hintsFor(lane);
+   assert(basic&&method&&basic!==method&&!/undefined|NaN/.test(basic+method),m.name);
+  }
+ }
+ assert(!buy(6,{},'v5-order-9999',1));
+ assert(!buy(6,{},'v5-order-04',1));
+ assert(!buy(6,{},'v5-order-0',1));
+ console.log('Both hint tiers, independent purchases and all depot hints verified for 98 campaign 5.0 orders.');
+}
 
 export function runCampaign5Tests(fixtures=false){
+ runCampaign5HintTests();
  const witnesses={...w0,...w1,...w2,...w3,...w4};
  assert.equal(campaign5.size,98);assert.equal(Object.keys(witnesses).length,98);
  let math=0,industrial=0;
@@ -74,3 +99,5 @@ export function runCampaign5Tests(fixtures=false){
  console.log('5.0: all 58 mathematical and 40 industrial physical references, quotas, editions, scores and backups passed.');
 }
 if(process.argv.includes('--campaign50'))runCampaign5Tests(process.argv.includes('--fixtures'));
+
+if(process.argv.includes('--hints50'))runCampaign5HintTests();

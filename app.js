@@ -5749,7 +5749,9 @@
     return earned - Object.values(owned).reduce((a2, b2) => a2 + b2, 0);
   }
   function buy(earned, owned, slot2, tier) {
-    if (!/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    const v5 = /^v5-order-(\d+)$/.exec(slot2);
+    const currentOrder = v5 && campaign5.has(Number(v5[1])) && campaign5Key(Number(v5[1])) === slot2;
+    if (!currentOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
     const mask = owned[slot2] ?? 0;
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
@@ -6694,7 +6696,7 @@
   function hide() {
     modal.close();
   }
-  var version = "5.0.0";
+  var version = "5.0.1";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
@@ -6895,7 +6897,12 @@
     );
   }
   function offer(t3) {
-    if (!priced() || !buy(grant().total, purchases, hintKey(), t3)) return hintPanel();
+    if (!priced()) return;
+    if (!buy(grant().total, purchases, hintKey(), t3)) {
+      hintPanel();
+      toast("Hint unavailable \xB7 no credits spent");
+      return;
+    }
     show(
       "Unlock this hint?",
       '<div class="tag">' + esc(mission.name) + "</div><h3>" + tierName(t3) + "</h3><p>Spend " + costText(t3) + " to unlock this hint permanently for " + (mission.lanes ? "all depots in this order" : "this order") + ' in this save.</p><div class="wallet-total">' + svg("bulb") + credits() + " \u2192 " + costText(credits() - t3) + '</div><div class="actions">' + btn("hint", "Cancel", "", "outline") + btn("buy" + t3, "Spend " + costText(t3), "", "primary") + "</div>"
