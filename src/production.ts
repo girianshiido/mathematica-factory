@@ -39,7 +39,7 @@ function warmupFor(factory:Factory){
     for(const d of n.id==='cross'?n.exits:[n.dir])vertices.set(channel(n,d),{weight,next:[],degree:0,depth:weight});
   }
   for(const n of factory.nodes.values())for(const d of n.exits){
-    const t=factory.near(n,d);
+    const t=factory.outlet(n,d);
     if(!t?.inlets.includes((d+2)%4))continue;
     const from=vertices.get(channel(n,d))!,to=channel(t,d);
     if(!vertices.has(to))continue;

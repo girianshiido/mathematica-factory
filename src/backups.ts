@@ -1,3 +1,4 @@
+import { validResearch } from './research';
 import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage } from './growth';
 import { validBlueprints } from './blueprints';
 import { catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
@@ -130,7 +131,8 @@ export function parseBackup(text:string):Backup{
     if(workshopSlot(key))valid=validWorkshop(value,key);
     else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels')valid=typeof value==='boolean';
-    else if(key==='minimap')valid=['auto','always','off'].includes(value);
+    else if(key==='minimap')valid=['auto','always','off','hidden'].includes(value);
+    else if(key==='research')valid=validResearch(value);
     else if(key==='active')valid=int(value,growthId,levels.length-1);
     else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k)||(/^growth-phase-\d+$/.test(k)&&validGrowthStage(Number(k.slice(13)))))&&int(n,0,3));
     if(!valid)throw Error('Invalid save entry: '+key.slice(0,40));

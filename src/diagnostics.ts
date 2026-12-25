@@ -9,7 +9,7 @@ export class FlowDiagnostics {
   private scopes=new Map<number,Set<string>>();
   constructor(readonly factory:Factory){
     for(const n of factory.nodes.values()){
-      const missing=n.id==='cross'?0:n.id==='merger'?+(n.inlets.length===0):Math.max(0,factory.arity(n)-n.inlets.length);
+      const missing=n.id==='cross'?0:['merger','priorityMerger'].includes(n.id)?+(n.inlets.length===0):Math.max(0,factory.arity(n)-n.inlets.length);
       this.metrics.set(key(n.x,n.y),{x:n.x,y:n.y,id:n.id,sent:0,blocked:0,active:0,faults:0,missing,ports:n.inlets.length});
     }
   }
@@ -37,7 +37,7 @@ export class FlowDiagnostics {
       seen.add(channel);result.add(pos);
       const inlets=n.id==='cross'&&exit!==undefined?n.inlets.filter(d=>d===(exit+2)%4):n.inlets;
       for(const d of inlets){
-        const source=this.factory.near(n,d);
+        const source=this.factory.inletSource(n,d);
         if(source)stack.push({n:source,exit:(d+2)%4});
       }
     }

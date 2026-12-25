@@ -748,3 +748,6 @@ runRevisionTests();
 
 import {runFoundryTests} from './foundry-tests';
 runFoundryTests();
+
+import {runResearchTests} from './research-tests';
+runResearchTests();

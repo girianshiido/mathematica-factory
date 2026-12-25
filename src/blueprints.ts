@@ -1,3 +1,4 @@
+import { technologyAllowed, machineTechnology, type Research, type TechnologyMode } from './research';
 import { catalog, resources, filters, type Cell } from './game';
 import { constructionLimit, type Point } from './floor';
 import { controlIds, controlUnlocked, modeCount } from './control';
@@ -5,7 +6,7 @@ import { cloneCells, pack, unpack, type SavedPlan } from './plans';
 
 export const blueprintLimit=100;
 export type Blueprint={id:string;name:string;tiles:NonNullable<SavedPlan['tiles']>};
-export type BuildPermissions={domain:number;wins:number;allControl:boolean;history:boolean};
+export type BuildPermissions={domain:number;wins:number;allControl:boolean;history:boolean;research?:Research;technologyMode?:TechnologyMode};
 const fixed=(c:Cell)=>c.id==='hub'||c.id==='feed';
 export const blueprintCells=(b:Blueprint)=>unpack(b.tiles);
 export function dimensions(cells:Cell[]){
@@ -61,7 +62,9 @@ export function blueprintRestriction(cells:Cell[],p:BuildPermissions):string|und
   for(const c of cells){
     if(!Object.hasOwn(catalog,c.id)||fixed(c))return 'Fixed stations cannot be copied.';
     if(catalog[c.id][3]>p.domain)return catalog[c.id][0]+' is locked in this domain.';
-    if(!controlUnlocked(c.id,p.wins,p.allControl))return catalog[c.id][0]+' needs an engineering licence.';
+    if(machineTechnology(c.id)){
+      if(!technologyAllowed(c.id,p.research??[],p.technologyMode??'research'))return catalog[c.id][0]+' needs '+machineTechnology(c.id)!.title+' research (or is unavailable in this challenge).';
+    }else if(!controlUnlocked(c.id,p.wins,p.allControl))return catalog[c.id][0]+' needs an engineering licence.';
     if(c.id==='lag'&&!p.history)return 'Lag is unavailable for this order.';
     if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(p.domain).includes(c.res))return 'Source '+c.res+' is unavailable in this domain.';
     if(c.id==='buffer'&&!p.allControl&&(c.mode??0)>(p.wins>=32?3:p.wins>=24?2:1))return 'This Buffer capacity is not unlocked yet.';
@@ -78,4 +81,14 @@ export function pasteBlock(floor:Cell[],cells:Cell[],at:Point):Cell[]|undefined{
     keys.add(k);
   }
   return [...floor,...result];
+}
+
+// An array is a normal clipboard so placement, rotation, collision checks and
+// Undo use exactly the same atomic path as a single blueprint.
+export function blueprintArray(cells:Cell[],columns:number,rows:number,gap:number):Cell[]|undefined{
+  if(!cells.length||cells.some(fixed)||!integer(columns,1,8)||!integer(rows,1,8)||!integer(gap,0,12)||cells.length*columns*rows>constructionLimit)return;
+  const module=normalizeBlock(cells),{width,height}=dimensions(module),result:Cell[]=[];
+  for(let y=0;y<rows;y++)for(let x=0;x<columns;x++)for(const c of cloneCells(module))
+    result.push({...c,x:c.x+x*(width+gap),y:c.y+y*(height+gap)});
+  return result;
 }

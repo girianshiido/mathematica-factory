@@ -90,6 +90,8 @@ function block(n: Cell, hot = false, error = false) {
       ? ['#5cc3ff', '#306694', '#bbeaff']
       : src
         ? ['#59c9ad', '#26857c', '#aeefd4']
+        : ['distributor','priorityMerger','overflow','tunnelIn','tunnelOut'].includes(id)
+          ? ['#a8b8dc','#556c9d','#e3eaff']
         : logic
           ? ['#90acbc', '#607383', '#dce9ea']
           : colors[catalog[id][3]];
@@ -132,15 +134,18 @@ function block(n: Cell, hot = false, error = false) {
       );
     } else {
       const t = id === 'sum' && n.mode ? 'Π' : id === 'compare' ? comparisons[n.mode??0] : catalog[id][1];
-      if (id === 'split' || id === 'merger' || id === 'switch') {
+      if (['split','merger','switch','distributor','priorityMerger','overflow'].includes(id)) {
         c.save();
         c.translate(0, -7);
         c.rotate((dir * Math.PI) / 2);
-        if(id==='merger')c.rotate(Math.PI);
+        if(id==='merger'||id==='priorityMerger')c.rotate(Math.PI);
         path([-16, 0, 16, 0], ink, 4);
-        if(id!=='switch')path([-6, 0, 5, -11, 14, -11], ink, 4);
+        if(id!=='switch'&&id!=='overflow')path([-6, 0, 5, -11, 14, -11], ink, 4);
         path([-6, 0, 5, 11, 14, 11], ink, 4);
         if(id==='switch')path([-6, -13, -6, -5], '#208675', 4);
+        if(id==='distributor') {label('1',-8,-10,12,'#405b9f',15);label('2',-8,11,12,'#405b9f',15);}
+        if(id==='priorityMerger'||id==='overflow')path([-10,0,13,0],'#4168a1',5);
+
         c.restore();
       } else if (['add', 'mul', 'sub'].includes(id)) {
         c.save();
@@ -159,7 +164,7 @@ function block(n: Cell, hot = false, error = false) {
     c.rotate((dir * Math.PI) / 2);
     rect(37, -16, 13, 32, 3, '#697980', 2.8);
     path([40, -9, 48, 0, 40, 9], white);
-    if(id==='switch'){
+    if(id==='switch'||id==='overflow'){
       c.rotate(Math.PI/2);
       rect(37,-16,13,32,3,'#697980',2.8);
       path([40,-9,48,0,40,9],white);

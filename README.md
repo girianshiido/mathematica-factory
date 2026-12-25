@@ -101,7 +101,7 @@ Choose **Machine library → Control & logistics**. These machines each count as
 
 Selector and Switch require an exact Boolean condition, 0 or 1. Data and control remain row-tagged in Input Lab. Routing that reorders rows or combines distinct rows fails validation. Merger arbitration and machine queues reset whenever the floor restarts.
 
-**Engineering licences.** Four campaign wins unlock Comparator and Merger; eight unlock Selector and Switch; sixteen unlock Buffer, Delay and Counter. Buffer capacity increases from 4/8 to 16 at 24 campaign wins, and to 32 at 32 wins. These licences are retroactive; existing source speed upgrades and completion rewards remain in effect. Daily orders, Input Lab, the custom editor and Sandbox grant all control machines and capacities so their results are independent of campaign progress.
+**Engineering licences.** Four campaign wins unlock Comparator and Merger; eight unlock Selector and Switch; sixteen unlock Buffer, Delay and Counter. Buffer capacity increases from 4/8 to 16 at 24 campaign wins, and to 32 at 32 wins. These licences are retroactive; existing source speed upgrades and completion rewards remain in effect. Daily orders, Input Lab, the custom editor and Sandbox grant all baseline control machines and capacities so their results are independent of campaign progress.
 
 **Production report.** Tap the rate / machine panel (or use Settings or Order complete). Compact records track the fewest occupied tiles in a verified successful layout. The compact distinction requires at most twice the three-star machine target plus the fixed stations, independent of stars.
 
@@ -202,3 +202,27 @@ Open **Production lines → Commission factory**. Every depot must independently
 After a successful commissioning, **Expand foundry** previews new products and increased quotas. **Accept contracts** opens the next campaign stage, copying the currently certified floor and keeping its machines, routes, settings and depot coordinates. Additional depots are placed in free space. Existing saved stages are resumed without overwriting them. You can also restore the previous certified checkpoint as an undoable construction base. Prior stages remain independently saved; campaign unlocks, stars and hint credits continue to count once per order. The original finite-batch foundries remain under **Original saved orders**, including previously unfinished layouts, best factories and medals. Their archives are never used as a certificate for a revised contract. Sequences, functions, daily challenges, Industrial Contracts and Industrial Frontier are unchanged.
 
 Run `build-foundries.ts --generate` (bundled for Node with esbuild) to regenerate all 40 machine, compact and supply targets from real base/reserve commissioning plants; temporary fixture layouts are stored in `/tmp`. The generator compares multiple shared-subexpression designs and throughput strategies. Run the bundled `foundry-tests.ts --foundries --full` for the complete reference-plan regression suite, or `--foundries --fixtures` to validate all previously generated fixtures directly. Standard `npm test` checks the invariants of all contracts, two actual complex foundries, archive migration and the commissioning rules.
+
+## Technology (4.7)
+
+Open **Factory map → Technology** to see a permanent research tree with two branches. The original source-speed milestones, control machine licences and Buffer capacity upgrades are still automatic and retroactive. Research points are a separate currency derived from unique completed orders, not from time spent playing: one point per four campaign orders, eight Input Lab orders, industrial contract, Frontier phase or five distinct daily orders. Original/revised editions count once, and replays never earn additional points. Existing saves receive their full historical points automatically. All purchases are tied to the profile, carried by its backup and retained across floors.
+
+| Technology | Cost | Requirements | Capability |
+| --- | ---: | --- | --- |
+| Balanced distribution | 1 RP | 4 campaign wins | Distributor |
+| Priority supply | 2 RP | 8 wins, Balanced distribution | Priority merger |
+| Overflow management | 2 RP | 12 wins, Priority supply | Overflow valve |
+| Underground transport | 3 RP | 16 wins, Balanced distribution | Tunnel entrance and exit |
+| Modular construction | 2 RP | 8 wins, Balanced distribution | Blueprint arrays |
+
+* **Distributor:** connect the rear input and up to three outlets. Items go to connected outlets in strict round-robin order (front, clockwise, counterclockwise), one item per destination, without copies. The next selected outlet may back-pressure the line. Unlike Splitter, the total rate remains bounded by its input.
+* **Priority merger:** combine three independent streams, preferring rear, counterclockwise, then clockwise. A continuously full preferred input can intentionally starve the others; use ordinary Merger if fairness is required.
+* **Overflow valve:** send cargo forward if the next slot is free, otherwise use the clockwise output. If neither outlet can receive the item, back-pressure the input. No item is discarded.
+* **Underground transport:** place both endpoints facing the same direction, one to twelve tiles apart. The first intervening tunnel endpoint determines pairing; ordinary machinery above the tunnel does not interfere. An entrance never leaks cargo to a neighboring belt. The exit only accepts cargo from its paired entrance. Inspect either endpoint to show the connection and jump to its partner. Each endpoint counts as a machine; both participate in deterministic simulation, production diagnostics, blueprints, rotations and saves.
+* **Modular construction:** save a blueprint, choose Place array and enter 1–8 rows and columns plus a 0–12 tile gap. A preview gives the occupied footprint and machine count before placing. Rotate the full array or paste it into free space in one action. Collisions and the construction limit reject the entire placement. Undo removes the whole stamp.
+
+The new research tools are usable in campaign, foundries, Industrial Contracts and Industrial Frontier after research. All are available in Sandbox and custom orders for experimentation. Daily and Input Lab retain their original equipment roster and unchanged score targets; the baseline control machines remain available there as before. No existing records or thresholds are reset; advanced equipment may improve future campaign/industrial records.
+
+**Minimap:** Settings → Minimap offers Auto, Expanded, Collapsed and Off. Off hides the entire panel including its collapsed button and disables the shortcut until explicitly re-enabled. Previous collapsed preferences remain collapsed.
+
+Run the bundled `research-tests.ts --research` to validate technology prerequisites and permissions, routing in each orientation, exact no-copy behavior, backpressure, tunnel pairing and diagnostics, atomic array placement, and backup validation. The same tests are included in `npm test`.

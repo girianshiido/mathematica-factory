@@ -1,3 +1,4 @@
+import { technologyMachines } from './research';
 import { eq, make, num, q, type V } from './math';
 
 export const controlGroups = [
@@ -5,8 +6,8 @@ export const controlGroups = [
   { title: 'Conditional logic', wins: 8, ids: ['selector', 'switch'] },
   { title: 'Timing & memory', wins: 16, ids: ['buffer', 'delay', 'counter'] },
 ] as const;
-export const controlIds: readonly string[] = controlGroups.flatMap(g => [...g.ids]);
-export const statefulIds = ['sum','lag','delta','rec','register','buffer','delay','counter','merger'];
+export const controlIds: readonly string[] = [...controlGroups.flatMap(g => [...g.ids]),...technologyMachines];
+export const statefulIds = ['sum','lag','delta','rec','register','buffer','delay','counter','merger','distributor','priorityMerger','overflow'];
 export const comparisons = ['=', '≠', '<', '≤', '>', '≥'];
 export const capacities = [4, 8, 16, 32];
 export const delays = [1, 2, 4, 8];
