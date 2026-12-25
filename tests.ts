@@ -745,3 +745,6 @@ runGrowthTests();
 
 import {runRevisionTests} from './revision-tests';
 runRevisionTests();
+
+import {runFoundryTests} from './foundry-tests';
+runFoundryTests();

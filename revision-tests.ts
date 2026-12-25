@@ -11,6 +11,7 @@ export function runRevisionTests(){
   assert.equal(str(revised.get(72)!.target!),'3/10 + 11/10i');
   assert(!revised.has(70),'Preserve useful inverse discovery');
   for(const [i,m] of revised){
+    if(m.foundry)continue;
     const cells=revisedSolution(m);
     assert.equal(prove(m,cells),m.par,'Par '+i);
     for(const cadence of [1,2,3]){
@@ -37,5 +38,5 @@ export function runRevisionTests(){
   assert.deepEqual(buy(5,{},revisionKey(i),1),{[revisionKey(i)]:1});
   const backup=parseBackup(JSON.stringify(makeBackup(p,[[orderKey(i),old],[revisionKey(i),fresh],['hints',JSON.stringify({[revisionKey(i)]:1})]])));
   assert(backup.profile.activeClassic);assert.equal(backup.entries.length,3);
-  console.log(revised.size+' revised campaign factories, all three cadences, separate archives, progression, hints and backup passed.');
+  console.log([...revised.values()].filter(m=>!m.foundry).length+' revised campaign factories, all three cadences, separate archives, progression, hints and backup passed.');
 }

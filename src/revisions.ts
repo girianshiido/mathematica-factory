@@ -1,6 +1,7 @@
 import { reference } from './contracts';
 import { eq, str } from './math';
 import type { Mission, Cell } from './game';
+import { foundries, foundryFloor, foundryIndex } from './foundries';
 import { revisedPars } from './revised-pars';
 
 // Each entry replaces one repetitive contract, without changing its original
@@ -112,6 +113,8 @@ for (const [d,world] of plans.entries()) for (const [order,name,lead,...recipes]
   const first=lanes[0];
   revised.set(index,lanes.length===1?first:{...first,name,goal:lanes.length+' simultaneous shipments',target:undefined,recipe:undefined,lanes});
 }
+for(const [d,world] of foundries.entries()) for(const [stage,m] of world.entries()) revised.set(foundryIndex(d,stage),m);
 export function revisionFloor(m:Mission):Cell[]{
+  if(m.foundry)return foundryFloor(m);
   return Array.from({length:m.lanes?.length??1},(_,lane)=>({id:'hub',dir:0,x:5,y:lane*7,lane}));
 }

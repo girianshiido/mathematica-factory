@@ -507,3 +507,27 @@ export function revisedSolution(m:Mission){
   }
   prove(m,cells);return cells;
 }
+
+// Candidate roots for foundry commissioning. Preserve the witness's natural
+// shared expressions as well as independently shortened exact expressions.
+export function foundryRoots(m:Mission,large=true){
+  const lanes=m.lanes??[m];
+  const variants=lanes.map(l=>{
+    const candidates=plans(l).map(p=>p[0]),v=l.target;
+    if(large&&l.d===0&&v?.k==='n'&&v.v[0][1]===1n&&v.v[0][0]>-1000000000n&&v.v[0][0]<1000000000n)candidates.push(integer(Number(v.v[0][0])));
+    return candidates.sort((a,b)=>cost([a])-cost([b]));
+  });
+  const candidates:Wire[][]=[lanes.map(l=>parse(l.recipe!,l.d,false)),lanes.map(l=>fused(parse(l.recipe!,l.d,false))),variants.map(v=>v[0])];
+  for(const initial of [0,-1]){
+    const current=variants.map(v=>v.at(initial)??v[0]);
+    for(const order of [variants.keys(),Array.from(variants.keys()).reverse()]){
+      for(const i of order){
+        let best=current[i],low=Infinity;
+        for(const x of variants[i]){current[i]=x;const score=cost(merge(current));if(score<low){best=x;low=score;}}
+        current[i]=best;
+      }
+    }
+    candidates.push(current);
+  }
+  return candidates;
+}

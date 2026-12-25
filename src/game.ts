@@ -133,6 +133,7 @@ export type Mission = {
   lanes?: Mission[];
   industrial?: {index:number; quotas:number[]};
   growthStage?:number;
+  foundry?:{stage:number;previous:number;brief:string};
 };
 export const exact = (name: string, d: number, target: V, hint: string, par: number, count = 8): Mission => ({
   name,

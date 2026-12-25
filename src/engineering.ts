@@ -1,11 +1,13 @@
 import { type Mission } from './game';
 import { type ProductionRecord, benchmarkCadence, windowTicks } from './production';
 import { engineeringPars } from './engineering-pars';
+import { foundryPars } from './foundry-pars';
+import { foundryIndex } from './foundries';
 import { growthPars } from './growth-pars';
 
 export type EngineeringArchive={compact?:ProductionRecord;supply?:ProductionRecord};
 export const sourceCount=(r:ProductionRecord)=>r.plan.tiles?.filter(t=>t[2]==='src').length??Infinity;
-export const reserveQuotas=(m:Mission)=>m.industrial!.quotas.map((n,i)=>m.growthStage!==undefined&&i<m.industrial!.quotas.length-2?n:Math.min(windowTicks,n+20));
+export const reserveQuotas=(m:Mission)=>m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous))?n:Math.min(windowTicks,n+20));
 export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   if(!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
@@ -35,7 +37,7 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
   return result;
 }
 export function engineeringGoals(m:Mission){
-  return m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
+  return m.foundry?foundryPars[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
   const goals=engineeringGoals(m);
