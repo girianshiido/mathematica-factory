@@ -1,16 +1,84 @@
 "use strict";
 (() => {
-  // src/budgets.ts
-  var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
-
-  // src/optimization-pars.ts
-  var optimizedPars = { "rev5": 11, "rev6": 12, "rev8": 16, "rev34": 7, "rev36": 11, "rev37": 9, "rev38": 6, "rev40": 11, "rev43": 13, "rev45": 7, "base46": 6, "base49": 7, "base52": 7, "rev73": 8, "rev75": 14, "rev85": 7, "rev99": 10, "base110": 7, "base111": 6, "base112": 6, "base116": 6, "base119": 5, "rev131": 11, "rev139": 25, "base147": 5, "day0:25": 7, "day0:38": 9, "day0:59": 12, "day0:73": 10, "day0:169": 9, "day0:174": 10, "day0:177": 10, "day0:193": 9, "day0:307": 8, "day0:313": 10, "day0:327": 10, "day0:387": 8, "day0:417": 4, "day0:426": 11, "day0:454": 12, "day0:473": 11, "day1:2": 9, "day1:3": 9, "day1:10": 6, "day1:11": 6, "day1:15": 7, "day1:16": 9, "day1:22": 9, "day1:23": 6, "day1:27": 7, "day1:28": 7, "day1:35": 6, "day1:36": 6, "day1:39": 9, "day1:41": 7, "day1:47": 7, "day1:48": 7, "day1:51": 7, "day1:55": 7, "day1:56": 5, "day1:59": 5, "day1:66": 9, "day1:67": 7, "day1:71": 7, "day1:75": 7, "day1:76": 6, "day1:77": 7, "day1:79": 7, "day1:80": 6, "day1:87": 6, "day1:88": 7, "day1:89": 5, "day1:91": 5, "day1:93": 9, "day1:99": 8, "day1:102": 8, "day1:107": 8, "day1:110": 6, "day1:113": 7, "day1:115": 6, "day1:121": 7, "day1:130": 8, "day1:131": 6, "day1:132": 8, "day1:133": 5, "day1:134": 9, "day1:135": 5, "day1:145": 6, "day1:147": 8, "day1:151": 6, "day1:154": 8, "day1:159": 4, "day1:160": 8, "day1:162": 8, "day1:164": 5, "day1:171": 5, "day1:178": 6, "day1:181": 7, "day1:183": 6, "day1:185": 8, "day1:187": 9, "day1:192": 7, "day1:196": 6, "day1:199": 7, "day1:203": 5, "day1:206": 8, "day1:207": 8, "day1:209": 7, "day1:211": 8, "day1:215": 6, "day1:217": 7, "day1:222": 5, "day1:223": 7, "day1:228": 5, "day1:229": 6, "day1:230": 8, "day1:231": 7, "day1:233": 7, "day1:235": 8, "day1:236": 6, "day1:237": 7, "day1:240": 6, "day1:241": 5, "day1:243": 5, "day1:248": 9, "day1:249": 6, "day1:251": 7, "day1:252": 8, "day1:258": 8, "day1:259": 5, "day1:261": 6, "day1:262": 6, "day1:263": 7, "day1:267": 7, "day1:268": 6, "day1:271": 9, "day1:273": 6, "day1:275": 6, "day1:282": 9, "day1:283": 6, "day1:291": 8, "day1:299": 7, "day1:302": 8, "day1:303": 8, "day1:304": 6, "day1:307": 8, "day1:315": 7, "day1:319": 7, "day1:321": 8, "day1:323": 7, "day1:324": 4, "day1:327": 6, "day1:331": 8, "day1:332": 5, "day1:334": 8, "day1:335": 5, "day1:339": 7, "day1:343": 7, "day1:347": 4, "day1:348": 5, "day1:351": 7, "day1:353": 8, "day1:355": 9, "day1:356": 5, "day1:358": 7, "day1:360": 8, "day1:361": 9, "day1:362": 7, "day1:363": 7, "day1:367": 6, "day1:371": 7, "day1:372": 5, "day1:376": 5, "day1:377": 8, "day1:379": 8, "day1:380": 6, "day1:383": 8, "day1:384": 5, "day1:386": 7, "day1:387": 7, "day1:392": 6, "day1:396": 6, "day1:403": 6, "day1:406": 5, "day1:411": 6, "day1:412": 7, "day1:415": 8, "day1:416": 6, "day1:417": 7, "day1:418": 7, "day1:420": 7, "day1:422": 7, "day1:423": 7, "day1:427": 7, "day1:428": 6, "day1:431": 7, "day1:435": 8, "day1:436": 6, "day1:439": 5, "day1:443": 7, "day1:447": 8, "day1:451": 8, "day1:459": 8, "day1:463": 6, "day1:468": 6, "day1:474": 8, "day1:475": 7, "day2:4": 6, "day2:5": 7, "day2:11": 7, "day2:13": 7, "day2:18": 6, "day2:28": 8, "day2:31": 8, "day2:37": 6, "day2:44": 8, "day2:45": 8, "day2:53": 6, "day2:54": 6, "day2:58": 6, "day2:61": 7, "day2:64": 8, "day2:77": 7, "day2:84": 9, "day2:87": 6, "day2:93": 6, "day2:95": 7, "day2:101": 5, "day2:103": 7, "day2:109": 6, "day2:110": 8, "day2:115": 6, "day2:117": 6, "day2:118": 7, "day2:124": 8, "day2:127": 7, "day2:133": 8, "day2:141": 9, "day2:143": 9, "day2:149": 8, "day2:157": 8, "day2:158": 8, "day2:165": 4, "day2:172": 6, "day2:182": 6, "day2:188": 6, "day2:196": 6, "day2:197": 7, "day2:201": 7, "day2:204": 8, "day2:205": 6, "day2:212": 8, "day2:216": 7, "day2:217": 6, "day2:218": 6, "day2:220": 8, "day2:221": 7, "day2:223": 6, "day2:225": 6, "day2:228": 6, "day2:230": 7, "day2:237": 8, "day2:245": 7, "day2:247": 7, "day2:257": 7, "day2:261": 9, "day2:269": 7, "day2:276": 8, "day2:277": 6, "day2:285": 7, "day2:291": 7, "day2:293": 8, "day2:300": 6, "day2:301": 6, "day2:309": 6, "day2:311": 9, "day2:317": 6, "day2:320": 9, "day2:325": 8, "day2:329": 7, "day2:332": 8, "day2:333": 8, "day2:341": 7, "day2:348": 4, "day2:351": 7, "day2:357": 9, "day2:365": 9, "day2:373": 6, "day2:375": 6, "day2:377": 4, "day2:381": 8, "day2:382": 8, "day2:383": 6, "day2:389": 6, "day2:391": 7, "day2:396": 8, "day2:400": 7, "day2:407": 4, "day2:413": 7, "day2:420": 6, "day2:422": 6, "day2:428": 6, "day2:429": 6, "day2:445": 6, "day2:446": 6, "day2:452": 7, "day2:453": 7, "day2:463": 7, "day2:468": 8, "day2:469": 8, "day2:470": 8, "day2:476": 8, "day2:479": 7, "day3:54": 8, "day3:61": 5, "day3:110": 8, "day3:149": 7, "day3:229": 8, "day3:237": 5, "day3:453": 7, "day3:461": 8, "day4:33": 4, "day4:55": 3, "day4:124": 4, "day4:131": 8, "day4:202": 4, "day4:222": 8, "day4:293": 3, "day4:313": 8, "day4:358": 4 };
-
-  // src/optimization.ts
-  function calibrated(m3, key2) {
-    const par = optimizedPars[key2];
-    if (par === void 0 || par > m3.par) return m3;
-    return { ...m3, par, optimizationKey: key2 };
+  // src/plans.ts
+  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
+  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
+  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
+  function repriceWorkshop(value) {
+    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
+    const s = value;
+    const reprice = (plan, cells) => {
+      if (!plan || typeof plan.cost !== "number") return;
+      try {
+        const floor3 = Array.isArray(plan.tiles) ? unpack(plan.tiles) : cells;
+        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
+      } catch {
+      }
+    };
+    if (s.plan) {
+      const old = s.plan.cost;
+      reprice(s.plan, s.cells);
+      if (s.plan.cost < old) {
+        if (typeof s.best === "number") s.best = Math.min(s.best, s.plan.cost);
+        else s.best = s.plan.cost;
+        if (s.finishedCost === old && s.done) s.finishedCost = s.plan.cost;
+      }
+    }
+    const record = (r2) => reprice(r2?.plan);
+    const archives = (a2) => {
+      record(a2?.compact);
+      record(a2?.supply);
+    };
+    record(s.production);
+    archives(s.engineering);
+    if (Array.isArray(s.growth?.records)) s.growth.records.forEach(record);
+    if (Array.isArray(s.growth?.archives)) for (const a2 of s.growth.archives) {
+      record(a2?.production);
+      archives(a2?.engineering);
+    }
+    return value;
+  }
+  function pack(cells) {
+    return cells.map((c6) => {
+      const tile = [c6.x, c6.y, c6.id, c6.dir];
+      if (c6.res !== void 0) tile[4] = c6.res;
+      if (c6.lane !== void 0) tile[5] = c6.lane;
+      if (c6.flip !== void 0) tile[6] = c6.flip;
+      if (c6.mode !== void 0) tile[7] = c6.mode;
+      if (c6.program) tile[8] = [...c6.program];
+      return tile;
+    });
+  }
+  function unpack(tiles) {
+    return tiles.map(([x2, y2, id2, dir2, res2, lane, flip, mode, program2]) => ({
+      x: x2,
+      y: y2,
+      id: id2,
+      dir: dir2,
+      ...res2 != null ? { res: res2 } : {},
+      ...lane != null ? { lane } : {},
+      ...flip != null ? { flip } : {},
+      ...mode != null ? { mode } : {},
+      ...program2 ? { program: [...program2] } : {}
+    }));
+  }
+  function savedLayout(s) {
+    return s?.plan ? s.plan.tiles ? unpack(s.plan.tiles) : cloneCells(s.cells) : void 0;
+  }
+  function materialize(s) {
+    if (s.plan && !s.plan.tiles) s.plan = { ...s.plan, tiles: pack(s.cells) };
+    return s;
+  }
+  function archivePlan(s, certified = false) {
+    const cost2 = costOf(s.cells), prior = s.plan;
+    const length = prior?.tiles?.length ?? s.cells.length;
+    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s.cells.length)) return false;
+    s.plan = { cost: cost2, tiles: pack(s.cells), ...certified ? { certified: true } : {} };
+    return true;
+  }
+  function compactSave(s) {
+    if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
+    return { ...s, plan: { ...s.plan, tiles: void 0 } };
   }
 
   // src/math.ts
@@ -107,7 +175,7 @@
     return r2 ? make("n", r2) : { k: "sqrt", v: [f2] };
   }
   var radical = (a2) => a2.k === "sqrt" || a2.k === "rad";
-  function unpack(a2) {
+  function unpack2(a2) {
     if (a2.k === "sqrt") return [num(1), inv(a2.v[0])];
     if (a2.k === "rad") return [make("c", a2.v[0], a2.v[1]), a2.v[2]];
     if (a2.k === "n" || a2.k === "c") return [a2, U];
@@ -187,7 +255,7 @@
   function add(a2, b2) {
     if (a2.k === "f" || b2.k === "f") return canonical([...terms(a2), ...terms(b2)]);
     if (radical(a2) || radical(b2)) {
-      const [u2, d] = unpack(a2), [v, e] = unpack(b2);
+      const [u2, d] = unpack2(a2), [v, e] = unpack2(b2);
       if (zero(u2)) return b2;
       if (zero(v)) return a2;
       const ratio = rationalRoot(times(d, inv(e)));
@@ -211,7 +279,7 @@
       );
     }
     if (radical(a2) || radical(b2)) {
-      const [u3, d] = unpack(a2), [v2, e] = unpack(b2);
+      const [u3, d] = unpack2(a2), [v2, e] = unpack2(b2);
       return normalized(mul(u3, v2), times(d, e));
     }
     check(a2);
@@ -244,7 +312,7 @@
       if (a2.k !== "c" && a2.k !== "n") fail("Needs a complex number");
     };
     if (radical(a2)) {
-      const [u2, d] = unpack(a2);
+      const [u2, d] = unpack2(a2);
       switch (id2) {
         case "inv":
           return normalized(op("inv", u2), inv(d));
@@ -361,6 +429,81 @@
       const x2 = 2 * i2 / steps - 1;
       return values.reduce((y2, [k, j, c6]) => y2 + c6 * x2 ** j * Math.exp(k * x2), 0);
     });
+  }
+
+  // src/logistics-data.ts
+  var logisticsData = [{ "index": 0, "name": "Equal dispatch", "brief": "Serve two customers equally from one full-rate supply.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 4, "minTotal": 60 }, { "index": 1, "name": "Three-way exchange", "brief": "Share a supply among three equal customers without copying cargo.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 5, "minTotal": 60 }, { "index": 2, "name": "Four terminals", "brief": "Build a balanced four-way network.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }], "footprint": 14, "minTotal": 60 }, { "index": 3, "name": "Asymmetric branches", "brief": "Two customers need 15 crates; three need 10.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 1, "y": 4, "id": "hub", "dir": 0, "lane": 4 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 15, "minTotal": 60 }, { "index": 4, "name": "Six assembly lines", "brief": "Feed six independent customers at equal rates.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": -5, "id": "hub", "dir": 0, "lane": 4 }, { "x": 1, "y": -4, "id": "hub", "dir": 0, "lane": 5 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 20, "minTotal": 60 }, { "index": 5, "name": "Octagonal distribution", "brief": "Reach eight customers through a three-stage network.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 7, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 14, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 10, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": 9, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": 15, "id": "hub", "dir": 0, "lane": 4 }, { "x": -1, "y": 14, "id": "hub", "dir": 0, "lane": 5 }, { "x": -5, "y": 10, "id": "hub", "dir": 0, "lane": 6 }, { "x": -4, "y": 9, "id": "hub", "dir": 0, "lane": 7 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }], "footprint": 46, "minTotal": 60 }, { "index": 6, "name": "Nine districts", "brief": "Distribute one finite stream to nine customers.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 4, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 1, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 0, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 1, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": -1, "y": -4, "id": "hub", "dir": 0, "lane": 8 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }], "footprint": 23, "minTotal": 60 }, { "index": 7, "name": "Interleaved megafactory", "brief": "Combine two half-rate suppliers, serve 27 customers and deliver all 60 original crates per window. Every customer must receive both origins.", "hint": "Merge both streams and build a three-stage ternary distribution tree. An odd number of channels preserves alternating origins.", "par": 14, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 14, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 14, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 10, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": 9, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 11, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 10, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 11, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": 9, "y": -4, "id": "hub", "dir": 0, "lane": 8 }, { "x": 0, "y": 15, "id": "hub", "dir": 0, "lane": 9 }, { "x": -1, "y": 14, "id": "hub", "dir": 0, "lane": 10 }, { "x": 1, "y": 14, "id": "hub", "dir": 0, "lane": 11 }, { "x": -5, "y": 10, "id": "hub", "dir": 0, "lane": 12 }, { "x": -4, "y": 9, "id": "hub", "dir": 0, "lane": 13 }, { "x": -4, "y": 11, "id": "hub", "dir": 0, "lane": 14 }, { "x": 5, "y": 10, "id": "hub", "dir": 0, "lane": 15 }, { "x": 4, "y": 11, "id": "hub", "dir": 0, "lane": 16 }, { "x": 4, "y": 9, "id": "hub", "dir": 0, "lane": 17 }, { "x": 0, "y": -15, "id": "hub", "dir": 0, "lane": 18 }, { "x": 1, "y": -14, "id": "hub", "dir": 0, "lane": 19 }, { "x": -1, "y": -14, "id": "hub", "dir": 0, "lane": 20 }, { "x": 5, "y": -10, "id": "hub", "dir": 0, "lane": 21 }, { "x": 4, "y": -9, "id": "hub", "dir": 0, "lane": 22 }, { "x": 4, "y": -11, "id": "hub", "dir": 0, "lane": 23 }, { "x": -5, "y": -10, "id": "hub", "dir": 0, "lane": 24 }, { "x": -4, "y": -11, "id": "hub", "dir": 0, "lane": 25 }, { "x": -4, "y": -9, "id": "hub", "dir": 0, "lane": 26 }], "sources": [{ "pattern": "10", "value": 1 }, { "pattern": "01", "value": 2 }], "customers": [{ "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }], "footprint": 97, "minTotal": 60 }, { "index": 8, "name": "Hot standby", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 4, "minTotal": 60 }, { "index": 9, "name": "Frequent outages", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 40, "1": 20 } }], "footprint": 4, "minTotal": 60 }, { "index": 10, "name": "Three-tier supply", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1100", "value": 1 }, { "pattern": "1000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1, 2], "minimum": { "0": 30, "1": 15, "2": 15 } }], "footprint": 5, "minTotal": 60 }, { "index": 11, "name": "Balanced priority trunk", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "11110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0, 1], "minimum": { "0": 24, "1": 6 } }, { "pattern": "1", "quota": 30, "allowed": [0, 1], "minimum": { "0": 24, "1": 6 } }], "footprint": 6, "minTotal": 60 }, { "index": 12, "name": "Priority refinery", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1], "minimum": { "0": 12 } }, { "pattern": "1", "quota": 40, "allowed": [0, 1], "minimum": { "0": 25 } }], "footprint": 6, "minTotal": 60 }, { "index": 13, "name": "Priority three-way exchange", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 1, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }], "footprint": 7, "minTotal": 60 }, { "index": 14, "name": "Dual reserve network", "brief": "Feed nine customers from three suppliers; every customer must receive at least three primary crates and one from each reserve.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 5, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 6, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 5, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 5, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 1, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 2, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 1, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 2, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": 0, "y": -4, "id": "hub", "dir": 0, "lane": 8 }], "sources": [{ "pattern": "1100", "value": 1 }, { "pattern": "1000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }], "footprint": 26, "minTotal": 60 }, { "index": 15, "name": "Cascading reserve", "brief": "Merge intermittent primary sources, prioritize them over emergency freight, then serve a throttled depot and three surplus customers.", "hint": "Combine primary streams, prioritize that trunk, divert surplus, then balance the excess branch.", "par": 4, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "110", "value": 1 }, { "pattern": "100000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1, 2], "minimum": { "0": 10, "1": 10 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }], "footprint": 11, "minTotal": 60 }, { "index": 16, "name": "Overflow startup", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 4, "minTotal": 60 }, { "index": 17, "name": "Narrow service network", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }], "footprint": 7, "minTotal": 60 }, { "index": 18, "name": "High-demand processing bank", "brief": "Keep two throttled primary customers saturated and send excess to a third customer.", "hint": "Join the primary branch to a Distributor; the two restricted depots consume 20 crates each.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 6, "minTotal": 60 }, { "index": 19, "name": "Three customer cascade", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 6, "minTotal": 60 }, { "index": 20, "name": "Unequal cascade", "brief": "Saturate three serial restricted customers (10, 15, 15) and route the final 20 crates to a fourth depot.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": -2, "y": 0, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100000", "quota": 10, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 9, "minTotal": 60 }, { "index": 21, "name": "Combined surplus supply", "brief": "Combine two half-rate lines and saturate the slow depot; deliver all excess to the other depot.", "hint": "Merge the supplies, then divert overflow from the slow customer.", "par": 2, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "10", "value": 1 }, { "pattern": "01", "value": 2 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1] }, { "pattern": "1", "quota": 40, "allowed": [0, 1] }], "footprint": 6, "minTotal": 60 }, { "index": 22, "name": "Service guarantee and surplus", "brief": "Combine intermittent primary and reserve supplies. Keep the low-capacity line full and distribute surplus.", "hint": "Use preferred-inlet arbitration followed by backpressure routing.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0, 1] }, { "pattern": "1", "quota": 45, "allowed": [0, 1], "minimum": { "0": 30 } }], "footprint": 6, "minTotal": 60 }, { "index": 23, "name": "Surplus distribution network", "brief": "Protect the primary supply; saturate a restricted customer and balance the surplus across six independent production lines.", "hint": "Prioritize the trunk, divert the surplus and cascade three-way then two-way distribution.", "par": 6, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 9, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 8, "id": "hub", "dir": 0, "lane": 2 }, { "x": -4, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": -3, "y": 3, "id": "hub", "dir": 0, "lane": 4 }, { "x": 6, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 5, "y": 5, "id": "hub", "dir": 0, "lane": 6 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "100000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1, 2], "minimum": { "0": 12 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }], "footprint": 28, "minTotal": 60 }, { "index": 24, "name": "Protected passage", "brief": "Deliver freight across a protected surface. The two endpoints are free in the machine count.", "hint": "Place aligned underground endpoints on opposite sides of the protected strip.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 3, 2], "walls": [[0, -2, 0, 2]] }, { "index": 25, "name": "Twin service corridors", "brief": "Carry two independent cargo streams through a protected strip to their assigned depots.", "hint": "Use distinct aligned portal pairs; transport must retain the origin of each cargo.", "par": 0, "terminals": [{ "x": -2, "y": -2, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": 2, "id": "feed", "dir": 0, "lane": 1, "res": "S2" }, { "x": 2, "y": -2, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }, { "pattern": "1", "quota": 60, "allowed": [1] }], "footprint": 8, "minTotal": 120, "bounds": [-3, -3, 3, 3], "walls": [[0, -3, 0, 3]] }, { "index": 26, "name": "Long underground span", "brief": "Bridge a ten-tile forbidden zone in a single underground passage.", "hint": "An entrance can connect to an aligned exit at most twelve tiles away.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 11, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 12, 2], "walls": [[0, -2, 9, 2]] }, { "index": 27, "name": "Two protected districts", "brief": "Pass through two protected districts with intermediate surface access.", "hint": "The full distance exceeds the maximum tunnel length. Chain two underground links.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 17, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-3, -2, 18, 2], "walls": [[0, -2, 5, 2], [9, -2, 15, 2]] }, { "index": 28, "name": "Underground exchange", "brief": "Send one stream across the barrier and divide it among three customers beyond the wall.", "hint": "Carry the trunk below the protected land, then distribute it.", "par": 1, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 2, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-3, -3, 5, 3], "walls": [[0, -3, 0, 3]] }, { "index": 29, "name": "Emergency supply conduit", "brief": "Prefer the intermittent supply, use the reserve during gaps and carry the combined trunk under protected land.", "hint": "Place a Priority merger before the entrance.", "par": 1, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 6, "minTotal": 60, "bounds": [-5, -3, 4, 3], "walls": [[0, -3, 1, 3]] }, { "index": 30, "name": "Surplus below the wall", "brief": "Keep a slow customer saturated on the source side; send all surplus through a tunnel to the other district.", "hint": "An Overflow valve sends its preferred stream toward the slow customer; turn the surplus line to the tunnel entrance.", "par": 1, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-4, -3, 4, 4], "walls": [[0, -3, 0, 4]] }, { "index": 31, "name": "Subsurface industrial interchange", "brief": "Serve six customers across two protected districts from one finite supply.", "hint": "Split the supply into three branches, carry the long-distance trunk below two walls, then split each branch again.", "par": 4, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 18, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 17, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": -2, "y": 2, "id": "hub", "dir": 0, "lane": 2 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 3 }, { "x": -2, "y": -2, "id": "hub", "dir": 0, "lane": 4 }, { "x": -1, "y": -1, "id": "hub", "dir": 0, "lane": 5 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 16, "minTotal": 60, "bounds": [-4, -5, 19, 5], "walls": [[0, -5, 5, 5], [9, -5, 15, 5]] }];
+
+  // src/logistics.ts
+  var logisticsFamilies = ["Flow distribution", "Priority supply", "Overflow management", "Underground works"];
+  var logisticsSpecs = logisticsData;
+  var logisticsOrders = logisticsSpecs.map((s) => ({
+    name: s.name,
+    d: 0,
+    goal: s.brief,
+    lead: s.brief,
+    hint: s.hint,
+    par: s.par,
+    twoStar: s.par + Math.max(1, Math.ceil(s.par / 3)),
+    count: 20,
+    logistics: s,
+    industrial: { index: s.index, quotas: s.customers.map((c6) => c6.quota) },
+    lanes: s.customers.map((c6, i2) => ({ name: "Freight D" + (i2 + 1), goal: customerText(c6), d: 0, par: 0, count: c6.quota, hint: s.hint, logistics: s, test: () => false })),
+    test: () => false
+  }));
+  var within = (r2, x2, y2) => x2 >= r2[0] && x2 <= r2[2] && y2 >= r2[1] && y2 <= r2[3];
+  var buildable = (s, x2, y2) => (!s.bounds || within(s.bounds, x2, y2)) && !s.walls?.some((r2) => within(r2, x2, y2));
+  function logisticsFloor(s) {
+    return s.terminals.map((c6) => ({ ...c6 }));
+  }
+  function floorProblem(s, cells) {
+    const same2 = (a2, b2) => a2.x === b2.x && a2.y === b2.y && a2.id === b2.id && a2.dir === b2.dir && a2.lane === b2.lane && a2.res === b2.res;
+    const fixed2 = cells.filter((c6) => c6.id === "feed" || c6.id === "hub");
+    if (fixed2.length !== s.terminals.length || s.terminals.some((c6) => !fixed2.some((f2) => same2(c6, f2)))) return "Supply stations and depots are fixed.";
+    if (cells.some((c6) => !buildable(s, c6.x, c6.y))) return "Equipment outside the buildable site or on a protected surface.";
+    return void 0;
+  }
+  var pulse = (pattern, tick) => pattern[(tick - 1) % pattern.length] === "1";
+  function rate60(pattern) {
+    return 60 * [...pattern].filter((x2) => x2 === "1").length / pattern.length;
+  }
+  function customerText(c6) {
+    return c6.quota + " / 60 ticks \xB7 " + c6.allowed.map((i2) => "S" + (i2 + 1)).join(" or ") + (c6.minimum ? " \xB7 " + Object.entries(c6.minimum).map(([i2, n3]) => "\u2265 " + n3 + " from S" + (+i2 + 1)).join(", ") : "") + (rate60(c6.pattern) < 60 ? " \xB7 service capacity " + rate60(c6.pattern) : "");
+  }
+  var FreightLedger = class {
+    constructor(spec2) {
+      this.spec = spec2;
+    }
+    origins = /* @__PURE__ */ new WeakMap();
+    delivered = /* @__PURE__ */ new WeakSet();
+    lastOrigin = -1;
+    lastIssue = "";
+    emit(lane) {
+      const value = num(this.spec.sources[lane].value);
+      this.origins.set(value, lane);
+      return value;
+    }
+    receive(lane, v) {
+      const from = this.origins.get(v);
+      this.lastOrigin = from ?? -1;
+      this.lastIssue = from === void 0 ? "Not original freight" : this.delivered.has(v) ? "Duplicate shipment" : !this.spec.customers[lane]?.allowed.includes(from) ? "Wrong supply station" : "";
+      if (this.lastIssue) return false;
+      this.delivered.add(v);
+      return true;
+    }
+  };
+
+  // src/budgets.ts
+  var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
+
+  // src/optimization-pars.ts
+  var optimizedPars = { "rev5": 11, "rev6": 12, "rev8": 16, "rev34": 7, "rev36": 11, "rev37": 9, "rev38": 6, "rev40": 11, "rev43": 13, "rev45": 7, "base46": 6, "base49": 7, "base52": 7, "rev73": 8, "rev75": 14, "rev85": 7, "rev99": 10, "base110": 7, "base111": 6, "base112": 6, "base116": 6, "base119": 5, "rev131": 11, "rev139": 25, "base147": 5, "day0:25": 7, "day0:38": 9, "day0:59": 12, "day0:73": 10, "day0:169": 9, "day0:174": 10, "day0:177": 10, "day0:193": 9, "day0:307": 8, "day0:313": 10, "day0:327": 10, "day0:387": 8, "day0:417": 4, "day0:426": 11, "day0:454": 12, "day0:473": 11, "day1:2": 9, "day1:3": 9, "day1:10": 6, "day1:11": 6, "day1:15": 7, "day1:16": 9, "day1:22": 9, "day1:23": 6, "day1:27": 7, "day1:28": 7, "day1:35": 6, "day1:36": 6, "day1:39": 9, "day1:41": 7, "day1:47": 7, "day1:48": 7, "day1:51": 7, "day1:55": 7, "day1:56": 5, "day1:59": 5, "day1:66": 9, "day1:67": 7, "day1:71": 7, "day1:75": 7, "day1:76": 6, "day1:77": 7, "day1:79": 7, "day1:80": 6, "day1:87": 6, "day1:88": 7, "day1:89": 5, "day1:91": 5, "day1:93": 9, "day1:99": 8, "day1:102": 8, "day1:107": 8, "day1:110": 6, "day1:113": 7, "day1:115": 6, "day1:121": 7, "day1:130": 8, "day1:131": 6, "day1:132": 8, "day1:133": 5, "day1:134": 9, "day1:135": 5, "day1:145": 6, "day1:147": 8, "day1:151": 6, "day1:154": 8, "day1:159": 4, "day1:160": 8, "day1:162": 8, "day1:164": 5, "day1:171": 5, "day1:178": 6, "day1:181": 7, "day1:183": 6, "day1:185": 8, "day1:187": 9, "day1:192": 7, "day1:196": 6, "day1:199": 7, "day1:203": 5, "day1:206": 8, "day1:207": 8, "day1:209": 7, "day1:211": 8, "day1:215": 6, "day1:217": 7, "day1:222": 5, "day1:223": 7, "day1:228": 5, "day1:229": 6, "day1:230": 8, "day1:231": 7, "day1:233": 7, "day1:235": 8, "day1:236": 6, "day1:237": 7, "day1:240": 6, "day1:241": 5, "day1:243": 5, "day1:248": 9, "day1:249": 6, "day1:251": 7, "day1:252": 8, "day1:258": 8, "day1:259": 5, "day1:261": 6, "day1:262": 6, "day1:263": 7, "day1:267": 7, "day1:268": 6, "day1:271": 9, "day1:273": 6, "day1:275": 6, "day1:282": 9, "day1:283": 6, "day1:291": 8, "day1:299": 7, "day1:302": 8, "day1:303": 8, "day1:304": 6, "day1:307": 8, "day1:315": 7, "day1:319": 7, "day1:321": 8, "day1:323": 7, "day1:324": 4, "day1:327": 6, "day1:331": 8, "day1:332": 5, "day1:334": 8, "day1:335": 5, "day1:339": 7, "day1:343": 7, "day1:347": 4, "day1:348": 5, "day1:351": 7, "day1:353": 8, "day1:355": 9, "day1:356": 5, "day1:358": 7, "day1:360": 8, "day1:361": 9, "day1:362": 7, "day1:363": 7, "day1:367": 6, "day1:371": 7, "day1:372": 5, "day1:376": 5, "day1:377": 8, "day1:379": 8, "day1:380": 6, "day1:383": 8, "day1:384": 5, "day1:386": 7, "day1:387": 7, "day1:392": 6, "day1:396": 6, "day1:403": 6, "day1:406": 5, "day1:411": 6, "day1:412": 7, "day1:415": 8, "day1:416": 6, "day1:417": 7, "day1:418": 7, "day1:420": 7, "day1:422": 7, "day1:423": 7, "day1:427": 7, "day1:428": 6, "day1:431": 7, "day1:435": 8, "day1:436": 6, "day1:439": 5, "day1:443": 7, "day1:447": 8, "day1:451": 8, "day1:459": 8, "day1:463": 6, "day1:468": 6, "day1:474": 8, "day1:475": 7, "day2:4": 6, "day2:5": 7, "day2:11": 7, "day2:13": 7, "day2:18": 6, "day2:28": 8, "day2:31": 8, "day2:37": 6, "day2:44": 8, "day2:45": 8, "day2:53": 6, "day2:54": 6, "day2:58": 6, "day2:61": 7, "day2:64": 8, "day2:77": 7, "day2:84": 9, "day2:87": 6, "day2:93": 6, "day2:95": 7, "day2:101": 5, "day2:103": 7, "day2:109": 6, "day2:110": 8, "day2:115": 6, "day2:117": 6, "day2:118": 7, "day2:124": 8, "day2:127": 7, "day2:133": 8, "day2:141": 9, "day2:143": 9, "day2:149": 8, "day2:157": 8, "day2:158": 8, "day2:165": 4, "day2:172": 6, "day2:182": 6, "day2:188": 6, "day2:196": 6, "day2:197": 7, "day2:201": 7, "day2:204": 8, "day2:205": 6, "day2:212": 8, "day2:216": 7, "day2:217": 6, "day2:218": 6, "day2:220": 8, "day2:221": 7, "day2:223": 6, "day2:225": 6, "day2:228": 6, "day2:230": 7, "day2:237": 8, "day2:245": 7, "day2:247": 7, "day2:257": 7, "day2:261": 9, "day2:269": 7, "day2:276": 8, "day2:277": 6, "day2:285": 7, "day2:291": 7, "day2:293": 8, "day2:300": 6, "day2:301": 6, "day2:309": 6, "day2:311": 9, "day2:317": 6, "day2:320": 9, "day2:325": 8, "day2:329": 7, "day2:332": 8, "day2:333": 8, "day2:341": 7, "day2:348": 4, "day2:351": 7, "day2:357": 9, "day2:365": 9, "day2:373": 6, "day2:375": 6, "day2:377": 4, "day2:381": 8, "day2:382": 8, "day2:383": 6, "day2:389": 6, "day2:391": 7, "day2:396": 8, "day2:400": 7, "day2:407": 4, "day2:413": 7, "day2:420": 6, "day2:422": 6, "day2:428": 6, "day2:429": 6, "day2:445": 6, "day2:446": 6, "day2:452": 7, "day2:453": 7, "day2:463": 7, "day2:468": 8, "day2:469": 8, "day2:470": 8, "day2:476": 8, "day2:479": 7, "day3:54": 8, "day3:61": 5, "day3:110": 8, "day3:149": 7, "day3:229": 8, "day3:237": 5, "day3:453": 7, "day3:461": 8, "day4:33": 4, "day4:55": 3, "day4:124": 4, "day4:131": 8, "day4:202": 4, "day4:222": 8, "day4:293": 3, "day4:313": 8, "day4:358": 4 };
+
+  // src/optimization.ts
+  function calibrated(m3, key2) {
+    const par = optimizedPars[key2];
+    if (par === void 0 || par > m3.par) return m3;
+    return { ...m3, par, optimizationKey: key2 };
   }
 
   // src/contracts.ts
@@ -835,22 +978,22 @@
     return grade(best, m3.par, twoStar(m3));
   }
   function grade(best, par, two2 = Math.ceil(par * 1.25)) {
-    return !best ? 0 : best <= par ? 3 : best <= two2 ? 2 : 1;
+    return best === void 0 ? 0 : best <= par ? 3 : best <= two2 ? 2 : 1;
   }
   function progressOf(records2, legacy = 0) {
-    const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter(Boolean).length);
-    const extra = records2.slice(designs.length * 32).filter(Boolean).length;
+    const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter((n3) => n3 !== void 0).length);
+    const extra = records2.slice(designs.length * 32).filter((n3) => n3 !== void 0).length;
     const total = totals.reduce((a2, b2) => a2 + b2, extra);
-    const foundations = totals.map((_, d) => records2.slice(d * 32, d * 32 + 8).filter(Boolean).length);
+    const foundations = totals.map((_, d) => records2.slice(d * 32, d * 32 + 8).filter((n3) => n3 !== void 0).length);
     const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8);
     const allowed = (i2) => {
       if (i2 < 0 || i2 >= designs.length * 32) return true;
       const d = Math.floor(i2 / 32), j = i2 % 32;
       if (!open[d]) return false;
-      if (records2[i2] || j === 0) return true;
-      if (j < 8) return !!records2[i2 - 1];
+      if (records2[i2] !== void 0 || j === 0) return true;
+      if (j < 8) return records2[i2 - 1] !== void 0;
       if (j <= 24) return foundations[d] === 8;
-      return !!records2[i2 - 1];
+      return records2[i2 - 1] !== void 0;
     };
     return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
@@ -3462,8 +3605,8 @@
     distributor: ["Distributor", "\u21F6", 1, 0, "Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. A blocked selected outlet waits."],
     priorityMerger: ["Priority merger", "P\u2191", 1, 0, "Combine up to three streams. Prefer the rear input, then the counterclockwise and clockwise inputs."],
     overflow: ["Overflow valve", "\u21B3", 1, 0, "Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait."],
-    tunnelIn: ["Tunnel entrance", "IN", 1, 0, "Send cargo to the first aligned Tunnel exit 1\u201312 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected."],
-    tunnelOut: ["Tunnel exit", "OUT", 1, 0, "Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front."],
+    tunnelIn: ["Tunnel entrance", "IN", 1, 0, "Send cargo to the first aligned Tunnel exit 1\u201312 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free."],
+    tunnelOut: ["Tunnel exit", "OUT", 1, 0, "Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front. Free."],
     compare: ["Comparator", "\u2264", 2, 0, "Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars."],
     selector: ["Selector", "?", 3, 0, "Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0."],
     switch: ["Switch", "\u21B3", 2, 0, "Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block."],
@@ -3676,7 +3819,8 @@
   var industrialStart = baseOrders.length + inputOrders.length;
   var industrialEnd = industrialStart + industrialOrders.length;
   var routingStart = industrialEnd;
-  var levels = [...baseOrders, ...inputOrders, ...industrialOrders, ...routingOrders, ...congruenceOrders];
+  var logisticsStart = routingStart + routingOrders.length + congruenceOrders.length;
+  var levels = [...baseOrders, ...inputOrders, ...industrialOrders, ...routingOrders, ...congruenceOrders, ...logisticsOrders];
   var labSlotIndex = (slot2) => slot2 <= inputOrders.length ? baseOrders.length + slot2 - 1 : routingStart + slot2 - inputOrders.length - 1;
   var labSlotNumber = (index) => index >= routingStart ? inputOrders.length + index - routingStart + 1 : index - baseOrders.length + 1;
   var sandbox = {
@@ -3711,6 +3855,7 @@
   function layout(i2, referenceFloor = false) {
     const cells = [];
     const put = (x2, y2, id2 = "belt", dir2 = 0, res2) => cells.push({ x: x2, y: y2, id: id2, dir: dir2, res: res2 });
+    if (levels[i2]?.logistics) return logisticsFloor(levels[i2].logistics);
     if (levels[i2]?.industrial) return industrialFloor(levels[i2]);
     const task3 = levels[i2]?.task;
     if (task3) return terminals(task3);
@@ -3743,6 +3888,7 @@
       this.deliver = deliver2;
       this.cadence = cadence;
       if (mission2.task) this.batch = new Batch(mission2.task, seed, scenario);
+      if (mission2.logistics) this.freight = new FreightLedger(mission2.logistics);
       for (const c6 of cells)
         this.nodes.set(key(c6.x, c6.y), {
           ...c6,
@@ -3778,6 +3924,7 @@
       }
     }
     batch;
+    freight;
     nodes = /* @__PURE__ */ new Map();
     moves = [];
     tunnelPairs = /* @__PURE__ */ new Map();
@@ -3936,7 +4083,8 @@
           continue;
         }
         if (l && (ports.length < l || ports.some((d) => !n3.input.has(d)))) continue;
-        if (!l && !sourceTick) continue;
+        if (n3.id === "hub" && this.freight && !pulse(this.freight.spec.customers[n3.lane ?? 0].pattern, this.time)) continue;
+        if (!l && !(this.freight && n3.id === "feed" ? pulse(this.freight.spec.sources[n3.lane].pattern, this.time) : sourceTick)) continue;
         const args = ports.map((d) => n3.input.get(d));
         if (ports.length) n3.receivedPorts = new Map(n3.input);
         n3.input.clear();
@@ -3955,6 +4103,12 @@
               if (!ok2) return;
               continue;
             }
+            if (this.freight) {
+              const ok2 = this.freight.receive(lane, a2);
+              if (!ok2) n3.err = this.freight.lastIssue;
+              this.deliver(ok2, args, lane);
+              continue;
+            }
             const index = n3.sent ?? 0;
             if (order3.stream && index >= order3.stream.length) continue;
             const ok = order3.stream ? eq(a2, order3.stream[index]) : order3.test(a2, b2);
@@ -3967,8 +4121,11 @@
           let v = a2;
           if (n3.id === "feed") {
             const row = n3.sent ?? 0;
-            if (!batch || row >= batch.rows.length) continue;
-            v = batch.emit(n3.lane, row);
+            if (this.freight) v = this.freight.emit(n3.lane);
+            else {
+              if (!batch || row >= batch.rows.length) continue;
+              v = batch.emit(n3.lane, row);
+            }
             n3.sent = row + 1;
           } else if (n3.id === "src") v = batch ? source(n3.res) : n3.rawValue ??= source(n3.res);
           else if (n3.id === "lag") {
@@ -4038,56 +4195,10 @@
     }
   };
 
-  // src/plans.ts
-  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
-  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
-  function pack(cells) {
-    return cells.map((c6) => {
-      const tile = [c6.x, c6.y, c6.id, c6.dir];
-      if (c6.res !== void 0) tile[4] = c6.res;
-      if (c6.lane !== void 0) tile[5] = c6.lane;
-      if (c6.flip !== void 0) tile[6] = c6.flip;
-      if (c6.mode !== void 0) tile[7] = c6.mode;
-      if (c6.program) tile[8] = [...c6.program];
-      return tile;
-    });
-  }
-  function unpack2(tiles) {
-    return tiles.map(([x2, y2, id2, dir2, res2, lane, flip, mode, program2]) => ({
-      x: x2,
-      y: y2,
-      id: id2,
-      dir: dir2,
-      ...res2 != null ? { res: res2 } : {},
-      ...lane != null ? { lane } : {},
-      ...flip != null ? { flip } : {},
-      ...mode != null ? { mode } : {},
-      ...program2 ? { program: [...program2] } : {}
-    }));
-  }
-  function savedLayout(s) {
-    return s?.plan ? s.plan.tiles ? unpack2(s.plan.tiles) : cloneCells(s.cells) : void 0;
-  }
-  function materialize(s) {
-    if (s.plan && !s.plan.tiles) s.plan = { ...s.plan, tiles: pack(s.cells) };
-    return s;
-  }
-  function archivePlan(s, certified = false) {
-    const cost2 = costOf(s.cells), prior = s.plan;
-    const length = prior?.tiles?.length ?? s.cells.length;
-    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s.cells.length)) return false;
-    s.plan = { cost: cost2, tiles: pack(s.cells), ...certified ? { certified: true } : {} };
-    return true;
-  }
-  function compactSave(s) {
-    if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
-    return { ...s, plan: { ...s.plan, tiles: void 0 } };
-  }
-
   // src/optimization-report.ts
   var pure = /* @__PURE__ */ new Set(["add", "sub", "mul", "quo", "mod", "div", "inv", "sq", "cube", "conj", "abs", "arg", "re", "im", "diff", "comp", "row", "mat", "trans", "det", "tr", "exp", "integrate", "origin"]);
   var transport = /* @__PURE__ */ new Set(["belt", "cross", "split", "tunnelIn", "tunnelOut", "buffer", "delay", "distributor", "overflow"]);
-  var free = /* @__PURE__ */ new Set(["belt", "cross", "hub", "feed"]);
+  var free = /* @__PURE__ */ new Set(["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"]);
   function analyzeOptimization(cells, mission2) {
     const sim2 = new Factory(cells, mission2, () => {
     });
@@ -4114,7 +4225,7 @@
       for (const e of channels.get(k).in) if (!connected.has(e.from)) queue.push(e.from);
     }
     const disconnected = cells.filter((c6) => !free.has(c6.id) && !connected.has(key(c6.x, c6.y)));
-    const constant = !mission2.task && !mission2.stream && !mission2.lanes?.some((l) => l.stream);
+    const constant = !mission2.logistics && !mission2.task && !mission2.stream && !mission2.lanes?.some((l) => l.stream);
     const repetitions = [];
     if (constant) {
       const indegree = new Map([...channels].map(([k, c6]) => [k, c6.in.length]));
@@ -4155,7 +4266,7 @@
       machines: costOf(cells),
       sources: cells.filter((c6) => c6.id === "src").length,
       logistics: cells.filter((c6) => !free.has(c6.id) && !pure.has(c6.id) && !["src", "program"].includes(c6.id)).length,
-      belts: cells.filter((c6) => c6.id === "belt" || c6.id === "cross").length,
+      belts: cells.filter((c6) => ["belt", "cross", "tunnelIn", "tunnelOut"].includes(c6.id)).length,
       disconnected,
       repetitions,
       constant
@@ -4319,7 +4430,7 @@
   // src/blueprints.ts
   var blueprintLimit = 100;
   var fixed = (c6) => c6.id === "hub" || c6.id === "feed";
-  var blueprintCells = (b2) => unpack2(b2.tiles);
+  var blueprintCells = (b2) => unpack(b2.tiles);
   function dimensions(cells) {
     return { width: Math.max(...cells.map((c6) => c6.x)) + 1, height: Math.max(...cells.map((c6) => c6.y)) + 1 };
   }
@@ -4348,7 +4459,7 @@
     if (tiles.some((t3) => !Array.isArray(t3) || t3.length < 4 || t3.length > 9 || t3[8] !== void 0 && t3[8] !== null && !Array.isArray(t3[8]))) return false;
     let cells;
     try {
-      cells = unpack2(tiles);
+      cells = unpack(tiles);
     } catch {
       return false;
     }
@@ -4512,12 +4623,18 @@
       if (!supportsBenchmark(mission2)) throw Error("This order has no continuous production benchmark");
       this.counts = Array.from({ length: mission2.lanes?.length ?? 1 }, () => 0);
       this.windows = Array.from({ length: windowCount }, () => this.counts.map(() => 0));
+      this.origins = this.windows.map((w2) => w2.map(() => Array(mission2.logistics?.sources.length ?? 0).fill(0)));
+      this.layoutError = mission2.logistics ? floorProblem(mission2.logistics, cells) : void 0;
       this.factory = new Factory(cells, mission2, (ok, _v, lane) => {
-        if (!ok) this.rejected++;
-        else if (this.factory.time > this.warmup) {
+        if (!ok) {
+          this.rejected++;
+          if (this.factory.freight) this.freightError = this.factory.freight.lastIssue;
+        } else if (this.factory.time > this.warmup) {
           this.counts[lane]++;
           const w2 = Math.floor((this.factory.time - this.warmup - 1) / windowTicks);
           this.windows[w2][lane]++;
+          const origin = this.factory.freight?.lastOrigin;
+          if (origin !== void 0 && origin >= 0) this.origins[w2][lane][origin]++;
         }
       }, benchmarkCadence);
       if (measureFlow) this.diagnostics = new FlowDiagnostics(this.factory);
@@ -4528,6 +4645,9 @@
     warmup;
     windows;
     diagnostics;
+    origins;
+    layoutError;
+    freightError = "";
     rejected = 0;
     done = false;
     get progress() {
@@ -4535,16 +4655,32 @@
     }
     step() {
       if (this.done) return;
+      if (this.layoutError) {
+        this.done = true;
+        return;
+      }
       this.factory.step();
       if (this.factory.time > this.warmup) this.diagnostics?.sample();
       this.done = this.factory.time >= this.warmup + sampleTicks;
     }
+    get logisticsIssue() {
+      if (this.layoutError) return this.layoutError;
+      if (this.freightError) return this.freightError;
+      const s = this.mission.logistics;
+      if (!s) return;
+      if (this.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < s.minTotal)) return "Total freight quota: " + s.minTotal + " per window.";
+      for (let i2 = 0; i2 < s.customers.length; i2++) for (const [origin, n3] of Object.entries(s.customers[i2].minimum ?? {})) {
+        const worst = Math.min(...this.origins.map((w2) => w2[i2][+origin]));
+        if (worst < n3) return "D" + (i2 + 1) + " requires " + n3 + " from S" + (+origin + 1) + " per window; lowest was " + worst + ".";
+      }
+      return void 0;
+    }
     get qualified() {
-      return this.done && this.rejected === 0 && (this.mission.industrial ? this.windows.every((w2) => w2.every((n3, i2) => n3 >= this.mission.industrial.quotas[i2])) : minCount(this.counts) >= this.mission.count);
+      return this.done && !this.logisticsIssue && this.rejected === 0 && (this.mission.industrial ? this.windows.every((w2) => w2.every((n3, i2) => n3 >= this.mission.industrial.quotas[i2])) : minCount(this.counts) >= this.mission.count);
     }
     record() {
       if (!this.qualified) return;
-      return { cadence: benchmarkCadence, counts: [...this.counts], ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
+      return { cadence: benchmarkCadence, counts: [...this.counts], ...this.mission.logistics ? { freightOrigins: this.origins } : {}, ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
     }
   };
 
@@ -5258,7 +5394,7 @@
 
   // src/engineering.ts
   var sourceCount = (r2) => r2.plan.tiles?.filter((t3) => t3[2] === "src").length ?? Infinity;
-  var reserveQuotas = (m3) => m3.industrial.quotas.map((n3, i2) => m3.growthStage !== void 0 && i2 < m3.industrial.quotas.length - 2 || m3.foundry && i2 < m3.foundry.previous && !(m3.foundry.pilot && m3.foundry.previous === m3.industrial.quotas.length && m3.foundry.raised?.includes(i2)) ? n3 : Math.min(windowTicks, n3 + 20));
+  var reserveQuotas = (m3) => m3.logistics ? m3.industrial.quotas : m3.industrial.quotas.map((n3, i2) => m3.growthStage !== void 0 && i2 < m3.industrial.quotas.length - 2 || m3.foundry && i2 < m3.foundry.previous && !(m3.foundry.pilot && m3.foundry.previous === m3.industrial.quotas.length && m3.foundry.raised?.includes(i2)) ? n3 : Math.min(windowTicks, n3 + 20));
   function reserveScore(record, m3) {
     if (!record?.windows || record.cadence !== benchmarkCadence) return 0;
     const quota = m3.industrial.quotas, targets = reserveQuotas(m3);
@@ -5284,6 +5420,7 @@
     return result;
   }
   function engineeringGoals(m3) {
+    if (m3.logistics) return { machines: m3.par, compact: m3.logistics.footprint, sources: 0 };
     return m3.foundry?.pilot ? campaign5Pars[pilotIndex(m3.d, m3.foundry.stage)] : m3.foundry ? foundryPars[foundryIndex(m3.d, m3.foundry.stage)] : m3.growthStage !== void 0 ? growthPars[m3.growthStage] : engineeringPars[m3.industrial.index];
   }
   function distinctions(archive2, record, m3) {
@@ -5567,11 +5704,22 @@
     const a2 = v;
     return !!a2 && Number.isFinite(a2.x) && Number.isFinite(a2.y) && Math.abs(a2.x) <= 1e9 && Math.abs(a2.y) <= 1e9 && Number.isFinite(a2.s) && a2.s >= 0.1 && a2.s <= 220;
   }
-  function drawMinimapBase(ctx2, p4, cells) {
+  function drawMinimapBase(ctx2, p4, cells, site) {
     const { scale: scale2, left, top } = p4;
     ctx2.clearRect(0, 0, p4.width, p4.height);
     ctx2.fillStyle = "#e3e7df";
     ctx2.fillRect(0, 0, p4.width, p4.height);
+    if (site?.bounds) {
+      const [x2, y2, z4, w2] = site.bounds;
+      ctx2.fillStyle = "#74827d44";
+      ctx2.fillRect(0, 0, p4.width, p4.height);
+      ctx2.fillStyle = "#e3e7df";
+      ctx2.fillRect(left + (x2 - 0.5) * scale2, top + (y2 - 0.5) * scale2, (z4 - x2 + 1) * scale2, (w2 - y2 + 1) * scale2);
+      ctx2.strokeStyle = "#6e8580";
+      ctx2.strokeRect(left + (x2 - 0.5) * scale2, top + (y2 - 0.5) * scale2, (z4 - x2 + 1) * scale2, (w2 - y2 + 1) * scale2);
+      ctx2.fillStyle = "#c2a27d";
+      for (const [a2, b2, d, e] of site.walls ?? []) ctx2.fillRect(left + (a2 - 0.5) * scale2, top + (b2 - 0.5) * scale2, (d - a2 + 1) * scale2, (e - b2 + 1) * scale2);
+    }
     const marker = (c6) => ({ x: left + c6.x * scale2, y: top + c6.y * scale2 });
     const tile = Math.max(1.15, Math.min(11, scale2 * 0.86));
     for (const c6 of cells) {
@@ -5643,11 +5791,11 @@
     if (!Array.isArray(cells) || !cells.length || cells.length > constructionLimit) return false;
     const keys = /* @__PURE__ */ new Set(), hubs = /* @__PURE__ */ new Set(), feeds = /* @__PURE__ */ new Set();
     for (const c6 of cells) {
-      if (!object(c6) || !int2(c6.x, -1e9, 1e9) || !int2(c6.y, -1e9, 1e9) || typeof c6.id !== "string" || !Object.hasOwn(catalog, c6.id) || !int2(c6.dir, 0, 3) || !numberField(c6, "lane", 0, Math.max(14, growthMaxDepots - 1)) || !numberField(c6, "mode", 0, (modeCount(c6.id) ?? filters.length) - 1) || c6.flip !== void 0 && typeof c6.flip !== "boolean") return false;
+      if (!object(c6) || !int2(c6.x, -1e9, 1e9) || !int2(c6.y, -1e9, 1e9) || typeof c6.id !== "string" || !Object.hasOwn(catalog, c6.id) || !int2(c6.dir, 0, 3) || !numberField(c6, "lane", 0, Math.max(31, growthMaxDepots - 1)) || !numberField(c6, "mode", 0, (modeCount(c6.id) ?? filters.length) - 1) || c6.flip !== void 0 && typeof c6.flip !== "boolean") return false;
       if ((c6.id === "src" || c6.id === "register") && c6.res !== void 0 && !resources(6).includes(c6.res) && !/^[-+]?\d{1,9}$/.test(String(c6.res))) return false;
       if (c6.id === "src" && typeof c6.res !== "string") return false;
       if (c6.id === "feed") {
-        if (!int2(c6.lane, 0, 1) || c6.res !== (c6.lane ? "Y" : "X") || feeds.has(c6.lane)) return false;
+        if (!int2(c6.lane, 0, 31) || c6.res !== "S" + (c6.lane + 1) && (c6.lane > 1 || c6.res !== (c6.lane ? "Y" : "X")) || feeds.has(c6.lane)) return false;
         feeds.add(c6.lane);
       }
       if (c6.id === "hub") {
@@ -5671,7 +5819,7 @@
         return;
       }
     }
-    if (mission2) return { hubs: mission2.task?.outputs.length ?? mission2.lanes?.length ?? 1, feeds: mission2.task ? mission2.task.pair ? 2 : 1 : 0 };
+    if (mission2) return { hubs: mission2.task?.outputs.length ?? mission2.lanes?.length ?? 1, feeds: mission2.logistics?.sources.length ?? (mission2.task ? mission2.task.pair ? 2 : 1 : 0) };
     if (slot2 === "map-1" || slot2.startsWith("build[")) return { hubs: 1, feeds: 0 };
   }
   function topology(cells, expected) {
@@ -5683,9 +5831,14 @@
     if (industry) {
       if (r2.cadence !== benchmarkCadence || !Array.isArray(r2.windows) || r2.windows.length !== windowCount || r2.windows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n3, i2) => !int2(n3, industry.quotas[i2], windowTicks))) || r2.counts.some((n3, i2) => n3 !== r2.windows.reduce((sum2, w2) => sum2 + w2[i2], 0))) return false;
     }
+    const logistics = (mission2 ?? ordersBySlot.get(slot2))?.logistics;
+    if (logistics) {
+      const o = r2.freightOrigins;
+      if (!Array.isArray(o) || o.length !== windowCount || o.some((w2, j) => !Array.isArray(w2) || w2.length !== logistics.customers.length || w2.some((a2, i2) => !Array.isArray(a2) || a2.length !== logistics.sources.length || a2.some((n3, k) => !int2(n3, 0, windowTicks) || !logistics.customers[i2].allowed.includes(k) && n3 !== 0) || a2.reduce((s, n3) => s + n3, 0) !== r2.windows[j][i2] || Object.entries(logistics.customers[i2].minimum ?? {}).some(([k, n3]) => a2[+k] < n3))) || r2.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < logistics.minTotal)) return false;
+    }
     try {
-      const c6 = unpack2(r2.plan.tiles);
-      if (!validCells(c6) || !topology(c6, expected) || costOf(c6) !== r2.plan.cost) return false;
+      const c6 = unpack(r2.plan.tiles);
+      if (!validCells(c6) || !topology(c6, expected) || costOf(c6) !== r2.plan.cost || logistics && floorProblem(logistics, c6)) return false;
     } catch {
       return false;
     }
@@ -5706,14 +5859,14 @@
     } else if (v.growth !== void 0) return false;
     const m3 = slot2 === growthSlot ? growthOrders[growth.stage] : ordersBySlot.get(slot2);
     const expected = slot2 === growthSlot ? { hubs: m3.lanes.length, feeds: 0 } : expectedTerminals(slot2);
-    if (!topology(v.cells, expected)) return false;
+    if (!topology(v.cells, expected) || m3?.logistics && floorProblem(m3.logistics, v.cells)) return false;
     if (v.probes !== void 0 && (!Array.isArray(v.probes) || v.probes.length > 5 || v.probes.some((a2) => !Array.isArray(a2) || a2.length < 1 || a2.length > 6 || a2.some((n3) => !int2(n3, -1e9, 1e9))))) return false;
     if (v.plan !== void 0) {
       if (!object(v.plan) || !int2(v.plan.cost, 0, constructionLimit) || v.plan.certified !== void 0 && typeof v.plan.certified !== "boolean") return false;
       if (v.plan.tiles !== void 0 && (!Array.isArray(v.plan.tiles) || v.plan.tiles.length > constructionLimit || v.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9))) return false;
       try {
-        const cells = v.plan.tiles ? unpack2(v.plan.tiles) : v.cells;
-        if (!validCells(cells) || !topology(cells, expected) || costOf(cells) !== v.plan.cost) return false;
+        const cells = v.plan.tiles ? unpack(v.plan.tiles) : v.cells;
+        if (!validCells(cells) || !topology(cells, expected) || costOf(cells) !== v.plan.cost || m3?.logistics && floorProblem(m3.logistics, cells)) return false;
       } catch {
         return false;
       }
@@ -5754,8 +5907,11 @@
         throw Error("Unreadable entry: " + key2.slice(0, 40));
       }
       let valid = false;
-      if (workshopSlot(key2)) valid = validWorkshop(value, key2);
-      else if (key2 === "blueprints") valid = validBlueprints(value);
+      if (workshopSlot(key2)) {
+        value = repriceWorkshop(value);
+        valid = validWorkshop(value, key2);
+        if (valid) row[1] = JSON.stringify(value);
+      } else if (key2 === "blueprints") valid = validBlueprints(value);
       else if (key2 === "labels" || key2 === "compactHUD") valid = typeof value === "boolean";
       else if (key2 === "graphics") valid = ["auto", "full", "economy"].includes(value);
       else if (key2 === "minimap") valid = ["auto", "always", "off", "hidden"].includes(value);
@@ -6227,6 +6383,12 @@
     return route2.startsWith("(") ? route2.slice(1, -1) : route2;
   }
   function hintsFor(m3) {
+    if (m3.logistics) return [[
+      "Original crates must be divided, not copied. Work backward from each customer\u2019s quota.",
+      "The preferred cargo must win arbitration when both inputs are ready.",
+      "A saturated customer must not stall the remaining freight.",
+      "Protected surface tiles cannot carry belts; consider an aligned underground path."
+    ][Math.floor(m3.logistics.index / 8)], m3.hint];
     if (m3.optimizationKey && optimizedHints[m3.optimizationKey]) return optimizedHints[m3.optimizationKey];
     if (m3.lead && m3.recipe) {
       const route2 = m3.otherRecipe ? "Feed two sides of the depot. A = " + construction(m3.recipe) + ". B = " + construction(m3.otherRecipe) + "." : "One construction is " + construction(m3.recipe) + ".";
@@ -6279,11 +6441,12 @@
   }
 
   // src/scoring.ts
-  var scoreVersion = 36;
+  var scoreVersion = 37;
   function recordOf(s) {
     if (!s) return void 0;
+    s = repriceWorkshop(s);
     for (const n3 of [s.best, s.finishedCost]) {
-      if (n3 !== void 0 && Number.isSafeInteger(n3) && n3 > 0) return n3;
+      if (n3 !== void 0 && Number.isSafeInteger(n3) && (n3 > 0 || n3 === 0 && (s.done || s.cleared))) return n3;
     }
     return s.done || s.cleared ? Infinity : void 0;
   }
@@ -6308,7 +6471,7 @@
         best = recordOf(JSON.parse(store.getItem(key2 + revisionKey(i2)) ?? "null"));
       } catch {
       }
-      if (best) records2[i2] = records2[i2] ?? best;
+      if (best !== void 0) records2[i2] = records2[i2] ?? best;
       grades2[i2] = Math.max(grades2[i2], rating(best, m3));
     }
     for (const [i2, m3] of campaign5) {
@@ -6317,7 +6480,7 @@
         best = recordOf(JSON.parse(store.getItem(key2 + campaign5Key(i2)) ?? "null"));
       } catch {
       }
-      if (best) records2[i2] = records2[i2] ?? best;
+      if (best !== void 0) records2[i2] = records2[i2] ?? best;
       grades2[i2] = Math.max(grades2[i2], rating(best, m3));
     }
     return { records: records2, grades: grades2 };
@@ -6737,6 +6900,35 @@
             for (let j = 0; j < 3; j++) rect(a2 + 18 + j * 10, b2 + 28 - 6 * (j % 2), 4, 4, 2, "#c1c9be");
         }
       }
+    const site = f2.mission.logistics;
+    if (site?.bounds) {
+      const [a2, b2, d, e] = site.bounds, fill = (x2, y2, w2, h2) => {
+        if (w2 > 0 && h2 > 0) c5.fillRect(x2 * 100 - 50, y2 * 100 - 50, w2 * 100, h2 * 100);
+      };
+      c5.fillStyle = "#74827d44";
+      fill(x0, y0, Math.max(0, a2 - x0), y1 - y0 + 1);
+      fill(d + 1, y0, Math.max(0, x1 - d), y1 - y0 + 1);
+      fill(Math.max(a2, x0), y0, Math.max(0, Math.min(d, x1) - Math.max(a2, x0) + 1), Math.max(0, b2 - y0));
+      fill(Math.max(a2, x0), e + 1, Math.max(0, Math.min(d, x1) - Math.max(a2, x0) + 1), Math.max(0, y1 - e));
+      c5.strokeStyle = "#6e8580";
+      c5.lineWidth = 4;
+      c5.strokeRect(a2 * 100 - 50, b2 * 100 - 50, (d - a2 + 1) * 100, (e - b2 + 1) * 100);
+      for (const [x2, y2, z4, w2] of site.walls ?? []) {
+        c5.fillStyle = "#c2a27d";
+        fill(x2, y2, z4 - x2 + 1, w2 - y2 + 1);
+        c5.save();
+        c5.beginPath();
+        c5.rect(x2 * 100 - 50, y2 * 100 - 50, (z4 - x2 + 1) * 100, (w2 - y2 + 1) * 100);
+        c5.clip();
+        c5.strokeStyle = "#92795e";
+        c5.lineWidth = 5;
+        for (let k = x2 - w2; k <= z4 - y2 + 1; k++) for (let j = y2; j <= w2; j++) path([(k + j) * 100 - 50, j * 100 - 50, (k + j + 1) * 100 - 50, (j + 1) * 100 - 50], "#92795e", 4);
+        c5.restore();
+        c5.strokeStyle = "#84684c";
+        c5.lineWidth = 4;
+        c5.strokeRect(x2 * 100 - 50, y2 * 100 - 50, (z4 - x2 + 1) * 100, (w2 - y2 + 1) * 100);
+      }
+    }
     for (let x2 of [-7, 6])
       for (let y2 of [-3, 3]) {
         c5.save();
@@ -6907,12 +7099,12 @@
   function hide() {
     modal.close();
   }
-  var version = "5.1.2";
+  var version = "5.2.0";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
     try {
-      return JSON.parse(dataStore.getItem(prefix + id2) ?? "null") ?? def;
+      return repriceWorkshop(JSON.parse(dataStore.getItem(prefix + id2) ?? "null")) ?? def;
     } catch {
       return def;
     }
@@ -6996,7 +7188,7 @@
           if (p4.scoreVersion === scoreVersion) continue;
           const { records: scores, grades: grades2 } = campaignScores(dataStore, p4.key);
           regrade(p4, scores, grades2);
-          p4.completed = scores.slice(0, baseOrders.length).filter(Boolean).length + labIds.filter((i2) => scores[labIndex(i2)]).length + scores.slice(industrialStart, industrialEnd).filter(Boolean).length;
+          p4.completed = scores.slice(0, baseOrders.length).filter((n3) => n3 !== void 0).length + labIds.filter((i2) => scores[labIndex(i2)] !== void 0).length + scores.slice(industrialStart, industrialEnd).filter((n3) => n3 !== void 0).length + scores.slice(logisticsStart).filter((n3) => n3 !== void 0).length;
           p4.lab64 = true;
           migrated = true;
         }
@@ -7013,7 +7205,7 @@
             name: "Original factory",
             key: prefix,
             last: Date.now(),
-            completed: has.filter(recordOf).length,
+            completed: has.filter((x2) => recordOf(x2) !== void 0).length,
             active: current,
             legacy,
             stars: 0,
@@ -7101,10 +7293,10 @@
     const current = mission.lanes?.[focusLane] ?? mission;
     const caption = mission.lanes ? "D" + (focusLane + 1) + " \xB7 " + current.name : current.name;
     const objective = current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current, true) + "</div>" + plot(current.target);
-    const target = mission.par ? '<p class="target-line">' + thresholds(mission) + "<br>Machines" + (mission.lanes ? " across all depots" : "") + (state.best ? " \xB7 Best " + state.best : "") + "</p>" : "";
+    const target = mission.count ? '<p class="target-line">' + thresholds(mission) + "<br>Machines" + (mission.lanes ? " across all depots" : "") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "</p>" : "";
     show(
       caption,
-      objective + target + (state.plan ? btn("bestFactory", "Best factory \xB7 " + state.plan.cost, "", "outline") : "") + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, current) + option(2, current) + '<p class="lab-note">' + ([1, 2].some((t3) => !((purchases[hintKey()] ?? 0) & t3) && credits() < t3) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+      objective + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + "</p>" + btn("industrialReport", "Contract rules", "", "outline") : "") + target + (state.plan ? btn("bestFactory", "Best factory \xB7 " + state.plan.cost, "", "outline") : "") + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, mission.logistics ? mission : current) + option(2, mission.logistics ? mission : current) + '<p class="lab-note">' + ([1, 2].some((t3) => !((purchases[hintKey()] ?? 0) & t3) && credits() < t3) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
     );
   }
   function offer(t3) {
@@ -7156,7 +7348,7 @@
       grades = levels.map(() => 0);
     }
     for (let d = 0; d < domains.length - 1; d++)
-      if (records.slice(d * 32, d * 32 + 32).filter(Boolean).length >= 8 && !p4.guided && d < 5)
+      if (records.slice(d * 32, d * 32 + 32).filter((n3) => n3 !== void 0).length >= 8 && !p4.guided && d < 5)
         p4.legacy = Math.max(p4.legacy, d + 1);
     p4.guided = true;
     tree = progressOf(records, p4.legacy);
@@ -7252,7 +7444,7 @@
     const data = new Map(backup.entries.map(([k, v]) => [key2 + k, v]));
     const { records: scores, grades: grades2 } = campaignScores({ getItem: (k) => data.get(k) ?? null }, key2);
     regrade(p4, scores, grades2);
-    p4.completed = scores.slice(0, baseOrders.length).filter(Boolean).length + labIds.filter((i2) => scores[labIndex(i2)]).length + scores.slice(industrialStart, industrialEnd).filter(Boolean).length;
+    p4.completed = scores.slice(0, baseOrders.length).filter((n3) => n3 !== void 0).length + labIds.filter((i2) => scores[labIndex(i2)] !== void 0).length + scores.slice(industrialStart, industrialEnd).filter((n3) => n3 !== void 0).length + scores.slice(logisticsStart).filter((n3) => n3 !== void 0).length;
     profiles.unshift(p4);
     entries.push([indexKey, JSON.stringify(profiles)]);
     dataStore.setMany(entries);
@@ -7343,13 +7535,13 @@
     if (home || !slot || !profile || !state || gesture?.draft?.size) return;
     state.view = cameraView(cam, innerWidth, innerHeight);
     if (id === growthId) growthCredits = state.growth?.records.length ?? 0;
-    if (state.best && id >= 0) {
+    if (state.best !== void 0 && id >= 0) {
       records[id] = records[id] ?? state.best;
       grades[id] = Math.max(grades[id] ?? 0, rating(state.best, mission));
       tree = progressOf(records, profile.legacy);
     }
     profile.lab64 = true;
-    profile.completed = tree.total - tree.extra + completedLab() + completedIndustrial();
+    profile.completed = tree.total - tree.extra + completedLab() + completedIndustrial() + completedLogistics();
     regrade(profile, records, grades);
     if (id !== -3) {
       profile.active = id;
@@ -7469,10 +7661,10 @@
   }
   function pilotCertified(i2) {
     const s = read(campaign5Key(i2), void 0);
-    return !!(s?.production?.windows && s.plan && recordOf(s));
+    return !!(s?.production?.windows && s.plan && recordOf(s) !== void 0);
   }
   function masteryCount(d) {
-    return records.slice(d * 32 + 8, d * 32 + 16).filter(Boolean).length;
+    return records.slice(d * 32 + 8, d * 32 + 16).filter((n3) => n3 !== void 0).length;
   }
   function lockReason(i2) {
     if (i2 < 0 || !levels[i2] || i2 >= 160) return;
@@ -7489,7 +7681,8 @@
     if (!tree.allowed(i2)) return j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138";
   }
   function available(i2) {
-    if (levels[i2]?.industrial) return industrialUnlocked(i2 - industrialStart, tree.foundations, (j) => !!records[industrialStart + j]) || !!read(orderKey(i2), null);
+    if (levels[i2]?.logistics) return (i2 - logisticsStart) % 8 === 0 || records[i2] !== void 0 || records[i2 - 1] !== void 0 || !!read(orderKey(i2), null);
+    if (levels[i2]?.industrial) return industrialUnlocked(i2 - industrialStart, tree.foundations, (j) => records[industrialStart + j] !== void 0) || !!read(orderKey(i2), null);
     if (i2 < 0) return true;
     if (!levels[i2]) return false;
     if (i2 < 160) return !lockReason(i2);
@@ -7513,6 +7706,7 @@
     const prior = read(slot, void 0);
     mission = i2 === growthId ? growthOrders[validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0] : i2 >= 0 ? isV5() ? campaign5.get(i2) : isRevised() ? revised.get(i2) : levels[i2] : i2 === -1 ? sandbox : i2 === -2 ? (isClassic(key2) ? classicDaily : daily)(key2.slice(-10)) : custom;
     state = materialize(prior ?? fresh(i2));
+    if (mission.logistics && floorProblem(mission.logistics, state.cells)) state.cells = floor2(i2);
     previousView = void 0;
     if (i2 === growthId && !state.growth) state.growth = { stage: 0, records: [], archives: [] };
     if (mission.industrial && state.production?.windows) state.engineering = archiveEngineering(state.engineering, state.production);
@@ -7522,7 +7716,7 @@
     if (i2 >= 0 || i2 === -2) {
       const best = recordOf(prior);
       if (best === Infinity) state.cleared = true;
-      else if (best) state.best = best;
+      else if (best !== void 0) state.best = best;
     }
     if (i2 === -2 && prior?.done) {
       if (replaySolved) {
@@ -7542,7 +7736,7 @@
     }
     if (!prior && !isRevised() && mission.lanes && !mission.industrial && levels[i2 - 1]?.lanes) {
       const prev = read(orderKey(i2 - 1), void 0);
-      if (prev?.best) {
+      if (prev?.best !== void 0) {
         state.cells = extendPlant(savedLayout(prev) ?? prev.cells, state.cells) ?? state.cells;
       }
     }
@@ -7551,7 +7745,7 @@
     tool = i2 === 0 ? "belt" : "pan";
     dir = 0;
     res = "2";
-    $("menu").innerHTML = svg(i2 === growthId ? "machine" : i2 >= 0 ? "campaign" : i2 === -1 ? "box" : i2 === -2 ? "daily" : "edit") + "<span>" + (i2 === growthId ? "Frontier" : mission.foundry ? "Campaign" : mission.industrial ? "Industry" : i2 >= 0 ? "Campaign" : i2 === -1 ? "Sandbox" : i2 === -2 ? "Daily" : "Custom") + "</span>" + svg("down");
+    $("menu").innerHTML = svg(i2 === growthId ? "machine" : i2 >= 0 ? "campaign" : i2 === -1 ? "box" : i2 === -2 ? "daily" : "edit") + "<span>" + (i2 === growthId ? "Frontier" : mission.foundry ? "Campaign" : mission.logistics ? "Logistics" : mission.industrial ? "Industry" : i2 >= 0 ? "Campaign" : i2 === -1 ? "Sandbox" : i2 === -2 ? "Daily" : "Custom") + "</span>" + svg("down");
     $("menu").title = "Game modes and missions";
     rebuild();
     order2();
@@ -7574,10 +7768,10 @@
   }
   function order2() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const header = id === -2 ? dayLabel(slot.slice(-10), "short") : id === growthId ? "Phase " + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
+    const header = id === -2 ? dayLabel(slot.slice(-10), "short") : id === growthId ? "Phase " + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.logistics ? "Logistics " + String(mission.logistics.index + 1).padStart(2, "0") : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
     $("order").classList.toggle("compact-hud", compactHUD);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (editionLabel() ? editionLabel() + " \xB7 " : "") + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !compactHUD + '" title="' + (compactHUD ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (compactHUD ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (editionLabel() ? editionLabel() + " \xB7 " : "") + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / 8)] : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !compactHUD + '" title="' + (compactHUD ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (compactHUD ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.industrial) {
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " / " + mission.lanes.length + " \u25BE", "", "outline") + btn("industrialReport", "Commission", "", "primary");
@@ -7601,7 +7795,7 @@
       $("counter").textContent = quotaRate(counts[focusLane] ?? 0) + " / " + quotaRate(quotas[focusLane]) + "/min";
       $("bar").style.width = Math.min(...counts.map((n3, i2) => Math.min(1, n3 / quotas[i2]))) * 100 + "%";
       $("bar").style.background = ready2 === quotas.length ? "" : "#c37a36";
-      const html = state.done ? btn("win", id === growthId ? "\u2713 Phase certified \xB7 Review" : mission.foundry ? mission.foundry.pilot ? "\u2713 Pilot certified \xB7 Review" : "\u2713 Foundry certified \xB7 Review" : "\u2713 Contract certified \xB7 Review", "", "dark") : '<small class="industry-status">' + ready2 + " / " + quotas.length + " depots at target \xB7 " + (sim.time < windowTicks ? "Warming up" : "Live rate") + "</small>";
+      const html = state.done ? btn("win", id === growthId ? "\u2713 Phase certified \xB7 Review" : mission.foundry ? mission.foundry.pilot ? "\u2713 Pilot certified \xB7 Review" : "\u2713 Foundry certified \xB7 Review" : "\u2713 Contract certified \xB7 Review", "", "dark") : '<small class="industry-status">' + ready2 + " / " + quotas.length + " depots at target \xB7 " + (sim.time < windowTicks ? "Warming up" : mission.logistics ? "Live rates \xB7 commission to check origins" : "Live rate") + "</small>";
       if ($("done").dataset.industry !== html) {
         $("done").dataset.industry = html;
         $("done").innerHTML = html;
@@ -7641,7 +7835,7 @@
     const statKey = times2.length + "|" + floorCost + "|" + slot;
     if (statKey === oldStats) return;
     oldStats = statKey;
-    $("stats").innerHTML = '<button data-a="production" class="stat-button" aria-label="Production report" title="Production report \xB7 accepted shipments per simulated minute"><span id="rate">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings and fixed stations">' + svg("machine") + floorCost + "</span></button>";
+    $("stats").innerHTML = '<button data-a="production" class="stat-button" aria-label="Production report" title="Production report \xB7 accepted shipments per simulated minute"><span id="rate">' + svg("speed") + Math.round(times2.length * 6e4 / (350 * 30)) + '/min</span><span title="Machines including sources, excluding belts, crossings, tunnel endpoints and fixed stations">' + svg("machine") + floorCost + "</span></button>";
   }
   var latestProduction;
   var benchmarkRun = 0;
@@ -7661,7 +7855,7 @@
     const sameResult = !!(test?.qualified && record && test.counts.every((n3, i2) => n3 === record.counts[i2]) && test.cells.length === record.footprint && costOf(test.cells) === record.plan.cost);
     show(
       "Production report",
-      '<div class="metric-cards"><div><small>Machines</small><b>' + machineCount() + "</b></div><div><small>Occupied tiles</small><b>" + state.cells.length + "</b></div></div>" + (continuous ? "<h3>Speed & reliability</h3>" + (record ? '<div class="production-result"><strong>Best benchmark \xB7 ' + tiers[speedTier(record.counts)] + "</strong><b>" + rate2(minCount(record.counts)) + "</b><small>Slowest depot \xB7 Reliable \u2713" + (speedTier(record.counts) >= goal ? " \xB7 Target reached" : "") + "</small><small>" + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + lineSummary(record.counts) + "</div>" : "<p>No qualified benchmark yet.</p>") + (legacyProduction ? '<p class="lab-note">The previous full-speed benchmark is not comparable. Its factory can still be restored until you set a new record.</p>' : "") + (test && !sameResult ? '<div class="output">Latest \xB7 ' + (test.qualified ? "Reliable \u2713 \xB7 " + tiers[speedTier(test.counts)] : "Not qualified") + " \xB7 " + test.rejected + " rejected<br>Slowest depot \xB7 " + rate2(minCount(test.counts)) + lineSummary(test.counts) + "</div>" : "") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + (state.production ? btn("restoreProductionAsk", "Restore fastest", "", "outline") : "") + "</div>" + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '<p class="lab-note">Order speed target \xB7 ' + tiers[goal] + " \xB7 " + rate2(goal * 60) + ' per depot</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>Each source emits once every three ticks, independent of campaign upgrades. After warm-up, an independent simulation measures 180 ticks. Parallel lines and Mergers can raise throughput. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot. Only the slowest depot determines the award.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>") + btn("optimize", "Optimization report", "", "outline") + (mission.count ? '<h3>Compact</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, fixed2) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, fixed2) ? " \xB7 \u2713 Earned" : "") + '</div><p class="lab-note">Includes conveyors and fixed stations. Separate from machine-count stars.</p>' : "")
+      '<div class="metric-cards"><div><small>Machines</small><b>' + machineCount() + "</b></div><div><small>Occupied tiles</small><b>" + state.cells.length + "</b></div></div>" + (continuous ? "<h3>Speed & reliability</h3>" + (record ? '<div class="production-result"><strong>Best benchmark \xB7 ' + tiers[speedTier(record.counts)] + "</strong><b>" + rate2(minCount(record.counts)) + "</b><small>Slowest depot \xB7 Reliable \u2713" + (speedTier(record.counts) >= goal ? " \xB7 Target reached" : "") + "</small><small>" + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + lineSummary(record.counts) + "</div>" : "<p>No qualified benchmark yet.</p>") + (legacyProduction ? '<p class="lab-note">The previous full-speed benchmark is not comparable. Its factory can still be restored until you set a new record.</p>' : "") + (test && !sameResult ? '<div class="output">Latest \xB7 ' + (test.qualified ? "Reliable \u2713 \xB7 " + tiers[speedTier(test.counts)] : "Not qualified") + " \xB7 " + test.rejected + " rejected<br>Slowest depot \xB7 " + rate2(minCount(test.counts)) + lineSummary(test.counts) + "</div>" : "") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + (state.production ? btn("restoreProductionAsk", "Restore fastest", "", "outline") : "") + "</div>" + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '<p class="lab-note">Order speed target \xB7 ' + tiers[goal] + " \xB7 " + rate2(goal * 60) + ' per depot</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>Each source emits once every three ticks, independent of campaign upgrades. After warm-up, an independent simulation measures 180 ticks. Parallel lines and Mergers can raise throughput. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot. Only the slowest depot determines the award.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>") + btn("optimize", "Optimization report", "", "outline") + (mission.count ? '<h3>Compact</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, fixed2) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, fixed2) ? " \xB7 \u2713 Earned" : "") + '</div><p class="lab-note">Includes conveyors, tunnels and fixed stations. Separate from machine-count stars.</p>' : "")
     );
   }
   function optimizationReport() {
@@ -7673,14 +7867,14 @@
     const disconnected = report.disconnected;
     show(
       "Optimization report",
-      '<div class="metric-cards optimization-metrics"><div><small>Current</small><b>' + report.machines + "</b></div><div><small>Best result</small><b>" + (best ?? "\u2014") + "</b></div><div><small>3-star target</small><b>" + (target ?? "\u2014") + "</b></div></div>" + (target === void 0 ? "" : "<p>" + esc(gap3) + " " + esc(verdict) + '</p><p class="lab-note">The reference is verified, not a proven minimum. A cheaper floor still has to pass the order.</p>') + '<div class="optimization-counts"><div><b>' + report.sources + "</b><small>Sources</small></div><div><b>" + (report.machines - report.sources - report.logistics) + "</b><small>Processors</small></div><div><b>" + report.logistics + "</b><small>Logistics</small></div><div><b>" + report.belts + "</b><small>Free belts & crossings</small></div></div><h3>Disconnected equipment \xB7 " + disconnected.length + "</h3>" + (disconnected.length ? "<p>These machines have no directed connection to any depot. Inspect before removing or reconnecting.</p>" + disconnected.slice(0, 30).map(locate).join("") + (disconnected.length > 30 ? '<p class="lab-note">First 30 machines shown.</p>' : "") : "<p>Every counted machine has a potential path to a depot.</p>") + (report.constant ? "<h3>Repeated constant streams \xB7 " + report.repetitions.length + "</h3>" + (report.repetitions.length ? "<p>These connected processors or sources produce identical static values. Sharing may save machines, but can reduce throughput. A Splitter itself counts as a machine.</p>" + report.repetitions.slice(0, 15).map((g2) => '<details class="optimization-group"><summary>' + esc(str(g2.value)) + " \xB7 " + g2.cells.length + " machines</summary>" + g2.cells.slice(0, 20).map(locate).join("") + (g2.cells.length > 20 ? "<p>First 20 shown.</p>" : "") + "</details>").join("") : "<p>No repeated constant output detected in the acyclic part of the floor.</p>") : '<p class="lab-note">Input Lab and sequences depend on row identity and history. Equal-looking cargo is not treated as interchangeable.</p>') + '<div class="actions">' + btn("close", "Back to work", "", "outline") + btn("production", "Production report", "", "outline") + (mission.count && state.done ? btn("opt", "Retry for a better record", "", "primary") : "") + "</div>"
+      '<div class="metric-cards optimization-metrics"><div><small>Current</small><b>' + report.machines + "</b></div><div><small>Best result</small><b>" + (best ?? "\u2014") + "</b></div><div><small>3-star target</small><b>" + (target ?? "\u2014") + "</b></div></div>" + (target === void 0 ? "" : "<p>" + esc(gap3) + " " + esc(verdict) + '</p><p class="lab-note">The reference is verified, not a proven minimum. A cheaper floor still has to pass the order.</p>') + '<div class="optimization-counts"><div><b>' + report.sources + "</b><small>Sources</small></div><div><b>" + (report.machines - report.sources - report.logistics) + "</b><small>Processors</small></div><div><b>" + report.logistics + "</b><small>Logistics</small></div><div><b>" + report.belts + "</b><small>Free transport tiles</small></div></div><h3>Disconnected equipment \xB7 " + disconnected.length + "</h3>" + (disconnected.length ? "<p>These machines have no directed connection to any depot. Inspect before removing or reconnecting.</p>" + disconnected.slice(0, 30).map(locate).join("") + (disconnected.length > 30 ? '<p class="lab-note">First 30 machines shown.</p>' : "") : "<p>Every counted machine has a potential path to a depot.</p>") + (report.constant ? "<h3>Repeated constant streams \xB7 " + report.repetitions.length + "</h3>" + (report.repetitions.length ? "<p>These connected processors or sources produce identical static values. Sharing may save machines, but can reduce throughput. A Splitter itself counts as a machine.</p>" + report.repetitions.slice(0, 15).map((g2) => '<details class="optimization-group"><summary>' + esc(str(g2.value)) + " \xB7 " + g2.cells.length + " machines</summary>" + g2.cells.slice(0, 20).map(locate).join("") + (g2.cells.length > 20 ? "<p>First 20 shown.</p>" : "") + "</details>").join("") : "<p>No repeated constant output detected in the acyclic part of the floor.</p>") : '<p class="lab-note">Input Lab and sequences depend on row identity and history. Equal-looking cargo is not treated as interchangeable.</p>') + '<div class="actions">' + btn("close", "Back to work", "", "outline") + btn("production", "Production report", "", "outline") + (mission.count && state.done ? btn("opt", "Retry for a better record", "", "primary") : "") + "</div>"
     );
   }
   function runBenchmark() {
     if (!supportsBenchmark(mission)) return;
     clearFlowOverlay();
     const serial = ++benchmarkRun, test = new ProductionTest(cloneCells(state.cells), mission, true), key2 = slot;
-    show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy at standard source speed. " + (mission.industrial ? "Every depot must meet its required rate throughout three consecutive measurement windows." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
+    show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy. " + (mission.industrial ? "Every depot must meet its required rate throughout three consecutive measurement windows." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
     const work = () => {
       if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("benchProgress")) return;
       const stop = performance.now() + 9;
@@ -7765,13 +7959,13 @@
       return;
     }
     const total = state.finishedCost ?? state.best, d = mission.d;
-    const next = id === -2 ? false : mission.industrial && !mission.foundry ? false : mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
+    const next = id === -2 ? false : mission.logistics ? mission.logistics.index % 8 < 7 && available(id + 1) : mission.industrial && !mission.foundry ? false : mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
     const unlock = !mission.task && !mission.industrial && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       mission.foundry ? mission.foundry.pilot ? "Pilot phase certified" : "Foundry certified" : mission.industrial ? "Contract certified" : "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission))) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in three consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (!total ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + industrialOrders.length + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Production report", "", "outline") + (mission.industrial ? btn("engineering", "Engineering records", "", "outline") : "") + "</div>" + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
-        id === -2 ? "calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "foundryExpand" : "next" : "branch" + d : mission.industrial ? "industry" : next ? "next" : mission.task ? "lab" : "menu",
-        id === -2 ? "Calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "Accept next phase" : "Start foundry" : "World map" : mission.industrial ? "Contracts" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission))) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in three consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics ? "<p>Logistics Lab \xB7 " + completedLogistics() + " / 32 certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + industrialOrders.length + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Production report", "", "outline") + (mission.industrial && !mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + "</div>" + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+        id === -2 ? "calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "foundryExpand" : "next" : "branch" + d : mission.logistics ? next ? "next" : "logistics" : mission.industrial ? "industry" : next ? "next" : mission.task ? "lab" : "menu",
+        id === -2 ? "Calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "Accept next phase" : "Start foundry" : "World map" : mission.logistics ? next ? "Next contract" : "Logistics Lab" : mission.industrial ? "Contracts" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
         "primary"
       ) + "</div>"
@@ -7786,10 +7980,23 @@
     return labIds.indexOf(currentLab()) + 1;
   }
   function completedLab() {
-    return labIds.filter((i2) => records[labIndex(i2)]).length;
+    return labIds.filter((i2) => records[labIndex(i2)] !== void 0).length;
   }
-  var completedIndustrial = () => records.slice(industrialStart, industrialEnd).filter(Boolean).length;
-  var totalOrders = baseOrders.length + labIds.length + industrialOrders.length;
+  var completedIndustrial = () => records.slice(industrialStart, industrialEnd).filter((n3) => n3 !== void 0).length;
+  var completedLogistics = () => records.slice(logisticsStart).filter((n3) => n3 !== void 0).length;
+  var totalOrders = baseOrders.length + labIds.length + industrialOrders.length + logisticsOrders.length;
+  var logisticsTab = 0;
+  function logisticsLink() {
+    return btn("logistics", svg("machine") + "<span>Logistics Lab<small>Flow \xB7 Priority \xB7 Overflow \xB7 Tunnels</small></span><em>" + completedLogistics() + " / 32</em>", "", "calendar-link " + (mission.logistics ? "chosen" : ""));
+  }
+  function logisticsMenu(tab) {
+    logisticsTab = tab ?? (mission.logistics ? Math.floor(mission.logistics.index / 8) : logisticsTab);
+    const items = logisticsOrders.slice(logisticsTab * 8, logisticsTab * 8 + 8);
+    show("Logistics Lab", '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLogistics() + ' / 32</b></div><p>Route real freight through finite supplies, competing customers and protected sites. Every group starts unlocked; finish its contracts in order. All logistics equipment is provided for these trials.</p><div class="lab-groups">' + logisticsFamilies.map((f2, i2) => btn("logisticsTab" + i2, f2 + "<small>" + records.slice(logisticsStart + i2 * 8, logisticsStart + i2 * 8 + 8).filter((n3) => n3 !== void 0).length + " / 8</small>", "", "outline " + (i2 === logisticsTab ? "chosen" : ""))).join("") + "</div>" + items.map((m3, j) => {
+      const index = logisticsStart + logisticsTab * 8 + j, open = available(index);
+      return btn("load" + index, "<b>" + String(index - logisticsStart + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.logistics.brief) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + "</small></span><em>" + (open ? stars(index) : "Locked") + "</em>", "", "level " + (id === index ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
+    }).join(""));
+  }
   function labLink() {
     return btn(
       "lab",
@@ -7808,7 +8015,7 @@
       name: "Archive",
       intro: "Earlier exercises. Your records and hint credits are preserved. These do not count toward the " + labIds.length + " orders."
     };
-    const won = (ids) => ids.filter((slot2) => records[labIndex(slot2)]).length;
+    const won = (ids) => ids.filter((slot2) => records[labIndex(slot2)] !== void 0).length;
     show(
       "Input Lab",
       '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLab() + " / " + labIds.length + '</b></div><div class="lab-groups">' + btn("labTab0", "Integer Lab<small>" + won(labIds.slice(0, 64)) + " / 64</small>", "", "outline " + (!objectGroup && !routingGroup ? "chosen" : "")) + btn("labTab" + integerSectionCount, "Object Lab<small>" + won(labIds.slice(64, 96)) + " / 32</small>", "", "outline " + (objectGroup ? "chosen" : "")) + btn("labTab" + routingSection, "Routing Lab<small>" + won(sections.slice(routingSection).flatMap((s) => s.ids)) + " / " + sections.slice(routingSection).reduce((n3, s) => n3 + s.ids.length, 0) + "</small>", "", "outline " + (routingGroup ? "chosen" : "")) + '</div><div class="lab-tabs">' + sections.map((s, i2) => ({ s, i: i2 })).filter(({ i: i2 }) => routingGroup ? i2 >= routingSection : objectGroup ? i2 >= integerSectionCount && i2 < routingSection : i2 < integerSectionCount).map(({ s, i: i2 }) => btn("labTab" + i2, s.name + "<small>" + won(s.ids) + " / " + s.ids.length + "</small>", "", "outline " + (labTab === i2 ? "chosen" : ""))).join("") + '</div><p class="lab-intro">' + part.intro + "</p>" + part.ids.map((slot2) => {
@@ -7888,7 +8095,7 @@
         (r2, j) => "<tr><td>" + (j + 1) + "</td>" + r2.input.map((x2) => '<td class="inlet">' + x2 + "</td>").join("") + r2.expected.map(
           (v, i2) => !b2.active(j, i2) ? '<td colspan="2" class="routing-inactive">\u2014</td>' : "<td>" + esc(batchValue(v)) + '</td><td class="' + (r2.actual[i2] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i2 ? "error" : "valid") + '">' + esc(r2.actual[i2] ?? "\xB7") + "</td>"
         ).join("") + "</tr>"
-      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task3.fixed || id === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings and belts are free. Your best score is saved.</p>'
+      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task3.fixed || id === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings, tunnel endpoints and belts are free. Your best score is saved.</p>'
     );
   }
   var dayLabel = (date, style = "long") => new Date(date).toLocaleDateString("en-GB", {
@@ -7940,7 +8147,7 @@
     const m3 = classic2 ? classicDaily(date) : daily(date);
     const saved = key2 === slot ? state : read(key2, void 0);
     const best = recordOf(saved);
-    const solved = !!best;
+    const solved = best !== void 0;
     const count = Array.from(solvedDays).filter((key3) => key3.slice(-10, -3) === month).length;
     const nav = (action, text, title2, enabled) => enabled ? btn(action, text, title2, "outline") : '<button class="outline" disabled>' + text + "</button>";
     let grid3 = '<div class="date-grid">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w2) => "<small>" + w2 + "</small>").join("") + "<i></i>".repeat(start2);
@@ -7966,7 +8173,7 @@
     }
     grid3 += "</div>";
     const other = originals ? read((classic2 ? "daily" : "day") + date, void 0) : void 0;
-    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + (classic2 ? "Classic" : "Level " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + goalHTML(m3) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + (originals && date >= firstDay ? btn("edition", (classic2 ? "New edition" : "Classic") + (recordOf(other) ? " \u2713" : ""), "", "outline") : "") + btn(
+    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + (classic2 ? "Classic" : "Level " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + goalHTML(m3) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best !== void 0 ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + (originals && date >= firstDay ? btn("edition", (classic2 ? "New edition" : "Classic") + (recordOf(other) !== void 0 ? " \u2713" : ""), "", "outline") : "") + btn(
       "playDate",
       solved ? "Replay" : saved ? "Resume" : date === today ? "Play today" : "Play challenge",
       "",
@@ -8132,7 +8339,7 @@
     const arch = state.growth.archives[i2], kind = match[3];
     const r2 = kind === "rate" ? arch?.production : kind === "compact" ? arch?.engineering.compact : kind === "supply" ? arch?.engineering.supply : state.growth.records[i2];
     if (!r2?.plan.tiles) return true;
-    const cells = growSite(unpack2(r2.plan.tiles), state.growth.stage);
+    const cells = growSite(unpack(r2.plan.tiles), state.growth.stage);
     if (!cells) {
       toast("Checkpoint does not fit the active contracts");
       return true;
@@ -8147,13 +8354,13 @@
     return true;
   }
   function industrialLink(d) {
-    const all = d === void 0, indices = all ? industrialOrders.map((_, i2) => i2) : [d * 2, d * 2 + 1], complete = indices.filter((i2) => records[industrialStart + i2]).length;
+    const all = d === void 0, indices = all ? industrialOrders.map((_, i2) => i2) : [d * 2, d * 2 + 1], complete = indices.filter((i2) => records[industrialStart + i2] !== void 0).length;
     return btn("industry", svg("machine") + "<span>Industrial Contracts<small>" + (all ? "Multi-depot throughput & megafactories" : "Continuous production projects") + "</small></span><em>" + complete + " / " + indices.length + "</em>", "", "calendar-link industry-link");
   }
   function industrialMenu() {
     show(
       "Industrial Contracts",
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedIndustrial() + " / " + industrialOrders.length + "</b></div><p>Build large factories that supply every customer at the same time. Each depot has its own minimum production rate. Commissioning verifies three consecutive windows without a single rejected shipment. Fewer machines earn more stars; belts and crossings remain free.</p>" + industrialOrders.map((m3, i2) => {
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedIndustrial() + " / " + industrialOrders.length + "</b></div><p>Build large factories that supply every customer at the same time. Each depot has its own minimum production rate. Commissioning verifies three consecutive windows without a single rejected shipment. Fewer machines earn more stars; belts, crossings and tunnels remain free.</p>" + industrialOrders.map((m3, i2) => {
         const p4 = industrialProjects[i2], open = available(industrialStart + i2);
         const quota = m3.industrial.quotas;
         const prior = read(orderKey(industrialStart + i2), void 0);
@@ -8188,7 +8395,7 @@
       show("Restore archived factory?", "<p>Restore the independently commissioned " + match[2].toLowerCase() + ' record. The current floor is replaced; Undo restores it. All stars and engineering records stay intact.</p><div class="actions">' + btn("engineering", "Cancel", "", "outline") + btn("confirmEngineering" + match[2], "Restore", "", "primary") + "</div>");
     } else {
       const before = snapshot();
-      state.cells = unpack2(record.plan.tiles);
+      state.cells = unpack(record.plan.tiles);
       hide();
       updateMap(before);
       fit();
@@ -8356,19 +8563,25 @@
   function industrialReport(test) {
     const quota = mission.industrial.quotas, live2 = industrialLiveCounts(), record = state.production;
     const windows = test?.windows ?? record?.windows;
+    const origins = test?.origins ?? record?.freightOrigins;
     const ready2 = live2.filter((n3, i2) => n3 >= quota[i2]).length;
     const passed = test?.qualified ?? !!record?.windows;
-    const totalRate = quota.reduce((a2, b2) => a2 + b2, 0);
-    const testResult = windows ? '<div class="output ' + (passed ? "" : "industry-fail") + '"><b>' + (passed ? "Commissioning passed" : "Commissioning failed") + "</b><br>" + (test ? "Latest test \xB7 " + test.rejected + " rejected shipments" : "Archived certified factory \xB7 " + record.plan.cost + " machines") + "</div>" : "";
+    const totalRate = mission.logistics?.minTotal ?? quota.reduce((a2, b2) => a2 + b2, 0);
+    const testResult = windows ? '<div class="output ' + (passed ? "" : "industry-fail") + '"><b>' + (passed ? "Commissioning passed" : "Commissioning failed") + "</b><br>" + (test ? "Latest test \xB7 " + test.rejected + " rejected shipments" + (test.logisticsIssue ? "<br>" + esc(test.logisticsIssue) : "") : "Archived certified factory \xB7 " + record.plan.cost + " machines") + "</div>" : "";
     show(
-      id === growthId ? "Frontier \xB7 production lines" : mission.foundry ? mission.name + " \xB7 production lines" : "Production lines",
-      (id === growthId ? '<div class="row growth-current"><b>Phase ' + (mission.growthStage + 1) + " / " + growthStages.length + "</b>" + btn("growthMenu", "Roadmap", "", "outline") + "</div>" : "") + (mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + '<div class="metric-cards"><div><small>Live depots at target</small><b>' + ready2 + " / " + quota.length + "</b></div><div><small>Required total output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn("benchmark", "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (id === growthId && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + '<div class="actions industry-secondary">' + btn("scores", "Technology", "", "outline") + btn("optimize", "Optimization report", "", "outline") + btn("engineering", "Engineering records", "", "outline") + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '</div><details class="benchmark-info"><summary>Commissioning rules</summary><p>Standard source speed: 1 item / 3 ticks. Live rates reflect the last 60 ticks. The independent test checks 3 consecutive 60-tick windows, with zero rejections anywhere, even during warm-up. Changes require a new test.</p></details>' + testResult + '<div class="industry-lanes">' + mission.lanes.map((m3, i2) => {
+      mission.logistics ? mission.name + " \xB7 contract rules" : id === growthId ? "Frontier \xB7 production lines" : mission.foundry ? mission.name + " \xB7 production lines" : "Production lines",
+      (id === growthId ? '<div class="row growth-current"><b>Phase ' + (mission.growthStage + 1) + " / " + growthStages.length + "</b>" + btn("growthMenu", "Roadmap", "", "outline") + "</div>" : "") + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + mission.logistics.minTotal + " original crates / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + '</div><details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + s.pattern + "</span><b>" + rate60(s.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Only original freight counts; copies and wrong stations are rejected.</p></details>" : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + '<div class="metric-cards"><div><small>Live depots at target</small><b>' + ready2 + " / " + quota.length + "</b></div><div><small>Required total output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn("benchmark", "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (id === growthId && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + '<div class="actions industry-secondary">' + btn("scores", "Technology", "", "outline") + btn("optimize", "Optimization report", "", "outline") + (!mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '</div><details class="benchmark-info"><summary>Commissioning rules</summary><p>' + (mission.logistics ? "Supply and service follow the displayed schedules. Original freight and source-origin quotas must be satisfied in every window. " : "Standard source speed: 1 item / 3 ticks. ") + "Live rates reflect the last 60 ticks. The independent test checks 3 consecutive 60-tick windows, with zero rejections anywhere, even during warm-up. Changes require a new test.</p></details>" + testResult + '<div class="industry-lanes">' + mission.lanes.map((m3, i2) => {
         const good = live2[i2] >= quota[i2], worst = windows ? Math.min(...windows.map((w2) => w2[i2])) : void 0;
         const pass = worst !== void 0 && worst >= quota[i2];
         const change = mission.foundry && mission.foundry.stage > 0 ? i2 >= mission.foundry.previous ? " \xB7 New" : quota[i2] > activeMission(id - 1, levels[id - 1]).industrial.quotas[i2] ? " \xB7 Higher quota" : "" : "";
-        const result = windows ? '<small class="industry-window ' + (pass ? "good" : "bad") + '">Test windows: ' + windows.map((w2) => w2[i2]).join(" / ") + " \xB7 need " + quota[i2] + "</small>" : "";
+        const limits = mission.logistics?.customers[i2].minimum;
+        const originResults = limits && origins ? Object.entries(limits).map(([k, n3]) => {
+          const worst2 = Math.min(...origins.map((w2) => w2[i2][+k]));
+          return '<small class="industry-window ' + (worst2 >= n3 ? "good" : "bad") + '">S' + (+k + 1) + ": lowest " + worst2 + " / " + n3 + "</small>";
+        }).join("") : "";
+        const result = (windows ? '<small class="industry-window ' + (pass ? "good" : "bad") + '">Test windows: ' + windows.map((w2) => w2[i2]).join(" / ") + " \xB7 need " + quota[i2] + "</small>" : "") + originResults;
         return btn("jump" + i2, "<b>D" + (i2 + 1) + "</b><span>" + esc(m3.name) + esc(change) + "<small>" + goalHTML(m3) + '</small><span class="industry-rate-track"><i style="width:' + Math.min(100, 100 * live2[i2] / quota[i2]) + '%"></i></span>' + result + '</span><em class="' + (good ? "good" : "bad") + '">' + quotaRate(live2[i2]) + " / " + quotaRate(quota[i2]) + "<small>/min" + (industrialRejected[i2] ? " \xB7 " + industrialRejected[i2] + " rejected" : "") + "</small></em>", "", "level industry-lane " + (focusLane === i2 ? "chosen" : ""));
-      }).join("") + '</div><p class="target-line">' + thresholds(mission) + " \xB7 Current " + machineCount() + ' machines</p><div class="actions">' + btn("reuse", "Reuse a line", "", "outline") + (state.plan ? btn("bestFactory", "Best factory", "", "outline") : "") + (record ? btn("restoreProductionAsk", "Restore best benchmark", "", "outline") : "") + (mission.foundry && mission.foundry.stage > 0 && read(activeOrderKey(id - 1), void 0)?.plan ? btn("foundryRestore", "Previous checkpoint", "", "outline") : "") + btn("hint", "Current hint", "", "outline") + "</div>"
+      }).join("") + '</div><p class="target-line">' + thresholds(mission) + " \xB7 Current " + machineCount() + " machines" + (mission.logistics ? " \xB7 Compact reference " + mission.logistics.footprint + " tiles" : "") + '</p><div class="actions">' + (!mission.logistics ? btn("reuse", "Reuse a line", "", "outline") : "") + (state.plan ? btn("bestFactory", "Best factory", "", "outline") : "") + (record ? btn("restoreProductionAsk", "Restore best benchmark", "", "outline") : "") + (mission.foundry && mission.foundry.stage > 0 && read(activeOrderKey(id - 1), void 0)?.plan ? btn("foundryRestore", "Previous checkpoint", "", "outline") : "") + btn("hint", "Current hint", "", "outline") + "</div>"
     );
   }
   function menu() {
@@ -8379,7 +8592,7 @@
         svg("daily") + "<span>Daily calendar<small>Replay past challenges</small></span><em>\u2713 " + solvedDays.size + "</em>",
         "",
         "calendar-link"
-      ) + growthLink() + industrialLink() + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
+      ) + growthLink() + industrialLink() + logisticsLink() + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
         const open = tree.open[d];
         return (d === 5 ? "<h3>Advanced mathematics \xB7 optional</h3>" : "") + btn(
           "branch" + d,
@@ -8395,7 +8608,7 @@
     const archives = archiveEntries(d);
     show(
       domains[d],
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.totals[d] + " / 32</b></div><p>" + (d === 5 ? "Deliver twelve terms in order. " : d === 6 ? "Build sums of polynomials times exp(kX). " : "") + (tree.foundations[d] < 8 ? (d < 5 ? "Finish the first eight orders in sequence to unlock mathematical mastery" : "Finish the first eight orders in sequence to unlock orders 9\u201325") + (d < domains.length - 1 && !tree.open[d + 1] ? " and " + domains[d + 1] : "") + "." : d < 5 ? "Choose any mastery order from 9\u201316. Complete four to open the pilot plant (17\u201324). Commission all stages in sequence, then develop the large foundry (25\u201332)." : "Choose orders 9\u201324, then expand your plant in order from 25 to 32.") + "</p>" + (d === 0 ? labLink() : d >= 1 && d <= 4 ? btn("labTab" + (integerSectionCount + d - 1), "<b>XY</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s) => records[labIndex(s)]).length + " / 8</em>", "", "lab-link") : "") + (d < 5 ? industrialLink(d) : "") + (d < 5 && archives.length ? '<p class="lab-note">Earlier records count toward unlocks once. Each 5.0 order has its own layout and medal record.</p>' + btn("originalBranch" + d, "Earlier saved orders \xB7 " + archives.length, "", "outline") : "") + levels.slice(d * 32, d * 32 + 32).map((old, j) => {
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.totals[d] + " / 32</b></div><p>" + (d === 5 ? "Deliver twelve terms in order. " : d === 6 ? "Build sums of polynomials times exp(kX). " : "") + (tree.foundations[d] < 8 ? (d < 5 ? "Finish the first eight orders in sequence to unlock mathematical mastery" : "Finish the first eight orders in sequence to unlock orders 9\u201325") + (d < domains.length - 1 && !tree.open[d + 1] ? " and " + domains[d + 1] : "") + "." : d < 5 ? "Choose any mastery order from 9\u201316. Complete four to open the pilot plant (17\u201324). Commission all stages in sequence, then develop the large foundry (25\u201332)." : "Choose orders 9\u201324, then expand your plant in order from 25 to 32.") + "</p>" + (d === 0 ? labLink() : d >= 1 && d <= 4 ? btn("labTab" + (integerSectionCount + d - 1), "<b>XY</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s) => records[labIndex(s)] !== void 0).length + " / 8</em>", "", "lab-link") : "") + (d < 5 ? industrialLink(d) : "") + (d < 5 && archives.length ? '<p class="lab-note">Earlier records count toward unlocks once. Each 5.0 order has its own layout and medal record.</p>' + btn("originalBranch" + d, "Earlier saved orders \xB7 " + archives.length, "", "outline") : "") + levels.slice(d * 32, d * 32 + 32).map((old, j) => {
         const i2 = d * 32 + j, m3 = activeMission(i2, old), locked = !available(i2);
         return (j % 8 === 0 ? "<h3>" + (d < 5 ? ["Foundations", "Mathematical mastery", "Pilot plant \xB7 continuous production", "Foundry \xB7 expansion"] : ["Foundations", "Techniques", "Mastery", "Industrial expansion"])[j / 8] + "</h3>" : "") + btn(
           "load" + i2,
@@ -8438,11 +8651,11 @@
     const licence = (title2, description, unlocked) => '<div class="tech-licence"><span><b>' + title2 + "</b><small>" + description + '</small></span><strong class="' + (unlocked ? "tech-good" : "tech-muted") + '">' + (unlocked ? "Unlocked" : "Locked") + "</strong></div>";
     show(
       "Technology tree",
-      '<div class="tech-wallet"><div><small>Research points</small><b>' + balance2 + " RP</b></div><div><small>Research completed</small><b>" + research.length + " / " + technologies.length + '</b></div></div><details class="benchmark-info"><summary>How to earn research points</summary><p>Earn 1 RP per 4 distinct campaign wins, 8 Input Lab wins, industrial contract certified, Frontier phase certified or 5 distinct daily wins. Previous achievements count automatically. Replays and alternate editions do not earn another point. Research is permanent in this saved game.</p><div class="tech-account">Earned ' + earned + " \xB7 Spent " + spent + " \xB7 Available " + balance2 + '</div></details><h3>Engineering research</h3><p class="lab-note">Choose which branch to develop. Researched machines appear at the top of the Machine library in campaign, industrial factories and Input Lab. Sandbox and custom orders grant all technologies. Daily keeps its fixed roster. Input Lab also grants Distributor without research.</p>' + ["Logistics", "Infrastructure"].map((branch2) => '<div class="tech-branch"><h3>' + branch2 + "</h3>" + technologies.filter((t3) => t3.branch === branch2).map((t3) => {
+      '<div class="tech-wallet"><div><small>Research points</small><b>' + balance2 + " RP</b></div><div><small>Research completed</small><b>" + research.length + " / " + technologies.length + '</b></div></div><details class="benchmark-info"><summary>How to earn research points</summary><p>Earn 1 RP per 4 distinct campaign wins, 8 Input Lab or Logistics Lab wins, industrial contract certified, Frontier phase certified or 5 distinct daily wins. Previous achievements count automatically. Replays and alternate editions do not earn another point. Research is permanent in this saved game.</p><div class="tech-account">Earned ' + earned + " \xB7 Spent " + spent + " \xB7 Available " + balance2 + '</div></details><h3>Engineering research</h3><p class="lab-note">Choose which branch to develop. Researched machines appear at the top of the Machine library in campaign, industrial factories and Input Lab. Sandbox, Logistics Lab and custom orders grant all technologies. Daily keeps its fixed roster. Input Lab also grants Distributor without research.</p>' + ["Logistics", "Infrastructure"].map((branch2) => '<div class="tech-branch"><h3>' + branch2 + "</h3>" + technologies.filter((t3) => t3.branch === branch2).map((t3) => {
         const owned = research.includes(t3.id), problem = researchProblem(t3.id, p4, research);
         const parents = t3.requires.map((r2) => technologies.find((x2) => x2.id === r2).title);
         return '<article class="tech-node ' + (owned ? "researched" : problem ? "locked" : "ready") + '"><div class="tech-node-top"><div class="tech-machine-icons">' + (t3.machines.length ? t3.machines.map((k) => img(k)).join("") : svg("duplicate")) + "</div><div><b>" + t3.title + "</b><small>" + t3.wins + " campaign wins" + (parents.length ? " \xB7 " + esc(parents.join(", ")) : "") + "</small></div></div><p>" + t3.description + "</p>" + (owned ? '<div class="tech-status tech-good">\u2713 Researched</div>' : problem ? '<div class="tech-status tech-muted">' + esc(problem) + " \xB7 " + t3.cost + " RP</div>" : btn("research-" + t3.id, "Research \xB7 " + t3.cost + " RP", "", "primary")) + "</article>";
-      }).join("") + "</div>").join("") + '<h3>Automatic licences</h3><p class="lab-note">' + p4.campaign + " campaign wins \xB7 Existing licences and source speed are unchanged.</p>" + licence("Source speed II", "8 completed orders \xB7 One item every two ticks", tree.cadence <= 2) + licence("Source speed III", "24 completed orders \xB7 One item every tick", tree.cadence === 1) + controlGroups.map((g2) => licence(g2.title, g2.wins + " campaign wins \xB7 " + g2.ids.map((k) => catalog[k][0]).join(", "), p4.campaign >= g2.wins)).join("") + licence("Buffer expansion II", "24 campaign wins \xB7 16 slots", p4.campaign >= 24) + licence("Buffer expansion III", "32 campaign wins \xB7 32 slots", p4.campaign >= 32) + '<details class="benchmark-info"><summary>Stars and mastery</summary><p>\u2605 Complete the order. \u2605\u2605 Meet the two-star machine limit. \u2605\u2605\u2605 Match or beat the tested machine target. Belts, crossings, fixed inputs and depots are free. Your best score survives a reset. Finishing a world earns five hint credits.</p></details><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("backLibrary", "Machine library", "", "outline") + btn("close", "Back to floor", "", "dark") + "</div>"
+      }).join("") + "</div>").join("") + '<h3>Automatic licences</h3><p class="lab-note">' + p4.campaign + " campaign wins \xB7 Existing licences and source speed are unchanged.</p>" + licence("Source speed II", "8 completed orders \xB7 One item every two ticks", tree.cadence <= 2) + licence("Source speed III", "24 completed orders \xB7 One item every tick", tree.cadence === 1) + controlGroups.map((g2) => licence(g2.title, g2.wins + " campaign wins \xB7 " + g2.ids.map((k) => catalog[k][0]).join(", "), p4.campaign >= g2.wins)).join("") + licence("Buffer expansion II", "24 campaign wins \xB7 16 slots", p4.campaign >= 24) + licence("Buffer expansion III", "32 campaign wins \xB7 32 slots", p4.campaign >= 32) + '<details class="benchmark-info"><summary>Stars and mastery</summary><p>\u2605 Complete the order. \u2605\u2605 Meet the two-star machine limit. \u2605\u2605\u2605 Match or beat the tested machine target. Belts, crossings, tunnel endpoints, fixed inputs and depots are free. Your best score survives a reset. Finishing a world earns five hint credits.</p></details><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("backLibrary", "Machine library", "", "outline") + btn("close", "Back to floor", "", "dark") + "</div>"
     );
   }
   function handleResearch(a2) {
@@ -8486,7 +8699,7 @@
   }
   function carry() {
     const prev = read(orderKey(id - 1), void 0);
-    if (isRevised() || !mission.lanes || mission.industrial || !levels[id - 1]?.lanes || !prev?.best) return;
+    if (isRevised() || !mission.lanes || mission.industrial || !levels[id - 1]?.lanes || prev?.best === void 0) return;
     const combined = extendPlant(savedLayout(prev) ?? prev.cells, state.cells, false);
     if (!combined) {
       show(
@@ -8518,10 +8731,14 @@
     );
   }
   function reuse() {
+    if (mission.logistics) {
+      industrialReport();
+      return;
+    }
     const options = levels.flatMap((m3, i2) => [{ m: m3, i: i2, edition: "original" }, ...revised.has(i2) ? [{ m: revised.get(i2), i: i2, edition: "revision4" }] : [], ...campaign5.has(i2) ? [{ m: campaign5.get(i2), i: i2, edition: "v5" }] : []]);
     const choices = options.map(({ m: m3, i: i2, edition }) => {
       const prior = read(edition === "original" ? orderKey(i2) : edition === "revision4" ? revisionKey(i2) : campaign5Key(i2), void 0);
-      if (m3.task || m3.lanes || m3.paired || m3.d > mission.d || !recordOf(prior) || i2 === id) return "";
+      if (m3.task || m3.lanes || m3.paired || m3.d > mission.d || recordOf(prior) === void 0 || i2 === id) return "";
       return btn((edition === "original" ? "import" : edition === "revision4" ? "reuseRev" : "reuseV5") + i2, "<span>" + m3.name + "<small>" + goalHTML(m3) + " \xB7 " + (prior?.plan ? "Best factory \xB7 " + prior.plan.cost : "Legacy layout \xB7 unverified") + "</small></span>", "", "level");
     }).join("");
     show(
@@ -8557,12 +8774,12 @@
     return '<div class="terms">' + m3.stream.map((v, i2) => "<div><small>" + (i2 + 1) + "</small>" + notation(v) + "</div>").join("") + "</div>";
   }
   var engineeringWins = () => tree.total - tree.extra;
-  var researchProgress = () => ({ campaign: engineeringWins(), lab: completedLab(), industrial: completedIndustrial(), frontier: growthCredits, daily: solvedDays.size });
+  var researchProgress = () => ({ campaign: engineeringWins(), lab: completedLab() + completedLogistics(), industrial: completedIndustrial(), frontier: growthCredits, daily: solvedDays.size });
   function currentResearch() {
     const saved = read("research", []);
     return validResearch(saved) ? saved : [];
   }
-  var technologyMode = () => id === -1 || id === -3 ? "open" : id === -2 ? "standard" : mission.task ? "lab" : "research";
+  var technologyMode = () => id === -1 || id === -3 || mission.logistics ? "open" : id === -2 ? "standard" : mission.task ? "lab" : "research";
   var researchPoints = () => researchBalance(researchProgress(), currentResearch());
   var canArray = () => arrayAllowed(currentResearch(), technologyMode());
   var allControl = () => id < 0 || !!mission.task || !!mission.industrial;
@@ -8577,11 +8794,11 @@
     const cards = advancedCards(true);
     return cards ? '<h3>Advanced logistics</h3><div class="grid routing-shortcut">' + cards + "</div>" : technologyMode() === "standard" ? '<p class="lab-note">Daily challenges use a fixed machine roster; researched logistics are unavailable here.</p>' : "";
   };
-  var controlLibrary = () => "<h3>Advanced technology</h3>" + (technologyMode() === "standard" ? '<p class="lab-note">This standardized challenge uses the original roster for comparable records.</p>' : technologyMode() === "lab" ? '<p class="lab-note">Distributor is available for every Input Lab order. Researched logistics are also available.</p>' : '<p class="lab-note">Research advanced logistics for campaign and industrial factories. Sandbox grants all technologies.</p>') + '<div class="grid">' + advancedCards(false) + "</div>" + btn("scores", "Technology tree \xB7 " + researchPoints() + " RP", "", "outline") + "<h3>Control & logistics</h3>" + controlGroups.map((g2) => "<h4>" + g2.title + (allControl() || engineeringWins() >= g2.wins ? "" : " \xB7 Complete " + g2.wins + " campaign orders") + '</h4><div class="grid">' + g2.ids.map((k) => btn("pick-" + k, img(k) + "<span>" + catalog[k][0] + "<small>" + catalog[k][4] + "</small></span>").replace("<button", "<button " + (!canBuildControl(k) ? "disabled" : ""))).join("") + "</div>").join("");
+  var controlLibrary = () => "<h3>Advanced technology</h3>" + (technologyMode() === "standard" ? '<p class="lab-note">This standardized challenge uses the original roster for comparable records.</p>' : technologyMode() === "lab" ? '<p class="lab-note">Distributor is available for every Input Lab order. Researched logistics are also available.</p>' : '<p class="lab-note">Research advanced logistics for campaign and industrial factories. Sandbox and Logistics Lab grant all technologies.</p>') + '<div class="grid">' + advancedCards(false) + "</div>" + btn("scores", "Technology tree \xB7 " + researchPoints() + " RP", "", "outline") + "<h3>Control & logistics</h3>" + controlGroups.map((g2) => "<h4>" + g2.title + (allControl() || engineeringWins() >= g2.wins ? "" : " \xB7 Complete " + g2.wins + " campaign orders") + '</h4><div class="grid">' + g2.ids.map((k) => btn("pick-" + k, img(k) + "<span>" + catalog[k][0] + "<small>" + catalog[k][4] + "</small></span>").replace("<button", "<button " + (!canBuildControl(k) ? "disabled" : ""))).join("") + "</div>").join("");
   function library(replace) {
     show(
       replace ? "Replace machine" : "Machine library",
-      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox gives you every machine.</p>") + '<div class="actions">' + btn("controlLibrary", "Control & logistics", "", "dark") + (!replace ? btn("blueprints", "Blueprints", "", "outline") + btn("scores", "Technology", "", "outline") : "") + "</div>" + technologyShortcut() + domains.map(
+      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox and Logistics Lab provide advanced logistics.</p>") + '<div class="actions">' + btn("controlLibrary", "Control & logistics", "", "dark") + (!replace ? btn("blueprints", "Blueprints", "", "outline") + btn("scores", "Technology", "", "outline") : "") + "</div>" + technologyShortcut() + domains.map(
         (d, i2) => "<h3>" + d + (mission.d < i2 ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(
           ([k, v]) => v[3] === i2 && !["feed", "src", "hub", "belt", ...controlIds].includes(k) && (k !== "lag" || mission.task?.history || id === -1)
         ).map(
@@ -8656,7 +8873,7 @@
     selected = c6;
     const n3 = sim.at(c6.x, c6.y), k = c6.id;
     const act = (a2, t3) => btn(a2, t3, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t3) => catalog[t3][1]).join(" \u203A ")) : modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act("batch", "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + act("relocate", "Move") + (k !== "hub" ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n3) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? "Fixed freight station \xB7 " + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t3) => catalog[t3][1]).join(" \u203A ")) : modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n3) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -8679,6 +8896,16 @@
     return cloneCells(state.cells);
   }
   function updateMap(before) {
+    if (mission.logistics) {
+      const issue = floorProblem(mission.logistics, state.cells);
+      if (issue) {
+        state.cells = before;
+        sim.cells = before;
+        floorIndexCells = void 0;
+        toast(issue);
+        return;
+      }
+    }
     if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
     undo.push(before);
     if (undo.length > 60) undo.shift();
@@ -8709,6 +8936,10 @@
     changed();
   }
   function edit(c6, props, again = false) {
+    if (mission.logistics && isFixed(c6)) {
+      toast("Fixed freight terminal");
+      return;
+    }
     if (isFixed(c6) && (!props || Object.keys(props).some((k) => k !== "dir" && k !== "flip"))) return;
     const before = snapshot();
     if (props) Object.assign(c6, props);
@@ -8771,8 +9002,8 @@
       base2.height = canvas.height;
       const background = base2.getContext("2d");
       background.setTransform(r2, 0, 0, r2, 0, 0);
-      const cells = [...sim.nodes.values()], projection2 = mapProjection(cells, width, height);
-      drawMinimapBase(background, projection2, cells);
+      const cells = [...sim.nodes.values()], b2 = mission.logistics?.bounds, projection2 = mapProjection(b2 ? [...cells, { id: "belt", dir: 0, x: b2[0], y: b2[1] }, { id: "belt", dir: 0, x: b2[2], y: b2[3] }] : cells, width, height);
+      drawMinimapBase(background, projection2, cells, mission.logistics);
       miniCache = { factory: sim, w: width, h: height, r: r2, base: base2, projection: projection2, terminals: cells.filter((c6) => c6.id === "hub" || c6.id === "feed"), errors: [], time: -1 };
     }
     miniProjection = miniCache.projection;
@@ -8851,6 +9082,13 @@
       x2 = Math.max(x2, c6.x);
       y1 = Math.min(y1, c6.y);
       y2 = Math.max(y2, c6.y);
+    }
+    if (mission.logistics?.bounds) {
+      const b2 = mission.logistics.bounds;
+      x1 = Math.min(x1, b2[0]);
+      y1 = Math.min(y1, b2[1]);
+      x2 = Math.max(x2, b2[2]);
+      y2 = Math.max(y2, b2[3]);
     }
     const padX = Math.max(0, (10 - (x2 - x1)) / 2), padY = Math.max(0, (4 - (y2 - y1)) / 2);
     x1 -= padX;
@@ -8933,6 +9171,7 @@
     ctx.restore();
   }
   function place(p4, t3, d = dir) {
+    if (mission.logistics && t3 !== "erase" && !buildable(mission.logistics, p4.x, p4.y)) return;
     const old = find(p4);
     if (t3 === "erase") {
       if (old && !isFixed(old)) {
@@ -8969,6 +9208,10 @@
     tools();
   }
   function beginRelocation(c6, held = false) {
+    if (mission.logistics && isFixed(c6)) {
+      toast("Fixed freight terminal");
+      return;
+    }
     if (!c6 || relocating) return;
     cancelCopy();
     closeInspect();
@@ -8992,6 +9235,10 @@
     const next = relocateCell(state.cells, relocating, p4);
     if (!next) {
       toast("Choose an empty tile");
+      return;
+    }
+    if (mission.logistics && floorProblem(mission.logistics, next)) {
+      toast(floorProblem(mission.logistics, next));
       return;
     }
     const before = snapshot();
@@ -9240,6 +9487,10 @@
           toast("Block collides with another tile");
           return;
         }
+        if (mission.logistics && floorProblem(mission.logistics, next2)) {
+          toast(floorProblem(mission.logistics, next2));
+          return;
+        }
         state.cells = next2;
         cancelCopy();
         updateMap(before);
@@ -9258,6 +9509,10 @@
         toast("Block does not fit. Choose a free area.");
         return;
       }
+      if (mission.logistics && floorProblem(mission.logistics, next)) {
+        toast(floorProblem(mission.logistics, next));
+        return;
+      }
       state.cells = next;
       updateMap(before);
       return;
@@ -9269,7 +9524,7 @@
     }
     const x2 = Math.min(p4.x, corner.x), y2 = Math.min(p4.y, corner.y);
     blockOrigin = { x: x2, y: y2 };
-    blockSelection = blockCells(state.cells, corner, p4, movingBlock);
+    blockSelection = blockCells(state.cells, corner, p4, movingBlock && !mission.logistics);
     clipboard = cloneCells(blockSelection).map((c6) => ({ ...c6, x: c6.x - x2, y: c6.y - y2 }));
     corner = void 0;
     copyPrompt(clipboard.length ? (movingBlock ? "Tap new top-left \xB7 " : "Tap to paste \xB7 ") + clipboard.length + " tiles" : "Empty area \xB7 Choose a new corner", !!clipboard.length);
@@ -9599,7 +9854,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics permanently in each saved game. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair an aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines appear together at the top of the Machine library. Daily retains its original roster; Input Lab grants Distributor and all researched equipment. Sandbox grants all technologies.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics permanently in each saved game. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines appear together at the top of the Machine library. Daily retains its original roster; Input Lab grants Distributor and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin and service limits. Copies and manufactured substitutes do not count. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function rememberView() {
@@ -9690,7 +9945,7 @@
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Production report", "", "outline") + btn("optimize", "Optimization report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (mission.industrial ? btn("engineering", "Engineering records", "", "outline") : "") + (id === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best !== void 0 ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Production report", "", "outline") + btn("optimize", "Optimization report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (mission.industrial && !mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + (id === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a2) {
@@ -9787,6 +10042,10 @@
       importLine(+a2.slice(6));
       return;
     }
+    if (/^logisticsTab[0-3]$/.test(a2)) {
+      logisticsMenu(Number(a2.slice(-1)));
+      return;
+    }
     if (a2.startsWith("load")) {
       start(+a2.slice(4));
       return;
@@ -9827,6 +10086,9 @@
         return;
       case "depots":
         depots();
+        return;
+      case "logistics":
+        logisticsMenu();
         return;
       case "industry":
         industrialMenu();
@@ -10028,7 +10290,7 @@
       case "restoreProduction":
         if (state.production?.plan.tiles) {
           const prior = snapshot();
-          state.cells = unpack2(state.production.plan.tiles);
+          state.cells = unpack(state.production.plan.tiles);
           hide();
           updateMap(prior);
           fit();
@@ -10168,7 +10430,7 @@
           rotateClipboard();
           return;
         }
-        if (c6 && c6.id !== "hub") dispatch("turn");
+        if (c6 && c6.id !== "hub" && (!mission.logistics || !isFixed(c6))) dispatch("turn");
         else {
           dir = (dir + 1) % 4;
           if (!catalog[tool]) tool = "belt";

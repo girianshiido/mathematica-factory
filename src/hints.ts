@@ -298,6 +298,12 @@ function construction(recipe: string) {
   return route.startsWith('(') ? route.slice(1, -1) : route;
 }
 export function hintsFor(m: Mission): [string, string] {
+  if(m.logistics)return [[
+    'Original crates must be divided, not copied. Work backward from each customer’s quota.',
+    'The preferred cargo must win arbitration when both inputs are ready.',
+    'A saturated customer must not stall the remaining freight.',
+    'Protected surface tiles cannot carry belts; consider an aligned underground path.',
+  ][Math.floor(m.logistics.index/8)],m.hint];
   if(m.optimizationKey&&optimizedHints[m.optimizationKey])return optimizedHints[m.optimizationKey];
   if (m.lead && m.recipe) {
     const route = m.otherRecipe

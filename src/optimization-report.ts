@@ -6,7 +6,7 @@ type Channel={n:Node;d:number;in:Edge[];out:Edge[]};
 export type Repeated={value:V;cells:Cell[]};
 const pure=new Set(['add','sub','mul','quo','mod','div','inv','sq','cube','conj','abs','arg','re','im','diff','comp','row','mat','trans','det','tr','exp','integrate','origin']);
 const transport=new Set(['belt','cross','split','tunnelIn','tunnelOut','buffer','delay','distributor','overflow']);
-const free=new Set(['belt','cross','hub','feed']);
+const free=new Set(['belt','cross','hub','feed','tunnelIn','tunnelOut']);
 export function analyzeOptimization(cells:Cell[],mission:Mission){
   const sim=new Factory(cells,mission,()=>{});
   const channels=new Map<string,Channel>();
@@ -29,7 +29,7 @@ export function analyzeOptimization(cells:Cell[],mission:Mission){
     for(const e of channels.get(k)!.in)if(!connected.has(e.from))queue.push(e.from);
   }
   const disconnected=cells.filter(c=>!free.has(c.id)&&!connected.has(key(c.x,c.y)));
-  const constant=!mission.task&&!mission.stream&&!mission.lanes?.some(l=>l.stream);
+  const constant=!mission.logistics&&!mission.task&&!mission.stream&&!mission.lanes?.some(l=>l.stream);
   const repetitions:Repeated[]=[];
   if(constant){
     // Topological propagation of exact static values. Anything cyclic,
@@ -63,5 +63,5 @@ export function analyzeOptimization(cells:Cell[],mission:Mission){
     repetitions.push(...[...groups.values()].filter(g=>g.cells.length>1).sort((a,b)=>b.cells.length-a.cells.length||str(a.value).localeCompare(str(b.value))));
   }
   return {machines:costOf(cells),sources:cells.filter(c=>c.id==='src').length,logistics:cells.filter(c=>!free.has(c.id)&&!pure.has(c.id)&&!['src','program'].includes(c.id)).length,
-    belts:cells.filter(c=>c.id==='belt'||c.id==='cross').length,disconnected,repetitions,constant};
+    belts:cells.filter(c=>['belt','cross','tunnelIn','tunnelOut'].includes(c.id)).length,disconnected,repetitions,constant};
 }

@@ -1,3 +1,4 @@
+import type {LogisticsSpec} from './logistics';
 import type { Cell } from './game';
 export type View={x:number;y:number;s:number};
 export type MapProjection={scale:number;left:number;top:number;width:number;height:number};
@@ -18,10 +19,15 @@ export function validView(v:unknown):v is View{
   const a=v as View|undefined;
   return !!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Math.abs(a.x)<=1e9&&Math.abs(a.y)<=1e9&&Number.isFinite(a.s)&&a.s>=0.1&&a.s<=220;
 }
-export function drawMinimapBase(ctx:CanvasRenderingContext2D,p:MapProjection,cells:Cell[]){
+export function drawMinimapBase(ctx:CanvasRenderingContext2D,p:MapProjection,cells:Cell[],site?:LogisticsSpec){
   const {scale,left,top}=p;
   ctx.clearRect(0,0,p.width,p.height);
   ctx.fillStyle='#e3e7df';ctx.fillRect(0,0,p.width,p.height);
+  if(site?.bounds){
+    const [x,y,z,w]=site.bounds;ctx.fillStyle='#74827d44';ctx.fillRect(0,0,p.width,p.height);ctx.fillStyle='#e3e7df';ctx.fillRect(left+(x-.5)*scale,top+(y-.5)*scale,(z-x+1)*scale,(w-y+1)*scale);
+    ctx.strokeStyle='#6e8580';ctx.strokeRect(left+(x-.5)*scale,top+(y-.5)*scale,(z-x+1)*scale,(w-y+1)*scale);
+    ctx.fillStyle='#c2a27d';for(const [a,b,d,e] of site.walls??[])ctx.fillRect(left+(a-.5)*scale,top+(b-.5)*scale,(d-a+1)*scale,(e-b+1)*scale);
+  }
   const marker=(c:Cell)=>({x:left+c.x*scale,y:top+c.y*scale});
   const tile=Math.max(1.15,Math.min(11,scale*.86));
   for(const c of cells){

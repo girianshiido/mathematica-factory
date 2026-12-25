@@ -1,3 +1,4 @@
+import {floorProblem} from './logistics';
 import { validResearch } from './research';
 import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage } from './growth';
 import { validBlueprints } from './blueprints';
@@ -7,7 +8,7 @@ import { revised, revisionKey } from './revisions';
 import { campaign5, campaign5Key } from './campaign5';
 import { validDate, firstDay } from './daily';
 import { constructionLimit } from './floor';
-import { costOf, unpack } from './plans';
+import { costOf, unpack, repriceWorkshop } from './plans';
 import { validView } from './minimap';
 import { controlIds, modeCount } from './control';
 import { sampleTicks, benchmarkCadence, windowTicks, windowCount } from './production';
@@ -33,12 +34,12 @@ function validCells(cells:unknown):cells is Cell[]{
   const keys=new Set<string>(),hubs=new Set<number>(),feeds=new Set<number>();
   for(const c of cells){
     if(!object(c)||!int(c.x,-1e9,1e9)||!int(c.y,-1e9,1e9)||typeof c.id!=='string'||
-      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,Math.max(14,growthMaxDepots-1))||!numberField(c,'mode',0,(modeCount(c.id)??filters.length)-1)||
+      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,Math.max(31,growthMaxDepots-1))||!numberField(c,'mode',0,(modeCount(c.id)??filters.length)-1)||
       (c.flip!==undefined&&typeof c.flip!=='boolean'))return false;
     if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(6).includes(c.res)&&!/^[-+]?\d{1,9}$/.test(String(c.res)))return false;
     if(c.id==='src'&&typeof c.res!=='string')return false;
     if(c.id==='feed'){
-      if(!int(c.lane,0,1)||c.res!==(c.lane?'Y':'X')||feeds.has(c.lane))return false;
+      if(!int(c.lane,0,31)||(c.res!=='S'+(c.lane+1)&&(c.lane>1||c.res!==(c.lane?'Y':'X')))||feeds.has(c.lane))return false;
       feeds.add(c.lane);
     }
     if(c.id==='hub'){const lane=c.lane??0;if(hubs.has(lane))return false;hubs.add(lane);}
@@ -53,7 +54,7 @@ function expectedTerminals(slot:string):{hubs:number;feeds:number}|undefined{
   if(!mission&&dateSlot(slot)&&slot.slice(-10)>=firstDay){
     try{mission=slot.startsWith('day')?classicDaily(slot.slice(-10)):daily(slot.slice(-10));}catch{return;}
   }
-  if(mission)return {hubs:mission.task?.outputs.length??mission.lanes?.length??1,feeds:mission.task?(mission.task.pair?2:1):0};
+  if(mission)return {hubs:mission.task?.outputs.length??mission.lanes?.length??1,feeds:mission.logistics?.sources.length??(mission.task?(mission.task.pair?2:1):0)};
   if(slot==='map-1'||slot.startsWith('build['))return {hubs:1,feeds:0};
 }
 function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
@@ -69,7 +70,15 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
         r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
         r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
     }
-    try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost)return false;}catch{return false;}
+    const logistics=(mission??ordersBySlot.get(slot))?.logistics;
+    if(logistics){
+      const o=r.freightOrigins;
+      if(!Array.isArray(o)||o.length!==windowCount||o.some((w,j)=>!Array.isArray(w)||w.length!==logistics.customers.length||
+        w.some((a,i)=>!Array.isArray(a)||a.length!==logistics.sources.length||a.some((n,k)=>!int(n,0,windowTicks)||(!logistics.customers[i].allowed.includes(k)&&n!==0))||
+          a.reduce((s,n)=>s+n,0)!==r.windows[j][i]||Object.entries(logistics.customers[i].minimum??{}).some(([k,n])=>a[+k]<n)))||
+        r.windows.some((w:number[])=>w.reduce((a,b)=>a+b,0)<logistics.minTotal))return false;
+    }
+    try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;}catch{return false;}
   return true;
 }
 function validWorkshop(v:unknown,slot:string){
@@ -95,13 +104,13 @@ function validWorkshop(v:unknown,slot:string){
   }else if(v.growth!==undefined)return false;
   const m=slot===growthSlot?growthOrders[growth.stage]:ordersBySlot.get(slot);
   const expected=slot===growthSlot?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);
-  if(!topology(v.cells,expected))return false;
+  if(!topology(v.cells,expected)||(m?.logistics&&floorProblem(m.logistics,v.cells)))return false;
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
   if(v.plan!==undefined){
     if(!object(v.plan)||!int(v.plan.cost,0,constructionLimit)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
     if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
-    try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost)return false;}catch{return false;}
+    try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost||(m?.logistics&&floorProblem(m.logistics,cells)))return false;}catch{return false;}
   }
   if(m?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
   if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;
@@ -132,7 +141,7 @@ export function parseBackup(text:string):Backup{
     let value:any;
     try{value=JSON.parse(raw);}catch{throw Error('Unreadable entry: '+key.slice(0,40));}
     let valid=false;
-    if(workshopSlot(key))valid=validWorkshop(value,key);
+    if(workshopSlot(key)){value=repriceWorkshop(value);valid=validWorkshop(value,key);if(valid)row[1]=JSON.stringify(value);}
     else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels'||key==='compactHUD')valid=typeof value==='boolean';
     else if(key==='graphics')valid=['auto','full','economy'].includes(value);

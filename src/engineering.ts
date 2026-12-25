@@ -9,7 +9,7 @@ import { campaign5Pars } from './campaign5-pars';
 
 export type EngineeringArchive={compact?:ProductionRecord;supply?:ProductionRecord};
 export const sourceCount=(r:ProductionRecord)=>r.plan.tiles?.filter(t=>t[2]==='src').length??Infinity;
-export const reserveQuotas=(m:Mission)=>m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(windowTicks,n+20));
+export const reserveQuotas=(m:Mission)=>m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(windowTicks,n+20));
 export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   if(!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
@@ -39,6 +39,7 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
   return result;
 }
 export function engineeringGoals(m:Mission){
+  if(m.logistics)return {machines:m.par,compact:m.logistics.footprint,sources:0};
   return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.foundry?foundryPars[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){

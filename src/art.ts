@@ -358,6 +358,23 @@ export function paint(
           for (let j = 0; j < 3; j++) rect(a + 18 + j * 10, b + 28 - 6 * (j % 2), 4, 4, 2, '#c1c9be');
       }
     }
+  // Restricted Logistics Lab sites: tint outside the boundary and
+  // protected surface strips. Underground cargo still passes beneath them.
+  const site=f.mission.logistics;
+  if(site?.bounds){
+    const [a,b,d,e]=site.bounds,fill=(x:number,y:number,w:number,h:number)=>{if(w>0&&h>0)c.fillRect(x*100-50,y*100-50,w*100,h*100);};
+    c.fillStyle='#74827d44';fill(x0,y0,Math.max(0,a-x0),y1-y0+1);fill(d+1,y0,Math.max(0,x1-d),y1-y0+1);
+    fill(Math.max(a,x0),y0,Math.max(0,Math.min(d,x1)-Math.max(a,x0)+1),Math.max(0,b-y0));
+    fill(Math.max(a,x0),e+1,Math.max(0,Math.min(d,x1)-Math.max(a,x0)+1),Math.max(0,y1-e));
+    c.strokeStyle='#6e8580';c.lineWidth=4;c.strokeRect(a*100-50,b*100-50,(d-a+1)*100,(e-b+1)*100);
+    for(const [x,y,z,w] of site.walls??[]){
+      c.fillStyle='#c2a27d';fill(x,y,z-x+1,w-y+1);
+      c.save();c.beginPath();c.rect(x*100-50,y*100-50,(z-x+1)*100,(w-y+1)*100);c.clip();
+      c.strokeStyle='#92795e';c.lineWidth=5;
+      for(let k=x-w;k<=z-y+1;k++)for(let j=y;j<=w;j++)path([(k+j)*100-50,j*100-50,(k+j+1)*100-50,(j+1)*100-50],'#92795e',4);
+      c.restore();c.strokeStyle='#84684c';c.lineWidth=4;c.strokeRect(x*100-50,y*100-50,(z-x+1)*100,(w-y+1)*100);
+    }
+  }
   // Faded paint on the workshop floor
   for (let x of [-7, 6])
     for (let y of [-3, 3]) {

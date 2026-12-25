@@ -1,3 +1,4 @@
+import {floorProblem} from './logistics';
 import { Factory, type Cell, type Mission } from './game';
 import { FlowDiagnostics } from './diagnostics';
 import { costOf, pack, type SavedPlan } from './plans';
@@ -11,6 +12,7 @@ export const speedRate = (count:number) => Math.round(count*60000/(350*sampleTic
 export type ProductionRecord = {
   cadence?: number; // absent in the short-lived 4.0.0 full-speed benchmark
   counts: number[];
+  freightOrigins?:number[][][];
   windows?: number[][];
   footprint: number;
   plan: SavedPlan;
@@ -62,19 +64,25 @@ export class ProductionTest {
   readonly warmup: number;
   readonly windows:number[][];
   readonly diagnostics?:FlowDiagnostics;
+  readonly origins:number[][][];
+  readonly layoutError?:string;
+  freightError='';
   rejected=0;
   done=false;
   constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
     this.windows=Array.from({length:windowCount},()=>this.counts.map(()=>0));
+    this.origins=this.windows.map(w=>w.map(()=>Array(mission.logistics?.sources.length??0).fill(0)));
+    this.layoutError=mission.logistics?floorProblem(mission.logistics,cells):undefined;
     // Warm up even very long conveyor networks, then count exactly 180 ticks.
     this.factory=new Factory(cells,mission,(ok,_v,lane)=>{
-      if(!ok)this.rejected++;
+      if(!ok){this.rejected++;if(this.factory.freight)this.freightError=this.factory.freight.lastIssue;}
       else if(this.factory.time>this.warmup){
         this.counts[lane]++;
         const w=Math.floor((this.factory.time-this.warmup-1)/windowTicks);
         this.windows[w][lane]++;
+        const origin=this.factory.freight?.lastOrigin;if(origin!==undefined&&origin>=0)this.origins[w][lane][origin]++;
       }
     },benchmarkCadence);
     if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
@@ -83,15 +91,27 @@ export class ProductionTest {
   get progress(){return this.factory.time/(this.warmup+sampleTicks);}
   step(){
     if(this.done)return;
+    if(this.layoutError){this.done=true;return;}
     this.factory.step();
     if(this.factory.time>this.warmup)this.diagnostics?.sample();
     this.done=this.factory.time>=this.warmup+sampleTicks;
   }
-  get qualified(){return this.done&&this.rejected===0&&(this.mission.industrial?
+  get logisticsIssue():string|undefined{
+    if(this.layoutError)return this.layoutError;
+    if(this.freightError)return this.freightError;
+    const s=this.mission.logistics;if(!s)return;
+    if(this.windows.some(w=>w.reduce((a,b)=>a+b,0)<s.minTotal))return 'Total freight quota: '+s.minTotal+' per window.';
+    for(let i=0;i<s.customers.length;i++)for(const [origin,n] of Object.entries(s.customers[i].minimum??{})){
+      const worst=Math.min(...this.origins.map(w=>w[i][+origin]));
+      if(worst<n)return 'D'+(i+1)+' requires '+n+' from S'+(+origin+1)+' per window; lowest was '+worst+'.';
+    }
+    return undefined;
+  }
+  get qualified(){return this.done&&!this.logisticsIssue&&this.rejected===0&&(this.mission.industrial?
     this.windows.every(w=>w.every((n,i)=>n>=this.mission.industrial!.quotas[i])):
     minCount(this.counts)>=this.mission.count);}
   record():ProductionRecord|undefined{
     if(!this.qualified)return;
-    return {cadence:benchmarkCadence,counts:[...this.counts],...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
+    return {cadence:benchmarkCadence,counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
   }
 }

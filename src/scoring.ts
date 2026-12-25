@@ -1,3 +1,4 @@
+import {repriceWorkshop} from './plans';
 import { orderKey, rating } from './contracts';
 import { levels } from './game';
 import { revised, revisionKey } from './revisions';
@@ -5,14 +6,15 @@ import { campaign5, campaign5Key } from './campaign5';
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 36;
+export const scoreVersion = 37;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
 export function recordOf(s?: Result | null) {
   if (!s) return undefined;
+  s=repriceWorkshop(s);
   for (const n of [s.best, s.finishedCost]) {
-    if (n !== undefined && Number.isSafeInteger(n) && n > 0) return n;
+    if (n !== undefined && Number.isSafeInteger(n) && (n > 0||n===0&&(s.done||s.cleared))) return n;
   }
   return s.done || s.cleared ? Infinity : undefined;
 }
@@ -39,13 +41,13 @@ export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
   for(const [i,m] of revised){
     let best:number|undefined;
     try{best=recordOf(JSON.parse(store.getItem(key+revisionKey(i))??'null'));}catch{}
-    if(best) records[i]=records[i]??best;
+    if(best!==undefined) records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,m));
   }
   for(const [i,m] of campaign5){
     let best:number|undefined;
     try{best=recordOf(JSON.parse(store.getItem(key+campaign5Key(i))??'null'));}catch{}
-    if(best)records[i]=records[i]??best;
+    if(best!==undefined)records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,m));
   }
   return {records,grades};

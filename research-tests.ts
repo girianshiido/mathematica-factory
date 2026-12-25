@@ -86,7 +86,7 @@ export function runResearchTests(){
   }
   const module=[cell('src',0,0,0,{res:'1'}),cell('tunnelIn',1,0),cell('tunnelOut',4,0)];
   const bp=createBlueprint('tech-test','Transit',module),array=blueprintArray(blueprintCells(bp),3,2,2)!;
-  assert.equal(array.length,18);assert.deepEqual(dimensions(array),{width:19,height:4});assert.equal(costOf(array),18);
+  assert.equal(array.length,18);assert.deepEqual(dimensions(array),{width:19,height:4});assert.equal(costOf(array),6);
   assert.deepEqual(unpack(pack(array)),array);assert.equal(rotateBlock(array).length,18);
   assert(!blueprintArray(module,9,1,1));assert(!blueprintArray(module,1,0,1));assert(!blueprintArray(module,1,1,13));
   const floor=[cell('hub',0,0)];assert.equal(pasteBlock(floor,array,{x:0,y:0}),undefined);

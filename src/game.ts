@@ -1,3 +1,4 @@
+import {logisticsOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
@@ -48,8 +49,8 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   distributor: ['Distributor', '⇶', 1, 0, 'Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. A blocked selected outlet waits.'],
   priorityMerger: ['Priority merger', 'P↑', 1, 0, 'Combine up to three streams. Prefer the rear input, then the counterclockwise and clockwise inputs.'],
   overflow: ['Overflow valve', '↳', 1, 0, 'Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait.'],
-  tunnelIn: ['Tunnel entrance', 'IN', 1, 0, 'Send cargo to the first aligned Tunnel exit 1–12 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected.'],
-  tunnelOut: ['Tunnel exit', 'OUT', 1, 0, 'Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front.'],
+  tunnelIn: ['Tunnel entrance', 'IN', 1, 0, 'Send cargo to the first aligned Tunnel exit 1–12 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free.'],
+  tunnelOut: ['Tunnel exit', 'OUT', 1, 0, 'Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front. Free.'],
   compare: ['Comparator', '≤', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars.'],
   selector: ['Selector', '?', 3, 0, 'Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0.'],
   switch: ['Switch', '↳', 2, 0, 'Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block.'],
@@ -138,6 +139,7 @@ export type Mission = {
   stream?: V[];
   lanes?: Mission[];
   industrial?: {index:number; quotas:number[]};
+  logistics?: LogisticsSpec;
   growthStage?:number;
   foundry?:{stage:number;previous:number;brief:string;pilot?:boolean;raised?:number[]};
   optimizationKey?:string;
@@ -296,7 +298,8 @@ export const industrialStart = baseOrders.length + inputOrders.length;
 // orders append after the existing industrial slots.
 export const industrialEnd=industrialStart+industrialOrders.length;
 export const routingStart=industrialEnd;
-export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders];
+export const logisticsStart=routingStart+routingOrders.length+congruenceOrders.length;
+export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders];
 export const labSlotIndex=(slot:number)=>slot<=inputOrders.length?baseOrders.length+slot-1:routingStart+slot-inputOrders.length-1;
 export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.length+index-routingStart+1:index-baseOrders.length+1;
 
@@ -376,6 +379,7 @@ export function layout(i: number, referenceFloor = false): Cell[] {
   const cells: Cell[] = [];
   const put = (x: number, y: number, id = 'belt', dir = 0, res?: string) =>
     cells.push({ x, y, id, dir, res });
+  if(levels[i]?.logistics)return logisticsFloor(levels[i].logistics!);
   if(levels[i]?.industrial)return industrialFloor(levels[i]);
   const task = levels[i]?.task;
   if (task) return terminals(task);
@@ -404,6 +408,7 @@ export function layout(i: number, referenceFloor = false): Cell[] {
 export type Motion = { x: number; y: number; d: number; v: V };
 export class Factory {
   batch?: Batch;
+  freight?: FreightLedger;
   nodes = new Map<string, Node>();
   moves: Motion[] = [];
   readonly tunnelPairs=new Map<string,Node>();
@@ -418,6 +423,7 @@ export class Factory {
     scenario?: [number, number][],
   ) {
     if (mission.task) this.batch = new Batch(mission.task, seed, scenario);
+    if(mission.logistics)this.freight=new FreightLedger(mission.logistics);
     for (const c of cells)
       this.nodes.set(key(c.x, c.y), {
         ...c,
@@ -583,7 +589,8 @@ export class Factory {
         continue;
       }
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
-      if (!l && !sourceTick) continue;
+      if(n.id==='hub'&&this.freight&&!pulse(this.freight.spec.customers[n.lane??0].pattern,this.time))continue;
+      if (!l && !(this.freight&&n.id==='feed'?pulse(this.freight.spec.sources[n.lane!].pattern,this.time):sourceTick)) continue;
       const args = ports.map((d) => n.input.get(d)!);
       if (ports.length) n.receivedPorts = new Map(n.input);
       n.input.clear();
@@ -603,6 +610,11 @@ export class Factory {
             if (!ok) return;
             continue;
           }
+          if(this.freight){
+            const ok=this.freight.receive(lane,a);
+            if(!ok)n.err=this.freight.lastIssue;
+            this.deliver(ok,args,lane);continue;
+          }
           const index = n.sent ?? 0;
           if (order.stream && index >= order.stream.length) continue;
           const ok = order.stream ? eq(a, order.stream[index]) : order.test(a, b);
@@ -615,8 +627,8 @@ export class Factory {
         let v = a;
         if (n.id === 'feed') {
           const row = n.sent ?? 0;
-          if (!batch || row >= batch.rows.length) continue;
-          v = batch.emit(n.lane!, row);
+          if(this.freight)v=this.freight.emit(n.lane!);
+          else {if (!batch || row >= batch.rows.length) continue;v = batch.emit(n.lane!, row);}
           n.sent = row + 1;
         } else if (n.id === 'src') v = batch?source(n.res!):(n.rawValue??=source(n.res!));
         else if (n.id === 'lag') {
