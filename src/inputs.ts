@@ -1,10 +1,12 @@
 import { budgets } from './budgets';
 import { additions } from './laboratory';
 import { advanced } from './advanced';
+import { objectTasks } from './object-lab';
 import { type V, num, str, eq } from './math';
 import type { Cell, Mission } from './game';
 
 export type Task = {
+  object?: { d: number; banks: [V[],V[]?]; expected: (x:V,y:V)=>V[] };
   box?: number[][];
   lead?: string;
   brief?: string;
@@ -149,12 +151,12 @@ const tasks: Task[] = [
 tasks.forEach((task, i) => {
   task.par = budgets.lab[i];
 });
-export const inputOrders: Mission[] = tasks.map((task) => ({
+export const inputOrders: Mission[] = [...tasks,...objectTasks].map((task) => ({
   name: task.name,
   goal: task.goal,
   par: task.par,
   hint: task.hint,
-  d: 0,
+  d: task.object?.d??0,
   count: task.box ? (task.history ? 24 : task.domain!.length) : 10,
   task,
   test: () => false,
@@ -181,8 +183,11 @@ export function terminals(task: Task): Cell[] {
   ];
 }
 type Tag = { row: number; mask: number };
+export type BatchRow = {input:number[];expected:(number|V)[];actual:string[];objects?:V[];received?:V[]};
+export const asValue=(v:number|V):V=>typeof v==='number'?num(v):v;
+export const batchValue=(v:number|V):string=>str(asValue(v));
 export class Batch {
-  rows: { input: number[]; expected: number[]; actual: string[] }[];
+  rows: BatchRow[];
   private tags = new WeakMap<V, Tag>();
   failure?: { lane: number; row: number; reason: string; actual?: string };
   next: number[];
@@ -201,7 +206,7 @@ export class Batch {
       this.rows = scenario.map(([x,y]) => {
         const input = task.pair ? [x,y] : [x];
         history.push({input});
-        return {input,expected:task.evaluate(x,y,history),actual:[]};
+        return this.makeRow(input,history);
       });
       return;
     }
@@ -243,14 +248,23 @@ export class Batch {
       }
       const input = task.pair ? [x, y] : [x];
       history.push({ input });
-      return { input, expected: task.evaluate(x, y, history), actual: [] };
+      return this.makeRow(input,history);
     });
+  }
+  private makeRow(input:number[],history:{input:number[]}[]):BatchRow{
+    const spec=this.task.object;
+    if(!spec)return {input,expected:this.task.evaluate(input[0],input[1]??0,history),actual:[]};
+    const objects=input.map((index,lane)=>spec.banks[lane]![index]);
+    return {input,objects,expected:spec.expected(objects[0],objects[1]??num(0)),actual:[]};
   }
   get complete() {
     return this.next.every((n) => n === this.rows.length);
   }
   emit(lane: number, row: number) {
-    const v = num(this.rows[row].input[lane]);
+    const r=this.rows[row];
+    // Clone the value wrapper even if the same object occurs in several rows:
+    // a shared bank object must never overwrite another row's provenance tag.
+    const v = r.objects?{...r.objects[lane]}:num(r.input[lane]);
     this.tags.set(v, { row, mask: 1 << lane });
     return v;
   }
@@ -272,13 +286,14 @@ export class Batch {
       entry = this.rows[row],
       tag = this.tags.get(v);
     entry.actual[lane] = str(v);
+    if(this.task.object)(entry.received??=[])[lane]=v;
     const reason = !tag
       ? 'Connect the blue input.'
       : tag.row !== row
         ? 'Input rows out of order.'
         : tag.mask !== (this.task.pair ? 3 : 1)
           ? 'Use both X and Y.'
-          : !eq(v, num(entry.expected[lane]))
+          : !eq(v, asValue(entry.expected[lane]))
             ? 'Wrong value.'
             : '';
     if (reason) this.failure = { lane, row, reason };

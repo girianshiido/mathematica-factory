@@ -1,5 +1,6 @@
 import { Factory, type Cell, type Mission } from './game';
-import type { Task } from './inputs';
+import { batchValue, type Task } from './inputs';
+import { str } from './math';
 import { cloneCells } from './plans';
 type Pair = [number,number];
 
@@ -73,7 +74,7 @@ export function validationSuite(t: Task, seed: number): Suite {
 }
 export type ValidationIssue = {
   test: number; row: number; lane: number; reason: string;
-  input: number[]; prefix?: number[][]; expected: number; actual?: string;
+  input: number[]; objects?: string[]; prefix?: number[][]; expected: number|string; actual?: string;
 };
 export class Certification {
   readonly suite: Suite;
@@ -105,7 +106,8 @@ export class Certification {
     const r=b.rows[Math.min(row,b.rows.length-1)];
     this.issue={test:this.index+1,row:row+1,lane:lane+1,reason,input:r.input,
       ...(b.task.history?{prefix:b.rows.slice(0,row+1).map(r=>r.input)}:{}),
-      expected:r.expected[lane],actual:b.failure?.actual??r.actual[lane]};
+      expected:typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
+      ...(r.objects?{objects:r.objects.map(str)}:{}),actual:b.failure?.actual??r.actual[lane]};
   }
   step() {
     if(this.complete||this.issue)return;

@@ -60,7 +60,7 @@ export function runCertificationTests() {
     assert.equal(c.processed,c.suite.total);
     console.log('Certified',i,c.suite.total,'rows in',steps,'ticks');
   };
-  for(let i=1;i<=inputOrders.length;i++) run(i);
+  for(let i=1;i<=72;i++) run(i); // Typed reference factories are tested separately in object-tests.ts.
   // A deliberately wrong circuit can pass some input rows but must not be certified.
   const fake:Cell[]=[{id:'feed',x:0,y:0,dir:0,lane:0,res:'X'}, {id:'hub',x:1,y:0,dir:0,lane:0}];
   const c=new Certification(fake,inputOrders[0],3,1);

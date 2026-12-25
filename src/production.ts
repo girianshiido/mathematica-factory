@@ -2,8 +2,10 @@ import { Factory, type Cell, type Mission } from './game';
 import { costOf, pack, type SavedPlan } from './plans';
 
 export const sampleTicks = 180;
+export const benchmarkCadence = 3;
 export const speedRate = (count:number) => Math.round(count*60000/(350*sampleTicks));
 export type ProductionRecord = {
+  cadence?: number; // absent in the short-lived 4.0.0 full-speed benchmark
   counts: number[];
   footprint: number;
   plan: SavedPlan;
@@ -15,7 +17,7 @@ export const minCount = (counts:number[]) => Math.min(...counts);
 export const speedTier = (counts:number[]) => Math.min(3,Math.floor(minCount(counts)/60));
 export const compactTarget = (m:Mission, terminals:number) => m.par*2+terminals;
 export function isBetterProduction(a:ProductionRecord,b?:ProductionRecord){
-  if(!b)return true;
+  if(!b||a.cadence!==b.cadence)return true;
   const min=minCount(a.counts)-minCount(b.counts);
   if(min)return min>0;
   const sum=a.counts.reduce((x,y)=>x+y,0)-b.counts.reduce((x,y)=>x+y,0);
@@ -35,7 +37,7 @@ export class ProductionTest {
     this.factory=new Factory(cells,mission,(ok,_v,lane)=>{
       if(!ok)this.rejected++;
       else if(this.factory.time>this.warmup)this.counts[lane]++;
-    },1);
+    },benchmarkCadence);
   }
   get progress(){return this.factory.time/(this.warmup+sampleTicks);}
   step(){
@@ -46,6 +48,6 @@ export class ProductionTest {
   get qualified(){return this.done&&this.rejected===0&&minCount(this.counts)>=this.mission.count;}
   record():ProductionRecord|undefined{
     if(!this.qualified)return;
-    return {counts:[...this.counts],footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
+    return {cadence:benchmarkCadence,counts:[...this.counts],footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
   }
 }

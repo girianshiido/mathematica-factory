@@ -2116,3 +2116,27 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .benchmark-info p { font-size:.88rem; }
 .benchmark-actions { margin-top:10px; }
 @media(max-width:480px){ .benchmark-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; } .benchmark-actions button { min-width:0; white-space:normal; } .benchmark-actions button:only-child{grid-column:1/-1;} }
+
+/* Typed Input Lab: avoid compressing matrices into a narrow numeric table. */
+.lab-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:9px 0; }
+.lab-groups button { display:grid; gap:4px; white-space:normal; padding:8px 10px; text-align:left; }
+.lab-groups button small { font:600 .75rem Mono; }
+.lab-groups button.chosen { background:#213f41; color:#f8fcf8; border-color:#213f41; }
+.object-log { display:grid; gap:10px; margin:12px 0; }
+.object-row { background:#eef1e8; border:1px solid #d5dad1; border-radius:12px; padding:10px; }
+.object-row>.row { margin-bottom:7px; color:#465752; font-size:.84rem; }
+.object-inputs,.object-outputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.object-inputs { margin-bottom:6px; }
+.object-inputs:has(> :only-child),.object-outputs:has(> :only-child) { grid-template-columns:1fr; }
+.object-cell { min-width:0; display:flex; flex-direction:column; gap:4px; padding:7px; border-radius:6px; background:#fffdf6; }
+.object-cell small,.object-depot>small { font:600 .69rem Mono; color:#596661; }
+.object-cell>span { font:600 .83rem Mono; overflow-wrap:anywhere; }
+.object-inputs .object-cell { background:#e0edf3; }
+.object-depot { display:flex; flex-direction:column; gap:4px; min-width:0; padding:7px; border-radius:8px; background:#e2e8de; }
+.object-depot .object-cell.valid { color:#17695e; background:#e9f5ea; }
+.object-cell .math-array { font-size:.82rem; }
+.object-cell button.view-array { max-width:100%; min-width:0; padding:4px; }
+.object-bank { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:5px; }
+.object-bank>span { background:#e8ece3; padding:6px; border-radius:5px; font-size:.75rem; min-width:0; overflow-wrap:anywhere; }
+.object-domain { margin:12px 0; }
+.object-domain summary { cursor:pointer; font-size:.86rem; font-weight:600; color:#42615b; }

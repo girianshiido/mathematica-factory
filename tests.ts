@@ -1,3 +1,5 @@
+import { runObjectTests } from './object-tests';
+runObjectTests();
 import { runControlTests } from "./control-tests";
 runControlTests();
 import { wired } from './lab-tests';
@@ -261,8 +263,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 296);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 296);
+assert.equal(levels.length, 328);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 328);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -536,9 +538,9 @@ runLab();
 import { archive, sections, labIds, probeError, query } from './src/laboratory';
 assert.deepEqual(
   sections.map((s) => s.ids.length),
-  [4, 12, 12, 12, 8, 12, 4],
+  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8],
 );
-assert.equal(labIds.length, 64);
+assert.equal(labIds.length, 96);
 assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length);
 assert(!labIds.includes(5) && !labIds.includes(6));
 assert.equal(inputOrders.filter((m) => m.task?.box).length, 16);
@@ -595,7 +597,7 @@ const historyBox = inputOrders[68].task!;
 assert.deepEqual(query(historyBox, [4, 7, 2, 8, 3, 6]), [4, 11, 9, 10, 11, 9]);
 assert.deepEqual(query(historyBox, [1, 1]), [1, 2]);
 assert(probeError(historyBox, [], [1, 2, 3, 4, 5, 6, 7]));
-console.log('64 Lab orders, archive IDs, independent probes and full hidden domains passed.');
+console.log('96 Lab orders, archive IDs, independent probes and full hidden domains passed.');
 
 import { firstDay, dayOffset, monthGrid, position, shiftMonth, validDate } from './src/daily';
 assert.equal(dayOffset(firstDay), 0);

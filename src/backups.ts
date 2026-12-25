@@ -5,7 +5,7 @@ import { constructionLimit } from './floor';
 import { costOf, unpack } from './plans';
 import { validView } from './minimap';
 import { controlIds, modeCount } from './control';
-import { sampleTicks } from './production';
+import { sampleTicks, benchmarkCadence } from './production';
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
@@ -68,7 +68,7 @@ function validWorkshop(v:unknown,slot:string){
   }
   if(v.production!==undefined){
     const r=v.production;
-    if(!object(r)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
+    if(!object(r)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost)return false;}catch{return false;}

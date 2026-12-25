@@ -65,12 +65,17 @@ export function runControlTests(){
   const test=(cells:Cell[],mission=m)=>{
     const b=new ProductionTest(cells,mission);while(!b.done)b.step();return b;
   };
-  const full=test([srcAt(2,'1'),cell('belt',0,0),hubAt(0)]);
+  const bronze=test([srcAt(2,'1'),cell('belt',0,0),hubAt(0)]);
+  assert(bronze.qualified);assert.deepEqual(bronze.counts,[60]);assert.equal(speedTier(bronze.counts),1);
+  const silver=test([srcAt(2,'1'),srcAt(3,'1'),cell('merger',0,0),hubAt(0)]);
+  assert.equal(speedTier(silver.counts),2);assert.deepEqual(silver.counts,[120]);
+  const full=test([srcAt(2,'1'),srcAt(3,'1'),srcAt(1,'1'),cell('merger',0,0),hubAt(0)]);
   assert(full.qualified);assert.deepEqual(full.counts,[180]);assert.equal(speedTier(full.counts),3);assert.equal(speedRate(180),171);
+  assert(isBetterProduction(full.record()!,bronze.record()!));
   const rejected=test([srcAt(2,'2'),cell('belt',0,0),hubAt(0)]);
   assert(!rejected.qualified);assert(rejected.rejected>0);assert(!rejected.record());
   const two=test([cell('src',0,0,0,{res:'1'}),cell('hub',1,0,0,{lane:0}),cell('hub',1,4,0,{lane:1})],{...m,lanes:[m,m]});
-  assert.deepEqual(two.counts,[180,0]);assert(!two.qualified);
+  assert.deepEqual(two.counts,[60,0]);assert(!two.qualified);
   assert.equal(minCount([180,120]),120);assert.equal(speedTier([180,120]),2);
   assert(isBetterProduction(full.record()!));assert(!isBetterProduction(full.record()!,full.record()!));
   assert(!controlUnlocked('switch',7,false));assert(controlUnlocked('switch',8,false));assert(controlUnlocked('counter',0,true));
