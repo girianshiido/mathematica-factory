@@ -133,7 +133,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '4.4.0';
+const version = '4.4.1';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;

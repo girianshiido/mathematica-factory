@@ -5379,7 +5379,7 @@
   function hide() {
     modal.close();
   }
-  var version = "4.4.0";
+  var version = "4.4.1";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
