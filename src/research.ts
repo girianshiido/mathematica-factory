@@ -38,11 +38,12 @@ export function unlockResearch(id:string,p:ResearchProgress,research:Research):R
   if(researchProblem(id,p,research))return;
   return [...research,id as TechId];
 }
-// Daily challenges keep their original roster; Lab grants Distributor without research.
+// Daily challenges keep their original roster; Lab grants Distributor without research
+// and otherwise shares the saved game’s engineering research.
 // Sandbox and custom orders let players experiment regardless of research.
 export type TechnologyMode='research'|'open'|'standard'|'lab';
 export function technologyAllowed(id:string,research:Research,mode:TechnologyMode){
   const t=machineTechnology(id);
-  return !t||mode==='open'||(mode==='lab'&&id==='distributor')||(mode==='research'&&research.includes(t.id));
+  return !t||mode==='open'||(mode==='lab'&&id==='distributor')||((mode==='research'||mode==='lab')&&research.includes(t.id));
 }
-export function arrayAllowed(research:Research,mode:TechnologyMode){return mode==='open'||(mode==='research'&&research.includes('arrays'));}
+export function arrayAllowed(research:Research,mode:TechnologyMode){return mode==='open'||((mode==='research'||mode==='lab')&&research.includes('arrays'));}

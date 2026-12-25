@@ -221,7 +221,7 @@ Open **Factory map → Technology** to see a permanent research tree with two br
 * **Underground transport:** place both endpoints facing the same direction, one to twelve tiles apart. The first intervening tunnel endpoint determines pairing; ordinary machinery above the tunnel does not interfere. An entrance never leaks cargo to a neighboring belt. The exit only accepts cargo from its paired entrance. Inspect either endpoint to show the connection and jump to its partner. Each endpoint counts as a machine; both participate in deterministic simulation, production diagnostics, blueprints, rotations and saves.
 * **Modular construction:** save a blueprint, choose Place array and enter 1–8 rows and columns plus a 0–12 tile gap. A preview gives the occupied footprint and machine count before placing. Rotate the full array or paste it into free space in one action. Collisions and the construction limit reject the entire placement. Undo removes the whole stamp.
 
-The new research tools are usable in campaign, foundries, Industrial Contracts and Industrial Frontier after research. All are available in Sandbox and custom orders for experimentation. Daily challenges retain their original equipment roster and unchanged score targets; from 4.7.1, Distributor is also available without research in every Input Lab order. The baseline control machines remain available there as before. No existing records or thresholds are reset; advanced equipment may improve future campaign/industrial records.
+The new research tools are usable in campaign, foundries, Industrial Contracts and Industrial Frontier after research. All are available in Sandbox and custom orders for experimentation. Daily challenges retain their original equipment roster and unchanged score targets; From 4.7.1, Distributor is also available without research in every Input Lab order; from 5.1.1, the other researched technologies are available there too. The baseline control machines remain available there as before. No existing records or thresholds are reset; advanced equipment may improve future campaign/industrial records.
 
 **Minimap:** Settings → Minimap offers Auto, Expanded, Collapsed and Off. Off hides the entire panel including its collapsed button and disables the shortcut until explicitly re-enabled. Previous collapsed preferences remain collapsed.
 
@@ -273,3 +273,7 @@ Practice batches contain multiple classes and draw additional random inputs; ful
 The depot inspector also displays the expected value of a fixed multi-depot order. The existing *Reciprocal pair* requires 5/6 at D1 and 6/5 at D2.
 
 Bundle `congruence-tests.ts` with esbuild for Node and run with `--congruences` to revalidate all ten physical references at two source cadences. The same tests are part of `npm test`.
+
+## Engineering library (5.1.1)
+
+All usable researched machines appear together in **Advanced logistics**, directly at the top of the Machine library (including Replace machine), in research-tree order. This list is generated from the technology definitions, not a set of hardcoded shortcuts. Control & logistics also lists every advanced machine with its availability and description. Input Lab grants Distributor for free and honors the saved game's other research unlocks, including blueprint arrays; Daily retains a fixed roster. No saved research, records or thresholds are reset.

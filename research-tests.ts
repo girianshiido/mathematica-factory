@@ -24,6 +24,20 @@ export function runResearchTests(){
   assert(technologyAllowed('tunnelIn',empty,'open'));assert(!technologyAllowed('tunnelIn',research,'standard'));
   assert(technologyAllowed('tunnelIn',research,'research'));assert(arrayAllowed(research,'research'));
   assert(!arrayAllowed(research,'standard'));assert(arrayAllowed(empty,'open'));
+  // Every new research machine must follow the same unlock rules; Daily
+  // never grants them, and ordinary Lab grants only Distributor for free.
+  for(const t of technologies)for(const k of t.machines){
+    assert(!technologyAllowed(k,research,'standard'));
+    assert(technologyAllowed(k,research,'research'));
+    assert(technologyAllowed(k,research,'lab'));
+    assert.equal(technologyAllowed(k,empty,'lab'),k==='distributor');
+    assert(technologyAllowed(k,empty,'open'));
+    assert(!technologyAllowed(k,empty,'research'));
+  }
+  assert(technologyAllowed('priorityMerger',['distribution','priority'],'research'));
+  assert(technologyAllowed('priorityMerger',['distribution','priority'],'lab'));
+  assert(!technologyAllowed('overflow',['distribution','priority'],'lab'));
+  assert(arrayAllowed(research,'lab'));assert(!arrayAllowed(empty,'lab'));
   const cell=(id:string,x:number,y:number,dir=0,other:Partial<Cell>={}):Cell=>({id,x,y,dir,...other});
   const m=exact('Ones',0,num(1),'',4,8);
   const any:Mission={...m,test:()=>true};
@@ -81,6 +95,8 @@ export function runResearchTests(){
   assert(blueprintRestriction(module,{...perm,research,technologyMode:'standard'}));
   assert(blueprintRestriction(module,{...perm,research:empty,technologyMode:'research'}));
   assert.equal(blueprintRestriction(module,{...perm,research,technologyMode:'research'}),undefined);
+  assert(blueprintRestriction(module,{...perm,research:empty,technologyMode:'lab'}));
+  assert.equal(blueprintRestriction(module,{...perm,research,technologyMode:'lab'}),undefined);
   assert.equal(blueprintRestriction(module,{...perm,technologyMode:'open'}),undefined);
   const profile={name:'Research',last:1,completed:0,active:0,legacy:0,stars:0};
   const backup=makeBackup(profile,[['research',JSON.stringify(research)],['minimap','"hidden"'],['blueprints',JSON.stringify([bp])],['map0',JSON.stringify({cells:[...module,cell('hub',5,0)],count:0,done:false})]]);
