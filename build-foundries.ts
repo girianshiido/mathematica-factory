@@ -6,6 +6,9 @@ import {ProductionTest} from './src/production';
 import {reserveQuotas} from './src/engineering';
 import {constructionLimit} from './src/floor';
 import {foundryRoots} from './optimizer';
+import {sharedSearch} from './synthesis';
+import {foundryOptimizationWitnesses} from './foundry-optimization-witnesses';
+import {unpack} from './src/plans';
 import {compact} from './compact';
 import {type Wire,merge,node,raw,cost,machineCount,wire} from './wiring';
 
@@ -55,6 +58,11 @@ function hashGraph(roots:Wire[]){
 function candidates(m:Mission,large=true){
   const factors=m.industrial!.quotas.map(n=>n/20);
   const variants=foundryRoots(m,large),out:Candidate[]=[],seen=new Set<string>();
+  if(process.argv.includes('--search48')&&m.lanes!.every(l=>l.target)){
+    const targets=m.lanes!.map(l=>l.target!);
+    const alternatives=m.lanes!.map((_,i)=>variants.map(g=>g[i]));
+    variants.push(...sharedSearch(targets,alternatives,m.d,Math.min(m.par,60)).slice(0,8));
+  }
   for(const roots of variants)for(const share of [true,false]){
     for(const route of [accelerated(cloneRoots(roots,share),Math.max(...factors)),accelerated(distinctSources(cloneRoots(roots,share)),Math.max(...factors)),tiered(roots,factors,share)]){
       const key=hashGraph(route);if(seen.has(key))continue;seen.add(key);out.push({roots:route,price:cost(route)});
@@ -168,7 +176,10 @@ function assemble(m:Mission,ends:number[],legacy=false){
   return cells;
 }
 export function foundryPlant(d:number,stage:number,reserve=false){
-  const base=foundries[d][stage],m=reserve?{...base,industrial:{index:-1,quotas:reserveQuotas(base)}}:base,n=m.lanes!.length;
+  const base=foundries[d][stage];
+  const recorded=foundryOptimizationWitnesses[foundryIndex(d,stage)];
+  if(!reserve&&recorded&&!process.argv.includes('--search48')){const cells=unpack(recorded),test=qualify(cells,base);assert(test.qualified);return {cells,test,cost:machineCount(cells)};}
+  const m=reserve?{...base,industrial:{index:-1,quotas:reserveQuotas(base)}}:base,n=m.lanes!.length;
   // Compare natural districts to staggered districts on the same real simulator.
   // Reserve only needs one witness; base targets use the cheaper feasible plan.
   const ends=Array.from({length:Math.ceil(n/4)},(_,j)=>Math.min(n,(j+1)*4));

@@ -3,6 +3,7 @@ import { eq, str } from './math';
 import type { Mission, Cell } from './game';
 import { foundries, foundryFloor, foundryIndex } from './foundries';
 import { revisedPars } from './revised-pars';
+import {calibrated} from './optimization';
 
 // Each entry replaces one repetitive contract, without changing its original
 // save slot. Recipes are witnesses, not restrictions on the player's design.
@@ -111,7 +112,7 @@ for (const [d,world] of plans.entries()) for (const [order,name,lead,...recipes]
     return {name:recipes.length===1?name:'Shipment '+(j+1),d,goal:str(target),target,test:a=>eq(a,target),hint:lead,lead,recipe,par,count};
   });
   const first=lanes[0];
-  revised.set(index,lanes.length===1?first:{...first,name,goal:lanes.length+' simultaneous shipments',target:undefined,recipe:undefined,lanes});
+  revised.set(index,calibrated(lanes.length===1?first:{...first,name,goal:lanes.length+' simultaneous shipments',target:undefined,recipe:undefined,lanes},'rev'+index));
 }
 for(const [d,world] of foundries.entries()) for(const [stage,m] of world.entries()) revised.set(foundryIndex(d,stage),m);
 export function revisionFloor(m:Mission):Cell[]{

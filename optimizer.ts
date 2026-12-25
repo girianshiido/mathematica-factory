@@ -16,6 +16,9 @@ import {
 import { type V, type Q, source, op, str } from './src/math';
 import { type Wire, cost, machineCount, wire, node, raw, merge } from './wiring';
 import { wired } from './lab-tests';
+import {optimizedWitnesses} from './optimization-witnesses';
+import {unpack} from './src/plans';
+const optimized=(m:Mission)=>m.optimizationKey&&optimizedWitnesses[m.optimizationKey]?unpack(optimizedWitnesses[m.optimizationKey]):undefined;
 const mul = (a: Wire, b: Wire) => node('mul', a, b),
   add = (a: Wire, b: Wire) => node('add', a, b),
   sub = (a: Wire, b: Wire) => node('sub', a, b);
@@ -248,7 +251,7 @@ function options(m: Mission): Wire[][] {
   return trees.flatMap(closure).sort((a, b) => cost(a) - cost(b));
 }
 const priced = new WeakMap<Mission, Wire[][]>();
-function plans(m: Mission) {
+export function plans(m: Mission) {
   if (!priced.has(m)) priced.set(m, options(m));
   return priced.get(m)!;
 }
@@ -432,6 +435,7 @@ export function prove(m: Mission, cells: Cell[], seed = 1) {
   return machineCount(cells);
 }
 export function solution(m: Mission, index = -1) {
+  const improved=optimized(m);if(improved)return improved;
   if (m.lanes) return plant(m, index);
   if (m.task) return wired(index - baseOrders.length + 1);
   const roots = plans(m)[0];
@@ -476,6 +480,7 @@ import { levels } from './src/game';
 // Revised independent contracts: no cache or foundry assumptions shared between
 // unrelated objectives. Moveable depots permit a wider reference floor.
 export function revisedSolution(m:Mission){
+  const improved=optimized(m);if(improved)return improved;
   const lanes=m.lanes??[m];
   const variants=lanes.map(l=>plans(l).map(p=>p[0]));
   const candidates:Wire[][]=[];

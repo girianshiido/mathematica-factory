@@ -2278,3 +2278,17 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .lab-groups>button{flex:1 1 95px;min-width:0;white-space:normal}
 .batch td.routing-inactive{color:#87918b;background:#eef0e9;text-align:center}
 .routing-shortcut{margin:8px 0}
+/* Optimization report (4.8) */
+.optimization-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.optimization-metrics>div{min-width:0;padding:10px 6px}
+.optimization-metrics>div small{white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+.optimization-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
+.optimization-counts>div{display:grid;gap:4px;padding:8px 4px;background:#e9ede5;border-radius:8px;text-align:center;min-width:0}
+.optimization-counts b{font:700 1.15rem Mono}
+.optimization-counts small{font-size:.72rem;overflow-wrap:anywhere;line-height:1.2}
+.optimization-group{border:1px solid #b5c2b9;border-radius:8px;padding:10px;margin:6px 0;overflow-wrap:anywhere}
+.optimization-group summary{cursor:pointer;font:600 .85rem Mono}
+.optimization-tile{min-width:0}
+.optimization-metrics>div small{font-family:Space,sans-serif;overflow-wrap:normal;letter-spacing:0;font-size:.75rem}
+.optimization-counts small{font-family:Space,sans-serif;overflow-wrap:normal}
+@media(max-width:420px){.optimization-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.optimization-counts>div{grid-template-columns:auto 1fr;align-items:center;text-align:left;padding:9px 10px;gap:8px}.optimization-counts small{font-size:.76rem;line-height:1.15}.optimization-metrics>div{padding:9px 6px}}

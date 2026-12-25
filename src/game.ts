@@ -1,4 +1,5 @@
 import { budgets } from './budgets';
+import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
 import { capacities, delays, compare, flag, counterValue } from './control';
 import { Batch, inputOrders, routingOrders, terminals } from './inputs';
@@ -139,6 +140,7 @@ export type Mission = {
   industrial?: {index:number; quotas:number[]};
   growthStage?:number;
   foundry?:{stage:number;previous:number;brief:string};
+  optimizationKey?:string;
 };
 export const exact = (name: string, d: number, target: V, hint: string, par: number, count = 8): Mission => ({
   name,
@@ -283,6 +285,7 @@ export const baseOrders = expand(classic);
 // Score the entire plant, including the splitters that serve multiple depots.
 baseOrders.forEach((m, i) => {
   m.par = budgets.campaign[i];
+  Object.assign(m,calibrated(m,"base"+i));
   if (m.lanes) {
     const independent = budgets.independent[Math.floor(i / 32) * 8 + (i % 32) - 24];
     m.twoStar = Math.max(Math.ceil(m.par * 1.25), independent);

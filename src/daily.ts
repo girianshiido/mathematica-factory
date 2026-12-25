@@ -5,6 +5,7 @@ import { inputOrders } from './inputs';
 
 import { type V, I, vec, add, eq, mul, num, op, str, zero } from './math';
 import { deck } from './daily-index';
+import {calibrated} from './optimization';
 
 // Civil dates are converted to UTC only for arithmetic. Local midnight decides
 // availability, including on 23- and 25-hour days.
@@ -568,5 +569,5 @@ export function daily(date: string): DailyMission {
       difficulty: order.par <= 10 ? 1 : order.par <= 20 ? 2 : order.par <= 35 ? 3 : order.par <= 50 ? 4 : 5,
     };
   }
-  return { ...candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]), par: budgets.days[d][i] };
+  return calibrated({ ...candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]), par: budgets.days[d][i] },'day'+d+':'+i);
 }

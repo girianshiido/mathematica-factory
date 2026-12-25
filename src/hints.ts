@@ -1,5 +1,6 @@
 import { type Mission, baseOrders, catalog } from './game';
 import { inputOrders } from './inputs';
+import {optimizedHints} from './optimization-hints';
 import type { progressOf } from './contracts';
 
 // A wallet holds only permanent purchases. Grants follow the actual records,
@@ -294,6 +295,7 @@ function construction(recipe: string) {
   return route.startsWith('(') ? route.slice(1, -1) : route;
 }
 export function hintsFor(m: Mission): [string, string] {
+  if(m.optimizationKey&&optimizedHints[m.optimizationKey])return optimizedHints[m.optimizationKey];
   if (m.lead && m.recipe) {
     const route = m.otherRecipe
       ? 'Feed two sides of the depot. A = ' +

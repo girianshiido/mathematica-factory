@@ -754,3 +754,5 @@ runResearchTests();
 
 import {runRoutingTests} from './routing-tests';
 runRoutingTests();
+import {runOptimizationTests} from './optimization-tests';
+runOptimizationTests();
