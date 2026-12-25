@@ -2184,3 +2184,26 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .engineering-medal {font:600 .72rem Mono;color:#81592d;}
 .engineering-medal.earned {color:#177865;}
 @media(max-height:460px){#copyHint.block-actions {bottom:calc(var(--edge) + var(--dock) + 52px);}}
+
+/* Industrial Frontier: one persistent site, distinct phase checkpoints. */
+.growth-link {border-color:#177865;}
+.growth-link em {color:#177865;}
+.growth-phase {border:1px solid #aeb8af;background:#f4f6ef;border-radius:10px;padding:10px;margin:6px 0;}
+.growth-phase.active {border:2px solid #177865;background:#e4f2e9;}
+.growth-phase > .row {gap:8px;align-items:center;}
+.growth-phase-number {font:700 .8rem Mono;color:#bf6027;}
+.growth-phase-state {margin-left:auto;font:600 .69rem Mono;color:#69736c;text-align:right;}
+.growth-phase-state.good {color:#177865;}
+.growth-phase small {display:block;margin:4px 0 0 25px;color:#51605b;font:500 .72rem Mono;}
+.growth-phase p {font-size:.84rem;margin:6px 0;}
+.growth-phase .growth-record {font:500 .75rem Mono;white-space:nowrap;}
+.growth-phase .growth-stars {color:#be520e;white-space:nowrap;font-size:1.04rem;}
+.growth-phase button {min-height:32px;font-size:.75rem;padding:4px 8px;}
+.growth-contract {margin:8px 0;}
+.growth-contract .row {gap:6px;align-items:center;}
+.growth-contract .row span {font:600 .75rem Mono;white-space:nowrap;}
+.growth-current {margin-bottom:8px;}
+@media(max-width:365px){.growth-phase .row{flex-wrap:wrap;}.growth-phase-state{margin-left:0;}}
+.growth-phase .growth-record {white-space:normal;line-height:1.3;}
+.growth-archive {margin:8px 0;padding:5px 0;border-bottom:1px solid #d5dbd2;}
+.growth-archive button {margin:4px 0;}

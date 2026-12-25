@@ -1,3 +1,4 @@
+import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage } from './growth';
 import { validBlueprints } from './blueprints';
 import { catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
 import { orderKey } from './contracts';
@@ -18,7 +19,7 @@ export type Backup={
 const ordersBySlot=new Map(levels.map((m,i)=>[orderKey(i),m]));
 const orderSlots=new Set(ordersBySlot.keys());
 const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
-const workshopSlot=(s:string)=>orderSlots.has(s)||/^map-[123]$/.test(s)||dateSlot(s)||(s.startsWith('build[')&&s.length<=1805);
+const workshopSlot=(s:string)=>s===growthSlot||orderSlots.has(s)||/^map-[123]$/.test(s)||dateSlot(s)||(s.startsWith('build[')&&s.length<=1805);
 const object=(a:unknown):a is Record<string,any>=>typeof a==='object'&&a!==null&&!Array.isArray(a);
 const int=(n:unknown,min:number,max:number)=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max;
 const numberField=(o:Record<string,any>,k:string,min:number,max:number)=>o[k]===undefined||int(o[k],min,max);
@@ -27,7 +28,7 @@ function validCells(cells:unknown):cells is Cell[]{
   const keys=new Set<string>(),hubs=new Set<number>(),feeds=new Set<number>();
   for(const c of cells){
     if(!object(c)||!int(c.x,-1e9,1e9)||!int(c.y,-1e9,1e9)||typeof c.id!=='string'||
-      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,14)||!numberField(c,'mode',0,(modeCount(c.id)??filters.length)-1)||
+      !Object.hasOwn(catalog,c.id)||!int(c.dir,0,3)||!numberField(c,'lane',0,Math.max(14,growthMaxDepots-1))||!numberField(c,'mode',0,(modeCount(c.id)??filters.length)-1)||
       (c.flip!==undefined&&typeof c.flip!=='boolean'))return false;
     if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(6).includes(c.res)&&!/^[-+]?\d{1,9}$/.test(String(c.res)))return false;
     if(c.id==='src'&&typeof c.res!=='string')return false;
@@ -53,11 +54,11 @@ function expectedTerminals(slot:string):{hubs:number;feeds:number}|undefined{
 function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
 }
-function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:number}){
+function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:number},mission?:Mission){
     if(!object(r)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
-    const industry=ordersBySlot.get(slot)?.industrial;
+    const industry=(mission??ordersBySlot.get(slot))?.industrial;
     if(industry){
       if(r.cadence!==benchmarkCadence||!Array.isArray(r.windows)||r.windows.length!==windowCount||
         r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
@@ -71,7 +72,23 @@ function validWorkshop(v:unknown,slot:string){
     (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
     !numberField(v,'best',0,constructionLimit)||!numberField(v,'finishedCost',0,constructionLimit)||!numberField(v,'seed',0,4294967295)||!numberField(v,'compactBest',1,constructionLimit)||
     (v.view!==undefined&&!validView(v.view)))return false;
-  const expected=expectedTerminals(slot);
+  const growth=slot===growthSlot?v.growth:undefined;
+  if(slot===growthSlot){
+    if(!object(growth)||!validGrowthStage(growth.stage)||!Array.isArray(growth.records)||!Array.isArray(growth.archives)||
+       growth.records.length<growth.stage||growth.records.length>growth.stage+1||growth.archives.length!==growth.records.length)return false;
+    for(let i=0;i<growth.records.length;i++){
+      const m=growthOrders[i],term={hubs:m.lanes!.length,feeds:0},archive=growth.archives[i];
+      if(!validProduction(growth.records[i],slot,term,m)||!object(archive)||!validProduction(archive.production,slot,term,m)||
+         !object(archive.engineering)||Object.keys(archive.engineering).some(k=>!['compact','supply'].includes(k))||
+         !archive.engineering.compact||!archive.engineering.supply||
+         !Object.values(archive.engineering).every(r=>validProduction(r,slot,term,m)))return false;
+    }
+    const current=growth.records[growth.stage];
+    if((v.done||v.cleared||v.best>0||v.plan||v.production||v.engineering)&&!current)return false;
+    if(current&&(!v.production||!v.plan||v.best!==current.plan.cost))return false;
+  }else if(v.growth!==undefined)return false;
+  const m=slot===growthSlot?growthOrders[growth.stage]:ordersBySlot.get(slot);
+  const expected=slot===growthSlot?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);
   if(!topology(v.cells,expected))return false;
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
@@ -80,11 +97,11 @@ function validWorkshop(v:unknown,slot:string){
     if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
     try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost)return false;}catch{return false;}
   }
-  if(ordersBySlot.get(slot)?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
-  if(v.production!==undefined&&!validProduction(v.production,slot,expected))return false;
+  if(m?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
+  if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;
   if(v.engineering!==undefined){
-    if(!ordersBySlot.get(slot)?.industrial||!object(v.engineering)||Object.keys(v.engineering).some(k=>!['compact','supply'].includes(k)))return false;
-    for(const r of Object.values(v.engineering))if(!validProduction(r,slot,expected))return false;
+    if(!m?.industrial||!object(v.engineering)||Object.keys(v.engineering).some(k=>!['compact','supply'].includes(k)))return false;
+    for(const r of Object.values(v.engineering))if(!validProduction(r,slot,expected,m))return false;
   }
   return true;
 }
@@ -98,7 +115,7 @@ export function parseBackup(text:string):Backup{
   const b=JSON.parse(text);
   if(!object(b)||b.format!=='mathematica-factory-save'||b.schema!==1||!object(b.profile)||!Array.isArray(b.entries)||b.entries.length>20000)throw Error('Not a supported Mathematica Factory backup.');
   const p=b.profile;
-  if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||!int(p.active,-2,levels.length-1)||!int(p.legacy,0,6)||
+  if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||(!int(p.active,growthId,levels.length-1)||p.active===-3)||!int(p.legacy,0,6)||
     !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||
     (p.dailySlot!==undefined&&(typeof p.dailySlot!=='string'||!dateSlot(p.dailySlot))))throw Error('Invalid profile metadata.');
   const seen=new Set<string>();
@@ -112,8 +129,8 @@ export function parseBackup(text:string):Backup{
     else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels')valid=typeof value==='boolean';
     else if(key==='minimap')valid=['auto','always','off'].includes(value);
-    else if(key==='active')valid=int(value,-3,levels.length-1);
-    else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k))&&int(n,0,3));
+    else if(key==='active')valid=int(value,growthId,levels.length-1);
+    else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k)||(/^growth-phase-\d+$/.test(k)&&validGrowthStage(Number(k.slice(13)))))&&int(n,0,3));
     if(!valid)throw Error('Invalid save entry: '+key.slice(0,40));
   }
   // Normalize only metadata. All validated workshop records are retained verbatim.

@@ -739,3 +739,6 @@ runIndustrialTests();
 
 import { runEngineeringTests } from './engineering-tests';
 runEngineeringTests();
+
+import { runGrowthTests } from './growth-tests';
+runGrowthTests();
