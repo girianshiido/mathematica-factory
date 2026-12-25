@@ -1,3 +1,4 @@
+import { validBlueprints } from './blueprints';
 import { catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
 import { orderKey } from './contracts';
 import { validDate, firstDay } from './daily';
@@ -52,6 +53,19 @@ function expectedTerminals(slot:string):{hubs:number;feeds:number}|undefined{
 function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
 }
+function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:number}){
+    if(!object(r)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
+      !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
+      r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
+    const industry=ordersBySlot.get(slot)?.industrial;
+    if(industry){
+      if(r.cadence!==benchmarkCadence||!Array.isArray(r.windows)||r.windows.length!==windowCount||
+        r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
+        r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
+    }
+    try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost)return false;}catch{return false;}
+  return true;
+}
 function validWorkshop(v:unknown,slot:string){
   if(!object(v)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
     (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
@@ -67,18 +81,10 @@ function validWorkshop(v:unknown,slot:string){
     try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost)return false;}catch{return false;}
   }
   if(ordersBySlot.get(slot)?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
-  if(v.production!==undefined){
-    const r=v.production;
-    if(!object(r)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
-      !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
-      r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
-    const industry=ordersBySlot.get(slot)?.industrial;
-    if(industry){
-      if(r.cadence!==benchmarkCadence||!Array.isArray(r.windows)||r.windows.length!==windowCount||
-        r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
-        r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
-    }
-    try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost)return false;}catch{return false;}
+  if(v.production!==undefined&&!validProduction(v.production,slot,expected))return false;
+  if(v.engineering!==undefined){
+    if(!ordersBySlot.get(slot)?.industrial||!object(v.engineering)||Object.keys(v.engineering).some(k=>!['compact','supply'].includes(k)))return false;
+    for(const r of Object.values(v.engineering))if(!validProduction(r,slot,expected))return false;
   }
   return true;
 }
@@ -103,6 +109,7 @@ export function parseBackup(text:string):Backup{
     try{value=JSON.parse(raw);}catch{throw Error('Unreadable entry: '+key.slice(0,40));}
     let valid=false;
     if(workshopSlot(key))valid=validWorkshop(value,key);
+    else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels')valid=typeof value==='boolean';
     else if(key==='minimap')valid=['auto','always','off'].includes(value);
     else if(key==='active')valid=int(value,-3,levels.length-1);

@@ -8,6 +8,7 @@ import { orderKey, rating } from './src/contracts';
 import { pack } from './src/plans';
 import { testPlant } from './build-industrial';
 import { industrialPars } from './src/industrial-pars';
+import { engineeringGoals, sourceCount } from './src/engineering';
 
 export function runIndustrialTests(){
   assert.equal(industrialStart,328);
@@ -43,10 +44,11 @@ export function runIndustrialTests(){
     assert.equal(rating(cost,m),3);
     const record=test.record()!;
     assert.equal(record.windows!.length,windowCount);
+    assert.deepEqual(engineeringGoals(m),{compact:cells.length,sources:sourceCount(record)});
     assert(record.windows!.every(w=>w.every(n=>n<=windowTicks)));
     const profile={name:'Industrial',last:1,completed:0,active:industrialStart+i,legacy:0,stars:0};
     const slot=orderKey(industrialStart+i);
-    const save={cells,count:m.count,done:true,best:cost,plan:{cost,tiles:pack(cells)},production:record};
+    const save={cells,count:m.count,done:true,best:cost,plan:{cost,tiles:pack(cells)},production:record,engineering:{compact:record,supply:record}};
     const b=makeBackup(profile,[[slot,JSON.stringify(save)]]);
     assert.equal(parseBackup(JSON.stringify(b)).entries.length,1);
     record.windows![0][0]=0;

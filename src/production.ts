@@ -1,4 +1,5 @@
 import { Factory, type Cell, type Mission } from './game';
+import { FlowDiagnostics } from './diagnostics';
 import { costOf, pack, type SavedPlan } from './plans';
 
 export const windowTicks=60;
@@ -60,9 +61,10 @@ export class ProductionTest {
   readonly counts: number[];
   readonly warmup: number;
   readonly windows:number[][];
+  readonly diagnostics?:FlowDiagnostics;
   rejected=0;
   done=false;
-  constructor(readonly cells:Cell[],readonly mission:Mission){
+  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
     this.windows=Array.from({length:windowCount},()=>this.counts.map(()=>0));
@@ -75,12 +77,14 @@ export class ProductionTest {
         this.windows[w][lane]++;
       }
     },benchmarkCadence);
+    if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
     this.warmup=mission.industrial?warmupFor(this.factory):Math.max(60,cells.length*2+30);
   }
   get progress(){return this.factory.time/(this.warmup+sampleTicks);}
   step(){
     if(this.done)return;
     this.factory.step();
+    if(this.factory.time>this.warmup)this.diagnostics?.sample();
     this.done=this.factory.time>=this.warmup+sampleTicks;
   }
   get qualified(){return this.done&&this.rejected===0&&(this.mission.industrial?

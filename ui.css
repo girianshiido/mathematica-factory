@@ -2156,3 +2156,31 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .industry-window { display:block; font-family: 'IBM Plex Mono',monospace; }
 .industry-fail { border-left:3px solid #aa4b28; }
 @media(max-width:450px){.industry-lane { padding:9px 7px; gap:8px; }.industry-lane em{font-size:.72rem;}}
+
+/* Saved modules, measured flow, and independent engineering records. */
+#copyHint.block-actions {
+  display:flex; flex-direction:column; gap:5px; align-items:center;
+  padding:7px 9px; z-index:5; border-radius:12px;
+}
+#copyHint.block-actions[hidden],#flowHint[hidden] {display:none!important;}
+#copyHint > span {font:600 .76rem Mono,monospace;text-align:center;}
+.block-prompt-buttons {display:flex;flex-wrap:wrap;justify-content:center;gap:4px;}
+.block-prompt-buttons button {min-height:32px;padding:4px 8px;font-size:.76rem;}
+#flowHint {position:fixed;left:50%;bottom:calc(var(--edge) + var(--dock) + 60px);transform:translateX(-50%);z-index:4;
+  border:2px solid #53697b;background:#e6edf2;box-shadow:0 2px var(--ink);font-size:.77rem;white-space:nowrap;}
+#blueprintPreview {display:block;width:100%;height:auto;max-height:230px;border:1px solid #aeb8ac;border-radius:10px;}
+.blueprint-row,.flow-row {text-align:left;min-width:0;}
+.blueprint-row span,.flow-row span {min-width:0;overflow-wrap:anywhere;}
+.flow-row img {width:35px;height:35px;object-fit:contain;flex-shrink:0;}
+.flow-row em {font-size:.69rem;text-align:right;white-space:normal;max-width:100px;}
+.flow-summary {display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
+.flow-summary span {font:600 .73rem Mono;background:#e5e9e2;border-radius:5px;padding:5px;}
+.flow-tabs {margin:8px 0;}
+.industry-secondary {margin-top:7px;}
+.engineering-card {border:1px solid #aab6ab;border-radius:11px;padding:11px 12px;margin:9px 0;display:grid;gap:5px;}
+.engineering-card strong {font:700 1.4rem Mono;color:var(--ink);}
+.engineering-card small {font:500 .77rem Mono;color:var(--muted);}
+.engineering-card p {margin:3px 0 6px;font-size:.85rem;}
+.engineering-medal {font:600 .72rem Mono;color:#81592d;}
+.engineering-medal.earned {color:#177865;}
+@media(max-height:460px){#copyHint.block-actions {bottom:calc(var(--edge) + var(--dock) + 52px);}}

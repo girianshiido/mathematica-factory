@@ -736,3 +736,6 @@ void runStorageTests().catch(e=>{console.error(e);process.exitCode=1;});
 
 import { runIndustrialTests } from './industrial-tests';
 runIndustrialTests();
+
+import { runEngineeringTests } from './engineering-tests';
+runEngineeringTests();

@@ -1,0 +1,45 @@
+import { type Mission } from './game';
+import { type ProductionRecord, benchmarkCadence, windowTicks } from './production';
+import { engineeringPars } from './engineering-pars';
+
+export type EngineeringArchive={compact?:ProductionRecord;supply?:ProductionRecord};
+export const sourceCount=(r:ProductionRecord)=>r.plan.tiles?.filter(t=>t[2]==='src').length??Infinity;
+export const reserveQuotas=(m:Mission)=>m.industrial!.quotas.map(n=>Math.min(windowTicks,n+20));
+export function reserveScore(record:ProductionRecord|undefined,m:Mission){
+  if(!record?.windows||record.cadence!==benchmarkCadence)return 0;
+  const quota=m.industrial!.quotas,targets=reserveQuotas(m);
+  const ratios=quota.map((n,i)=>targets[i]===n?1:
+    Math.max(0,Math.min(1,(Math.min(...record.windows!.map(w=>w[i]))-n)/(targets[i]-n))));
+  return Math.min(...ratios);
+}
+export function hasReserve(record:ProductionRecord|undefined,m:Mission){
+  return !!record?.windows&&record.cadence===benchmarkCadence&&record.windows.every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
+}
+const throughput=(r:ProductionRecord)=>r.counts.reduce((sum,n)=>sum+n,0);
+export function betterIndustrialRate(candidate:ProductionRecord,prior:ProductionRecord|undefined,m:Mission){
+  if(!prior?.windows||prior.cadence!==benchmarkCadence)return true;
+  const reserve=reserveScore(candidate,m)-reserveScore(prior,m);
+  if(reserve)return reserve>0;
+  const sum=throughput(candidate)-throughput(prior);
+  return sum?sum>0:candidate.plan.cost<prior.plan.cost||
+    (candidate.plan.cost===prior.plan.cost&&candidate.footprint<prior.footprint);
+}
+export function archiveEngineering(archive:EngineeringArchive|undefined,record:ProductionRecord):EngineeringArchive{
+  const result={...archive};
+  const c=result.compact,s=result.supply;
+  if(!c||record.footprint<c.footprint||(record.footprint===c.footprint&&
+    (record.plan.cost<c.plan.cost||(record.plan.cost===c.plan.cost&&sourceCount(record)<sourceCount(c)))))result.compact=record;
+  if(!s||sourceCount(record)<sourceCount(s)||(sourceCount(record)===sourceCount(s)&&
+    (record.plan.cost<s.plan.cost||(record.plan.cost===s.plan.cost&&record.footprint<s.footprint))))result.supply=record;
+  return result;
+}
+export function engineeringGoals(m:Mission){
+  return engineeringPars[m.industrial!.index];
+}
+export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
+  const goals=engineeringGoals(m);
+  // 4.2 records are valid evidence and may also seed the new archives.
+  const compact=Math.min(archive?.compact?.footprint??Infinity,record?.footprint??Infinity);
+  const sources=Math.min(archive?.supply?sourceCount(archive.supply):Infinity,record?sourceCount(record):Infinity);
+  return {compact:!!goals&&compact<=goals.compact,supply:!!goals&&sources<=goals.sources,reserve:hasReserve(record,m)};
+}
