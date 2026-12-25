@@ -2278,10 +2278,8 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .lab-groups>button{flex:1 1 95px;min-width:0;white-space:normal}
 .batch td.routing-inactive{color:#87918b;background:#eef0e9;text-align:center}
 .routing-shortcut{margin:8px 0}
-.grid .research-machine{min-width:0;gap:8px;align-items:center;flex-direction:row;padding:8px}
-.grid .research-machine img{flex:none;width:36px;height:36px}
-.grid .research-machine span{min-width:0;overflow-wrap:anywhere;line-height:1.2;font-size:.88rem}
-@media(max-width:365px){.grid .research-machine{flex-direction:column;align-items:flex-start}}
+.routing-shortcut button{min-width:0}
+.routing-shortcut button>span{min-width:0;overflow-wrap:anywhere}
 /* Optimization report (4.8) */
 .optimization-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 .optimization-metrics>div{min-width:0;padding:10px 6px}

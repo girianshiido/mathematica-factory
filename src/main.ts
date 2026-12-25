@@ -141,7 +141,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '5.1.1';
+const version = '5.1.2';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -2370,7 +2370,7 @@ const advancedCards = (availableOnly:boolean) => technologies.flatMap(t=>t.machi
   const available=canBuildControl(k)&&catalog[k][3]<=mission.d;
   if(availableOnly&&!available)return '';
   const reason=available?'':technologyMode()==='standard'?'Unavailable in daily challenges · ':!canBuildControl(k)?'Requires '+t.title+' · ':'Locked in this domain · ';
-  return btn('pick-'+k,img(k)+'<span>'+esc(catalog[k][0])+(availableOnly?'':'<small>'+esc(reason+catalog[k][4])+'</small>')+'</span>','',availableOnly?'research-machine':'').replace('<button','<button '+(!available?'disabled':''));
+  return btn('pick-'+k,img(k)+'<span>'+esc(catalog[k][0])+'<small>'+esc(reason+catalog[k][4])+'</small></span>').replace('<button','<button '+(!available?'disabled':''));
 })).join('');
 const technologyShortcut = () => {
   const cards=advancedCards(true);

@@ -3460,7 +3460,7 @@
     ],
     merger: ["Merger", "\u21C9", 1, 0, "Combine up to three input streams into one. Round-robin arbitration; waits only when every input is empty."],
     distributor: ["Distributor", "\u21F6", 1, 0, "Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. A blocked selected outlet waits."],
-    priorityMerger: ["Priority merger", "P\u2191", 1, 0, "Combine three streams. Prefer the rear input, then the counterclockwise and clockwise inputs."],
+    priorityMerger: ["Priority merger", "P\u2191", 1, 0, "Combine up to three streams. Prefer the rear input, then the counterclockwise and clockwise inputs."],
     overflow: ["Overflow valve", "\u21B3", 1, 0, "Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait."],
     tunnelIn: ["Tunnel entrance", "IN", 1, 0, "Send cargo to the first aligned Tunnel exit 1\u201312 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected."],
     tunnelOut: ["Tunnel exit", "OUT", 1, 0, "Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front."],
@@ -6907,7 +6907,7 @@
   function hide() {
     modal.close();
   }
-  var version = "5.1.1";
+  var version = "5.1.2";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
@@ -8571,7 +8571,7 @@
     const available2 = canBuildControl(k) && catalog[k][3] <= mission.d;
     if (availableOnly && !available2) return "";
     const reason = available2 ? "" : technologyMode() === "standard" ? "Unavailable in daily challenges \xB7 " : !canBuildControl(k) ? "Requires " + t3.title + " \xB7 " : "Locked in this domain \xB7 ";
-    return btn("pick-" + k, img(k) + "<span>" + esc(catalog[k][0]) + (availableOnly ? "" : "<small>" + esc(reason + catalog[k][4]) + "</small>") + "</span>", "", availableOnly ? "research-machine" : "").replace("<button", "<button " + (!available2 ? "disabled" : ""));
+    return btn("pick-" + k, img(k) + "<span>" + esc(catalog[k][0]) + "<small>" + esc(reason + catalog[k][4]) + "</small></span>").replace("<button", "<button " + (!available2 ? "disabled" : ""));
   })).join("");
   var technologyShortcut = () => {
     const cards = advancedCards(true);

@@ -277,3 +277,5 @@ Bundle `congruence-tests.ts` with esbuild for Node and run with `--congruences` 
 ## Engineering library (5.1.1)
 
 All usable researched machines appear together in **Advanced logistics**, directly at the top of the Machine library (including Replace machine), in research-tree order. This list is generated from the technology definitions, not a set of hardcoded shortcuts. Control & logistics also lists every advanced machine with its availability and description. Input Lab grants Distributor for free and honors the saved game's other research unlocks, including blueprint arrays; Daily retains a fixed roster. No saved research, records or thresholds are reset.
+
+**5.1.2:** Advanced logistics cards in the main Machine library now use the same icon, name and complete catalogue description as other machine cards. This automatically applies to every future research machine; availability rules are unchanged.

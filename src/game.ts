@@ -46,7 +46,7 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   ],
   merger: ['Merger', '⇉', 1, 0, 'Combine up to three input streams into one. Round-robin arbitration; waits only when every input is empty.'],
   distributor: ['Distributor', '⇶', 1, 0, 'Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. A blocked selected outlet waits.'],
-  priorityMerger: ['Priority merger', 'P↑', 1, 0, 'Combine three streams. Prefer the rear input, then the counterclockwise and clockwise inputs.'],
+  priorityMerger: ['Priority merger', 'P↑', 1, 0, 'Combine up to three streams. Prefer the rear input, then the counterclockwise and clockwise inputs.'],
   overflow: ['Overflow valve', '↳', 1, 0, 'Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait.'],
   tunnelIn: ['Tunnel entrance', 'IN', 1, 0, 'Send cargo to the first aligned Tunnel exit 1–12 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected.'],
   tunnelOut: ['Tunnel exit', 'OUT', 1, 0, 'Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front.'],
