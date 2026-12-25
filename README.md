@@ -291,3 +291,29 @@ Machine targets are costs of successfully commissioned physical reference layout
 **Free tunnels.** Entrance and exit cost zero counted machines, but still occupy two tiles. Zero-machine solutions now earn stars, progression and saved records. Existing verified archived layouts are repriced from their actual tiles; historical records lacking an archived plan are preserved. No mission IDs or old score thresholds change. Previous exported saves import under the new pricing.
 
 Run `python build-logistics.py` to generate fixed contract definitions and separate physical witnesses. The 32 tests run through `npm test` or bundle `logistics-tests.ts` with esbuild and pass `--logistics`.
+
+## Logistics Lab — revised (5.3.0)
+
+The active lab is a curated set of twelve contracts, three per technology,
+rather than eight increasingly repetitive configurations. The former 32
+contracts remain accessible in the **Classic archive**, with the same IDs,
+saved factories, scores, stars and rewards. Revised contracts append at
+389–400; old scores never transfer to a different contract.
+
+Each technology has one introductory task. The advanced tasks test parallel
+arithmetic presses with limited processor throughput, serial-position routing,
+a shared reserve pool, premium machining, multi-stage demand cascades, dynamic
+thermal constraints, express delivery deadlines, and a mixed protected-site
+factory. Every freight shipment has a unique identity and emission time;
+arithmetic transformations may preserve identity, but duplicate deliveries,
+unrelated cargo and wrong results are rejected, including during warm-up.
+Multiple operating regimes commission the identical factory independently;
+each regime must pass all three 60-tick measurement windows. Contract rules
+display the exact schedules, rates, source requirements and processing limits.
+Revised exported certificates are replayed on import.
+
+Reference targets are verified physical constructions, not proofs of global
+optimality. For all twelve contracts the direct substitution of the intended
+technology with its standard counterpart fails commissioning. Generate the
+data and separate reference layouts with `python build-logistics-revision.py`;
+the full test suite checks both the archive and revised lab.

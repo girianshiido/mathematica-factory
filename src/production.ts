@@ -1,4 +1,4 @@
-import {floorProblem} from './logistics';
+import {floorProblem,regimeSpec} from './logistics';
 import { Factory, type Cell, type Mission } from './game';
 import { FlowDiagnostics } from './diagnostics';
 import { costOf, pack, type SavedPlan } from './plans';
@@ -13,6 +13,7 @@ export type ProductionRecord = {
   cadence?: number; // absent in the short-lived 4.0.0 full-speed benchmark
   counts: number[];
   freightOrigins?:number[][][];
+  freightRegimes?:{name:string;windows:number[][];origins:number[][][]}[];
   windows?: number[][];
   footprint: number;
   plan: SavedPlan;
@@ -69,6 +70,10 @@ export class ProductionTest {
   freightError='';
   rejected=0;
   done=false;
+  readonly regimeTests:ProductionTest[];
+  private phase=0;
+  get phaseName(){return this.phase===0?'Normal operation':this.mission.logistics?.regimes?.[this.phase-1]?.name??'Complete';}
+  get currentTest():ProductionTest{return this.phase===0?this:this.regimeTests[this.phase-1]??this;}
   constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
@@ -87,18 +92,28 @@ export class ProductionTest {
     },benchmarkCadence);
     if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
     this.warmup=mission.industrial?warmupFor(this.factory):Math.max(60,cells.length*2+30);
+    this.regimeTests=(mission.logistics?.regimes??[]).map(r=>{
+      const s=regimeSpec(mission.logistics!,r);
+      return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}});
+    });
   }
-  get progress(){return this.factory.time/(this.warmup+sampleTicks);}
+  get progress(){return this.done?1:(this.phase+this.currentTest.factory.time/(this.currentTest.warmup+sampleTicks))/(1+this.regimeTests.length);}
   step(){
     if(this.done)return;
     if(this.layoutError){this.done=true;return;}
+    if(this.phase>0){
+      const t=this.currentTest;t.step();
+      if(t.done){if(this.phase===this.regimeTests.length)this.done=true;else this.phase++;}
+      return;
+    }
     this.factory.step();
     if(this.factory.time>this.warmup)this.diagnostics?.sample();
-    this.done=this.factory.time>=this.warmup+sampleTicks;
+    if(this.factory.time>=this.warmup+sampleTicks){if(this.regimeTests.length)this.phase=1;else this.done=true;}
   }
   get logisticsIssue():string|undefined{
     if(this.layoutError)return this.layoutError;
     if(this.freightError)return this.freightError;
+    if(this.done)for(let i=0;i<this.regimeTests.length;i++){const t=this.regimeTests[i];if(!t.qualified)return this.mission.logistics!.regimes![i].name+': '+(t.logisticsIssue??'Depot rate below quota');}
     const s=this.mission.logistics;if(!s)return;
     if(this.windows.some(w=>w.reduce((a,b)=>a+b,0)<s.minTotal))return 'Total freight quota: '+s.minTotal+' per window.';
     for(let i=0;i<s.customers.length;i++)for(const [origin,n] of Object.entries(s.customers[i].minimum??{})){
@@ -112,6 +127,6 @@ export class ProductionTest {
     minCount(this.counts)>=this.mission.count);}
   record():ProductionRecord|undefined{
     if(!this.qualified)return;
-    return {cadence:benchmarkCadence,counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
+    return {cadence:benchmarkCadence,counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
   }
 }

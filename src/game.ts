@@ -1,4 +1,4 @@
-import {logisticsOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
+import {logisticsRevisionOrders, logisticsOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
@@ -299,7 +299,8 @@ export const industrialStart = baseOrders.length + inputOrders.length;
 export const industrialEnd=industrialStart+industrialOrders.length;
 export const routingStart=industrialEnd;
 export const logisticsStart=routingStart+routingOrders.length+congruenceOrders.length;
-export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders];
+export const logisticsRevisionStart=logisticsStart+logisticsOrders.length;
+export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders,...logisticsRevisionOrders];
 export const labSlotIndex=(slot:number)=>slot<=inputOrders.length?baseOrders.length+slot-1:routingStart+slot-inputOrders.length-1;
 export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.length+index-routingStart+1:index-baseOrders.length+1;
 
@@ -591,6 +592,8 @@ export class Factory {
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
       if(n.id==='hub'&&this.freight&&!pulse(this.freight.spec.customers[n.lane??0].pattern,this.time))continue;
       if (!l && !(this.freight&&n.id==='feed'?pulse(this.freight.spec.sources[n.lane!].pattern,this.time):sourceTick)) continue;
+      // This site's power/thermal constraint applies equally to every processor.
+      if(this.freight?.spec.cycle&&n.tick!==undefined&&!['hub','feed','src','split','filter','switch','register'].includes(n.id)&&this.time-n.tick<this.freight.spec.cycle)continue;
       const args = ports.map((d) => n.input.get(d)!);
       if (ports.length) n.receivedPorts = new Map(n.input);
       n.input.clear();
@@ -611,7 +614,7 @@ export class Factory {
             continue;
           }
           if(this.freight){
-            const ok=this.freight.receive(lane,a);
+            const ok=this.freight.receive(lane,a,this.time);
             if(!ok)n.err=this.freight.lastIssue;
             this.deliver(ok,args,lane);continue;
           }
@@ -627,7 +630,7 @@ export class Factory {
         let v = a;
         if (n.id === 'feed') {
           const row = n.sent ?? 0;
-          if(this.freight)v=this.freight.emit(n.lane!);
+          if(this.freight)v=this.freight.emit(n.lane!,this.time);
           else {if (!batch || row >= batch.rows.length) continue;v = batch.emit(n.lane!, row);}
           n.sent = row + 1;
         } else if (n.id === 'src') v = batch?source(n.res!):(n.rawValue??=source(n.res!));
@@ -666,6 +669,7 @@ export class Factory {
           else {v=op(n.id,a,b);if(!batch){n.memoA=a;n.memoB=b;n.memoValue=v;}}
         }
         if (batch && args.length && !['belt','split','tunnelIn','tunnelOut'].includes(n.id)) v = batch.trace(v, args);
+        if(this.freight?.spec.revision&&args.length&&!['split','filter','register'].includes(n.id))v=this.freight.trace(v,args);
         n.last = v;
         for (const d of n.activeExits!) n.out.set(d,v);
       } catch (e) {

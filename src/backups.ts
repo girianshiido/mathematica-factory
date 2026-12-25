@@ -11,7 +11,7 @@ import { constructionLimit } from './floor';
 import { costOf, unpack, repriceWorkshop } from './plans';
 import { validView } from './minimap';
 import { controlIds, modeCount } from './control';
-import { sampleTicks, benchmarkCadence, windowTicks, windowCount } from './production';
+import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest } from './production';
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
@@ -78,7 +78,19 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
           a.reduce((s,n)=>s+n,0)!==r.windows[j][i]||Object.entries(logistics.customers[i].minimum??{}).some(([k,n])=>a[+k]<n)))||
         r.windows.some((w:number[])=>w.reduce((a,b)=>a+b,0)<logistics.minTotal))return false;
     }
-    try{const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;}catch{return false;}
+    try{
+      const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;
+      // The revised Lab adds identity, mathematical transformations, deadlines
+      // and independently commissioned regimes. Re-run the archived plan, rather
+      // than trusting numeric counts which cannot establish those constraints.
+      if(logistics?.revision){
+        const m=mission??ordersBySlot.get(slot)!;
+        const test=new ProductionTest(c,m);while(!test.done)test.step();
+        const actual=test.record();
+        if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows)||JSON.stringify(actual.freightOrigins)!==JSON.stringify(r.freightOrigins)||
+          JSON.stringify(actual.freightRegimes)!==JSON.stringify(r.freightRegimes))return false;
+      }
+    }catch{return false;}
   return true;
 }
 function validWorkshop(v:unknown,slot:string){

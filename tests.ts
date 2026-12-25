@@ -1,3 +1,4 @@
+import {runLogisticsRevisionTests} from './logistics-revision-tests';
 import { runObjectTests } from './object-tests';
 runObjectTests();
 import { runControlTests } from "./control-tests";
@@ -263,8 +264,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 389);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 389);
+assert.equal(levels.length, 401);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 401);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -767,3 +768,5 @@ runCongruenceTests();
 
 import {runLogisticsTests} from "./logistics-tests";
 runLogisticsTests();
+
+runLogisticsRevisionTests();
