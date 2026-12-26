@@ -1,3 +1,4 @@
+import {foundationCampaign,foundationKey} from './foundations';
 import {timingCurrent} from './timing';
 import type {Mission} from './game';
 import {repriceWorkshop} from './plans';
@@ -56,6 +57,12 @@ export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
   for(const [i,m] of campaign5){
     let best:number|undefined;
     try{best=recordOf(JSON.parse(store.getItem(key+campaign5Key(i))??'null'));}catch{}
+    if(best!==undefined)records[i]=records[i]??best;
+    grades[i]=Math.max(grades[i],rating(best,m));
+  }
+  for(const [i,m] of foundationCampaign){
+    let best:number|undefined;
+    try{best=recordOf(JSON.parse(store.getItem(key+foundationKey(i))??'null'));}catch{}
     if(best!==undefined)records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,m));
   }

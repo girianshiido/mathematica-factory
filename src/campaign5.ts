@@ -1,3 +1,4 @@
+import {foundationCampaign,foundationKey} from './foundations';
 import {qualityCampaign} from './quality-contracts';
 import type { Mission, Cell } from './game';
 import { reference, orderKey } from './contracts';
@@ -247,8 +248,8 @@ const phaseBriefs=[
 export const campaign5=new Map<number,Mission>();
 export const pilotIndex=(d:number,phase:number)=>d*32+16+phase;
 export const campaign5Key=(i:number)=>'v5-order-'+i;
-export const activeOrderKey=(i:number)=>campaign5.has(i)?campaign5Key(i):revised.has(i)?revisionKey(i):orderKey(i);
-export const activeMission=(i:number,base:Mission)=>campaign5.get(i)??revised.get(i)??base;
+export const activeOrderKey=(i:number)=>foundationCampaign.has(i)?foundationKey(i):campaign5.has(i)?campaign5Key(i):revised.has(i)?revisionKey(i):orderKey(i);
+export const activeMission=(i:number,base:Mission)=>foundationCampaign.get(i)??campaign5.get(i)??revised.get(i)??base;
 function challengeMission(d:number,i:number,ch:Challenge):Mission{
   const budget=campaign5Pars[i]?.machines??1,count=i%32<8?8:12;
   if(ch.paired||ch.test){

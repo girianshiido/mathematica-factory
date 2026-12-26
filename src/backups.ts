@@ -1,3 +1,4 @@
+import {foundationCampaign,foundationKey} from './foundations';
 import {LoadTrial,loadTrialVersion,supportsLoadTrial} from './load-trials';
 import {lateFoundrySlots} from './late-foundries';
 import {qualityCampaign} from './quality-contracts';
@@ -21,7 +22,7 @@ import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
-  guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;activeClassic?:boolean;campaign5?:boolean;activeEdition?:'current'|'revision4'|'original';
+  campaignPath?:boolean;guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;activeClassic?:boolean;campaign5?:boolean;activeEdition?:'current'|'revision4'|'original';
 };
 export type Backup={
   format:'mathematica-factory-save'; schema:1; created:string; profile:ProfileData; entries:[string,string][];
@@ -29,6 +30,7 @@ export type Backup={
 const ordersBySlot=new Map(levels.map((m,i)=>[orderKey(i),m]));
 for(const [i,m] of revised)ordersBySlot.set(revisionKey(i),m);
 for(const [i,m] of campaign5)ordersBySlot.set(campaign5Key(i),m);
+for(const [i,m] of foundationCampaign)ordersBySlot.set(foundationKey(i),m);
 const orderSlots=new Set(ordersBySlot.keys());
 const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
 const reviewStage=(s:string)=>{const n=Number(s.slice(14));return validGrowthStage(n)&&s===reviewSlot(n)?n:undefined;};
@@ -182,9 +184,9 @@ function validWorkshop(v:unknown,slot:string){
   return true;
 }
 export function makeBackup(profile:ProfileData,entries:[string,string][]):Backup{
-  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition}=profile;
+  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition,campaignPath}=profile;
   return {format:'mathematica-factory-save',schema:1,created:new Date().toISOString(),
-    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition},entries};
+    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition,campaignPath},entries};
 }
 export const backupLimit=64*1024*1024;
 export function serializeBackup(backup:Backup){
@@ -199,7 +201,7 @@ export function parseBackup(text:string):Backup{
   const p=b.profile;
   if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||(!int(p.active,growthId,levels.length-1)||p.active===-3)||!int(p.legacy,0,6)||
     !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||
-    (p.campaign5!==undefined&&typeof p.campaign5!=='boolean')||(p.activeEdition!==undefined&&!['current','revision4','original'].includes(p.activeEdition))||
+    (p.campaignPath!==undefined&&typeof p.campaignPath!=='boolean')||(p.campaign5!==undefined&&typeof p.campaign5!=='boolean')||(p.activeEdition!==undefined&&!['current','revision4','original'].includes(p.activeEdition))||
     (p.dailySlot!==undefined&&(typeof p.dailySlot!=='string'||!dateSlot(p.dailySlot))))throw Error('Invalid profile metadata.');
   const seen=new Set<string>();
   for(const row of b.entries){
@@ -213,7 +215,7 @@ export function parseBackup(text:string):Backup{
       // Exact former slots of the 5.9 objectives are retired, but an export made
       // before this update must still be importable. Their scores stay historical.
       if(object(value)){
-        const oldSlots=new Set([...qualityCampaign.keys(),...lateFoundrySlots].map(orderKey));
+        const oldSlots=new Set([...qualityCampaign.keys(),...lateFoundrySlots,...foundationCampaign.keys()].map(orderKey));
         value=Object.fromEntries(Object.entries(value).filter(([k,mask])=>!oldSlots.has(k)||!int(mask,1,63)));
       }
       valid=validAchievementLedger(value);if(valid)row[1]=JSON.stringify(value);
@@ -237,5 +239,5 @@ export function parseBackup(text:string):Backup{
   }
   // Normalize only metadata. All validated workshop records are retained verbatim.
   return makeBackup({name:p.name.trim(),last:Date.now(),completed:int(p.completed,0,10000)?p.completed:0,
-    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot,activeClassic:typeof p.activeClassic==='boolean'?p.activeClassic:undefined,campaign5:p.campaign5,activeEdition:p.activeEdition},b.entries);
+    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,campaignPath:p.campaignPath,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot,activeClassic:typeof p.activeClassic==='boolean'?p.activeClassic:undefined,campaign5:p.campaign5,activeEdition:p.activeEdition},b.entries);
 }

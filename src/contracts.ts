@@ -516,13 +516,13 @@ export function rating(best: number | undefined, m: Mission) {
 export function grade(best: number | undefined, par: number, two = Math.ceil(par * 1.25)) {
   return best===undefined ? 0 : best <= par ? 3 : best <= two ? 2 : 1;
 }
-export function progressOf(records: (number | undefined)[], legacy = 0) {
+export function progressOf(records: (number | undefined)[], legacy = 0, synthesis:readonly boolean[] = []) {
   const totals = designs.map((_, d) => records.slice(d * 32, d * 32 + 32).filter(n=>n!==undefined).length);
   const extra = records.slice(designs.length * 32).filter(n=>n!==undefined).length;
   const total = totals.reduce((a, b) => a + b, extra);
   // The eight foundations are sequential. Previously earned access is permanent.
   const foundations = totals.map((_, d) => records.slice(d * 32, d * 32 + 8).filter(n=>n!==undefined).length);
-  const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8);
+  const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8 && !!synthesis[d-1]);
   const allowed = (i: number) => {
     if (i < 0 || i >= designs.length * 32) return true;
     const d = Math.floor(i / 32),
@@ -533,5 +533,5 @@ export function progressOf(records: (number | undefined)[], legacy = 0) {
     if (j <= 24) return foundations[d] === 8;
     return records[i - 1]!==undefined;
   };
-  return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
+  return { total, totals, foundations, synthesis, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
 }

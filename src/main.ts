@@ -1,3 +1,5 @@
+import {foundationCampaign,foundationKey} from './foundations';
+import {synthesisIndex,largeFoundryIndex,commissioned,synthesisResults,grandfatherAccess,worldRequirement} from './campaign-path';
 import {LoadTrial,loadScenarios,loadTrialNames,supportsLoadTrial,betterLoadTrial,loadTrialVersion,type LoadTrialRecord} from './load-trials';
 import {signalExchange} from './signal-exchange';
 import {processingTicks,processingName,timingCurrent,quotaCeiling} from './timing';
@@ -152,7 +154,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.2';
+const version = '6.2.3';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -186,7 +188,7 @@ function refreshStorageStatus(){
 dataStore.onChange=refreshStorageStatus;
 const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
-const isV5=()=>id>=0&&campaign5.has(id)&&slot===campaign5Key(id);
+const isV5=()=>id>=0&&(campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
 
 let id = 0,
@@ -227,6 +229,7 @@ type Profile = ScoreSummary & {
   completed: number;
   active: number;
   legacy: number;
+  campaignPath?:boolean;
   guided?: boolean;
   lab64?: boolean;
   dailySlot?: string;
@@ -240,6 +243,7 @@ let profiles: Profile[] = [],
   home = true;
 let achievementLedger:AchievementLedger={},achievementsDirty=false;
 let visibleRecords:(number|undefined)[]=[],visibleGrades:number[]=[];
+let campaignSynthesis:boolean[]=[];
 let records: (number | undefined)[] = [], grades:number[] = [],
   tree = progressOf([]);
 let industrialTimes:number[][]=[], industrialRejected:number[]= [];
@@ -515,11 +519,16 @@ function selectProfile(p: Profile) {
     if (records.slice(d * 32, d * 32 + 32).filter(n=>n!==undefined).length >= 8 && !p.guided && d < 5)
       p.legacy = Math.max(p.legacy, d + 1);
   p.guided = true;
-  tree = progressOf(records, p.legacy);
+  if(!p.campaignPath){p.legacy=grandfatherAccess(records,p.legacy);p.campaignPath=true;writeIndex();}
+  campaignSynthesis=synthesisResults(dataStore,prefix);
+  tree = progressOf(records,p.legacy,campaignSynthesis);
   regrade(p, records,grades);
   ({records:visibleRecords,grades:visibleGrades}=currentScores(dataStore,prefix));
   p.completed=visibleRecords.filter(n=>n!==undefined).length;p.stars=visibleGrades.reduce((a,b)=>a+b,0);
   purchases = read<Purchases>('hints', {});
+  let refunded=false;
+  for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
+  if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
   achievementLedger=migrateAchievements(dataStore,prefix,dataStore.keys(),priorAchievements,undefined,(key,s)=>migratedMastery.push([prefix+key,JSON.stringify(s)]));
@@ -537,7 +546,7 @@ function newKey(){return 'mf:save:'+Date.now().toString(36)+Math.random().toStri
 function newProfile(name: string) {
   if(!home)title();
   const key = newKey();
-  const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0, campaign5:true };
+  const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0, campaign5:true,campaignPath:true };
   profiles.unshift(p);
   writeIndex();
   selectProfile(p);
@@ -655,7 +664,7 @@ function nameForm(p?: Profile) {
       '<p>' +
       (p
         ? 'Your orders and records will be kept.'
-        : 'Your other games will be kept. Complete the first eight orders in each branch to unlock the next one.') +
+        : 'Your other games will be kept. Complete eight foundations and the first industrial certification in each world to unlock the next one.') +
       '</p><div class="actions">' +
       btn('confirmName:' + (p?.key || ''), p ? 'Save name' : 'Start campaign', '', 'primary') +
       '</div>',
@@ -731,7 +740,9 @@ function save(extra:Entry[]=[]){
   if (state.best!==undefined && id >= 0) {
     records[id] = records[id]??state.best;
     grades[id]=Math.max(grades[id]??0,rating(state.best,mission));
-    tree = progressOf(records, profile.legacy);
+    if(id===synthesisIndex(mission.d)&&commissioned(state,mission))campaignSynthesis[mission.d]=true;
+    tree = progressOf(records,profile.legacy,campaignSynthesis);
+    profile.legacy=Math.max(profile.legacy,tree.open.lastIndexOf(true));
     if(visibleOrder(id)){visibleRecords[id]=state.best;visibleGrades[id]=rating(state.best,mission);}
   }
   profile.lab64 = true;
@@ -847,34 +858,25 @@ function rebuild() {
   closeInspect();
   stats();
 }
-function pilotCertified(i:number){const s=read<Save|undefined>(campaign5Key(i),undefined);return !!(s?.production?.windows&&s.plan&&recordOf(s)!==undefined);}
-function masteryCount(d:number){return records.slice(d*32+8,d*32+16).filter(n=>n!==undefined).length;}
+function campaignCommissioned(i:number){
+  return commissioned(read<Save|undefined>(activeOrderKey(i),undefined),activeMission(i,levels[i]));
+}
 function lockReason(i:number):string|undefined{
   if(i<0||!levels[i]||i>=224)return;
-  const d=Math.floor(i/32),j=i%32,m=campaign5.get(i);
-  if(!tree.open[d])return 'Unlock '+domains[d];
+  const d=Math.floor(i/32),j=i%32,m=activeMission(i,levels[i]);
+  if(!tree.open[d])return worldRequirement(d-1,tree.foundations[d-1]);
+  // Existing construction work is never locked away by a campaign migration.
   if(read(activeOrderKey(i),null))return;
-  if(d>=5){
-    const late=activeMission(i,levels[i]);
-    if(late.foundry){
-      if(tree.foundations[d]<8)return 'Finish orders 1–8';
-      if(late.foundry.stage===0&&records.slice(d*32+8,d*32+24).filter(n=>n!==undefined).length<4)return 'Complete 4 of orders 9–24';
-      if(late.foundry.stage>0){
-        const previous=read<Save|undefined>(activeOrderKey(i-1),undefined),priorMission=activeMission(i-1,levels[i-1]);
-        if(!previous?.production?.windows||!previous.plan||previous.production.commissionVersion!==commissionVersion||!timingCurrent(previous.production,priorMission))return 'Certify foundry phase '+late.foundry.stage;
-      }
+  if(m.foundry){
+    if(tree.foundations[d]<8)return 'Finish orders 1–8';
+    if(m.foundry.stage===0){
+      if(d<5&&!m.foundry.pilot&&!campaignSynthesis[d])return 'Commission pilot plant 1';
       return;
     }
-    return tree.allowed(i)?undefined:j<8?'Complete order '+j:'Finish orders 1–8';
-  }
-  if(m?.foundry?.pilot){
-    if(tree.foundations[d]<8)return 'Finish orders 1–8';
-    if(m.foundry.stage===0&&masteryCount(d)<4)return 'Complete 4 of orders 9–16';
-    if(m.foundry.stage>0&&!pilotCertified(i-1))return 'Certify pilot phase '+m.foundry.stage;
+    if(!campaignCommissioned(i-1))return 'Certify phase '+m.foundry.stage;
     return;
   }
-  if(j===24&&!pilotCertified(i-1))return 'Finish the pilot plant (order 24)';
-  if(!tree.allowed(i))return j<8||j>24?'Complete order '+j:'Finish orders 1–8';
+  return tree.allowed(i)?undefined:j<8?'Complete order '+j:'Finish orders 1–8';
 }
 function available(i: number) {
   if(i>=0&&!visibleOrder(i))return false;
@@ -916,7 +918,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
     i === growthId
       ? growthOrders[review??(validGrowthStage(prior?.growth?.stage)?prior!.growth!.stage:0)]
       : i >= 0
-      ? (isV5()?campaign5.get(i)!:isRevised()?revised.get(i)!:levels[i])
+      ? activeMission(i,levels[i])
       : i === -1
         ? sandbox
         : i === -2
@@ -1301,7 +1303,14 @@ function win(reward = 0,earned=0) {
       : mission.task
         ? labNumber() > 0 && labNumber() < labIds.length
         : id >= 0 && id % 32 !== 31 && available(id + 1);
-  const unlock = !mission.task && !mission.industrial && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
+  const campaign=id>=0&&id<224;
+  const foundationsDone=campaign&&id%32===7&&tree.foundations[d]===8;
+  const firstSite=campaign&&id===synthesisIndex(d);
+  const unlock=campaign&&d<domains.length-1&&tree.open[d+1]&&(firstSite||foundationsDone&&campaignSynthesis[d]);
+  const mainNext=foundationsDone&&!campaignSynthesis[d]?'load'+synthesisIndex(d):
+    firstSite&&unlock?'branch'+(d+1):null;
+  const mainNextLabel=foundationsDone&&!campaignSynthesis[d]?(d<5?'Commission pilot':'Commission foundry'):
+    firstSite&&unlock?'Continue to '+domains[d+1]:null;
   show(
     mission.foundry?(mission.foundry.pilot?'Pilot phase certified':'Foundry certified'):mission.industrial?'Contract certified':'Order complete',
     '<div class="tag">' +
@@ -1364,7 +1373,7 @@ function win(reward = 0,earned=0) {
               visibleRecords.slice(d*32,d*32+32).filter(n=>n!==undefined).length +
               ' / 32 complete. ' +
               (!tree.open[d + 1] && d < domains.length - 1
-                ? 8 - tree.foundations[d] + ' foundations to unlock ' + domains[d + 1] + '.'
+                ? (tree.foundations[d]<8?(8-tree.foundations[d])+' foundations, then the first industrial contract':'Commission '+(d<5?'pilot plant 1':'foundry 1'))+' to unlock '+domains[d+1]+'.'
                 : '') +
               '</p>'
             : '') +
@@ -1379,10 +1388,13 @@ function win(reward = 0,earned=0) {
       '<div class="actions order-actions">' +
       btn('close', 'Keep building', '', 'outline') +
       btn('optimize', 'Optimize', '', 'outline') +
-      (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
+      (firstSite&&d<5&&campaignSynthesis[d]?btn('load'+largeFoundryIndex(d),'Open large foundry','','outline'):'')+
+      (firstSite&&mainNext&&next?btn('foundryExpand','Expand this site','','outline'):'')+
+      (foundationsDone?btn('branch'+d+'-1','More mathematical orders','','outline'):'')+
+      (unlock&&!mainNext ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
       btn(
-        id === -2 ? 'calendar' : mission.foundry?(next?(mission.foundry.stage<7?'foundryExpand':'next'):'branch'+d):mission.logistics?.workshop!==undefined?(next?'workshopExpand':'workshopMenu'):mission.logistics?(next?'next':'logistics'):mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu',
-        id === -2 ? 'Calendar' : mission.foundry?(next?(mission.foundry.stage<7?'Accept next phase':'Start foundry'):'World map'):mission.logistics?.workshop!==undefined?(next?'Expand workshop':'Workshop roadmap'):mission.logistics?(next?'Next contract':'Logistics Lab'):mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
+        mainNext??(id === -2 ? 'calendar' : mission.foundry?(next?(mission.foundry.stage<7?'foundryExpand':'branch'+d):'branch'+d):mission.logistics?.workshop!==undefined?(next?'workshopExpand':'workshopMenu'):mission.logistics?(next?'next':'logistics'):mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu'),
+        mainNextLabel??(id === -2 ? 'Calendar' : mission.foundry?(next?(mission.foundry.stage<7?'Accept next phase':'World map'):'World map'):mission.logistics?.workshop!==undefined?(next?'Expand workshop':'Workshop roadmap'):mission.logistics?(next?'Next contract':'Logistics Lab'):mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map'),
         '',
         'primary',
       ) +
@@ -2234,6 +2246,7 @@ function industrialReport(test?:ProductionTest){
     '<div class="actions benchmark-actions">'+btn('benchmark','Commission factory','','primary')+btn('seeAll','Show all depots','','outline')+'</div>'+
     (id===growthId&&reviewingGrowth===undefined&&state.done&&mission.growthStage!+1<growthStages.length?'<div class="actions">'+btn('growthExpand','Expand factory','','primary')+'</div>':'')+
     (mission.logistics?.workshop!==undefined&&state.done&&mission.logistics.workshop<2?'<div class="actions">'+btn('workshopExpand','Expand workshop','','primary')+'</div>':'')+
+    (mission.foundry?.pilot&&state.done&&campaignSynthesis[mission.d]?'<div class="actions">'+btn('load'+largeFoundryIndex(mission.d),'Open large foundry','','outline')+'</div>':'')+
     (mission.foundry&&state.done&&mission.foundry.stage<7?'<div class="actions">'+btn('foundryExpand',mission.foundry?.pilot?'Expand pilot':'Expand foundry','','primary')+'</div>':'')+
     '<div class="actions industry-secondary">'+btn('scores','Technology','','outline')+btn('optimize','Optimization report','','outline')+(!mission.logistics?btn('engineering','Engineering records','','outline'):'')+(supportsLoadTrial(mission)?btn('loadTrial','Load resilience'+(loadTrialRecord()?' · ✓':''),'','outline'):'')+(test?.diagnostics?btn('flowReport','Inspect measured flow','','outline'):'')+'</div>'+
     '<details class="benchmark-info"><summary>Commissioning rules</summary><p>'+ (mission.logistics?'Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. ':'Standard source speed: 1 item / 3 ticks. ')+(mission.processing?processingName(mission)+' · Machine cycles depend on the operation. See the machine library and inspector. ':'')+'Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p></details>'+
@@ -2309,11 +2322,14 @@ function campaignPhase(d:number):number{
 }
 function menu() {
   const resume=campaignResume(),current=resume===id,orderName=activeMission(resume,levels[resume]).name;
-  const next=resume%32!==31&&available(resume+1)&&visibleRecords[resume]!==undefined?resume+1:undefined;
+  const d=Math.floor(resume/32);
+  const jumpToSite=resume%32===7&&!campaignSynthesis[d]&&tree.foundations[d]===8;
+  const nextWorld=resume===synthesisIndex(d)&&campaignSynthesis[d]&&d<6&&tree.open[d+1];
+  const next=jumpToSite&&available(synthesisIndex(d))?synthesisIndex(d):nextWorld?(d+1)*32:resume%32!==31&&available(resume+1)&&visibleRecords[resume]!==undefined?resume+1:undefined;
   const worlds=domains.map((name,d)=>{
     const open=tree.open[d],n=visibleRecords.slice(d*32,d*32+32).filter(v=>v!==undefined).length;
     return btn('branch'+d,'<b class="world-symbol">'+symbols[d]+'</b><span><strong>'+name+'</strong><small>'+
-      (open?n+' / 32 complete':domains[d-1]+' · '+tree.foundations[d-1]+' / 8')+
+      (open?n+' / 32 complete':worldRequirement(d-1,tree.foundations[d-1]))+
       '</small></span><em>'+(open?'★ '+visibleGrades.slice(d*32,d*32+32).reduce((a,b)=>a+b,0):'Locked')+'</em>',
       '', 'campaign-world '+(Math.floor(resume/32)===d?'chosen':'')).replace('<button','<button '+(!open?'disabled':''));
   });
@@ -2321,7 +2337,7 @@ function menu() {
   show('Factory map',
     '<div class="map-campaign"><div class="map-section-heading"><h3>Campaign</h3><span>'+visibleRecords.slice(0,224).filter(v=>v!==undefined).length+' / 224 · ★ '+visibleGrades.slice(0,224).reduce((a,b)=>a+b,0)+'</span></div>'+
     '<div class="map-resume">'+btn(current?'close':'load'+resume,'<span><small>'+(current?'Current contract':'Resume campaign')+' · '+domains[Math.floor(resume/32)]+' '+(resume%32+1)+'</small><strong>'+esc(orderName)+'</strong></span><span class="resume-arrow">→</span>','','primary')+
-    (next!==undefined?btn('load'+next,'Next order →','','outline'):'')+'</div>'+
+    (next!==undefined?btn('load'+next,nextWorld?'Next world →':jumpToSite?'Industrial checkpoint →':'Next order →','','outline'):'')+'</div>'+
     '<div class="campaign-worlds">'+worlds.slice(0,5).join('')+'</div>'+
     '<div class="map-section-heading optional-heading"><h3>Advanced mathematics</h3><span>Optional</span></div>'+
     '<div class="campaign-worlds">'+worlds.slice(5).join('')+'</div></div>'+
@@ -2350,13 +2366,14 @@ function menu() {
 function branch(d:number,phase=campaignPhase(d)) {
   if(!tree.open[d])return;
   phase=Math.max(0,Math.min(3,phase));
-  const names=d<5?['Foundations','Mastery','Pilot plant','Foundry']:['Foundations','Techniques','Mastery','Foundry'];
+  const names=d<5?['Foundations','Mastery','Pilot plant','Large foundry']:['Foundations','Techniques','Mastery','Foundry'];
   const ranges=d<5?['1–8','9–16','17–24','25–32']:['1–8','9–16','17–24','25–32'];
   const count=visibleRecords.slice(d*32,d*32+32).filter(n=>n!==undefined).length;
   show(domains[d],
     '<div class="branch-toolbar">'+btn('menu','← Campaign','','outline')+'<b>'+count+' / 32 complete</b></div>'+
     '<div class="branch-tabs">'+names.map((label,j)=>btn('branch'+d+'-'+j,
       '<span>'+label+'</span><small>'+ranges[j]+' · '+visibleRecords.slice(d*32+j*8,d*32+j*8+8).filter(n=>n!==undefined).length+'/8</small>','','outline '+(j===phase?'chosen':''))).join('')+'</div>'+
+    (tree.foundations[d]===8&&!campaignSynthesis[d]&&phase!==Math.floor(synthesisIndex(d)%32/8)?'<div class="map-resume">'+btn('load'+synthesisIndex(d),'<span><small>Industrial checkpoint</small><strong>Commission '+(d<5?'pilot plant 1':'foundry 1')+'</strong></span> →','','primary')+'</div>':'')+
     '<div class="map-section-heading"><h3>'+names[phase]+'</h3><span>Orders '+ranges[phase]+'</span></div>'+
     levels.slice(d*32+phase*8,d*32+phase*8+8).map((old,k)=>{
       const j=phase*8+k,i=d*32+j,m=activeMission(i,old),locked=!available(i);
@@ -2365,9 +2382,9 @@ function branch(d:number,phase=campaignPhase(d)) {
         '</small></span><em>'+(locked?'Locked':stars(i))+'</em>','','level branch-order '+(i===id?'chosen':'')).replace('<button',locked?'<button disabled':'<button');
     }).join('')+
     '<details class="map-details"><summary>World progression</summary><p>'+
-      (tree.foundations[d]<8?'Finish the first eight orders in sequence to unlock mastery'+(d<6&&!tree.open[d+1]?' and '+domains[d+1]:'')+'.':
-      d<5?'Choose any mastery order from 9–16. Complete four to open the pilot plant (17–24). Commission all stages in sequence, then develop the large foundry (25–32).':
-      'Choose orders 9–24. Complete four to open the foundry (25–32), then commission each phase in order.')+'</p></details>'+
+      (tree.foundations[d]<8?'Finish the first eight orders in sequence, then commission the industrial checkpoint.':
+      d<5?'The first certified pilot unlocks the next world and the large foundry. Mastery orders and the remaining pilot phases are optional. Both industrial sites expand independently; save and reuse blueprint modules between them.':
+      'Commission foundry 1 to complete the industrial checkpoint. Techniques and mastery orders are optional; later foundry phases preserve and expand the same site.')+'</p></details>'+
     (d<5?'<details class="map-details"><summary>Related challenges</summary>'+
       (d===0?workshopLink()+labLink():btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>visibleRecords[labIndex(s)]!==undefined).length+' / 8</em>','','lab-link'))+
       industrialLink(d)+'</details>':''));

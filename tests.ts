@@ -284,7 +284,11 @@ for (let d = 0; d < 7; d++) {
   assert(!progressOf(scores).allowed(d * 32 + 8));
   scores[d * 32 + 7] = 3;
   const unlocked = progressOf(scores);
-  if (d < 6) assert(unlocked.open[d + 1]);
+  if(d<6){
+    assert(!unlocked.open[d+1],'Foundations alone no longer unlock a world');
+    const synthesis=Array(7).fill(false);synthesis[d]=true;
+    assert(progressOf(scores,0,synthesis).open[d+1]);
+  }
   assert(unlocked.allowed(d * 32 + 8) && unlocked.allowed(d * 32 + 24) && !unlocked.allowed(d * 32 + 25));
   scores[d * 32 + 24] = 4;
   assert(progressOf(scores).allowed(d * 32 + 25));
@@ -500,9 +504,10 @@ assert.equal(earnings(progressOf(oldRecords), 9, 0).total, 6);
 assert.equal(earnings(progressOf(oldRecords), 10, 0).total, 7);
 assert.equal(earnings(progressOf(oldRecords, 1), 10, 0).total, 9);
 oldRecords.fill(3, 0, 8);
-assert.equal(earnings(progressOf(oldRecords), 24, 2).total, 12);
+assert.equal(earnings(progressOf(oldRecords), 24, 2).total, 10);
+assert.equal(earnings(progressOf(oldRecords,0,[true]), 24, 2).total, 12);
 oldRecords.fill(3, 0, 32);
-assert.equal(earnings(progressOf(oldRecords), 96, 0).total, 27);
+assert.equal(earnings(progressOf(oldRecords,0,[true]), 96, 0).total, 27);
 oldRecords.fill(3, 0, 237);
 assert.equal(earnings(progressOf(oldRecords), 711, 0).total, 170);
 const days = {
@@ -812,3 +817,6 @@ import {runIndustrialTechTests} from './industrial-tech-tests';
 runIndustrialTechTests();
 import {runLoadTrialTests} from './load-trial-tests';
 runLoadTrialTests();
+
+import {runFoundationTests} from './foundation-tests';
+runFoundationTests();

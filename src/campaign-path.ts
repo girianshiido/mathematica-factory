@@ -1,0 +1,39 @@
+import {levels,type Mission} from './game';
+import {activeMission,activeOrderKey} from './campaign5';
+import {timingCurrent} from './timing';
+import {benchmarkCadence,commissionVersion,windowCount,windowTicks,testedWindows,type ProductionRecord} from './production';
+import {recordOf,type Result} from './scoring';
+import type {SavedPlan} from './plans';
+
+export const synthesisIndex=(domain:number)=>domain*32+(domain<5?16:24);
+export const largeFoundryIndex=(domain:number)=>domain*32+24;
+type Commission=Result&{plan?:SavedPlan;production?:ProductionRecord};
+export function commissioned(s:Commission|undefined|null,m:Mission){
+  const r=s?.production,q=m.industrial?.quotas;
+  return !!(q&&s?.plan&&r?.plan?.tiles?.length&&recordOf(s)!==undefined&&timingCurrent(r,m)&&(r.commissionVersion===undefined||r.commissionVersion===commissionVersion)&&
+    r.cadence===benchmarkCadence&&r.windows?.length===windowCount&&testedWindows(r).every(w=>w.length===q.length&&w.every((n,i)=>Number.isInteger(n)&&n>=q[i]&&n<=windowTicks)));
+}
+export function synthesisResults(store:Pick<Storage,'getItem'>,prefix:string){
+  return Array.from({length:7},(_,d)=>{
+    // A verified later phase also establishes the site's industrial checkpoint
+    // for an older save whose first-phase archive is missing.
+    for(let i=synthesisIndex(d);i<synthesisIndex(d)+8;i++){
+      try{if(commissioned(JSON.parse(store.getItem(prefix+activeOrderKey(i))??'null'),activeMission(i,levels[i])))return true;}catch{}
+    }
+    return false;
+  });
+}
+/** Existing profiles retain every world they could have entered previously.
+ * Do not give future new profiles the old eight-foundation-only unlock. */
+export function grandfatherAccess(records:(number|undefined)[],legacy:number){
+  for(let d=1;d<7;d++){
+    if(records.slice((d-1)*32,(d-1)*32+8).filter(n=>n!==undefined).length===8||
+       records.slice(d*32,d*32+32).some(n=>n!==undefined))legacy=Math.max(d,legacy);
+  }
+  return legacy;
+}
+export function worldRequirement(d:number,foundations:number){
+  const name=['Integers','Rationals','Complex numbers','Polynomials','Matrices','Sequences','Functions'][d];
+  return foundations<8?'Finish '+name+' foundations · '+foundations+'/8':
+    'Commission '+(d<5?'pilot plant 1':'foundry 1')+' · '+name;
+}
