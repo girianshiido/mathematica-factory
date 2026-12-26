@@ -810,3 +810,5 @@ runLateFoundryTests();
 
 import {runIndustrialTechTests} from './industrial-tech-tests';
 runIndustrialTechTests();
+import {runLoadTrialTests} from './load-trial-tests';
+runLoadTrialTests();

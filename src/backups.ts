@@ -1,3 +1,4 @@
+import {LoadTrial,loadTrialVersion,supportsLoadTrial} from './load-trials';
 import {lateFoundrySlots} from './late-foundries';
 import {qualityCampaign} from './quality-contracts';
 import {timingVersion,timingCurrent} from './timing';
@@ -153,6 +154,18 @@ function validWorkshop(v:unknown,slot:string){
   }
   if(m?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
   if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;
+  if(v.loadTrial!==undefined){
+    const r=v.loadTrial;
+    if(!m||!supportsLoadTrial(m)||!object(r)||r.version!==loadTrialVersion||!object(r.plan)||
+      !int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||r.plan.tiles.length>constructionLimit||
+      r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
+    try{
+      const cells=unpack(r.plan.tiles);
+      if(!validCells(cells)||!topology(cells,expected)||!processorFloor(cells,slot,m)||costOf(cells)!==r.plan.cost)return false;
+      const t=new LoadTrial(cells,m);while(!t.done)t.step();const actual=t.record();
+      if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows))return false;
+    }catch{return false;}
+  }
   if(v.engineering!==undefined){
     if(!m?.industrial||!object(v.engineering)||Object.keys(v.engineering).some(k=>!['compact','supply'].includes(k)))return false;
     for(const r of Object.values(v.engineering))if(!validProduction(r,slot,expected,m))return false;

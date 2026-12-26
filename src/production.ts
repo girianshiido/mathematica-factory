@@ -155,11 +155,11 @@ export class ProductionTest {
     },benchmarkCadence);
     if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
     const topology=commissioningTopology(this.factory);
-    this.warmup=(legacyProtocol?(mission.industrial?legacyWarmupFor(this.factory):Math.max(60,cells.length*2+30)):topology.warmup)+warmupOffset;
+    this.warmup=(legacyProtocol?(mission.industrial?legacyWarmupFor(this.factory):Math.max(60,cells.length*2+30)):topology.warmup)+warmupOffset+(mission.depotService?180:0);
     // Logistics has independent fixed emission/service schedules, validated
     // crate by crate in every regime. For ordinary industrial sites, observe
     // longer whenever memory or feedback could mask a delayed shutdown.
-    this.stabilityWindows=Array.from({length:!legacyProtocol&&mission.industrial&&!mission.logistics&&topology.longTest?stabilityWindowCount:0},()=>this.counts.map(()=>0));
+    this.stabilityWindows=Array.from({length:!legacyProtocol&&mission.industrial&&!mission.logistics&&(topology.longTest||mission.depotService)?stabilityWindowCount:0},()=>this.counts.map(()=>0));
     this.regimeTests=(mission.logistics?.regimes??[]).map(r=>{
       const s=regimeSpec(mission.logistics!,r);
       return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}},false,0,legacyProtocol);

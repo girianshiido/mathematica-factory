@@ -1,5 +1,86 @@
 "use strict";
 (() => {
+  // src/plans.ts
+  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
+  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
+  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
+  function repriceWorkshop(value) {
+    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
+    const s2 = value;
+    const reprice = (plan, cells) => {
+      if (!plan || typeof plan.cost !== "number") return;
+      try {
+        const floor3 = Array.isArray(plan.tiles) ? unpack(plan.tiles) : cells;
+        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
+      } catch {
+      }
+    };
+    if (s2.plan) {
+      const old = s2.plan.cost;
+      reprice(s2.plan, s2.cells);
+      if (s2.plan.cost < old) {
+        if (typeof s2.best === "number") s2.best = Math.min(s2.best, s2.plan.cost);
+        else s2.best = s2.plan.cost;
+        if (s2.finishedCost === old && s2.done) s2.finishedCost = s2.plan.cost;
+      }
+    }
+    const record = (r3) => reprice(r3?.plan);
+    const archives = (a2) => {
+      record(a2?.compact);
+      record(a2?.supply);
+    };
+    record(s2.production);
+    archives(s2.engineering);
+    if (Array.isArray(s2.growth?.records)) s2.growth.records.forEach(record);
+    if (Array.isArray(s2.growth?.archives)) for (const a2 of s2.growth.archives) {
+      record(a2?.production);
+      archives(a2?.engineering);
+    }
+    return value;
+  }
+  function pack(cells) {
+    return cells.map((c6) => {
+      const tile = [c6.x, c6.y, c6.id, c6.dir];
+      if (c6.res !== void 0) tile[4] = c6.res;
+      if (c6.lane !== void 0) tile[5] = c6.lane;
+      if (c6.flip !== void 0) tile[6] = c6.flip;
+      if (c6.mode !== void 0) tile[7] = c6.mode;
+      if (c6.program) tile[8] = [...c6.program];
+      return tile;
+    });
+  }
+  function unpack(tiles) {
+    return tiles.map(([x2, y2, id2, dir2, res2, lane2, flip, mode, program2]) => ({
+      x: x2,
+      y: y2,
+      id: id2,
+      dir: dir2,
+      ...res2 != null ? { res: res2 } : {},
+      ...lane2 != null ? { lane: lane2 } : {},
+      ...flip != null ? { flip } : {},
+      ...mode != null ? { mode } : {},
+      ...program2 ? { program: [...program2] } : {}
+    }));
+  }
+  function savedLayout(s2) {
+    return s2?.plan ? s2.plan.tiles ? unpack(s2.plan.tiles) : cloneCells(s2.cells) : void 0;
+  }
+  function materialize(s2) {
+    if (s2.plan && !s2.plan.tiles) s2.plan = { ...s2.plan, tiles: pack(s2.cells) };
+    return s2;
+  }
+  function archivePlan(s2, certified = false) {
+    const cost2 = costOf(s2.cells), prior = s2.plan;
+    const length = prior?.tiles?.length ?? s2.cells.length;
+    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s2.cells.length)) return false;
+    s2.plan = { cost: cost2, tiles: pack(s2.cells), ...certified ? { certified: true } : {} };
+    return true;
+  }
+  function compactSave(s2) {
+    if (!s2.plan?.tiles || JSON.stringify(s2.plan.tiles) !== JSON.stringify(pack(s2.cells))) return s2;
+    return { ...s2, plan: { ...s2.plan, tiles: void 0 } };
+  }
+
   // src/math.ts
   function fail(s2) {
     throw new Error(s2);
@@ -94,7 +175,7 @@
     return r3 ? make("n", r3) : { k: "sqrt", v: [f2] };
   }
   var radical = (a2) => a2.k === "sqrt" || a2.k === "rad";
-  function unpack(a2) {
+  function unpack2(a2) {
     if (a2.k === "sqrt") return [num(1), inv(a2.v[0])];
     if (a2.k === "rad") return [make("c", a2.v[0], a2.v[1]), a2.v[2]];
     if (a2.k === "n" || a2.k === "c") return [a2, U];
@@ -174,7 +255,7 @@
   function add(a2, b2) {
     if (a2.k === "f" || b2.k === "f") return canonical([...terms(a2), ...terms(b2)]);
     if (radical(a2) || radical(b2)) {
-      const [u2, d] = unpack(a2), [v2, e] = unpack(b2);
+      const [u2, d] = unpack2(a2), [v2, e] = unpack2(b2);
       if (zero(u2)) return b2;
       if (zero(v2)) return a2;
       const ratio = rationalRoot(times(d, inv(e)));
@@ -198,7 +279,7 @@
       );
     }
     if (radical(a2) || radical(b2)) {
-      const [u3, d] = unpack(a2), [v3, e] = unpack(b2);
+      const [u3, d] = unpack2(a2), [v3, e] = unpack2(b2);
       return normalized(mul(u3, v3), times(d, e));
     }
     check(a2);
@@ -231,7 +312,7 @@
       if (a2.k !== "c" && a2.k !== "n") fail("Needs a complex number");
     };
     if (radical(a2)) {
-      const [u2, d] = unpack(a2);
+      const [u2, d] = unpack2(a2);
       switch (id2) {
         case "inv":
           return normalized(op("inv", u2), inv(d));
@@ -350,46 +431,6 @@
     });
   }
 
-  // src/signal-exchange-pars.ts
-  var signalExchangePars = { "machines": 97, "compact": 1342, "sources": 39 };
-
-  // src/signal-exchange.ts
-  var A = (n4) => (n4 % 7) ** 2 + 1;
-  var B = (n4) => (n4 % 5) ** 2 + 50;
-  var M = (n4) => n4 % 3 === 0 ? B(n4 / 3) : A(n4 - Math.floor(n4 / 3));
-  var lane = (name2, goal, period, f2, lead, hint) => ({
-    name: name2,
-    d: 5,
-    goal,
-    cycle: Array.from({ length: period }, (_, i2) => num(f2(i2 + 1))),
-    count: 20,
-    par: 0,
-    test: () => false,
-    lead,
-    hint
-  });
-  var lanes = [
-    lane("Clock A", "a\u2099 = (n mod 7)\xB2 + 1", 7, A, "This is a residue clock with a quadratic transform.", "Count from 1, reduce modulo 7, square and add 1."),
-    lane("Clock A telemetry", "a\u2099\xB2 \xB7 a\u2099 = (n mod 7)\xB2 + 1", 7, (n4) => A(n4) ** 2, "Reuse the clock A stream.", "Square the values from the original A clock."),
-    lane("Clock B", "b\u2099 = (n mod 5)\xB2 + 50", 5, B, "Use a clock with a different period and a disjoint value range.", "Count from 1, reduce modulo 5, square and add 50."),
-    lane("Clock B telemetry", "2b\u2099 \xB7 b\u2099 = (n mod 5)\xB2 + 50", 5, (n4) => 2 * B(n4), "Reuse the clock B stream.", "Double the values from the original B clock."),
-    lane("Scheduled export", "u = a\u2081, a\u2082, b\u2081, a\u2083, a\u2084, b\u2082, \u2026", 105, M, "The schedule advances A twice, then B once. Each underlying clock has its own cursor.", "With output index n, let k = floor(n/3). If n mod 3 = 0 choose b\u2096; otherwise choose a\u2099\u208B\u2096. The alternative is to combine two independently advancing streams under the same schedule."),
-    lane("Export checksum", "u\u2099 mod 3 \xB7 u = a\u2081, a\u2082, b\u2081, a\u2083, a\u2084, b\u2082, \u2026", 105, (n4) => M(n4) % 3, "Reuse the scheduled export stream after it has been assembled.", "Compute the remainder of each output of the scheduled export when divided by 3.")
-  ];
-  var signalExchange = {
-    name: "Synchronous signal exchange",
-    d: 5,
-    goal: "6 continuous, ordered production lines",
-    lanes,
-    count: 20,
-    par: signalExchangePars.machines,
-    processing: 1,
-    industrial: { index: 11, quotas: [15, 15, 8, 8, 25, 25], reserve: [18, 18, 9, 9, 27, 27], balanceVersion: 61 },
-    signalExchange: true,
-    test: () => false,
-    hint: "Deliver all six periodic products, including the asymmetric 2:1 export, continuously in exact order. The A and B telemetry contracts have independent clocks."
-  };
-
   // src/processors.ts
   var dualModes = [
     { name: "Quotient & remainder", ops: ["quo", "mod"], marks: ["q", "r"], domain: 0, arity: 2 },
@@ -493,85 +534,260 @@
     return (!m3.processing || record?.timingVersion === timingVersion) && (!m3.industrial?.balanceVersion || record?.balanceVersion === m3.industrial.balanceVersion);
   }
 
-  // src/plans.ts
-  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
-  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
-  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
-  function repriceWorkshop(value) {
-    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
-    const s2 = value;
-    const reprice = (plan, cells) => {
-      if (!plan || typeof plan.cost !== "number") return;
-      try {
-        const floor3 = Array.isArray(plan.tiles) ? unpack2(plan.tiles) : cells;
-        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
-      } catch {
+  // src/logistics-data.ts
+  var logisticsData = [{ "index": 0, "name": "Equal dispatch", "brief": "Serve two customers equally from one full-rate supply.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 4, "minTotal": 60 }, { "index": 1, "name": "Three-way exchange", "brief": "Share a supply among three equal customers without copying cargo.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 5, "minTotal": 60 }, { "index": 2, "name": "Four terminals", "brief": "Build a balanced four-way network.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }], "footprint": 14, "minTotal": 60 }, { "index": 3, "name": "Asymmetric branches", "brief": "Two customers need 15 crates; three need 10.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 1, "y": 4, "id": "hub", "dir": 0, "lane": 4 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 15, "minTotal": 60 }, { "index": 4, "name": "Six assembly lines", "brief": "Feed six independent customers at equal rates.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": -5, "id": "hub", "dir": 0, "lane": 4 }, { "x": 1, "y": -4, "id": "hub", "dir": 0, "lane": 5 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 20, "minTotal": 60 }, { "index": 5, "name": "Octagonal distribution", "brief": "Reach eight customers through a three-stage network.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 7, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 14, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 10, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": 9, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": 15, "id": "hub", "dir": 0, "lane": 4 }, { "x": -1, "y": 14, "id": "hub", "dir": 0, "lane": 5 }, { "x": -5, "y": 10, "id": "hub", "dir": 0, "lane": 6 }, { "x": -4, "y": 9, "id": "hub", "dir": 0, "lane": 7 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }], "footprint": 46, "minTotal": 60 }, { "index": 6, "name": "Nine districts", "brief": "Distribute one finite stream to nine customers.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 4, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 1, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 0, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 1, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": -1, "y": -4, "id": "hub", "dir": 0, "lane": 8 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }], "footprint": 23, "minTotal": 60 }, { "index": 7, "name": "Interleaved megafactory", "brief": "Combine two half-rate suppliers, serve 27 customers and deliver all 60 original crates per window. Every customer must receive both origins.", "hint": "Merge both streams and build a three-stage ternary distribution tree. An odd number of channels preserves alternating origins.", "par": 14, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 14, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 14, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 10, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": 9, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 11, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 10, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 11, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": 9, "y": -4, "id": "hub", "dir": 0, "lane": 8 }, { "x": 0, "y": 15, "id": "hub", "dir": 0, "lane": 9 }, { "x": -1, "y": 14, "id": "hub", "dir": 0, "lane": 10 }, { "x": 1, "y": 14, "id": "hub", "dir": 0, "lane": 11 }, { "x": -5, "y": 10, "id": "hub", "dir": 0, "lane": 12 }, { "x": -4, "y": 9, "id": "hub", "dir": 0, "lane": 13 }, { "x": -4, "y": 11, "id": "hub", "dir": 0, "lane": 14 }, { "x": 5, "y": 10, "id": "hub", "dir": 0, "lane": 15 }, { "x": 4, "y": 11, "id": "hub", "dir": 0, "lane": 16 }, { "x": 4, "y": 9, "id": "hub", "dir": 0, "lane": 17 }, { "x": 0, "y": -15, "id": "hub", "dir": 0, "lane": 18 }, { "x": 1, "y": -14, "id": "hub", "dir": 0, "lane": 19 }, { "x": -1, "y": -14, "id": "hub", "dir": 0, "lane": 20 }, { "x": 5, "y": -10, "id": "hub", "dir": 0, "lane": 21 }, { "x": 4, "y": -9, "id": "hub", "dir": 0, "lane": 22 }, { "x": 4, "y": -11, "id": "hub", "dir": 0, "lane": 23 }, { "x": -5, "y": -10, "id": "hub", "dir": 0, "lane": 24 }, { "x": -4, "y": -11, "id": "hub", "dir": 0, "lane": 25 }, { "x": -4, "y": -9, "id": "hub", "dir": 0, "lane": 26 }], "sources": [{ "pattern": "10", "value": 1 }, { "pattern": "01", "value": 2 }], "customers": [{ "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }], "footprint": 97, "minTotal": 60 }, { "index": 8, "name": "Hot standby", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 4, "minTotal": 60 }, { "index": 9, "name": "Frequent outages", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 40, "1": 20 } }], "footprint": 4, "minTotal": 60 }, { "index": 10, "name": "Three-tier supply", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1100", "value": 1 }, { "pattern": "1000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1, 2], "minimum": { "0": 30, "1": 15, "2": 15 } }], "footprint": 5, "minTotal": 60 }, { "index": 11, "name": "Balanced priority trunk", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "11110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0, 1], "minimum": { "0": 24, "1": 6 } }, { "pattern": "1", "quota": 30, "allowed": [0, 1], "minimum": { "0": 24, "1": 6 } }], "footprint": 6, "minTotal": 60 }, { "index": 12, "name": "Priority refinery", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1], "minimum": { "0": 12 } }, { "pattern": "1", "quota": 40, "allowed": [0, 1], "minimum": { "0": 25 } }], "footprint": 6, "minTotal": 60 }, { "index": 13, "name": "Priority three-way exchange", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 1, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }], "footprint": 7, "minTotal": 60 }, { "index": 14, "name": "Dual reserve network", "brief": "Feed nine customers from three suppliers; every customer must receive at least three primary crates and one from each reserve.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 5, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 6, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 5, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 5, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 1, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 2, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 1, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 2, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": 0, "y": -4, "id": "hub", "dir": 0, "lane": 8 }], "sources": [{ "pattern": "1100", "value": 1 }, { "pattern": "1000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }], "footprint": 26, "minTotal": 60 }, { "index": 15, "name": "Cascading reserve", "brief": "Merge intermittent primary sources, prioritize them over emergency freight, then serve a throttled depot and three surplus customers.", "hint": "Combine primary streams, prioritize that trunk, divert surplus, then balance the excess branch.", "par": 4, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "110", "value": 1 }, { "pattern": "100000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1, 2], "minimum": { "0": 10, "1": 10 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }], "footprint": 11, "minTotal": 60 }, { "index": 16, "name": "Overflow startup", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 4, "minTotal": 60 }, { "index": 17, "name": "Narrow service network", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }], "footprint": 7, "minTotal": 60 }, { "index": 18, "name": "High-demand processing bank", "brief": "Keep two throttled primary customers saturated and send excess to a third customer.", "hint": "Join the primary branch to a Distributor; the two restricted depots consume 20 crates each.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 6, "minTotal": 60 }, { "index": 19, "name": "Three customer cascade", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 6, "minTotal": 60 }, { "index": 20, "name": "Unequal cascade", "brief": "Saturate three serial restricted customers (10, 15, 15) and route the final 20 crates to a fourth depot.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": -2, "y": 0, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100000", "quota": 10, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 9, "minTotal": 60 }, { "index": 21, "name": "Combined surplus supply", "brief": "Combine two half-rate lines and saturate the slow depot; deliver all excess to the other depot.", "hint": "Merge the supplies, then divert overflow from the slow customer.", "par": 2, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "10", "value": 1 }, { "pattern": "01", "value": 2 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1] }, { "pattern": "1", "quota": 40, "allowed": [0, 1] }], "footprint": 6, "minTotal": 60 }, { "index": 22, "name": "Service guarantee and surplus", "brief": "Combine intermittent primary and reserve supplies. Keep the low-capacity line full and distribute surplus.", "hint": "Use preferred-inlet arbitration followed by backpressure routing.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0, 1] }, { "pattern": "1", "quota": 45, "allowed": [0, 1], "minimum": { "0": 30 } }], "footprint": 6, "minTotal": 60 }, { "index": 23, "name": "Surplus distribution network", "brief": "Protect the primary supply; saturate a restricted customer and balance the surplus across six independent production lines.", "hint": "Prioritize the trunk, divert the surplus and cascade three-way then two-way distribution.", "par": 6, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 9, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 8, "id": "hub", "dir": 0, "lane": 2 }, { "x": -4, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": -3, "y": 3, "id": "hub", "dir": 0, "lane": 4 }, { "x": 6, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 5, "y": 5, "id": "hub", "dir": 0, "lane": 6 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "100000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1, 2], "minimum": { "0": 12 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }], "footprint": 28, "minTotal": 60 }, { "index": 24, "name": "Protected passage", "brief": "Deliver freight across a protected surface. The two endpoints are free in the machine count.", "hint": "Place aligned underground endpoints on opposite sides of the protected strip.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 3, 2], "walls": [[0, -2, 0, 2]] }, { "index": 25, "name": "Twin service corridors", "brief": "Carry two independent cargo streams through a protected strip to their assigned depots.", "hint": "Use distinct aligned portal pairs; transport must retain the origin of each cargo.", "par": 0, "terminals": [{ "x": -2, "y": -2, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": 2, "id": "feed", "dir": 0, "lane": 1, "res": "S2" }, { "x": 2, "y": -2, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }, { "pattern": "1", "quota": 60, "allowed": [1] }], "footprint": 8, "minTotal": 120, "bounds": [-3, -3, 3, 3], "walls": [[0, -3, 0, 3]] }, { "index": 26, "name": "Long underground span", "brief": "Bridge a ten-tile forbidden zone in a single underground passage.", "hint": "An entrance can connect to an aligned exit at most twelve tiles away.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 11, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 12, 2], "walls": [[0, -2, 9, 2]] }, { "index": 27, "name": "Two protected districts", "brief": "Pass through two protected districts with intermediate surface access.", "hint": "The full distance exceeds the maximum tunnel length. Chain two underground links.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 17, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-3, -2, 18, 2], "walls": [[0, -2, 5, 2], [9, -2, 15, 2]] }, { "index": 28, "name": "Underground exchange", "brief": "Send one stream across the barrier and divide it among three customers beyond the wall.", "hint": "Carry the trunk below the protected land, then distribute it.", "par": 1, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 2, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-3, -3, 5, 3], "walls": [[0, -3, 0, 3]] }, { "index": 29, "name": "Emergency supply conduit", "brief": "Prefer the intermittent supply, use the reserve during gaps and carry the combined trunk under protected land.", "hint": "Place a Priority merger before the entrance.", "par": 1, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 6, "minTotal": 60, "bounds": [-5, -3, 4, 3], "walls": [[0, -3, 1, 3]] }, { "index": 30, "name": "Surplus below the wall", "brief": "Keep a slow customer saturated on the source side; send all surplus through a tunnel to the other district.", "hint": "An Overflow valve sends its preferred stream toward the slow customer; turn the surplus line to the tunnel entrance.", "par": 1, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-4, -3, 4, 4], "walls": [[0, -3, 0, 4]] }, { "index": 31, "name": "Subsurface industrial interchange", "brief": "Serve six customers across two protected districts from one finite supply.", "hint": "Split the supply into three branches, carry the long-distance trunk below two walls, then split each branch again.", "par": 4, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 18, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 17, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": -2, "y": 2, "id": "hub", "dir": 0, "lane": 2 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 3 }, { "x": -2, "y": -2, "id": "hub", "dir": 0, "lane": 4 }, { "x": -1, "y": -1, "id": "hub", "dir": 0, "lane": 5 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 16, "minTotal": 60, "bounds": [-4, -5, 19, 5], "walls": [[0, -5, 5, 5], [9, -5, 15, 5]] }];
+
+  // src/logistics-revision-data.ts
+  var logisticsRevisionData = [{ "index": 0, "name": "Balanced dispatch", "brief": "Deliver 30 unique shipments to each customer from one supply.", "hint": "Divide, do not duplicate, the incoming stream.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 1, "name": "Parallel square presses", "brief": "Square every changing input. Each processor takes two ticks; sustain 60 finished items at a single depot.", "hint": "Run two presses in parallel, divide the work and reunite the finished freight.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0], "rule": "sq" }], "footprint": 8, "minTotal": 60, "revision": 2, "cycle": 2 }, { "index": 2, "name": "Alternating treatments", "brief": "Even-index shipments must be squared; odd-index shipments cubed. Both customers require 30 / 60 ticks.", "hint": "Round-robin dispatch preserves the sequence parity. Treat each branch separately.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0], "rule": "sq", "position": [2, 0] }, { "pattern": "1", "quota": 30, "allowed": [0], "rule": "cube", "position": [2, 1] }], "footprint": 6, "minTotal": 60, "revision": 2 }, { "index": 3, "name": "Premium freight", "brief": "Preserve all 45 premium shipments and use 15 reserve shipments per 60 ticks. Both sources compete for one depot.", "hint": "Give the premium source rear-input priority.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 4, "name": "Shared reserve pool", "brief": "Keep two independent premium production lines at full rate, drawing only the missing freight from one common reserve. The premium supply rates swap in the second regime.", "hint": "Let local priorities preserve each premium source, and let the shared reserve follow backpressure.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 1, "id": "feed", "dir": 3, "lane": 1, "res": "S2" }, { "x": -1, "y": 2, "id": "feed", "dir": 0, "lane": 2, "res": "S3" }, { "x": 1, "y": -1, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }, { "pattern": "1110", "value": 2 }, { "pattern": "110", "value": 3 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 15, "1": 45 } }, { "pattern": "1", "quota": 60, "allowed": [0, 2], "minimum": { "0": 20, "2": 40 } }], "footprint": 9, "minTotal": 120, "revision": 2, "regimes": [{ "name": "Shift change", "sources": ["1", "110", "1110"], "customers": [{ "minimum": { "0": 20, "1": 40 } }, { "minimum": { "0": 15, "2": 45 } }] }] }, { "index": 5, "name": "Premium machining", "brief": "Transform premium and reserve freight into squares. One processor takes two ticks. All 45 premium items must survive, even at full load.", "hint": "Choose the preferred source before balancing the load across independent presses.", "par": 5, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [4, 6, 8, 10] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 }, "rule": "sq" }], "footprint": 10, "minTotal": 60, "revision": 2, "cycle": 2 }, { "index": 6, "name": "Surplus dispatch", "brief": "Keep the 20-item service fully supplied and deliver all remaining freight to the other customer.", "hint": "A full primary inlet must redirect the next shipment to the surplus outlet.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 7, "name": "Three-stage demand cascade", "brief": "Saturate the first two customers in order, and deliver all excess to the third. Two demand schedules vary independently; certify the same unchanged factory in every regime.", "hint": "Cascade two overflow valves so the second customer receives only what the first cannot accept.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 25, "allowed": [0] }], "footprint": 6, "minTotal": 60, "revision": 2, "regimes": [{ "name": "First customer busy", "customers": [{ "pattern": "110", "quota": 40 }, { "pattern": "100000", "quota": 10 }, { "quota": 10 }] }, { "name": "Second customer busy", "customers": [{ "pattern": "100000", "quota": 10 }, { "pattern": "110", "quota": 40 }, { "quota": 10 }] }] }, { "index": 8, "name": "Heat-limited processing", "brief": "The primary line squares freight at one item per three ticks. Secondary demand takes the unchanged surplus. During a cooling upgrade the same plant must adapt to one item per two ticks.", "hint": "Let the processor throttle the primary line; route unused cargo around it.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0], "rule": "sq" }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 5, "minTotal": 60, "revision": 2, "cycle": 3, "regimes": [{ "name": "Cooling restored", "cycle": 2, "customers": [{ "quota": 30 }, { "quota": 30 }] }] }, { "index": 9, "name": "Protected passage", "brief": "A protected strip bisects the site. Move real freight beneath it at full throughput.", "hint": "Use aligned underground endpoints across the strip; they cost zero machines.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 3, 2], "walls": [[0, -2, 0, 2]], "revision": 2 }, { "index": 10, "name": "Express freight", "brief": "The floor is open, but every shipment must arrive within three ticks of emission. Deliver 60 per window.", "hint": "A tunnel reduces transport time across a long span; a normal belt is too slow.", "par": 0, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 11, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0], "deadline": 3 }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 11, "name": "Adaptive underground plant", "brief": "Prioritize premium supply and carry the combined trunk under protected land. Keep the primary square press saturated; divide the surplus equally between cubed freight and unchanged freight. Certify the same factory after a cooling upgrade.", "hint": "Arbitrate before tunnelling, divert the surplus from the limited press, then share it between the two remaining customers.", "par": 5, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 12, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 10, "y": 3, "id": "hub", "dir": 0, "lane": 1 }, { "x": 9, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1110", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [4, 6, 8, 10] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "sq" }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "cube" }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 } }], "footprint": 12, "minTotal": 60, "bounds": [-4, -3, 17, 5], "walls": [[0, -3, 8, 5]], "revision": 2, "cycle": 3, "regimes": [{ "name": "Cooling restored", "cycle": 2, "customers": [{ "quota": 30, "minimum": { "0": 15 } }, { "quota": 15, "minimum": { "0": 15 } }, { "quota": 15, "minimum": { "0": 15 } }] }] }];
+
+  // src/logistics.ts
+  var logisticsFamilies = ["Flow distribution", "Priority supply", "Overflow management", "Underground works"];
+  var logisticsSpecs = logisticsData;
+  var logisticsRevisionSpecs = logisticsRevisionData;
+  var groupSize = (s2) => s2.revision ? 3 : 8;
+  function regimeSpec(s2, r3) {
+    return { ...s2, regimes: void 0, cycle: r3.cycle ?? s2.cycle, minTotal: r3.minTotal ?? s2.minTotal, sources: s2.sources.map((v2, i2) => ({ ...v2, pattern: r3.sources?.[i2] ?? v2.pattern })), customers: s2.customers.map((v2, i2) => ({ ...v2, ...r3.customers?.[i2] })) };
+  }
+  var asOrder = (s2) => ({
+    name: s2.name,
+    d: s2.revision ? 1 : 0,
+    processing: s2.workshop !== void 0 ? 1 : void 0,
+    goal: s2.brief,
+    lead: s2.brief,
+    hint: s2.hint,
+    par: s2.par,
+    twoStar: s2.par + Math.max(1, Math.ceil(s2.par / 3)),
+    count: 20,
+    logistics: s2,
+    industrial: { index: s2.index, quotas: s2.customers.map((c6) => c6.quota) },
+    lanes: s2.customers.map((c6, i2) => ({ name: c6.product !== void 0 ? ["Core stock", "Finished tooling"][i2] : "Freight D" + (i2 + 1), goal: customerText(c6), d: 0, par: 0, count: c6.quota, hint: s2.hint, logistics: s2, test: () => false })),
+    test: () => false
+  });
+  var logisticsOrders = logisticsSpecs.map(asOrder);
+  var logisticsRevisionOrders = logisticsRevisionSpecs.map(asOrder);
+  var hub = (lane2, x2, y2) => ({ id: "hub", dir: 0, lane: lane2, x: x2, y: y2 });
+  var feed = (lane2, x2, y2, dir2 = 0) => ({ id: "feed", dir: dir2, lane: lane2, x: x2, y: y2, res: "S" + (lane2 + 1) });
+  var valueCustomer = (product2, quota) => ({ product: product2, pattern: "1", quota, allowed: [] });
+  var stock = [hub(0, 5, 0), hub(1, 5, 4)];
+  var press = [...stock, feed(0, -2, 10), hub(2, 3, 10)];
+  var shapes = [2, -3, 5, 7, -4, 9, 11];
+  var workshopSpecs = [
+    { workshop: 0, revision: 2, index: 0, name: "Tooling contracts", brief: "Deliver 15 and 225 continuously. Both orders remain active as the workshop expands.", hint: "One stream of 15 can supply the two customers at once.", par: 7, footprint: 16, terminals: stock, sources: [], customers: [valueCustomer(15, 20), valueCustomer(225, 20)], minTotal: 40 },
+    { workshop: 1, revision: 2, index: 1, name: "Numbered production run", brief: "Keep both tool orders running. Square every numbered shipment from S1 and deliver 60 finished pieces per window to D3. Each shipment can count once.", hint: "A square press takes two ticks. The arrival rate exceeds the capacity of one press.", par: 11, footprint: 25, terminals: press, sources: [{ pattern: "1", value: 1, values: shapes }], customers: [valueCustomer(15, 20), valueCustomer(225, 20), { pattern: "1", quota: 60, allowed: [0], rule: "sq" }], minTotal: 100 },
+    { workshop: 2, revision: 2, index: 2, name: "Priority tooling order", brief: "Maintain the finished freight line and increase D1 to 30. S1 delivers urgent work in two different schedules; all its shipments must be processed, with S2 filling spare capacity.", hint: "Keep the existing square presses. Supply their common input with priority freight before accepting reserve freight.", par: 13, footprint: 29, terminals: [...press, feed(1, -1, 9, 1)], sources: [{ pattern: "1110", value: 1, values: shapes }, { pattern: "1", value: 1, values: [4, 8, -2, 6] }], customers: [valueCustomer(15, 30), valueCustomer(225, 20), { pattern: "1", quota: 60, allowed: [0, 1], rule: "sq", minimum: { 0: 45 } }], minTotal: 110, regimes: [{ name: "Reserve demand", sources: ["1000", "1"], customers: [{}, {}, { minimum: { 0: 15 } }] }] }
+  ];
+  var workshopOrders = workshopSpecs.map(asOrder);
+  function extendWorkshop(cells, s2) {
+    const result = cells.map((c6) => ({ ...c6 })), keys = new Set(result.map((c6) => c6.x + "," + c6.y));
+    for (const t3 of s2.terminals) {
+      if (result.some((c6) => c6.id === t3.id && c6.lane === t3.lane)) continue;
+      if (result.length >= 7e3) return;
+      let x2 = t3.x, y2 = t3.y;
+      if (keys.has(x2 + "," + y2)) {
+        let found = false;
+        for (let r3 = 1; !found; r3++) for (let dx2 = -r3; dx2 <= r3 && !found; dx2++) for (let dy2 = -r3; dy2 <= r3 && !found; dy2++) {
+          if (Math.max(Math.abs(dx2), Math.abs(dy2)) !== r3 || keys.has(t3.x + dx2 + "," + (t3.y + dy2))) continue;
+          x2 = t3.x + dx2;
+          y2 = t3.y + dy2;
+          found = true;
+        }
       }
-    };
-    if (s2.plan) {
-      const old = s2.plan.cost;
-      reprice(s2.plan, s2.cells);
-      if (s2.plan.cost < old) {
-        if (typeof s2.best === "number") s2.best = Math.min(s2.best, s2.plan.cost);
-        else s2.best = s2.plan.cost;
-        if (s2.finishedCost === old && s2.done) s2.finishedCost = s2.plan.cost;
+      result.push({ ...t3, x: x2, y: y2 });
+      keys.add(x2 + "," + y2);
+    }
+    return floorProblem(s2, result) ? void 0 : result;
+  }
+  var within = (r3, x2, y2) => x2 >= r3[0] && x2 <= r3[2] && y2 >= r3[1] && y2 <= r3[3];
+  var buildable = (s2, x2, y2) => (!s2.bounds || within(s2.bounds, x2, y2)) && !s2.walls?.some((r3) => within(r3, x2, y2));
+  function logisticsFloor(s2) {
+    return s2.terminals.map((c6) => ({ ...c6 }));
+  }
+  function floorProblem(s2, cells) {
+    const same2 = (a2, b2) => (s2.workshop !== void 0 || a2.x === b2.x && a2.y === b2.y && a2.dir === b2.dir) && a2.id === b2.id && a2.lane === b2.lane && a2.res === b2.res;
+    const fixed2 = cells.filter((c6) => c6.id === "feed" || c6.id === "hub");
+    if (fixed2.length !== s2.terminals.length || s2.terminals.some((c6) => !fixed2.some((f2) => same2(c6, f2)))) return s2.workshop !== void 0 ? "Supply stations and customer IDs must be preserved." : "Supply stations and depots are fixed.";
+    if (cells.some((c6) => !buildable(s2, c6.x, c6.y))) return "Equipment outside the buildable site or on a protected surface.";
+    return void 0;
+  }
+  var pulse = (pattern, tick) => pattern[(tick - 1) % pattern.length] === "1";
+  function rate60(pattern) {
+    return 60 * [...pattern].filter((x2) => x2 === "1").length / pattern.length;
+  }
+  function customerText(c6) {
+    if (c6.product !== void 0) return c6.product + " \xB7 " + c6.quota + " / 60 ticks \xB7 reproducible stock";
+    return c6.quota + " / 60 ticks \xB7 " + c6.allowed.map((i2) => "S" + (i2 + 1)).join(" or ") + (c6.minimum ? " \xB7 " + Object.entries(c6.minimum).map(([i2, n4]) => "\u2265 " + n4 + " from S" + (+i2 + 1)).join(", ") : "") + (rate60(c6.pattern) < 60 ? " \xB7 service capacity " + rate60(c6.pattern) : "") + (c6.rule ? " \xB7 " + { sq: "x\xB2", cube: "x\xB3", inv: "1/x" }[c6.rule] : " \xB7 unchanged") + (c6.position ? " \xB7 item index \u2261 " + c6.position[1] + " mod " + c6.position[0] + " (first = 0)" : "") + (c6.deadline ? " \xB7 \u2264 " + c6.deadline + " ticks from emission" : "");
+  }
+  var FreightLedger = class {
+    constructor(spec2) {
+      this.spec = spec2;
+      this.serials = spec2.sources.map(() => 0);
+    }
+    origins = /* @__PURE__ */ new WeakMap();
+    freightDerived = /* @__PURE__ */ new WeakSet();
+    delivered = /* @__PURE__ */ new WeakSet();
+    serials;
+    lastOrigin = -1;
+    lastIssue = "";
+    emit(lane2, tick = 0) {
+      const s2 = this.spec.sources[lane2], serial = this.serials[lane2]++;
+      const value = num(s2.values ? s2.values[serial % s2.values.length] : s2.value);
+      this.origins.set(value, { origin: lane2, serial, original: value, tick });
+      this.freightDerived.add(value);
+      return value;
+    }
+    trace(v2, args) {
+      if (!this.spec.revision) return v2;
+      const tags = new Set(args.map((a2) => this.origins.get(a2)).filter((a2) => !!a2));
+      const copy = { ...v2 };
+      if (args.some((a2) => this.freightDerived.has(a2))) this.freightDerived.add(copy);
+      if (tags.size === 1) this.origins.set(copy, [...tags][0]);
+      return copy;
+    }
+    receive(lane2, v2, tick = 0) {
+      const tag = this.origins.get(v2), c6 = this.spec.customers[lane2];
+      this.lastOrigin = tag?.origin ?? -1;
+      if (c6?.product !== void 0) {
+        this.lastOrigin = -1;
+        this.lastIssue = this.freightDerived.has(v2) ? "Numbered freight belongs to the freight customer" : !eq(v2, num(c6.product)) ? "Wrong stock value" : "";
+        return !this.lastIssue;
       }
+      this.lastIssue = !tag ? "Not original freight" : this.delivered.has(tag) ? "Duplicate shipment" : !c6?.allowed.includes(tag.origin) ? "Wrong supply station" : c6.position && tag.serial % c6.position[0] !== c6.position[1] ? "Wrong shipment position" : c6.deadline !== void 0 && tick - tag.tick > c6.deadline ? "Delivery deadline exceeded" : !eq(v2, c6.rule ? op(c6.rule, tag.original) : tag.original) ? "Wrong processing result" : "";
+      if (this.lastIssue) return false;
+      this.delivered.add(tag);
+      return true;
     }
-    const record = (r3) => reprice(r3?.plan);
-    const archives = (a2) => {
-      record(a2?.compact);
-      record(a2?.supply);
-    };
-    record(s2.production);
-    archives(s2.engineering);
-    if (Array.isArray(s2.growth?.records)) s2.growth.records.forEach(record);
-    if (Array.isArray(s2.growth?.archives)) for (const a2 of s2.growth.archives) {
-      record(a2?.production);
-      archives(a2?.engineering);
-    }
-    return value;
+  };
+
+  // src/signal-exchange-pars.ts
+  var signalExchangePars = { "machines": 97, "compact": 1342, "sources": 39 };
+
+  // src/signal-exchange.ts
+  var A = (n4) => (n4 % 7) ** 2 + 1;
+  var B = (n4) => (n4 % 5) ** 2 + 50;
+  var M = (n4) => n4 % 3 === 0 ? B(n4 / 3) : A(n4 - Math.floor(n4 / 3));
+  var lane = (name2, goal, period, f2, lead, hint) => ({
+    name: name2,
+    d: 5,
+    goal,
+    cycle: Array.from({ length: period }, (_, i2) => num(f2(i2 + 1))),
+    count: 20,
+    par: 0,
+    test: () => false,
+    lead,
+    hint
+  });
+  var lanes = [
+    lane("Clock A", "a\u2099 = (n mod 7)\xB2 + 1", 7, A, "This is a residue clock with a quadratic transform.", "Count from 1, reduce modulo 7, square and add 1."),
+    lane("Clock A telemetry", "a\u2099\xB2 \xB7 a\u2099 = (n mod 7)\xB2 + 1", 7, (n4) => A(n4) ** 2, "Reuse the clock A stream.", "Square the values from the original A clock."),
+    lane("Clock B", "b\u2099 = (n mod 5)\xB2 + 50", 5, B, "Use a clock with a different period and a disjoint value range.", "Count from 1, reduce modulo 5, square and add 50."),
+    lane("Clock B telemetry", "2b\u2099 \xB7 b\u2099 = (n mod 5)\xB2 + 50", 5, (n4) => 2 * B(n4), "Reuse the clock B stream.", "Double the values from the original B clock."),
+    lane("Scheduled export", "u = a\u2081, a\u2082, b\u2081, a\u2083, a\u2084, b\u2082, \u2026", 105, M, "The schedule advances A twice, then B once. Each underlying clock has its own cursor.", "With output index n, let k = floor(n/3). If n mod 3 = 0 choose b\u2096; otherwise choose a\u2099\u208B\u2096. The alternative is to combine two independently advancing streams under the same schedule."),
+    lane("Export checksum", "u\u2099 mod 3 \xB7 u = a\u2081, a\u2082, b\u2081, a\u2083, a\u2084, b\u2082, \u2026", 105, (n4) => M(n4) % 3, "Reuse the scheduled export stream after it has been assembled.", "Compute the remainder of each output of the scheduled export when divided by 3.")
+  ];
+  var signalExchange = {
+    name: "Synchronous signal exchange",
+    d: 5,
+    goal: "6 continuous, ordered production lines",
+    lanes,
+    count: 20,
+    par: signalExchangePars.machines,
+    processing: 1,
+    industrial: { index: 11, quotas: [15, 15, 8, 8, 25, 25], reserve: [18, 18, 9, 9, 27, 27], balanceVersion: 61 },
+    signalExchange: true,
+    test: () => false,
+    hint: "Deliver all six periodic products, including the asymmetric 2:1 export, continuously in exact order. The A and B telemetry contracts have independent clocks."
+  };
+
+  // src/budgets.ts
+  var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
+
+  // src/optimization-pars.ts
+  var optimizedPars = { "rev5": 11, "rev6": 12, "rev8": 16, "rev34": 7, "rev36": 11, "rev37": 9, "rev38": 6, "rev40": 11, "rev43": 13, "rev45": 7, "base46": 6, "base49": 7, "base52": 7, "rev73": 8, "rev75": 14, "rev85": 7, "rev99": 10, "base110": 7, "base111": 6, "base112": 6, "base116": 6, "base119": 5, "rev131": 11, "rev139": 25, "base147": 5, "day0:25": 7, "day0:38": 9, "day0:59": 12, "day0:73": 10, "day0:169": 9, "day0:174": 10, "day0:177": 10, "day0:193": 9, "day0:307": 8, "day0:313": 10, "day0:327": 10, "day0:387": 8, "day0:417": 4, "day0:426": 11, "day0:454": 12, "day0:473": 11, "day1:2": 9, "day1:3": 9, "day1:10": 6, "day1:11": 6, "day1:15": 7, "day1:16": 9, "day1:22": 9, "day1:23": 6, "day1:27": 7, "day1:28": 7, "day1:35": 6, "day1:36": 6, "day1:39": 9, "day1:41": 7, "day1:47": 7, "day1:48": 7, "day1:51": 7, "day1:55": 7, "day1:56": 5, "day1:59": 5, "day1:66": 9, "day1:67": 7, "day1:71": 7, "day1:75": 7, "day1:76": 6, "day1:77": 7, "day1:79": 7, "day1:80": 6, "day1:87": 6, "day1:88": 7, "day1:89": 5, "day1:91": 5, "day1:93": 9, "day1:99": 8, "day1:102": 8, "day1:107": 8, "day1:110": 6, "day1:113": 7, "day1:115": 6, "day1:121": 7, "day1:130": 8, "day1:131": 6, "day1:132": 8, "day1:133": 5, "day1:134": 9, "day1:135": 5, "day1:145": 6, "day1:147": 8, "day1:151": 6, "day1:154": 8, "day1:159": 4, "day1:160": 8, "day1:162": 8, "day1:164": 5, "day1:171": 5, "day1:178": 6, "day1:181": 7, "day1:183": 6, "day1:185": 8, "day1:187": 9, "day1:192": 7, "day1:196": 6, "day1:199": 7, "day1:203": 5, "day1:206": 8, "day1:207": 8, "day1:209": 7, "day1:211": 8, "day1:215": 6, "day1:217": 7, "day1:222": 5, "day1:223": 7, "day1:228": 5, "day1:229": 6, "day1:230": 8, "day1:231": 7, "day1:233": 7, "day1:235": 8, "day1:236": 6, "day1:237": 7, "day1:240": 6, "day1:241": 5, "day1:243": 5, "day1:248": 9, "day1:249": 6, "day1:251": 7, "day1:252": 8, "day1:258": 8, "day1:259": 5, "day1:261": 6, "day1:262": 6, "day1:263": 7, "day1:267": 7, "day1:268": 6, "day1:271": 9, "day1:273": 6, "day1:275": 6, "day1:282": 9, "day1:283": 6, "day1:291": 8, "day1:299": 7, "day1:302": 8, "day1:303": 8, "day1:304": 6, "day1:307": 8, "day1:315": 7, "day1:319": 7, "day1:321": 8, "day1:323": 7, "day1:324": 4, "day1:327": 6, "day1:331": 8, "day1:332": 5, "day1:334": 8, "day1:335": 5, "day1:339": 7, "day1:343": 7, "day1:347": 4, "day1:348": 5, "day1:351": 7, "day1:353": 8, "day1:355": 9, "day1:356": 5, "day1:358": 7, "day1:360": 8, "day1:361": 9, "day1:362": 7, "day1:363": 7, "day1:367": 6, "day1:371": 7, "day1:372": 5, "day1:376": 5, "day1:377": 8, "day1:379": 8, "day1:380": 6, "day1:383": 8, "day1:384": 5, "day1:386": 7, "day1:387": 7, "day1:392": 6, "day1:396": 6, "day1:403": 6, "day1:406": 5, "day1:411": 6, "day1:412": 7, "day1:415": 8, "day1:416": 6, "day1:417": 7, "day1:418": 7, "day1:420": 7, "day1:422": 7, "day1:423": 7, "day1:427": 7, "day1:428": 6, "day1:431": 7, "day1:435": 8, "day1:436": 6, "day1:439": 5, "day1:443": 7, "day1:447": 8, "day1:451": 8, "day1:459": 8, "day1:463": 6, "day1:468": 6, "day1:474": 8, "day1:475": 7, "day2:4": 6, "day2:5": 7, "day2:11": 7, "day2:13": 7, "day2:18": 6, "day2:28": 8, "day2:31": 8, "day2:37": 6, "day2:44": 8, "day2:45": 8, "day2:53": 6, "day2:54": 6, "day2:58": 6, "day2:61": 7, "day2:64": 8, "day2:77": 7, "day2:84": 9, "day2:87": 6, "day2:93": 6, "day2:95": 7, "day2:101": 5, "day2:103": 7, "day2:109": 6, "day2:110": 8, "day2:115": 6, "day2:117": 6, "day2:118": 7, "day2:124": 8, "day2:127": 7, "day2:133": 8, "day2:141": 9, "day2:143": 9, "day2:149": 8, "day2:157": 8, "day2:158": 8, "day2:165": 4, "day2:172": 6, "day2:182": 6, "day2:188": 6, "day2:196": 6, "day2:197": 7, "day2:201": 7, "day2:204": 8, "day2:205": 6, "day2:212": 8, "day2:216": 7, "day2:217": 6, "day2:218": 6, "day2:220": 8, "day2:221": 7, "day2:223": 6, "day2:225": 6, "day2:228": 6, "day2:230": 7, "day2:237": 8, "day2:245": 7, "day2:247": 7, "day2:257": 7, "day2:261": 9, "day2:269": 7, "day2:276": 8, "day2:277": 6, "day2:285": 7, "day2:291": 7, "day2:293": 8, "day2:300": 6, "day2:301": 6, "day2:309": 6, "day2:311": 9, "day2:317": 6, "day2:320": 9, "day2:325": 8, "day2:329": 7, "day2:332": 8, "day2:333": 8, "day2:341": 7, "day2:348": 4, "day2:351": 7, "day2:357": 9, "day2:365": 9, "day2:373": 6, "day2:375": 6, "day2:377": 4, "day2:381": 8, "day2:382": 8, "day2:383": 6, "day2:389": 6, "day2:391": 7, "day2:396": 8, "day2:400": 7, "day2:407": 4, "day2:413": 7, "day2:420": 6, "day2:422": 6, "day2:428": 6, "day2:429": 6, "day2:445": 6, "day2:446": 6, "day2:452": 7, "day2:453": 7, "day2:463": 7, "day2:468": 8, "day2:469": 8, "day2:470": 8, "day2:476": 8, "day2:479": 7, "day3:54": 8, "day3:61": 5, "day3:110": 8, "day3:149": 7, "day3:229": 8, "day3:237": 5, "day3:453": 7, "day3:461": 8, "day4:33": 4, "day4:55": 3, "day4:124": 4, "day4:131": 8, "day4:202": 4, "day4:222": 8, "day4:293": 3, "day4:313": 8, "day4:358": 4 };
+
+  // src/optimization.ts
+  function calibrated(m3, key2) {
+    const par = optimizedPars[key2];
+    if (par === void 0 || par > m3.par) return m3;
+    return { ...m3, par, optimizationKey: key2 };
   }
-  function pack(cells) {
-    return cells.map((c6) => {
-      const tile = [c6.x, c6.y, c6.id, c6.dir];
-      if (c6.res !== void 0) tile[4] = c6.res;
-      if (c6.lane !== void 0) tile[5] = c6.lane;
-      if (c6.flip !== void 0) tile[6] = c6.flip;
-      if (c6.mode !== void 0) tile[7] = c6.mode;
-      if (c6.program) tile[8] = [...c6.program];
-      return tile;
-    });
-  }
-  function unpack2(tiles) {
-    return tiles.map(([x2, y2, id2, dir2, res2, lane2, flip, mode, program2]) => ({
-      x: x2,
-      y: y2,
-      id: id2,
-      dir: dir2,
-      ...res2 != null ? { res: res2 } : {},
-      ...lane2 != null ? { lane: lane2 } : {},
-      ...flip != null ? { flip } : {},
-      ...mode != null ? { mode } : {},
-      ...program2 ? { program: [...program2] } : {}
-    }));
-  }
-  function savedLayout(s2) {
-    return s2?.plan ? s2.plan.tiles ? unpack2(s2.plan.tiles) : cloneCells(s2.cells) : void 0;
-  }
-  function materialize(s2) {
-    if (s2.plan && !s2.plan.tiles) s2.plan = { ...s2.plan, tiles: pack(s2.cells) };
-    return s2;
-  }
-  function archivePlan(s2, certified = false) {
-    const cost2 = costOf(s2.cells), prior = s2.plan;
-    const length = prior?.tiles?.length ?? s2.cells.length;
-    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s2.cells.length)) return false;
-    s2.plan = { cost: cost2, tiles: pack(s2.cells), ...certified ? { certified: true } : {} };
-    return true;
-  }
-  function compactSave(s2) {
-    if (!s2.plan?.tiles || JSON.stringify(s2.plan.tiles) !== JSON.stringify(pack(s2.cells))) return s2;
-    return { ...s2, plan: { ...s2.plan, tiles: void 0 } };
+
+  // src/industrial-balance.ts
+  var balances = [
+    // Five foundries, eight phases each
+    { "q": [20, 20], "r": [40, 40], "par": 22 },
+    { "q": [30, 20, 20], "r": [30, 20, 40], "par": 35 },
+    { "q": [30, 30, 20, 20], "r": [30, 30, 20, 30], "par": 54 },
+    { "q": [35, 30, 30, 20, 15], "r": [35, 30, 30, 20, 30], "par": 76 },
+    { "q": [45, 30, 30, 20, 20, 15], "r": [45, 30, 30, 20, 20, 30], "par": 89 },
+    { "q": [45, 35, 35, 20, 30, 15, 30, 20], "r": [45, 35, 35, 20, 30, 15, 50, 30], "par": 137 },
+    { "q": [50, 55, 35, 20, 30, 30, 30, 20, 20, 15], "r": [50, 55, 35, 20, 30, 30, 30, 20, 30, 30], "par": 177 },
+    { "q": [50, 60, 60, 20, 30, 30, 30, 20, 40, 15, 15, 15], "r": [50, 60, 60, 20, 30, 30, 30, 20, 40, 15, 30, 30], "par": 246 },
+    { "q": [20, 20], "r": [30, 30], "par": 17 },
+    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 25 },
+    { "q": [30, 30, 20, 20], "r": [30, 30, 20, 40], "par": 27 },
+    { "q": [40, 40, 20, 40, 20], "r": [40, 40, 20, 40, 40], "par": 59 },
+    { "q": [40, 60, 20, 40, 20, 20], "r": [40, 60, 20, 40, 20, 40], "par": 78 },
+    { "q": [40, 60, 20, 40, 30, 20, 20, 20], "r": [40, 60, 20, 40, 40, 20, 20, 20], "par": 121 },
+    { "q": [40, 60, 40, 40, 40, 40, 20, 20, 20, 20], "r": [40, 60, 40, 40, 40, 40, 20, 20, 40, 40], "par": 133 },
+    { "q": [60, 60, 40, 60, 40, 40, 40, 20, 20, 40, 20, 20], "r": [60, 60, 40, 60, 40, 40, 40, 20, 20, 40, 40, 40], "par": 210 },
+    { "q": [20, 20], "r": [30, 30], "par": 8 },
+    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 15 },
+    { "q": [20, 30, 30, 20], "r": [20, 30, 30, 40], "par": 17 },
+    { "q": [40, 40, 40, 20, 20], "r": [40, 40, 40, 20, 40], "par": 32 },
+    { "q": [40, 55, 40, 20, 20, 15], "r": [40, 55, 40, 20, 20, 35], "par": 48 },
+    { "q": [40, 55, 40, 20, 35, 15, 20, 35], "r": [40, 55, 40, 20, 35, 15, 35, 55], "par": 74 },
+    { "q": [55, 55, 40, 20, 35, 35, 20, 35, 15, 20], "r": [55, 55, 40, 20, 35, 35, 20, 35, 35, 35], "par": 87 },
+    { "q": [55, 55, 55, 20, 40, 40, 40, 40, 15, 35, 15, 35], "r": [55, 55, 55, 20, 40, 40, 40, 40, 15, 35, 35, 55], "par": 125 },
+    { "q": [20, 20], "r": [30, 30], "par": 10 },
+    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 18 },
+    { "q": [30, 30, 20, 15], "r": [30, 30, 20, 30], "par": 27 },
+    { "q": [30, 30, 30, 15, 20], "r": [30, 30, 30, 15, 30], "par": 34 },
+    { "q": [30, 50, 30, 15, 20, 20], "r": [30, 50, 30, 15, 20, 30], "par": 52 },
+    { "q": [30, 50, 30, 15, 35, 35, 20, 15], "r": [30, 50, 30, 15, 35, 35, 35, 35], "par": 77 },
+    { "q": [30, 50, 30, 40, 40, 35, 30, 15, 15, 15], "r": [30, 50, 30, 40, 40, 35, 30, 15, 35, 40], "par": 144 },
+    { "q": [30, 50, 30, 40, 55, 35, 35, 30, 30, 15, 15, 35], "r": [30, 50, 30, 40, 60, 40, 40, 30, 30, 15, 15, 35], "par": 199 },
+    { "q": [20, 20], "r": [30, 30], "par": 12 },
+    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 19 },
+    { "q": [30, 30, 20, 15], "r": [30, 30, 20, 40], "par": 26 },
+    { "q": [30, 30, 30, 15, 20], "r": [30, 30, 30, 15, 30], "par": 44 },
+    { "q": [30, 45, 30, 15, 20, 20], "r": [30, 45, 30, 15, 20, 30], "par": 65 },
+    { "q": [30, 45, 30, 15, 30, 30, 15, 15], "r": [30, 45, 30, 15, 30, 30, 30, 30], "par": 94 },
+    { "q": [45, 45, 30, 30, 35, 35, 15, 15, 15, 15], "r": [45, 45, 30, 30, 35, 35, 15, 15, 30, 30], "par": 119 },
+    { "q": [45, 45, 30, 30, 55, 35, 35, 15, 30, 30, 15, 15], "r": [45, 45, 30, 30, 55, 35, 35, 15, 30, 30, 30, 30], "par": 173 },
+    // Eleven industrial contracts
+    { "q": [20, 20, 20, 40, 40, 40], "r": [30, 30, 30, 60, 60, 60], "par": 75 },
+    { "q": [20, 20, 20, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [40, 40, 40, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 219 },
+    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 35 },
+    { "q": [20, 20, 20, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [35, 35, 35, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 141 },
+    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 33 },
+    { "q": [15, 15, 15, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [30, 30, 30, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 151 },
+    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 34 },
+    { "q": [20, 20, 20, 30, 30, 30, 60, 60, 60, 60, 60, 60], "r": [30, 35, 30, 50, 50, 50, 60, 60, 60, 60, 60, 60], "par": 138 },
+    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 41 },
+    { "q": [15, 15, 15, 30, 30, 30, 45, 45, 45, 45, 45, 45], "r": [30, 30, 30, 50, 50, 50, 45, 45, 45, 45, 45, 45], "par": 166 },
+    { "q": [60, 60, 60, 40, 40, 40, 60, 60, 60, 30, 30, 30, 60, 60, 60], "r": [60, 60, 60, 60, 60, 60, 60, 60, 60, 45, 45, 45, 60, 60, 60], "par": 252 },
+    // Ten Frontier phases
+    { "q": [20, 20], "r": [30, 30], "par": 12 },
+    { "q": [30, 30, 20, 20], "r": [30, 30, 30, 30], "par": 38 },
+    { "q": [30, 30, 20, 20, 15, 15], "r": [30, 30, 20, 20, 35, 35], "par": 53 },
+    { "q": [30, 30, 30, 30, 15, 15, 15, 15], "r": [30, 30, 30, 30, 15, 15, 35, 35], "par": 87 },
+    { "q": [30, 30, 30, 30, 40, 40, 15, 15, 20, 20], "r": [30, 30, 30, 30, 40, 40, 15, 15, 40, 40], "par": 120 },
+    { "q": [30, 30, 30, 30, 40, 40, 15, 15, 40, 40, 20, 20], "r": [30, 30, 30, 30, 40, 40, 15, 15, 40, 40, 40, 40], "par": 158 },
+    { "q": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 20, 20], "r": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40], "par": 197 },
+    { "q": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 20, 20], "r": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 40, 40], "par": 237 },
+    { "q": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 20, 20, 15, 15], "r": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 20, 20, 35, 35], "par": 270 },
+    { "q": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 15, 15], "r": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 35, 30], "par": 374 }
+  ];
+  var balanceVersion = 1;
+  function calibrateIndustry(m3, index) {
+    const b2 = balances[index], original = m3.industrial;
+    const changed2 = b2.q.some((q5, i2) => q5 !== original.quotas[i2]);
+    return { ...m3, par: b2.par, industrial: {
+      ...original,
+      quotas: [...b2.q],
+      reserve: [...b2.r],
+      ...changed2 ? { previousQuotas: [...original.quotas], balanceVersion } : {}
+    } };
   }
 
   // src/contracts.ts
@@ -1068,1306 +1284,11 @@
     return { total, totals, foundations, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
 
-  // src/quality-pars.ts
-  var qualityPars = { "c168": 7, "c169": 7, "c170": 6, "c171": 9, "c172": 10, "c173": 11, "c174": 9, "c175": 7, "c176": 8, "c177": 8, "c178": 7, "c179": 9, "c180": 11, "c181": 9, "c182": 10, "c183": 18, "c200": 11, "c201": 9, "c202": 20, "c203": 5, "c204": 19, "c205": 11, "c206": 16, "c207": 22, "c208": 8, "c209": 13, "c210": 12, "c211": 13, "c212": 26, "c213": 12, "c214": 19, "c215": 10, "d0:0": 13, "d0:1": 26, "d0:2": 16, "d0:3": 18, "d0:4": 11, "d0:5": 23, "d0:6": 14, "d0:7": 17, "d1:0": 15, "d1:1": 24, "d1:2": 10, "d1:3": 12, "d1:4": 11, "d1:5": 38, "d1:6": 15, "d1:7": 26, "d2:0": 8, "d2:1": 20, "d2:2": 14, "d2:3": 9, "d2:4": 16, "d2:5": 15, "d2:6": 9, "d2:7": 21, "d3:0": 11, "d3:1": 24, "d3:2": 14, "d3:3": 22, "d3:4": 22, "d3:5": 30, "d3:6": 17, "d3:7": 28, "d4:0": 18, "d4:1": 27, "d4:2": 11, "d4:3": 15, "d4:4": 16, "d4:5": 41, "d4:6": 11, "d4:7": 21, "d5:0": 8, "d5:1": 7, "d5:2": 7, "d5:3": 13, "d5:4": 10, "d5:5": 9, "d5:6": 8, "d5:7": 17, "d6:0": 18, "d6:1": 13, "d6:2": 9, "d6:3": 24, "d6:4": 13, "d6:5": 19, "d6:6": 10, "d6:7": 27 };
-
-  // src/quality-contracts.ts
-  var s = (label2, recipe, lead, goal) => [label2, recipe, lead, goal];
-  var job = (name2, ...shipments) => ({ name: name2, shipments });
-  var rule = (name2, goal, recipe, lead, test, other) => ({ name: name2, rule: { goal, recipe, lead, test, other } });
-  var v = (recipe) => reference(recipe)[0];
-  var n = (x2) => x2 < 0 ? "1 1 sub " + n(-x2) + " sub" : x2 === 0 ? "1 1 sub" : x2 <= 3 ? String(x2) : x2 % 3 ? n(Math.floor(x2 / 3)) + " 3 mul " + n(x2 % 3) + " add" : n(x2 / 3) + " 3 mul";
-  var B2 = (a2, b2, id2) => a2 + " " + b2 + " " + id2;
-  var plus2 = (a2, b2) => B2(a2, b2, "add");
-  var minus2 = (a2, b2) => B2(a2, b2, "sub");
-  var times2 = (a2, b2) => B2(a2, b2, "mul");
-  var div = (a2, b2) => B2(a2, b2, "div");
-  var sq = (a2) => a2 + " sq";
-  var cube = (a2) => a2 + " cube";
-  var inv2 = (a2) => a2 + " inv";
-  var D = (a2) => a2 + " diff";
-  var J = (a2) => a2 + " integrate";
-  var frac = (a2, b2) => div(n(a2), n(b2));
-  var z = (a2, b2) => plus2(n(a2), times2(n(b2), "i"));
-  var shift = (a2) => minus2("X", n(a2));
-  var E = (k) => times2(n(k), "X") + " exp";
-  var shear = (a2, upper = true) => plus2("I", times2(n(a2), upper ? "E12" : "E21"));
-  var M2 = (a2, b2, c6, d) => n(a2) + " " + n(b2) + " row " + n(c6) + " " + n(d) + " row mat";
-  var int = (x2) => x2.k === "n" && x2.v[0][1] === 1n;
-  var positive = (x2) => int(x2) && x2.v[0][0] > 0n;
-  var cmp = (x2, y2) => x2.k === "n" && y2.k === "n" && x2.v[0][0] * y2.v[0][1] < y2.v[0][0] * x2.v[0][1];
-  var coeff = (x2, i2, a2, b2 = 1) => !!x2.v[i2] && x2.v[i2][0] * BigInt(b2) === BigInt(a2) * x2.v[i2][1];
-  var at = (x2, k) => op("comp", x2, num(k));
-  var deg = (x2, k) => x2.k === "p" && x2.v.length === k + 1;
-  var rank1 = (x2) => x2.k === "m" && !zero(x2) && zero(op("det", x2));
-  var subtract = (a2, b2) => op("sub", a2, b2);
-  var f0 = (x2) => op("origin", x2);
-  var deriv = (x2) => op("diff", x2);
-  var ode = (a2, b2, rhs, y0, y1) => (x2) => x2.k === "f" && eq(f0(x2), num(y0)) && eq(f0(deriv(x2)), num(y1)) && eq(add(add(deriv(deriv(x2)), mul(num(a2), deriv(x2))), mul(num(b2), x2)), v(rhs));
-  var first = (k, rhs, y0) => (x2) => x2.k === "f" && eq(f0(x2), num(y0)) && eq(subtract(deriv(x2), mul(num(k), x2)), v(rhs));
-  var pairSumProduct = (a2, b2, kind, integer3 = false) => {
-    const S4 = add(v(a2), v(b2)), P6 = mul(v(a2), v(b2));
-    return { goal: "A + B = " + str(S4) + "; AB = " + str(P6) + (integer3 ? "; A,B positive integers" : ""), test: (x2, y2) => x2.k === kind && y2.k === kind && (!integer3 || positive(x2) && positive(y2)) && eq(add(x2, y2), S4) && eq(mul(x2, y2), P6) };
-  };
-  var coupled = (name2, a2, b2, kind, lead, integer3 = false) => {
-    const p4 = pairSumProduct(a2, b2, kind, integer3);
-    return rule(name2, p4.goal, a2, lead, p4.test, b2);
-  };
-  var seq = "1 sum";
-  var rec = "2 1 rec";
-  var fib = "1 1 rec";
-  var alt = "1 2 sub prod";
-  var S = (a2) => a2 + " sum";
-  var P = (a2) => a2 + " prod";
-  var delta = (a2) => a2 + " delta";
-  var q2 = plus2(sq(seq), times2("2", seq));
-  var r = plus2(rec, seq);
-  var F = times2(plus2("X", "1"), E(2));
-  var G = times2(sq("X"), E(-1));
-  var H = plus2(E(2), E(-1));
-  var L = times2(plus2(sq("X"), "1"), E(1));
-  var seqOrder = [
-    job("Triangular packing", s("Triangular stream", S(seq), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq(seq), "Square the same counting stream."), s("Tetrahedral stream", S(S(seq)), "Accumulate the triangular output once more.")),
-    job("Binomial tower", s("Cube sequence", cube(seq), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq))), "Differentiate the previous stream once more.")),
-    job("Pell transmission", s("Pell terms", rec, "Identify the second-order recurrence from the first terms."), s("Pell partial sums", S(rec), "Branch before accumulating."), s("Pell increments", delta(rec), "Use one recurrence to feed the original and the difference unit.")),
-    job("Factorial gearbox", s("Factorial", P(seq), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P(plus2(seq, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq(P(seq)), "The first exported product can supply the squared stream.")),
-    job("Signed accumulator", s("Alternating squares", times2(sq(seq), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S(times2(sq(seq), alt)), "Accumulate the signed values, not the magnitudes.")),
-    job("Finite-difference recovery", s("Quadratic signal", q2, "A single counter provides both n\xB2 and 2n."), s("Linear increments", delta(q2), "The differences of the quadratic signal are linear."), s("Cumulative increments", S(delta(q2)), "A running sum recovers a translated copy of the original stream.")),
-    job("Geometric bridge", s("Amplified clock", plus2(P("2"), P("3")), "Two product accumulators provide two exponential signals."), s("Interference clock", minus2(P("3"), P("2")), "Reverse the sign of one combination."), s("Compound clock", times2(P("2"), P("3")), "The product is itself a geometric progression.")),
-    job("Harmonic moment", s("Harmonic sum", S(inv2(seq)), "Generate consecutive reciprocals before summing."), s("Second moment", S(sq(inv2(seq))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv2(seq), "The same rational stream is exported directly.")),
-    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq)), "Take forward differences only after the two streams have combined.")),
-    job("Complex oscillator", s("Rotating amplitude", times2(seq, P("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq, P("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq, P("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
-    job("Gaussian growth", s("Gaussian signal", P(plus2("1", "i")), "The modulus grows, while the phase advances by \u03C0/4."), s("Energy", P(plus2("1", "i")) + " abs sq", "Squared modulus is an integer geometric sequence."), s("Conjugate signal", P(plus2("1", "i")) + " conj", "Conjugate each original value.")),
-    job("Polynomial inventory", s("Polynomial powers", P(shift(-2)), "Keep multiplying by the same shifted linear factor."), s("Slopes", D(P(shift(-2))), "Differentiate each polynomial object, not the sequence index."), s("Finite differences", delta(P(shift(-2))), "The other branch subtracts consecutive polynomial objects.")),
-    job("Noncommuting clock", s("Forward clock", P(plus2("I", "E12")), "A unipotent matrix gives linear growth in its upper entry."), s("Reverse clock", P(plus2("I", "E21")), "The lower shear is the transpose of the upper shear."), s("Ordered assembly", times2(P(plus2("I", "E12")), P(plus2("I", "E21"))), "The two ordered streams must combine at matching indices.")),
-    job("Matrix recurrence", s("Fibonacci power", P(plus2(plus2("E12", "E21"), "E22")), "A fixed matrix generates Fibonacci entries."), s("Trace clock", P(plus2(plus2("E12", "E21"), "E22")) + " tr", "Trace gives the Lucas sequence with the corresponding offset."), s("Determinant clock", P(plus2(plus2("E12", "E21"), "E22")) + " det", "The determinant alternates. A cheaper independent sequence may suffice.")),
-    job("Cauchy sequence", s("Mixed recurrence", r, "Construct a linear drift and an independent recurrence."), s("Running sum", S(r), "A common intermediate supplies the accumulating branch."), s("Second difference", delta(delta(r)), "Two finite differences remove the linear drift.")),
-    job("Clockworks dispatch", s("Integer clock", plus2(S(sq(seq)), P("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div(seq, plus2(seq, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq, P("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq, P("i")), "Reuse the counter with a periodic signal."))
-  ];
-  var funcOrder = [
-    job("Response and slope", s("Response", F, "Build one exponential polynomial."), s("First derivative", D(F), "Reuse the response before differentiation."), s("Integral from zero", J(F), "A definite primitive is a different branch of the same function.")),
-    rule("Driven initial value", "f\u2032 \u2212 3f = 2Xe\xB3\u02E3; f(0)=1", times2(plus2(sq("X"), "1"), E(3)), "Remove the integrating factor e\xB3\u02E3; the residual is a polynomial derivative.", first(3, times2(times2("2", "X"), E(3)), 1)),
-    job("Time-reversal symmetry", s("Even component", div(plus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Reflect the same function in the origin, then average."), s("Odd component", div(minus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Subtract instead of adding."), s("Original response", L, "One copy of the original function can supply both components.")),
-    rule("Forced second order", "f\u2033 \u2212 2f\u2032 + f = 2e\u02E3; f(0)=0, f\u2032(0)=0", times2(sq("X"), E(1)), "The repeated characteristic root eliminates the first derivatives of the polynomial factor.", ode(-2, 1, times2("2", E(1)), 0, 0)),
-    job("Scaled measurement", s("Fast response", B2(G, times2("3", "X"), "comp"), "Compose the original response with 3X."), s("Slow response", B2(G, times2("2", "X"), "comp"), "Use the same original response at a different scale."), s("Fast slope", D(B2(G, times2("3", "X"), "comp")), "Differentiate after changing the time variable.")),
-    rule("Boundary condition", "f\u2032 + 2f = 3e\u02E3; f(0)=4", plus2(E(1), times2("3", E(-2))), "A particular solution uses e\u02E3; adjust it with the homogeneous mode e\u207B\xB2\u02E3.", first(-2, times2("3", E(1)), 4)),
-    job("Transfer network", s("Kernel", H, "Two exponential rates make a common kernel."), s("Impulse integral", J(H), "Integrate the kernel from zero."), s("Double integral", J(J(H)), "Reuse the first antiderivative."), s("Instant slope", D(H), "Differentiate the common kernel.")),
-    rule("Three independent coefficients", "f\u2033 \u2212 5f\u2032 + 6f = 2; f(0)=3, f\u2032(0)=2", plus2(plus2(times2(frac(6, 1), E(2)), times2(frac(-10, 3), E(3))), frac(1, 3)), "Find the constant particular solution, then solve the two initial conditions.", ode(-5, 6, n(2), 3, 2)),
-    job("Exponential algebra", s("Square response", sq(minus2(E(1), "2")), "A difference of an exponential and a constant is the common base."), s("Cubic response", cube(minus2(E(1), "2")), "Share the same base."), s("Derivative of cubic", D(cube(minus2(E(1), "2"))), "Differentiate the cubic output rather than expanding it.")),
-    rule("Zero-order feedback", "f\u2032 \u2212 2f = 3e\u207B\u02E3; f(0)=2", minus2(times2("3", E(2)), E(-1)), "The forcing exponential has a different rate; solve for a constant multiplier.", first(2, times2("3", E(-1)), 2)),
-    job("Integration by parts", s("Weighted pulse", times2(cube("X"), E(2)), "Use a cubic polynomial envelope."), s("Pulse area", J(times2(cube("X"), E(2))), "The integral removes the primitive at zero."), s("Second moment area", J(times2(sq("X"), times2(cube("X"), E(2)))), "Multiply the original pulse by X\xB2 before integrating.")),
-    rule("Repeated eigenmode", "f\u2033 + 4f\u2032 + 4f = 0; f(0)=3, f\u2032(0)=\u22121", times2(plus2("3", times2(n(5), "X")), E(-2)), "Use the two solutions e\u207B\xB2\u02E3 and Xe\u207B\xB2\u02E3, then recover the coefficients.", ode(4, 4, n(0), 3, -1)),
-    job("Product and Wronskian", s("Product", times2(F, G), "Multiply the two exponential-polynomial sources."), s("Wronskian", minus2(times2(F, D(G)), times2(D(F), G)), "Compute F\xB7G\u2032\u2212F\u2032\xB7G; both derivatives also use the original sources."), s("Product slope", D(times2(F, G)), "The sum of product-rule terms can use a separate derivative machine.")),
-    rule("Resonant ramp", "f\u2033 \u2212 4f\u2032 + 4f = 6Xe\xB2\u02E3; f(0)=2, f\u2032(0)=7", times2(plus2(plus2(cube("X"), times2("3", "X")), "2"), E(2)), "Factor e\xB2\u02E3. The second derivative of the remaining polynomial is 6X.", ode(-4, 4, times2(times2(n(6), "X"), E(2)), 2, 7)),
-    job("Jet factory", s("Response", times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)), "A cubic envelope feeds all the measurements."), s("Initial slope", D(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))) + " origin", "Evaluate the derivative at zero."), s("Curvature", D(D(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)))), "Apply two derivatives to the full product."), s("Integrated response", J(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))), "Use the unmodified response for the integral.")),
-    rule("Coupled modes", "A\u2032 = 2A + B; B\u2032 = 3B; A(0)=2, B(0)=1", plus2(E(2), E(3)), "Solve the second equation first, then use an integrating factor in the first.", (a2, b2) => a2.k === "f" && b2.k === "f" && eq(f0(a2), num(2)) && eq(f0(b2), num(1)) && eq(deriv(a2), add(mul(num(2), a2), b2)) && eq(deriv(b2), mul(num(3), b2)), E(3))
-  ];
-  function make59(d, design, key2) {
-    const count = d === 5 ? 12 : 10, par = qualityPars[key2] ?? 1;
-    if (design.rule) {
-      const r3 = design.rule;
-      return {
-        d,
-        name: design.name,
-        goal: r3.goal,
-        recipe: r3.recipe,
-        otherRecipe: r3.other,
-        paired: !!r3.other,
-        lead: r3.lead,
-        hint: r3.lead,
-        count,
-        par,
-        test: (a2, b2) => {
-          try {
-            return r3.test(a2, b2);
-          } catch {
-            return false;
-          }
-        }
-      };
-    }
-    const lanes2 = design.shipments.map(([name2, recipe, lead, goal]) => {
-      const stream2 = d === 5 ? reference(recipe, count + 2).slice(0, count) : void 0;
-      const target = stream2 ? void 0 : v(recipe);
-      return { d, name: name2, recipe, lead, hint: lead, stream: stream2, target, count, par, goal: goal ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)), test: (a2) => eq(a2, stream2?.[0] ?? target) };
-    });
-    return lanes2.length === 1 ? { ...lanes2[0], name: design.name } : { ...lanes2[0], name: design.name, goal: lanes2.length + " distinct simultaneous shipments", lanes: lanes2, target: void 0, stream: void 0, recipe: void 0 };
-  }
-  var qualityCampaign = /* @__PURE__ */ new Map();
-  for (const [d, world2] of [[5, seqOrder], [6, funcOrder]]) for (const [j, design] of world2.entries()) {
-    const i2 = d * 32 + 8 + j;
-    qualityCampaign.set(i2, make59(d, design, "c" + i2));
-  }
-  var a0 = n(35);
-  var b0 = n(27);
-  var k0 = plus2(a0, b0);
-  var k1 = minus2(a0, b0);
-  var p0 = frac(13, 17);
-  var p1 = frac(7, 19);
-  var c0 = z(4, 3);
-  var c1 = z(2, -3);
-  var X0 = times2(sq(shift(2)), shift(-3));
-  var X1 = times2(shift(4), shift(-1));
-  var A0 = times2(shear(4), shear(2, false));
-  var A1 = M2(2, 1, 3, 2);
-  var diag = (a2, b2) => plus2(times2(n(a2), "E11"), times2(n(b2), "E22"));
-  var dailyDesigns = [
-    [
-      coupled("Freight dimensions", n(29), n(46), "n", "Find the two positive roots of the quadratic given by the sum and product.", true),
-      job("Mixed-radix dispatch", s("Payload", plus2(times2(n(173), n(37)), n(29)), "Construct the packed integer from a block and a remainder."), s("Block", B2(plus2(times2(n(173), n(37)), n(29)), n(37), "quo"), "The divisor is the block size."), s("Tag", B2(plus2(times2(n(173), n(37)), n(29)), n(37), "mod"), "Use the remainder, not ordinary division.")),
-      rule("Coprime certificates", "89A + 144B = 1; |A| \u2264 72; A,B integers", n(-55), "Back-substitute the Euclidean algorithm. The bound fixes the representative.", (a2, b2) => int(a2) && int(b2) && a2.v[0][0] >= -72n && a2.v[0][0] <= 72n && eq(add(mul(num(89), a2), mul(num(144), b2)), num(1)), n(34)),
-      job("Square difference works", s("Sum", k0, "The common factors of two squares are their sum and difference."), s("Difference", k1, "Build the second factor."), s("Area", times2(k0, k1), "Multiply the two factors without calculating the squares.")),
-      rule("Triple residue", "1000 \u2264 n < 1800; n \u2261 3 mod 11; n \u2261 2 mod 13; n \u2261 7 mod 17", n(1367), "Combine the first two congruences, then adjust by 143.", (x2) => positive(x2) && x2.v[0][0] >= 1000n && x2.v[0][0] < 1800n && x2.v[0][0] % 11n === 3n && x2.v[0][0] % 13n === 2n && x2.v[0][0] % 17n === 7n),
-      job("Radix conversion", s("Encoded word", n(2987), "Recognize the binary structure of a number near 3000."), s("Upper byte", B2(n(2987), n(256), "quo"), "Count complete 256 blocks."), s("Lower byte", B2(n(2987), n(256), "mod"), "Subtract those blocks, or use remainder."), s("Low octal digit", B2(n(2987), n(8), "mod"), "The last octal digit also follows from the lower byte.")),
-      rule("Factor and sum", "AB = 1763; A + B = 84; A,B positive integers; A < B", n(41), "Recover two integer factors with the given sum.", (a2, b2) => positive(a2) && positive(b2) && cmp(a2, b2) && eq(mul(a2, b2), num(1763)) && eq(add(a2, b2), num(84)), n(43)),
-      rule("GCD and LCM specification", "gcd(A,B)=18; lcm(A,B)=1386; A+B=324; 0<A<B", n(126), "Divide both values by the GCD. The reduced factors are coprime and their product is 77.", (a2, b2) => {
-        if (!positive(a2) || !positive(b2) || !cmp(a2, b2)) return false;
-        let x2 = a2.v[0][0], y2 = b2.v[0][0];
-        while (y2) [x2, y2] = [y2, x2 % y2];
-        return x2 === 18n && a2.v[0][0] * b2.v[0][0] === 18n * 1386n && eq(add(a2, b2), num(324));
-      }, n(198))
-    ],
-    [
-      coupled("Fractional dimensions", frac(8, 21), frac(13, 34), "n", "Use the discriminant of the quadratic with rational roots."),
-      job("Pressure balance", s("Mixed pressure", plus2(p0, p1), "Both prime denominators occur in all three orders."), s("Pressure product", times2(p0, p1), "Reuse the two fractions."), s("Harmonic pressure", div(times2("2", times2(p0, p1)), plus2(p0, p1)), "Express the harmonic mean using the other two outputs.")),
-      rule("Narrow interval", "11/19 < x < 7/12; denominator \u2264 31", frac(18, 31), "The endpoints are Farey neighbours; test their mediant.", (a2) => a2.k === "n" && a2.v[0][1] <= 31n && cmp(num(11, 19), a2) && cmp(a2, num(7, 12))),
-      job("Continued fraction exports", s("Inner ratio", plus2("2", inv2(plus2("3", inv2("2")))), "Work outward from the last denominator."), s("Outer ratio", inv2(plus2("3", inv2(plus2("2", inv2(plus2("3", inv2("2"))))))), "The same inner continued fraction appears in a longer chain.")),
-      rule("Rational reciprocal pair", "A \u2212 B = 5/12; 1/B \u2212 1/A = 30/7; A,B > 0", frac(7, 12), "Use the reciprocal difference to determine AB, then solve a quadratic.", (a2, b2) => a2.k === "n" && b2.k === "n" && cmp(num(0), b2) && eq(subtract(a2, b2), num(5, 12)) && eq(subtract(op("inv", b2), op("inv", a2)), num(30, 7)), frac(1, 6)),
-      job("Reciprocal cube identity", s("Symmetric term", plus2(plus2(sq(p0), times2(p0, p1)), sq(p1)), "Factor the difference of cubes."), s("Difference of cubes", minus2(cube(p0), cube(p1)), "Multiply the symmetric factor by the difference."), s("Normalized difference", div(minus2(p0, p1), plus2(p0, p1)), "Share the initial two fractions.")),
-      rule("Linear ratio mixer", "2A + 3B = 17/21; 3A \u2212 B = 11/14", frac(19, 66), "Solve the linear system exactly before building the fractions.", (a2, b2) => a2.k === "n" && b2.k === "n" && eq(add(mul(num(2), a2), mul(num(3), b2)), num(17, 21)) && eq(subtract(mul(num(3), a2), b2), num(11, 14)), frac(6, 77)),
-      job("Fraction network", s("Sum of three", plus2(plus2(inv2(n(7)), inv2(n(13))), inv2(n(17))), "Build the three unit fractions."), s("Product of three", times2(times2(inv2(n(7)), inv2(n(13))), inv2(n(17))), "Reuse the denominators."), s("Normalized difference", div(minus2(inv2(n(7)), inv2(n(13))), inv2(n(17))), "Use the same base rational objects."))
-    ],
-    [
-      rule("Gaussian square constraint", "z\xB2 = 45 \u2212 108i; Re(z)>0", z(9, -6), "Recover the real and imaginary parts from the square and its modulus.", (x2) => x2.k === "c" && x2.v[0][0] > 0n && eq(op("sq", x2), v(z(45, -108)))),
-      job("Quadrature transmitter", s("Signal", div(c0, c1), "Use an exact complex quotient."), s("Rotated signal", times2(div(c0, c1), "i"), "Rotate the common signal by \u03C0/2."), s("Energy", div(c0, c1) + " abs sq", "Conjugate multiplication is another route to energy.")),
-      coupled("Gaussian roots", z(7, 2), z(-3, 4), "c", "Recover the two roots of the quadratic over the Gaussian integers."),
-      rule("Circle intersection", "|z \u2212 (2 + 3i)| = 13; Re(z)=7; Im(z)<3", z(7, -9), "Solve the shifted circle equation and choose the negative branch.", (x2) => x2.k === "c" && coeff(x2, 0, 7) && x2.v[1][0] < 3n * x2.v[1][1] && eq(op("abs", subtract(x2, v(z(2, 3)))), num(13))),
-      job("Conjugate cancellation", s("Sum", plus2(inv2(c0), inv2(c1)), "Compute both reciprocal streams."), s("Difference", minus2(inv2(c0), inv2(c1)), "Subtract the same two streams."), s("Product", times2(inv2(c0), inv2(c1)), "A shared product can also supply both reciprocal denominators.")),
-      rule("Unit vector angle", "|z|=1; Re(z)=\u22127/25; Im(z)>0", div(z(-7, 24), n(25)), "Use the 7\u201324\u201325 Pythagorean triple.", (x2) => x2.k === "c" && coeff(x2, 0, -7, 25) && x2.v[1][0] > 0n && eq(op("abs", x2), num(1))),
-      rule("Complex linear pair", "A+B=11\u22127i; B=(2\u2212i)A", div(z(11, -7), z(3, -1)), "Substitute the second relation into the first to determine A.", (a2, b2) => a2.k === "c" && b2.k === "c" && eq(add(a2, b2), v(z(11, -7))) && eq(b2, mul(v(z(2, -1)), a2)), times2(z(2, -1), div(z(11, -7), z(3, -1)))),
-      job("Third-order interference", s("Cubic difference", minus2(cube(c0), cube(c1)), "Use the factorization of a difference of cubes."), s("Cross term", plus2(plus2(sq(c0), times2(c0, c1)), sq(c1)), "The symmetric factor is a separate export."), s("Phase ratio", div(minus2(c0, c1), plus2(c0, c1)), "Reuse the two original complex streams."))
-    ],
-    [
-      rule("Hermite contact", "Monic quartic P; P(2)=P\u2032(2)=P(\u22121)=P\u2032(\u22121)=0", times2(sq(shift(2)), sq(shift(-1))), "Use both linear factors twice.", (x2) => deg(x2, 4) && coeff(x2, 4, 1) && [2, -1].every((k) => zero(at(x2, k)) && zero(at(deriv(x2), k)))),
-      job("Composition and chain", s("Composite", B2(X0, X1, "comp"), "Build two nontrivial polynomials."), s("Reverse composite", B2(X1, X0, "comp"), "Composition order matters."), s("Composite derivative", D(B2(X0, X1, "comp")), "Differentiate the first composite.")),
-      rule("Slope interpolation", "Monic cubic P; P(\u22122)=P(3)=0; P\u2032(3)=20", times2(times2(shift(-2), shift(3)), shift(-1)), "Divide the polynomial by the two known linear factors; the derivative determines the last root.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(x2, -2)) && zero(at(x2, 3)) && eq(at(deriv(x2), 3), num(20))),
-      job("Translation station", s("Forward shift", B2(X0, shift(-1), "comp"), "Compose with X+1."), s("Backward shift", B2(X0, shift(1), "comp"), "Compose the common original with X\u22121."), s("Central difference", minus2(B2(X0, shift(-1), "comp"), B2(X0, shift(1), "comp")), "Subtract the translated branches.")),
-      rule("Polynomial Bezout", "(X\u22121)A+(X\u22124)B=1; deg A=deg B=1; A(0)=1", plus2(frac(1, 3), times2(frac(-1, 6), shift(4))), "Start from the constant B\xE9zout identity and transfer a common multiple.", (a2, b2) => deg(a2, 1) && deg(b2, 1) && eq(at(a2, 0), num(1)) && eq(add(mul(v(shift(1)), a2), mul(v(shift(4)), b2)), num(1)), minus2(frac(-1, 3), times2(frac(-1, 6), shift(1)))),
-      job("Symmetry decomposition", s("Even profile", div(plus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "Reflect the product and average."), s("Odd profile", div(minus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "The two components reconstruct the original."), s("Original profile", times2(X0, X1), "Share the common original.")),
-      rule("Prescribed stationary points", "Monic cubic P; P\u2032(\u22122)=P\u2032(3)=0; P(0)=4", plus2(minus2(cube("X"), times2(frac(3, 2), sq("X"))), minus2(n(4), times2(n(18), "X"))), "Factor the derivative and choose its leading coefficient from monicity.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(deriv(x2), -2)) && zero(at(deriv(x2), 3)) && eq(at(x2, 0), num(4))),
-      job("Product-rule exports", s("Product", times2(X0, X1), "Two factors feed all three outputs."), s("Product slope", D(times2(X0, X1)), "Differentiate the product."), s("Cross slope", minus2(times2(D(X0), X1), times2(X0, D(X1))), "The antisymmetric combination uses individual derivatives."))
-    ],
-    [
-      rule("Oblique projection pair", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=10/7; P\u2082\u2082=5/7", div(M2(2, 10, 1, 5), n(7)), "Make a rank-one projector, then subtract it from I.", (a2, b2) => rank1(a2) && rank1(b2) && eq(add(a2, b2), I) && zero(mul(a2, b2)) && coeff(a2, 1, 10, 7) && coeff(a2, 3, 5, 7), minus2("I", div(M2(2, 10, 1, 5), n(7)))),
-      job("Commutator transmission", s("Forward product", times2(A0, A1), "Use the two factor matrices."), s("Reverse product", times2(A1, A0), "Swap the order of the same factors."), s("Commutator", minus2(times2(A0, A1), times2(A1, A0)), "Subtract the ordered products.")),
-      rule("Involution", "A\xB2=I; tr A=0; A\u2081\u2082=8/3; A\u2082\u2081=1/3", div(M2(1, 8, 1, -1), "3"), "For a trace-zero matrix use a\xB2+bc=1.", (a2) => a2.k === "m" && eq(op("sq", a2), I) && zero(op("tr", a2)) && coeff(a2, 1, 8, 3) && coeff(a2, 2, 1, 3)),
-      job("Gram comparison", s("Left Gram", times2(A1, A1 + " trans"), "Transpose the common factor."), s("Right Gram", times2(A1 + " trans", A1), "Reverse the multiplication order."), s("Gram gap", minus2(times2(A1, A1 + " trans"), times2(A1 + " trans", A1)), "Subtract the two products.")),
-      rule("Nilpotent calibration", "N\xB2=0; N\u2082\u2081=3; N\u2081\u2081=12", times2(times2(shear(4), times2("3", "E21")), inv2(shear(4))), "Conjugate a multiple of an elementary nilpotent.", (a2) => a2.k === "m" && zero(op("sq", a2)) && coeff(a2, 0, 12) && coeff(a2, 2, 3)),
-      job("Spectral transformation", s("Conjugated diagonal", times2(times2(A0, diag(2, 5)), inv2(A0)), "Share the change-of-basis matrix and its inverse."), s("Squared operator", times2(times2(A0, diag(4, 25)), inv2(A0)), "Square the diagonal before conjugation."), s("Spectral inverse", inv2(times2(times2(A0, diag(2, 5)), inv2(A0))), "Invert the same operator.")),
-      rule("Unimodular inverse pair", "AB=I; A\u2081\u2082=5; A\u2082\u2081=3; tr A=10; det A=1", M2(2, 5, 3, 8), "Find the two diagonal roots using trace and determinant.", (a2, b2) => a2.k === "m" && b2.k === "m" && eq(mul(a2, b2), I) && coeff(a2, 1, 5) && coeff(a2, 2, 3) && eq(op("tr", a2), num(10)) && eq(op("det", a2), num(1)), inv2(M2(2, 5, 3, 8))),
-      job("Matrix polynomial network", s("Second power", sq(A0), "Build a single transmission matrix."), s("Shifted polynomial", plus2(minus2(sq(A0), times2(n(7), A0)), "I"), "A polynomial in the same matrix can be reduced using Cayley\u2013Hamilton."), s("Inverse response", inv2(plus2(minus2(sq(A0), times2(n(7), A0)), "I")), "Invert the shifted operator."))
-    ],
-    [
-      job("Cumulative cubes", s("Cube clock", cube(plus2(seq, "2")), "Start the counter at three."), s("Cumulative clock", S(cube(plus2(seq, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq, "2"))), "Take finite differences on the same input.")),
-      job("Recurrence bridge", s("Recurrence", "3 2 rec", "Infer the coefficients from the initial terms."), s("Running recurrence", S("3 2 rec"), "Reuse one recurrence."), s("Second difference", delta(delta("3 2 rec")), "Differentiate the stream twice.")),
-      job("Compound interest", s("Ratio growth", P(frac(3, 2)), "Generate an exact geometric progression."), s("Accumulated growth", S(P(frac(3, 2))), "Sum each successive term."), s("Discount clock", inv2(P(frac(3, 2))), "Use the reciprocal of each term.")),
-      job("Alternating drift", s("Signed signal", times2(plus2(sq(seq), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S(times2(plus2(sq(seq), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq(times2(plus2(sq(seq), "3"), alt)), "Squaring removes the alternating sign.")),
-      job("Vector clock", s("Complex orbit", P(z(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P(z(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P(z(2, 1)) + " re", seq), "Combine the real channel with a counter.")),
-      job("Rational telescoping", s("Rational increment", inv2(times2(seq, plus2(seq, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S(inv2(times2(seq, plus2(seq, "1")))), "The sum telescopes to a rational function of the index.")),
-      job("Polynomial pulse train", s("Power stream", P(plus2("X", "3")), "Repeated polynomial multiplication raises the degree."), s("Derivative stream", D(P(plus2("X", "3"))), "Differentiate each polynomial separately."), s("Second difference stream", delta(delta(P(plus2("X", "3")))), "Compare objects two index steps apart.")),
-      job("Ordered matrix clocks", s("Upper powers", P(shear(2)), "Use the powers of a fixed shear."), s("Lower powers", P(shear(3, false)), "Use a second shear."), s("Matrix commutators", minus2(times2(P(shear(2)), P(shear(3, false))), times2(P(shear(3, false)), P(shear(2)))), "Combine both synchronized streams in both orders."))
-    ],
-    [
-      rule("First-order forcing", "f\u2032 \u2212 2f = e\u207B\u02E3; f(0)=1", minus2(times2(frac(4, 3), E(2)), times2(frac(1, 3), E(-1))), "A forcing term with a different exponent admits a scalar multiple as particular solution.", first(2, E(-1), 1)),
-      job("Integral and slope factory", s("Base function", times2(shift(2), E(-1)), "Use a polynomial envelope."), s("Integrated function", J(times2(shift(2), E(-1))), "Integrate from zero."), s("Slope", D(times2(shift(2), E(-1))), "Differentiate the same base.")),
-      rule("Second-order resonance", "f\u2033 \u2212 6f\u2032 + 9f = 2e\xB3\u02E3; f(0)=1, f\u2032(0)=3", times2(plus2(sq("X"), "1"), E(3)), "Factor out e\xB3\u02E3; the remaining second derivative is constant.", ode(-6, 9, times2("2", E(3)), 1, 3)),
-      job("Symmetric response", s("Even response", div(plus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Reflect the original in X=0."), s("Odd response", div(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Subtract the reflected copy."), s("Odd slope", D(div(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2")), "Differentiate the odd response.")),
-      rule("Gradient recovery", "f\u2033 \u2212 f = 0; f(0)=5, f\u2032(0)=1", plus2(times2("3", E(1)), times2("2", E(-1))), "Use both characteristic roots and solve the initial-value system.", ode(0, -1, n(0), 5, 1)),
-      job("Composed response", s("Slow response", B2(times2(sq(shift(-1)), E(1)), times2("2", "X"), "comp"), "Compose the original with 2X."), s("Fast response", B2(times2(sq(shift(-1)), E(1)), times2("3", "X"), "comp"), "Use a different time scale."), s("Fast accumulated response", J(B2(times2(sq(shift(-1)), E(1)), times2("3", "X"), "comp")), "Integrate the fast copy.")),
-      rule("Coupled initial conditions", "A\u2032=A+B; B\u2032=2B; A(0)=3, B(0)=2", plus2(E(1), times2("2", E(2))), "Solve B first, then recover A using the integrating factor.", (a2, b2) => a2.k === "f" && b2.k === "f" && eq(f0(a2), num(3)) && eq(f0(b2), num(2)) && eq(deriv(a2), add(a2, b2)) && eq(deriv(b2), mul(num(2), b2)), times2("2", E(2))),
-      job("Exponential Wronskian", s("Product", times2(times2("X", E(-1)), times2(shift(-2), E(2))), "Two distinct envelope functions are the base."), s("Wronskian", minus2(times2(times2("X", E(-1)), D(times2(shift(-2), E(2)))), times2(D(times2("X", E(-1))), times2(shift(-2), E(2)))), "Compute the antisymmetric derivative combination."), s("Product integral", J(times2(times2("X", E(-1)), times2(shift(-2), E(2)))), "Integrate the product directly."))
-    ]
-  ];
-  var qualityDays = dailyDesigns.map((world2, d) => world2.map((design, i2) => make59(d, design, "d" + d + ":" + i2)));
-
-  // src/industrial-balance.ts
-  var balances = [
-    // Five foundries, eight phases each
-    { "q": [20, 20], "r": [40, 40], "par": 22 },
-    { "q": [30, 20, 20], "r": [30, 20, 40], "par": 35 },
-    { "q": [30, 30, 20, 20], "r": [30, 30, 20, 30], "par": 54 },
-    { "q": [35, 30, 30, 20, 15], "r": [35, 30, 30, 20, 30], "par": 76 },
-    { "q": [45, 30, 30, 20, 20, 15], "r": [45, 30, 30, 20, 20, 30], "par": 89 },
-    { "q": [45, 35, 35, 20, 30, 15, 30, 20], "r": [45, 35, 35, 20, 30, 15, 50, 30], "par": 137 },
-    { "q": [50, 55, 35, 20, 30, 30, 30, 20, 20, 15], "r": [50, 55, 35, 20, 30, 30, 30, 20, 30, 30], "par": 177 },
-    { "q": [50, 60, 60, 20, 30, 30, 30, 20, 40, 15, 15, 15], "r": [50, 60, 60, 20, 30, 30, 30, 20, 40, 15, 30, 30], "par": 246 },
-    { "q": [20, 20], "r": [30, 30], "par": 17 },
-    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 25 },
-    { "q": [30, 30, 20, 20], "r": [30, 30, 20, 40], "par": 27 },
-    { "q": [40, 40, 20, 40, 20], "r": [40, 40, 20, 40, 40], "par": 59 },
-    { "q": [40, 60, 20, 40, 20, 20], "r": [40, 60, 20, 40, 20, 40], "par": 78 },
-    { "q": [40, 60, 20, 40, 30, 20, 20, 20], "r": [40, 60, 20, 40, 40, 20, 20, 20], "par": 121 },
-    { "q": [40, 60, 40, 40, 40, 40, 20, 20, 20, 20], "r": [40, 60, 40, 40, 40, 40, 20, 20, 40, 40], "par": 133 },
-    { "q": [60, 60, 40, 60, 40, 40, 40, 20, 20, 40, 20, 20], "r": [60, 60, 40, 60, 40, 40, 40, 20, 20, 40, 40, 40], "par": 210 },
-    { "q": [20, 20], "r": [30, 30], "par": 8 },
-    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 15 },
-    { "q": [20, 30, 30, 20], "r": [20, 30, 30, 40], "par": 17 },
-    { "q": [40, 40, 40, 20, 20], "r": [40, 40, 40, 20, 40], "par": 32 },
-    { "q": [40, 55, 40, 20, 20, 15], "r": [40, 55, 40, 20, 20, 35], "par": 48 },
-    { "q": [40, 55, 40, 20, 35, 15, 20, 35], "r": [40, 55, 40, 20, 35, 15, 35, 55], "par": 74 },
-    { "q": [55, 55, 40, 20, 35, 35, 20, 35, 15, 20], "r": [55, 55, 40, 20, 35, 35, 20, 35, 35, 35], "par": 87 },
-    { "q": [55, 55, 55, 20, 40, 40, 40, 40, 15, 35, 15, 35], "r": [55, 55, 55, 20, 40, 40, 40, 40, 15, 35, 35, 55], "par": 125 },
-    { "q": [20, 20], "r": [30, 30], "par": 10 },
-    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 18 },
-    { "q": [30, 30, 20, 15], "r": [30, 30, 20, 30], "par": 27 },
-    { "q": [30, 30, 30, 15, 20], "r": [30, 30, 30, 15, 30], "par": 34 },
-    { "q": [30, 50, 30, 15, 20, 20], "r": [30, 50, 30, 15, 20, 30], "par": 52 },
-    { "q": [30, 50, 30, 15, 35, 35, 20, 15], "r": [30, 50, 30, 15, 35, 35, 35, 35], "par": 77 },
-    { "q": [30, 50, 30, 40, 40, 35, 30, 15, 15, 15], "r": [30, 50, 30, 40, 40, 35, 30, 15, 35, 40], "par": 144 },
-    { "q": [30, 50, 30, 40, 55, 35, 35, 30, 30, 15, 15, 35], "r": [30, 50, 30, 40, 60, 40, 40, 30, 30, 15, 15, 35], "par": 199 },
-    { "q": [20, 20], "r": [30, 30], "par": 12 },
-    { "q": [20, 30, 20], "r": [20, 30, 40], "par": 19 },
-    { "q": [30, 30, 20, 15], "r": [30, 30, 20, 40], "par": 26 },
-    { "q": [30, 30, 30, 15, 20], "r": [30, 30, 30, 15, 30], "par": 44 },
-    { "q": [30, 45, 30, 15, 20, 20], "r": [30, 45, 30, 15, 20, 30], "par": 65 },
-    { "q": [30, 45, 30, 15, 30, 30, 15, 15], "r": [30, 45, 30, 15, 30, 30, 30, 30], "par": 94 },
-    { "q": [45, 45, 30, 30, 35, 35, 15, 15, 15, 15], "r": [45, 45, 30, 30, 35, 35, 15, 15, 30, 30], "par": 119 },
-    { "q": [45, 45, 30, 30, 55, 35, 35, 15, 30, 30, 15, 15], "r": [45, 45, 30, 30, 55, 35, 35, 15, 30, 30, 30, 30], "par": 173 },
-    // Eleven industrial contracts
-    { "q": [20, 20, 20, 40, 40, 40], "r": [30, 30, 30, 60, 60, 60], "par": 75 },
-    { "q": [20, 20, 20, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [40, 40, 40, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 219 },
-    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 35 },
-    { "q": [20, 20, 20, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [35, 35, 35, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 141 },
-    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 33 },
-    { "q": [15, 15, 15, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [30, 30, 30, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 151 },
-    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 34 },
-    { "q": [20, 20, 20, 30, 30, 30, 60, 60, 60, 60, 60, 60], "r": [30, 35, 30, 50, 50, 50, 60, 60, 60, 60, 60, 60], "par": 138 },
-    { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 41 },
-    { "q": [15, 15, 15, 30, 30, 30, 45, 45, 45, 45, 45, 45], "r": [30, 30, 30, 50, 50, 50, 45, 45, 45, 45, 45, 45], "par": 166 },
-    { "q": [60, 60, 60, 40, 40, 40, 60, 60, 60, 30, 30, 30, 60, 60, 60], "r": [60, 60, 60, 60, 60, 60, 60, 60, 60, 45, 45, 45, 60, 60, 60], "par": 252 },
-    // Ten Frontier phases
-    { "q": [20, 20], "r": [30, 30], "par": 12 },
-    { "q": [30, 30, 20, 20], "r": [30, 30, 30, 30], "par": 38 },
-    { "q": [30, 30, 20, 20, 15, 15], "r": [30, 30, 20, 20, 35, 35], "par": 53 },
-    { "q": [30, 30, 30, 30, 15, 15, 15, 15], "r": [30, 30, 30, 30, 15, 15, 35, 35], "par": 87 },
-    { "q": [30, 30, 30, 30, 40, 40, 15, 15, 20, 20], "r": [30, 30, 30, 30, 40, 40, 15, 15, 40, 40], "par": 120 },
-    { "q": [30, 30, 30, 30, 40, 40, 15, 15, 40, 40, 20, 20], "r": [30, 30, 30, 30, 40, 40, 15, 15, 40, 40, 40, 40], "par": 158 },
-    { "q": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 20, 20], "r": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40], "par": 197 },
-    { "q": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 20, 20], "r": [30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 40, 40], "par": 237 },
-    { "q": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 20, 20, 15, 15], "r": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 20, 20, 35, 35], "par": 270 },
-    { "q": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 15, 15], "r": [60, 60, 30, 30, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 20, 20, 40, 40, 35, 30], "par": 374 }
-  ];
-  var balanceVersion = 1;
-  function calibrateIndustry(m3, index) {
-    const b2 = balances[index], original = m3.industrial;
-    const changed2 = b2.q.some((q5, i2) => q5 !== original.quotas[i2]);
-    return { ...m3, par: b2.par, industrial: {
-      ...original,
-      quotas: [...b2.q],
-      reserve: [...b2.r],
-      ...changed2 ? { previousQuotas: [...original.quotas], balanceVersion } : {}
-    } };
-  }
-
-  // src/foundry-pars.ts
-  var foundryPars = { "24": { "machines": 22, "compact": 347, "sources": 4 }, "25": { "machines": 35, "compact": 488, "sources": 6 }, "26": { "machines": 54, "compact": 1205, "sources": 4 }, "27": { "machines": 76, "compact": 1445, "sources": 9 }, "28": { "machines": 89, "compact": 1896, "sources": 11 }, "29": { "machines": 137, "compact": 2247, "sources": 38 }, "30": { "machines": 177, "compact": 3699, "sources": 39 }, "31": { "machines": 246, "compact": 4199, "sources": 44 }, "56": { "machines": 17, "compact": 269, "sources": 3 }, "57": { "machines": 25, "compact": 358, "sources": 6 }, "58": { "machines": 27, "compact": 463, "sources": 6 }, "59": { "machines": 59, "compact": 1001, "sources": 9 }, "60": { "machines": 78, "compact": 1403, "sources": 12 }, "61": { "machines": 121, "compact": 2071, "sources": 22 }, "62": { "machines": 133, "compact": 2493, "sources": 18 }, "63": { "machines": 210, "compact": 4475, "sources": 27 }, "88": { "machines": 8, "compact": 110, "sources": 2 }, "89": { "machines": 15, "compact": 163, "sources": 6 }, "90": { "machines": 17, "compact": 218, "sources": 6 }, "91": { "machines": 32, "compact": 470, "sources": 7 }, "92": { "machines": 48, "compact": 680, "sources": 10 }, "93": { "machines": 74, "compact": 1201, "sources": 14 }, "94": { "machines": 87, "compact": 1313, "sources": 19 }, "95": { "machines": 125, "compact": 2335, "sources": 21 }, "120": { "machines": 10, "compact": 131, "sources": 3 }, "121": { "machines": 18, "compact": 212, "sources": 6 }, "122": { "machines": 27, "compact": 385, "sources": 7 }, "123": { "machines": 34, "compact": 429, "sources": 10 }, "124": { "machines": 52, "compact": 749, "sources": 13 }, "125": { "machines": 77, "compact": 1418, "sources": 18 }, "126": { "machines": 144, "compact": 2287, "sources": 35 }, "127": { "machines": 199, "compact": 3918, "sources": 45 }, "152": { "machines": 12, "compact": 142, "sources": 3 }, "153": { "machines": 19, "compact": 264, "sources": 6 }, "154": { "machines": 26, "compact": 340, "sources": 10 }, "155": { "machines": 44, "compact": 603, "sources": 12 }, "156": { "machines": 65, "compact": 927, "sources": 21 }, "157": { "machines": 94, "compact": 1450, "sources": 27 }, "158": { "machines": 119, "compact": 2035, "sources": 29 }, "159": { "machines": 173, "compact": 3123, "sources": 46 } };
-
-  // src/foundries.ts
-  var designs2 = [
-    {
-      name: "Foundry",
-      formulas: {
-        U: "3 3 mul 3 mul 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul 2 mul 2 mul add",
-        V: "3 3 mul 3 mul 2 2 mul 2 mul 2 mul add",
-        W: "U V add",
-        Q: "U V quo",
-        R: "U V mod",
-        H: "W V mul",
-        J: "V 1 add",
-        K: "W 2 2 mul 2 mul 2 mul 2 mul 2 mul 2 mul 2 mul mul R add"
-      },
-      products: [
-        ["Forged cores", "U", "Look for a sum of two prime powers."],
-        ["Alloy billets", "W", "The core stream plus a common small alloy charge."],
-        ["Reduction gears", "Q", "Euclidean quotient of the core by the alloy charge."],
-        ["Trim inventory", "R", "The remainder of the same Euclidean division."],
-        ["Heavy bearings", "H", "Scale the alloy billets by the alloy charge."],
-        ["Oversize bearings", "W J mul", "Reuse the billets and vary the multiplier."],
-        ["Precision rings", "H U sub", "The heavy bearing stream also supplies this order."],
-        ["Square clearance", "U W V add mul", "Use a difference of two squares."],
-        ["Packed tags", "K", "Use a binary shift and the remainder stream."],
-        ["Packed quotient", "K V quo", "Carry the tagged parts through a reduction line."],
-        ["Packed residue", "K V mod", "Recover the remainder from the tagged parts."],
-        ["Reinforced frames", "W U R sub mul R add", "Combine the heavy bearings with the old quotient and residue."]
-      ],
-      briefs: [
-        "Establish a core-and-alloy supply.",
-        "Start the Euclidean reduction line and increase core production.",
-        "Recover leftover material while increasing the alloy supply.",
-        "Introduce a new bearing line without abandoning reduction.",
-        "Scale up core output and diversify the bearing line.",
-        "Use existing intermediates for two distinct finishing processes.",
-        "Introduce binary packing and reuse the reduction line.",
-        "Complete the packing network and reinforce the original bearings."
-      ]
-    },
-    {
-      name: "Refinery",
-      formulas: {
-        U: "3 cube 2 add 3 sq 2 add div",
-        V: "3 sq 2 sub 3 cube 1 sub div",
-        S: "U V add",
-        D: "U V sub",
-        P: "U V mul",
-        Q: "U V div",
-        H: "P 2 mul S div",
-        K: "D S div"
-      },
-      products: [
-        ["Pressure ratio", "U", "Factor the numerator and denominator independently."],
-        ["Mixed pressure", "S", "Blend the first ratio with a second, smaller fraction."],
-        ["Differential pressure", "D", "Share both fractions between the sum and difference."],
-        ["Reciprocal mixture", "S inv", "Invert the blended pressure stream."],
-        ["Compound pressure", "P", "Multiply the two base ratios."],
-        ["Ratio transfer", "Q", "Divide the two base ratios."],
-        ["Harmonic regulator", "H", "The harmonic mean uses the product and sum already in production."],
-        ["Quadratic regulator", "S sq D sq sub", "Exploit the difference of squares of the sum and difference."],
-        ["Cross-ratio", "K", "Divide the pressure difference by the mixture."],
-        ["Cross-ratio return", "K inv", "The previous regulator can be inverted."],
-        ["Cubic compensation", "K cube P mul", "Use the cross-ratio together with the old product."],
-        ["Final calibration", "H K add inv", "Combine the harmonic regulator with the cross-ratio."]
-      ],
-      briefs: [
-        "Build two related pressure products.",
-        "Split the input ratios to make a differential line.",
-        "Introduce inversion and raise the blend rate.",
-        "Use both pressure streams in a compound product.",
-        "Expand the pressure transfer network.",
-        "Add harmonic and quadratic regulators without duplicating all ratios.",
-        "Build a shared cross-ratio and its inverse.",
-        "Finish the precision calibration network."
-      ]
-    },
-    {
-      name: "Signal works",
-      formulas: {
-        U: "3 i sub inv i add",
-        V: "1 2 sq i mul add 2 i add div",
-        S: "U V add",
-        D: "U V sub",
-        P: "U V mul",
-        Q: "U V div",
-        Z: "S S abs div"
-      },
-      products: [
-        ["Optical amplitude", "U", "Form a single Gaussian quotient."],
-        ["Squared amplitude", "U sq", "Share the amplitude before squaring it."],
-        ["Mirrored amplitude", "U conj", "Conjugate the same optical stream."],
-        ["Reciprocal amplitude", "U inv", "Invert the amplitude."],
-        ["Interference sum", "S", "Mix the original amplitude with another Gaussian quotient."],
-        ["Interference difference", "D", "Share the two amplitudes between add and subtract."],
-        ["Modulated signal", "P", "Multiply the two amplitudes."],
-        ["Phase compensation", "Q", "Divide the two amplitudes."],
-        ["In-phase component", "S sq re", "Square the interference sum; extract its real component."],
-        ["Quadrature component", "S sq im", "The same square supplies the imaginary component."],
-        ["Signal intensity", "S abs sq", "The squared modulus is the signal intensity."],
-        ["Unit direction", "Z", "Normalize the shared interference sum by its exact modulus."]
-      ],
-      briefs: [
-        "Establish an amplitude and a transformed stream.",
-        "Add conjugation and increase the original amplitude output.",
-        "Supply reciprocals at the same time as the existing signals.",
-        "Introduce a second amplitude and mix both signals.",
-        "Use the same inputs to produce a differential signal.",
-        "Build modulation and phase compensation on shared streams.",
-        "Extract Cartesian components from the same nonlinear signal.",
-        "Measure intensity and normalize the direction."
-      ]
-    },
-    {
-      name: "Profile mill",
-      formulas: {
-        U: "X 2 sub sq X 3 add mul",
-        V: "X 1 add X 2 sub mul",
-        W: "U V mul",
-        T: "W X 2 add comp",
-        R: "W X 2 mul comp"
-      },
-      products: [
-        ["Machined profile", "U", "Factor the cubic with a double root."],
-        ["Profile slope", "U diff", "Use a shared upstream polynomial."],
-        ["Profile curvature", "U diff diff", "Differentiate the slope once more."],
-        ["Translated profile", "U X 1 add comp", "Compose the original profile with a translation."],
-        ["Composite profile", "W", "Share the profile and a new quadratic factor."],
-        ["Composite slope", "W diff", "Derive the composite profile once."],
-        ["Offset tooling", "T", "Translate the composite profile."],
-        ["Scaled tooling", "R", "Compose with a scaling rather than a translation."],
-        ["Even profile", "W W 1 2 sub X mul comp add 2 div", "Separate the even part of the composite profile."],
-        ["Odd profile", "W W 1 2 sub X mul comp sub 2 div", "Share the reflected polynomial with the even-part line."],
-        ["Offset curvature", "T diff diff", "Derive an existing offset product twice."],
-        ["Final contour", "T R sub diff", "Differentiate the difference of two previous profiles."]
-      ],
-      briefs: [
-        "Build a profile and its first derivative.",
-        "Extract curvature and raise the base profile rate.",
-        "Add translation without duplicating all upstream operations.",
-        "Introduce a new factor and a composite profile.",
-        "Supply the composite slope while increasing the base output.",
-        "Reuse the composite product for two different compositions.",
-        "Separate the even and odd parts using a shared reflection.",
-        "Complete the finishing network with higher-order derivatives."
-      ]
-    },
-    {
-      name: "Matrix works",
-      formulas: {
-        U: "I 2 E12 mul add I 3 E21 mul add mul",
-        V: "2 1 row 1 1 row mat",
-        W: "U V mul",
-        Z: "V U mul",
-        P: "W E11 mul W inv mul"
-      },
-      products: [
-        ["Transmission matrix", "U", "Compose an upper and a lower shear."],
-        ["Reverse transmission", "U inv", "Invert the original transmission."],
-        ["Transposed transmission", "U trans", "A common matrix feeds both branches."],
-        ["Squared transmission", "U sq", "Reuse the original matrix before squaring."],
-        ["Forward assembly", "W", "Multiply the transmission by a second matrix."],
-        ["Reverse assembly", "Z", "Use the same matrices in reversed order."],
-        ["Commutator", "W Z sub", "Subtract the forward and reverse products."],
-        ["Change of basis", "W U inv mul", "Conjugate the second matrix by the first."],
-        ["Assembly inverse", "W inv", "Invert the forward assembly."],
-        ["Gram matrix", "W trans W mul", "Share the forward assembly with a transpose-and-product branch."],
-        ["Oblique projection", "P", "Conjugate an elementary projection by the forward assembly."],
-        ["Complementary projection", "I P sub", "Reuse the projection and subtract it from the identity."]
-      ],
-      briefs: [
-        "Build an invertible transmission and its inverse.",
-        "Add transposition and raise transmission output.",
-        "Supply powers of the same transmission at a different rate.",
-        "Introduce a second matrix and an ordered product.",
-        "Supply the reverse product while scaling up the transmission.",
-        "Use noncommutativity in two new assembly lines.",
-        "Add matrix inversion and a Gram matrix.",
-        "Build complementary projectors from one change of basis."
-      ]
-    }
-  ];
-  var foundrySizes = [2, 3, 4, 5, 6, 8, 10, 12];
-  var raisesByWorld = [
-    [[], [[0, 40]], [[1, 40]], [[2, 40]], [[0, 60]], [[4, 40], [6, 40]], [[1, 60], [5, 40]], [[2, 60], [8, 40]]],
-    [[], [[1, 40]], [[0, 40]], [[3, 40]], [[1, 60]], [[4, 40]], [[2, 40], [5, 40]], [[0, 60], [3, 60], [6, 40], [9, 40]]],
-    [[], [[1, 40]], [[2, 40]], [[0, 40]], [[1, 60]], [[4, 40], [7, 40]], [[0, 60], [5, 40]], [[2, 60], [6, 40], [9, 40], [11, 40]]],
-    [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[3, 40], [6, 40]], [[4, 60], [7, 40], [8, 40], [11, 40]]],
-    [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[0, 60], [3, 40]], [[4, 60], [6, 40], [8, 40], [9, 40]]]
-  ];
-  function expand2(recipe, formulas2) {
-    return recipe.split(" ").map((t3) => Object.hasOwn(formulas2, t3) ? expand2(formulas2[t3], formulas2) : t3).join(" ");
-  }
-  function foundryIndex(d, stage) {
-    return d * 32 + 24 + stage;
-  }
-  var foundries = designs2.map((design, d) => {
-    const quotas = [];
-    const products2 = design.products.map(([name2, formula, lead]) => {
-      const recipe = expand2(formula, design.formulas), target = reference(recipe)[0];
-      return { name: name2, d, goal: str(target), test: (v2) => eq(v2, target), target, recipe, lead, hint: lead, par: 0, count: 20 };
-    });
-    return foundrySizes.map((n4, stage) => {
-      const previous = quotas.length;
-      while (quotas.length < n4) quotas.push(20);
-      for (const [lane2, rate2] of raisesByWorld[d][stage]) quotas[lane2] = rate2;
-      const par = foundryPars[foundryIndex(d, stage)]?.machines ?? 1;
-      return calibrateIndustry({
-        name: design.name + " " + (stage + 1),
-        d,
-        goal: n4 + " continuous depots",
-        lanes: products2.slice(0, n4),
-        count: 20,
-        par,
-        processing: stage < 3 ? 1 : 2,
-        industrial: { index: -1, quotas: quotas.map(timedQuota) },
-        foundry: { stage, previous, brief: design.briefs[stage] },
-        hint: design.briefs[stage],
-        test: () => false
-      }, d * 8 + stage);
-    });
-  });
-  function foundryFloor(m3) {
-    return m3.lanes.map((_, lane2) => {
-      const district = Math.floor(lane2 / 4);
-      return { id: "hub", dir: 0, lane: lane2, x: 5 + district % 2 * 18, y: Math.floor(district / 2) * 28 + lane2 % 4 * 6 };
-    });
-  }
-
-  // src/late-foundry-pars.ts
-  var lateFoundryPars = { "184": { "machines": 15, "compact": 181, "sources": 3 }, "185": { "machines": 22, "compact": 284, "sources": 6 }, "186": { "machines": 23, "compact": 367, "sources": 6 }, "187": { "machines": 38, "compact": 603, "sources": 9 }, "188": { "machines": 45, "compact": 686, "sources": 10 }, "189": { "machines": 56, "compact": 870, "sources": 14 }, "190": { "machines": 77, "compact": 1146, "sources": 19 }, "191": { "machines": 89, "compact": 1473, "sources": 20 }, "216": { "machines": 11, "compact": 131, "sources": 3 }, "217": { "machines": 18, "compact": 223, "sources": 6 }, "218": { "machines": 26, "compact": 462, "sources": 6 }, "219": { "machines": 46, "compact": 652, "sources": 9 }, "220": { "machines": 59, "compact": 880, "sources": 12 }, "221": { "machines": 93, "compact": 1830, "sources": 12 }, "222": { "machines": 129, "compact": 2466, "sources": 24 }, "223": { "machines": 144, "compact": 2785, "sources": 24 } };
-
-  // src/late-foundries.ts
-  var A2 = "1 sum 3 sq 2 sub mod";
-  var B3 = "1 sum 2 3 add mod";
-  var Q = A2 + " sq " + B3 + " add";
-  var W = A2 + " 2 3 add mul " + B3 + " add";
-  var Z2 = Q + " i prod mul";
-  var J2 = "E21 E12 sub prod";
-  var C = W + " " + J2 + " mul";
-  var S2 = "I " + A2 + " E12 mul add";
-  var sequences = [
-    ["Seven-phase clock", A2, "n mod 7", 7, "Number the terms before reducing them modulo seven."],
-    ["Phase energy", Q, "(n mod 7)\xB2 + (n mod 5)", 35, "Both clocks can be shared with separate customers."],
-    ["Five-phase clock", B3, "n mod 5", 5, "Extract the other phase of the energy calculation."],
-    ["Phase difference", A2 + " " + B3 + " sub", "(n mod 7) \u2212 (n mod 5)", 35, "Reuse both phase streams; preserve the order of subtraction."],
-    ["Packed phase", W, "5(n mod 7) + (n mod 5)", 35, "Encode two residues as one mixed-radix value."],
-    ["Rotating energy", Z2, "[(n mod 7)\xB2 + (n mod 5)] i\u207F", 140, "Multiply the energy by a repeating quarter-turn."],
-    ["In-phase signal", Z2 + " re", "Re([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract one component of the rotating energy."],
-    ["Quadrature signal", Z2 + " im", "Im([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract the complementary component without rebuilding the oscillator."],
-    ["Rotation gear", J2, "J\u207F, J = E\u2082\u2081 \u2212 E\u2081\u2082", 4, "An accumulation in product mode can cycle through powers of a rotation."],
-    ["Encoded rotations", C, "[5(n mod 7) + (n mod 5)] J\u207F, J = E\u2082\u2081 \u2212 E\u2081\u2082", 140, "Combine the encoded phase and the matrix oscillator."],
-    ["Shear commutator", S2 + " " + J2 + " mul " + J2 + " " + S2 + " mul sub", "SJ\u207F \u2212 J\u207FS, S = I + (n mod 7) E\u2081\u2082, J = E\u2082\u2081 \u2212 E\u2081\u2082", 28, "The two multiplication orders share the same moving shear and rotation."],
-    ["Rotation energy", C + " det", "det([5(n mod 7) + (n mod 5)] J\u207F), J = E\u2082\u2081 \u2212 E\u2081\u2082", 140, "Exploit the determinant of a scalar multiple of a rotation."]
-  ];
-  var F2 = "X sq 1 add 2 X mul exp mul";
-  var G2 = "X 2 sub X 1 2 sub mul exp mul";
-  var P2 = F2 + " " + G2 + " mul";
-  var R = P2 + " 1 2 sub X mul comp";
-  var E2 = P2 + " " + R + " add 2 div";
-  var O = P2 + " " + R + " sub 2 div";
-  var functions = [
-    ["Thermal response", F2, "", 0, "Produce a quadratic profile multiplied by an exponential."],
-    ["Response slope", F2 + " diff", "", 0, "Derive the shared response."],
-    ["Stored heat", F2 + " integrate", "", 0, "Integrate the response from zero."],
-    ["Return pulse", G2, "", 0, "Build a linear polynomial times a decaying exponential."],
-    ["Combined response", F2 + " " + G2 + " add", "", 0, "Combine the two original responses."],
-    ["Coupled response", P2, "", 0, "The product has a simpler exponential rate."],
-    ["Wronskian", F2 + " " + G2 + " diff mul " + F2 + " diff " + G2 + " mul sub", "", 0, "Combine the derivatives of both original signals in opposite products."],
-    ["Accumulated coupling", P2 + " integrate", "", 0, "Integrate the coupled response from zero."],
-    ["Symmetric response", E2, "", 0, "Reflect the coupled response across the vertical axis and average."],
-    ["Antisymmetric response", O, "", 0, "Reuse the reflected response, but take a half-difference."],
-    ["Curvature of coupling", P2 + " diff diff", "", 0, "The coupled response supports higher derivatives."],
-    ["Balanced output", E2 + " diff " + O + " integrate add", "", 0, "Combine the derivative of the even part with the primitive of the odd part."]
-  ];
-  var seqBriefs = [
-    "Commission two indexed streams. Each starts at n = 1, repeats indefinitely and must arrive in exact order.",
-    "Export the second clock, and increase the capacity of the first clock.",
-    "Add a signed phase difference using the synchronized clock streams.",
-    "Encode both phases into a single mixed-radix stream.",
-    "Introduce a complex oscillator while increasing the phase capacity.",
-    "Extract both quadratures from the rotating energy without disturbing its order.",
-    "Add a matrix rotation gear and combine it with the packed phase.",
-    "Finish the synchronous factory with a moving matrix commutator and a determinant export."
-  ];
-  var funBriefs = [
-    "Build a continuous exponential-polynomial response and its derivative.",
-    "Add a zero-based primitive. Increase the response capacity.",
-    "Introduce a second, decaying response with its own production line.",
-    "Combine both responses while increasing the slope rate.",
-    "Add their product. Reuse earlier processing or simplify the exponential algebra.",
-    "Supply the Wronskian and an accumulated response at the same time.",
-    "Reflect the coupled response and extract its even and odd parts.",
-    "Finish with curvature and a balanced response, retaining every earlier customer."
-  ];
-  var products = (data, d) => data.map(([name2, recipe, formula, period, lead]) => {
-    if (!period) {
-      const target = reference(recipe)[0];
-      return { name: name2, d, goal: str(target), target, recipe, lead, hint: lead, test: (v2) => eq(v2, target), par: 0, count: 20 };
-    }
-    const terms2 = reference(recipe, period * 2);
-    if (!terms2.slice(period).every((v2, i2) => eq(v2, terms2[i2]))) throw Error("Nonperiodic product: " + name2);
-    let length = period;
-    for (let k = 1; k < period; k++) if (period % k === 0 && terms2.every((v2, i2) => eq(v2, terms2[i2 % k]))) {
-      length = k;
-      break;
-    }
-    return { name: name2, d, goal: formula, cycle: terms2.slice(0, length), recipe, lead, hint: lead, test: () => false, par: 0, count: 20 };
-  });
-  var lateFoundries = [sequences, functions].map((data, world2) => {
-    const d = world2 + 5, lanes2 = products(data, d), quotas = [];
-    return foundrySizes.map((n4, stage) => {
-      const previous = quotas.length;
-      while (quotas.length < n4) quotas.push(15);
-      if (stage >= 1) quotas[0] = 25;
-      if (stage >= 2) quotas[1] = 25;
-      if (stage >= 3) quotas[2] = 20;
-      if (stage >= 4) quotas[3] = 25;
-      if (stage >= 5) quotas[4] = 25;
-      if (stage >= 6) quotas[5] = 25;
-      if (stage >= 7) quotas[6] = 25;
-      const reserve = quotas.map((q5, i2) => i2 === previous ? 25 : i2 > previous ? 20 : q5);
-      const brief = (world2 ? funBriefs : seqBriefs)[stage];
-      return {
-        name: (world2 ? "Calculus refinery" : "Sequence clockworks") + " " + (stage + 1),
-        d,
-        goal: n4 + " continuous depots",
-        lanes: lanes2.slice(0, n4),
-        count: 20,
-        par: lateFoundryPars[foundryIndex(d, stage)]?.machines ?? 1,
-        processing: stage < 3 ? 1 : 2,
-        industrial: { index: -1, quotas: [...quotas], reserve, balanceVersion: 60 },
-        foundry: { stage, previous, brief },
-        hint: brief,
-        lead: brief,
-        test: () => false
-      };
-    });
-  });
-  var lateFoundrySlots = lateFoundries.flatMap((w2, j) => w2.map((_, stage) => foundryIndex(j + 5, stage)));
-
-  // src/revised-pars.ts
-  var revisedPars = { "4": 11, "5": 13, "6": 14, "7": 14, "8": 17, "9": 13, "10": 14, "11": 14, "12": 9, "13": 13, "16": 12, "17": 19, "34": 9, "35": 9, "36": 14, "37": 16, "38": 7, "39": 14, "40": 14, "41": 8, "42": 9, "43": 14, "45": 8, "48": 12, "50": 17, "54": 14, "65": 7, "66": 9, "67": 11, "68": 14, "69": 15, "71": 9, "72": 6, "73": 10, "74": 18, "75": 17, "76": 14, "77": 9, "78": 10, "79": 11, "80": 14, "81": 9, "82": 15, "83": 18, "84": 22, "85": 12, "86": 9, "87": 19, "98": 6, "99": 12, "100": 11, "101": 10, "102": 14, "103": 12, "104": 16, "105": 12, "106": 15, "107": 12, "108": 13, "109": 15, "113": 12, "114": 16, "130": 12, "131": 12, "132": 14, "133": 10, "134": 14, "135": 21, "136": 15, "137": 14, "138": 26, "139": 26, "143": 23, "145": 15, "150": 18 };
-
-  // src/optimization-pars.ts
-  var optimizedPars = { "rev5": 11, "rev6": 12, "rev8": 16, "rev34": 7, "rev36": 11, "rev37": 9, "rev38": 6, "rev40": 11, "rev43": 13, "rev45": 7, "base46": 6, "base49": 7, "base52": 7, "rev73": 8, "rev75": 14, "rev85": 7, "rev99": 10, "base110": 7, "base111": 6, "base112": 6, "base116": 6, "base119": 5, "rev131": 11, "rev139": 25, "base147": 5, "day0:25": 7, "day0:38": 9, "day0:59": 12, "day0:73": 10, "day0:169": 9, "day0:174": 10, "day0:177": 10, "day0:193": 9, "day0:307": 8, "day0:313": 10, "day0:327": 10, "day0:387": 8, "day0:417": 4, "day0:426": 11, "day0:454": 12, "day0:473": 11, "day1:2": 9, "day1:3": 9, "day1:10": 6, "day1:11": 6, "day1:15": 7, "day1:16": 9, "day1:22": 9, "day1:23": 6, "day1:27": 7, "day1:28": 7, "day1:35": 6, "day1:36": 6, "day1:39": 9, "day1:41": 7, "day1:47": 7, "day1:48": 7, "day1:51": 7, "day1:55": 7, "day1:56": 5, "day1:59": 5, "day1:66": 9, "day1:67": 7, "day1:71": 7, "day1:75": 7, "day1:76": 6, "day1:77": 7, "day1:79": 7, "day1:80": 6, "day1:87": 6, "day1:88": 7, "day1:89": 5, "day1:91": 5, "day1:93": 9, "day1:99": 8, "day1:102": 8, "day1:107": 8, "day1:110": 6, "day1:113": 7, "day1:115": 6, "day1:121": 7, "day1:130": 8, "day1:131": 6, "day1:132": 8, "day1:133": 5, "day1:134": 9, "day1:135": 5, "day1:145": 6, "day1:147": 8, "day1:151": 6, "day1:154": 8, "day1:159": 4, "day1:160": 8, "day1:162": 8, "day1:164": 5, "day1:171": 5, "day1:178": 6, "day1:181": 7, "day1:183": 6, "day1:185": 8, "day1:187": 9, "day1:192": 7, "day1:196": 6, "day1:199": 7, "day1:203": 5, "day1:206": 8, "day1:207": 8, "day1:209": 7, "day1:211": 8, "day1:215": 6, "day1:217": 7, "day1:222": 5, "day1:223": 7, "day1:228": 5, "day1:229": 6, "day1:230": 8, "day1:231": 7, "day1:233": 7, "day1:235": 8, "day1:236": 6, "day1:237": 7, "day1:240": 6, "day1:241": 5, "day1:243": 5, "day1:248": 9, "day1:249": 6, "day1:251": 7, "day1:252": 8, "day1:258": 8, "day1:259": 5, "day1:261": 6, "day1:262": 6, "day1:263": 7, "day1:267": 7, "day1:268": 6, "day1:271": 9, "day1:273": 6, "day1:275": 6, "day1:282": 9, "day1:283": 6, "day1:291": 8, "day1:299": 7, "day1:302": 8, "day1:303": 8, "day1:304": 6, "day1:307": 8, "day1:315": 7, "day1:319": 7, "day1:321": 8, "day1:323": 7, "day1:324": 4, "day1:327": 6, "day1:331": 8, "day1:332": 5, "day1:334": 8, "day1:335": 5, "day1:339": 7, "day1:343": 7, "day1:347": 4, "day1:348": 5, "day1:351": 7, "day1:353": 8, "day1:355": 9, "day1:356": 5, "day1:358": 7, "day1:360": 8, "day1:361": 9, "day1:362": 7, "day1:363": 7, "day1:367": 6, "day1:371": 7, "day1:372": 5, "day1:376": 5, "day1:377": 8, "day1:379": 8, "day1:380": 6, "day1:383": 8, "day1:384": 5, "day1:386": 7, "day1:387": 7, "day1:392": 6, "day1:396": 6, "day1:403": 6, "day1:406": 5, "day1:411": 6, "day1:412": 7, "day1:415": 8, "day1:416": 6, "day1:417": 7, "day1:418": 7, "day1:420": 7, "day1:422": 7, "day1:423": 7, "day1:427": 7, "day1:428": 6, "day1:431": 7, "day1:435": 8, "day1:436": 6, "day1:439": 5, "day1:443": 7, "day1:447": 8, "day1:451": 8, "day1:459": 8, "day1:463": 6, "day1:468": 6, "day1:474": 8, "day1:475": 7, "day2:4": 6, "day2:5": 7, "day2:11": 7, "day2:13": 7, "day2:18": 6, "day2:28": 8, "day2:31": 8, "day2:37": 6, "day2:44": 8, "day2:45": 8, "day2:53": 6, "day2:54": 6, "day2:58": 6, "day2:61": 7, "day2:64": 8, "day2:77": 7, "day2:84": 9, "day2:87": 6, "day2:93": 6, "day2:95": 7, "day2:101": 5, "day2:103": 7, "day2:109": 6, "day2:110": 8, "day2:115": 6, "day2:117": 6, "day2:118": 7, "day2:124": 8, "day2:127": 7, "day2:133": 8, "day2:141": 9, "day2:143": 9, "day2:149": 8, "day2:157": 8, "day2:158": 8, "day2:165": 4, "day2:172": 6, "day2:182": 6, "day2:188": 6, "day2:196": 6, "day2:197": 7, "day2:201": 7, "day2:204": 8, "day2:205": 6, "day2:212": 8, "day2:216": 7, "day2:217": 6, "day2:218": 6, "day2:220": 8, "day2:221": 7, "day2:223": 6, "day2:225": 6, "day2:228": 6, "day2:230": 7, "day2:237": 8, "day2:245": 7, "day2:247": 7, "day2:257": 7, "day2:261": 9, "day2:269": 7, "day2:276": 8, "day2:277": 6, "day2:285": 7, "day2:291": 7, "day2:293": 8, "day2:300": 6, "day2:301": 6, "day2:309": 6, "day2:311": 9, "day2:317": 6, "day2:320": 9, "day2:325": 8, "day2:329": 7, "day2:332": 8, "day2:333": 8, "day2:341": 7, "day2:348": 4, "day2:351": 7, "day2:357": 9, "day2:365": 9, "day2:373": 6, "day2:375": 6, "day2:377": 4, "day2:381": 8, "day2:382": 8, "day2:383": 6, "day2:389": 6, "day2:391": 7, "day2:396": 8, "day2:400": 7, "day2:407": 4, "day2:413": 7, "day2:420": 6, "day2:422": 6, "day2:428": 6, "day2:429": 6, "day2:445": 6, "day2:446": 6, "day2:452": 7, "day2:453": 7, "day2:463": 7, "day2:468": 8, "day2:469": 8, "day2:470": 8, "day2:476": 8, "day2:479": 7, "day3:54": 8, "day3:61": 5, "day3:110": 8, "day3:149": 7, "day3:229": 8, "day3:237": 5, "day3:453": 7, "day3:461": 8, "day4:33": 4, "day4:55": 3, "day4:124": 4, "day4:131": 8, "day4:202": 4, "day4:222": 8, "day4:293": 3, "day4:313": 8, "day4:358": 4 };
-
-  // src/optimization.ts
-  function calibrated(m3, key2) {
-    const par = optimizedPars[key2];
-    if (par === void 0 || par > m3.par) return m3;
-    return { ...m3, par, optimizationKey: key2 };
-  }
-
-  // src/revisions.ts
-  var c = (a2, b2) => a2 + " " + b2 + " i mul add";
-  var shear2 = (a2, upper = true) => "I " + a2 + " " + (upper ? "E12" : "E21") + " mul add";
-  var matrix = (a2, b2, c6, d) => a2 + " " + b2 + " row " + c6 + " " + d + " row mat";
-  var z2 = c("2", "3");
-  var w = c("3", "2 2 mul");
-  var u = c("2 3 add", "3 2 mul 2 mul");
-  var a = "3 3 mul 2 mul";
-  var b = "3 2 add";
-  var q3 = "3 2 add 3 2 mul div";
-  var r2 = "3 2 mul 1 sub 3 sq div";
-  var g = "X 2 sub";
-  var h = "X 3 add";
-  var t = g + " " + h + " mul";
-  var m = matrix("2", "3", "1", "2");
-  var n2 = shear2("3 2 add") + " " + shear2("2", false) + " mul";
-  var plans = [
-    [
-      [5, "Power station", "Use a common intermediate power to supply two different orders.", a + " 1 sub", a + " 3 mul 1 add"],
-      [6, "Steel ratios", "Two nearby multiples share a factor.", a + " " + b + " mul", a + " " + b + " 1 add mul"],
-      [7, "Square yard", "Look for a difference of squares and reuse the larger factor.", "3 3 mul 2 mul 1 sub 3 3 mul add", "3 3 mul 2 mul 1 sub 3 3 mul sub", "3 3 mul 2 mul 1 sub 3 3 mul add 3 3 mul 2 mul 1 sub 3 3 mul sub mul"],
-      [8, "Three-way distribution", "Reuse the square of a common intermediate across the three lines.", "3 2 add 3 2 add mul", "3 2 add 3 2 add mul 3 mul 1 sub", "3 2 add 3 2 add mul 2 mul 1 add"],
-      [9, "Factor constellation", "Factor all three orders before building separate lines.", "3 3 mul 1 add 3 2 add mul", "3 3 mul 1 add 3 2 mul 1 add mul", "3 2 add 3 2 mul 1 add mul"],
-      [10, "Kilo plant", "The two large targets share a power of three.", "3 3 mul 3 mul 3 mul 3 mul 1 add", "3 3 mul 3 mul 3 mul 3 mul 2 mul 1 sub"],
-      [11, "Double export", "Look for a common large factor and a small adjustment.", "3 3 mul 3 mul 3 mul 3 mul 2 mul 1 add", "3 3 mul 3 mul 3 mul 3 mul 3 mul 1 sub"],
-      [12, "Packing split", "Find the shared difference of two powers.", "3 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul sub", "3 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul sub 3 mul 1 add"],
-      [13, "Single large dispatch", "Look for an integer power with a small correction.", "3 3 mul 3 mul 3 mul 3 mul 3 mul 2 2 mul 2 mul 1 add mul 1 sub"],
-      [14, "Bifurcation", "A common cubic product sits between the two exports.", "3 2 add 3 2 add mul 3 2 add mul 3 3 mul 1 add mul 1 sub", "3 2 add 3 2 add mul 3 2 add mul 3 3 mul 1 add mul 2 add"],
-      [17, "Near perfect square", "Find a square of a number you can build cheaply.", "3 3 mul 3 mul 2 mul 1 add 3 3 mul 3 mul 2 mul 1 add mul 2 sub"],
-      [18, "Balanced shipment", "Can all three exports reuse a single large common factor?", "3 3 mul 3 mul 3 mul 3 mul 2 mul", "3 3 mul 3 mul 3 mul 3 mul 2 3 add mul 1 sub", "3 3 mul 3 mul 3 mul 3 mul 3 3 mul mul 2 add"]
-    ],
-    [
-      [3, "Reciprocal pair", "Build one ratio and send its reciprocal to the other depot.", q3, q3 + " inv"],
-      [4, "Compound and reverse", "Find a common base; the requested exports are inverse powers.", r2 + " sq", r2 + " cube inv"],
-      [5, "Harmonic workshop", "A sum and difference share two rational inputs.", q3 + " " + r2 + " add", q3 + " " + r2 + " sub"],
-      [6, "Common denominator", "Look for a single rational denominator across all three targets.", q3 + " " + r2 + " mul", q3 + " " + r2 + " div", q3 + " " + r2 + " add"],
-      [7, "Continued fraction", "Reverse the nesting and look for a short continued fraction.", "1 2 3 2 add inv add inv add inv"],
-      [8, "Ratio network", "Generate one ratio; branch it into three distinct algebraic transformations.", q3 + " cube", q3 + " sq inv", q3 + " inv 1 add inv"],
-      [9, "Fractional balance", "The outputs are related by inversion and a translation.", r2 + " 1 add inv", r2 + " 1 sub inv"],
-      [10, "Fractional difference", "Use one common difference for both an inverse and a cube.", q3 + " " + r2 + " sub inv", q3 + " " + r2 + " sub cube"],
-      [11, "Power exchange", "A common nontrivial fraction underlies both exports.", "3 2 add 3 sq div sq cube", "3 2 add 3 sq div cube inv"],
-      [12, "Cross-ratio", "Look for two shared rational expressions and their cross-ratio.", q3 + " " + r2 + " add", q3 + " " + r2 + " sub", q3 + " " + r2 + " add " + q3 + " " + r2 + " sub div"],
-      [14, "Difference of reciprocals", "A reciprocal difference is easier to factor before expanding.", q3 + " inv " + r2 + " inv sub sq", q3 + " inv " + r2 + " inv add sq"],
-      [17, "Reciprocal cascade", "Try three successive inversions with a translation between each.", "1 3 2 add inv add inv 2 add inv 3 add inv", "1 3 2 add inv add inv 2 add inv 3 add"],
-      [23, "Egyptian network", "Share three prime denominators across an inverse and a sum.", "2 inv 3 inv add 3 2 add inv add", "2 inv 3 inv add 3 2 add inv add inv", "2 inv 3 inv add 3 2 add inv sub"],
-      [19, "Small denominator", "A single squared ratio can supply every branch.", q3 + " sq " + r2 + " add inv", q3 + " sq " + r2 + " sub inv", q3 + " sq " + r2 + " mul"]
-    ],
-    [
-      [2, "Mirror works", "Make one complex number and use its reflection for the second output.", c("3", "2"), c("3", "2") + " conj"],
-      [3, "Complex furnace", "Square one complex number, then recover both Cartesian components.", z2 + " sq", z2 + " sq re", z2 + " sq im"],
-      [4, "Phase analyser", "A rotation leaves the modulus unchanged. Use a common complex stream.", z2 + " arg", z2 + " i mul arg", z2 + " abs"],
-      [5, "Unit vector works", "Find the integer vector with length thirteen; use its modulus for normalization.", u, u + " abs", u + " " + u + " abs div"],
-      [6, "Rotation workshop", "Use the same complex intermediate for a rotation and a reflection of its square.", z2 + " " + w + " mul i mul", z2 + " " + w + " mul sq conj"],
-      // Order 7 (inverse of 1+i) is a useful discovery in optimization.
-      [8, "Cartesian workshop", "One cube supplies the real part, the imaginary part and its squared length.", z2 + " cube re", z2 + " cube im", z2 + " cube abs sq"],
-      [9, "Reciprocal offset", "Subtract i mentally, then invert the resulting complex number.", "3 i sub inv i add"],
-      [10, "Power and phase", "A shared complex power can be used to obtain distinct outputs.", w + " cube", w + " cube inv", w + " cube arg"],
-      [11, "Conjugate ratios", "Dividing by a complex number or its conjugate gives quotients of equal modulus.", z2 + " " + w + " div", z2 + " " + w + " conj div", z2 + " " + w + " div abs sq"],
-      [12, "Complex decomposition", "Recombine two ratios further downstream instead of building each coordinate separately.", z2 + " " + w + " div re", z2 + " " + w + " div im", z2 + " " + w + " div i add inv"],
-      [13, "Direction and distance", "Use a shared point and its inverse to provide independent measurements.", u + " inv arg", u + " inv abs", u + " inv"],
-      [14, "Gaussian reciprocal", "Find a complex number whose reciprocal yields both output coordinates.", "3 sq 2 i mul add inv", "3 sq 2 i mul add inv sq"],
-      [15, "Unit quotient", "The quotient of a number by its conjugate has unit modulus.", z2 + " " + z2 + " conj div", z2 + " " + z2 + " conj div sq"],
-      [16, "Roots and angles", "Extract the angle before and after squaring a common normalized stream.", z2 + " " + z2 + " abs div", z2 + " sq arg", z2 + " cube arg"],
-      [17, "Mixed coordinates", "Use a shared complex product and separate its real and imaginary parts.", z2 + " " + w + " mul re", z2 + " " + w + " mul im", z2 + " " + w + " mul inv"],
-      [18, "Fourth power works", "A shared fourth power feeds an inverse and a phase analyser.", z2 + " sq sq", z2 + " sq sq inv", z2 + " sq sq arg"],
-      [19, "Double mirror", "Use the reciprocal of a conjugate and compare it with the original ratio.", z2 + " " + w + " conj div", z2 + " " + w + " conj div inv", z2 + " " + w + " conj div conj"],
-      [20, "Complex cancellation", "The sums and differences of two Gaussian ratios share both inputs.", z2 + " inv " + w + " inv add", z2 + " inv " + w + " inv sub", z2 + " inv " + w + " inv mul"],
-      [21, "Orthogonal exports", "Scale a unit vector by a rational factor and rotate a second branch.", u + " " + u + " abs div 2 3 div mul", u + " " + u + " abs div i mul 3 2 div mul"],
-      [22, "Quadratic identity", "Use conjugation to factor a quadratic evaluated at a Gaussian point.", z2 + " sq " + z2 + " 3 mul sub 2 add", z2 + " sq " + z2 + " 3 mul sub 2 add inv"],
-      [23, "Long orbit works", "Reuse a sixth power, then derive two other exports from it.", z2 + " cube sq", z2 + " cube sq inv", z2 + " cube sq re"],
-      [24, "Interference plant", "Two nontrivial complex powers meet at a shared central stage.", z2 + " cube " + w + " sq div", z2 + " cube " + w + " sq div conj", z2 + " cube " + w + " sq div inv", z2 + " cube " + w + " sq div abs sq"]
-    ],
-    [
-      [3, "Derivative workshop", "Use a single shifted cubic as an intermediate for both outputs.", h + " cube", h + " cube diff"],
-      [4, "Factor floor II", "Factor the two polynomials and reuse the common linear factor.", g + " " + h + " mul", g + " " + g + " sq 1 add mul"],
-      [5, "Root catalogue", "Use a polynomial with three distinct roots and its derivatives.", "X " + g + " mul " + h + " mul", "X " + g + " mul " + h + " mul diff", "X " + g + " mul " + h + " mul diff diff"],
-      [6, "Symmetric curve", "A shared quadratic supports two different translations.", t + " sq", t + " sq diff"],
-      [7, "Composition workshop", "Notice the common inner polynomial.", t + " sq 1 add", t + " cube 2 sub"],
-      [8, "Hermite works", "A repeated factor produces a polynomial and two successive derivatives.", g + " cube " + h + " sq mul", g + " cube " + h + " sq mul diff", g + " cube " + h + " sq mul diff diff"],
-      [9, "Shift register", "Compose a common polynomial with two different linear arguments.", t + " cube X 1 add comp", t + " cube X 1 sub comp"],
-      [10, "Even and odd", "Share a translated power across the sum and difference.", g + " cube " + h + " cube add", g + " cube " + h + " cube sub"],
-      [11, "Tangent network", "Build the polynomial once and evaluate the derivative at two points.", t + " cube", t + " cube diff 1 comp", t + " cube diff 3 comp"],
-      [12, "Nested composition", "Reuse a shared composition as a base for its derivative and square.", t + " " + t + " comp", t + " " + t + " comp diff", t + " " + t + " comp sq"],
-      [13, "Double contact", "Build a polynomial with repeated roots and a translated copy.", g + " sq " + h + " sq mul", g + " sq " + h + " sq mul X 1 add comp"],
-      [14, "Stationary points", "Start with a polynomial with repeated linear factors; differentiate before multiplying.", g + " cube " + h + " sq mul diff " + g + " mul", g + " cube " + h + " sq mul diff " + h + " mul"],
-      [18, "Factor and differentiate", "All orders share two repeated linear factors.", g + " cube " + h + " cube mul", g + " cube " + h + " cube mul diff", g + " cube " + h + " cube mul diff diff"],
-      [19, "Interpolation plant", "Construct a polynomial with known zeros and evaluate its translate at a nonzero argument.", t + " X mul 2 div", t + " X mul 2 div X 1 add comp", t + " X mul 2 div diff"]
-    ],
-    [
-      [3, "Nilpotent workshop", "Build a nonzero nilpotent matrix by conjugating a matrix unit.", shear2("2") + " E21 mul " + shear2("2") + " inv mul", shear2("2") + " E21 mul " + shear2("2") + " inv mul trans"],
-      [4, "Projection works", "Conjugate E11 by an invertible shear to obtain an oblique projection.", shear2("3 2 add", false) + " E11 mul " + shear2("3 2 add", false) + " inv mul", "I " + shear2("3 2 add", false) + " E11 mul " + shear2("3 2 add", false) + " inv mul sub"],
-      [5, "Noncommuting products", "Make the same two shears available in both multiplication orders.", shear2("3") + " " + shear2("2", false) + " mul", shear2("2", false) + " " + shear2("3") + " mul"],
-      [6, "Adjugate workshop", "Use one common matrix and its inverse.", m, m + " inv", m + " trans"],
-      [7, "Power line", "A single matrix supplies its inverse and square.", n2, n2 + " inv", n2 + " sq"],
-      [8, "Change of basis", "Conjugate a diagonal matrix by a nontrivial change of basis.", n2 + " E11 E22 2 mul add mul " + n2 + " inv mul", n2 + " E11 E22 2 mul add mul " + n2 + " inv mul sq"],
-      [9, "Matrix powers", "Reuse a matrix square as an intermediate in another export.", n2 + " sq", n2 + " cube", n2 + " sq inv"],
-      [10, "Gram plant", "Build a matrix and use its transpose in two distinct products.", m + " " + m + " trans mul", m + " trans " + m + " mul", m + " sq"],
-      [11, "Commutator works", "Two products share the same matrices in reversed order.", n2 + " " + m + " mul", m + " " + n2 + " mul", n2 + " " + m + " mul " + m + " " + n2 + " mul sub"],
-      [12, "Similarity network", "Reuse one conjugation for further matrix exports.", n2 + " " + m + " mul " + n2 + " inv mul", n2 + " " + m + " mul " + n2 + " inv mul trans", n2 + " " + m + " mul " + n2 + " inv mul sq"],
-      [16, "Shear refinery", "A common shear product feeds the upper and lower branches.", n2 + " sq " + shear2("2") + " mul", n2 + " sq " + shear2("2") + " trans mul", n2 + " sq inv"],
-      [18, "Matrix refinery", "The inverse and fourth power share a common underlying matrix.", n2 + " sq sq", n2 + " sq sq inv", n2 + " sq sq trans"],
-      [23, "Cayley plant", "Use the same matrix to generate a polynomial in that matrix and its inverse.", n2 + " sq " + n2 + " 3 mul sub I add", n2 + " sq " + n2 + " 3 mul sub I add inv"]
-    ]
-  ];
-  var revisionKey = (i2) => "rev" + i2;
-  var revised = /* @__PURE__ */ new Map();
-  for (const [d, world2] of plans.entries()) for (const [order3, name2, lead, ...recipes] of world2) {
-    const index = d * 32 + order3 - 1, par = revisedPars[index] ?? 1, count = order3 <= 4 ? 8 : order3 <= 12 ? 10 : 12;
-    const lanes2 = recipes.map((recipe, j) => {
-      const target = reference(recipe)[0];
-      return { name: recipes.length === 1 ? name2 : "Shipment " + (j + 1), d, goal: str(target), target, test: (a2) => eq(a2, target), hint: lead, lead, recipe, par, count };
-    });
-    const first2 = lanes2[0];
-    revised.set(index, calibrated(lanes2.length === 1 ? first2 : { ...first2, name: name2, goal: lanes2.length + " simultaneous shipments", target: void 0, recipe: void 0, lanes: lanes2 }, "rev" + index));
-  }
-  for (const [d, world2] of foundries.entries()) for (const [stage, m3] of world2.entries()) revised.set(foundryIndex(d, stage), m3);
-  for (const [d, world2] of lateFoundries.entries()) for (const [stage, m3] of world2.entries()) revised.set(foundryIndex(d + 5, stage), m3);
-  function revisionFloor(m3) {
-    if (m3.foundry) return foundryFloor(m3);
-    return Array.from({ length: m3.lanes?.length ?? 1 }, (_, lane2) => ({ id: "hub", dir: 0, x: 5, y: lane2 * 7, lane: lane2 }));
-  }
-
-  // src/campaign5-pars.ts
-  var campaign5Pars = { "4": { "machines": 12, "compact": 139, "sources": 3 }, "5": { "machines": 10, "compact": 243, "sources": 2 }, "6": { "machines": 13, "compact": 183, "sources": 3 }, "7": { "machines": 11, "compact": 171, "sources": 2 }, "8": { "machines": 12, "compact": 270, "sources": 3 }, "9": { "machines": 25, "compact": 983, "sources": 3 }, "10": { "machines": 16, "compact": 225, "sources": 3 }, "11": { "machines": 16, "compact": 436, "sources": 3 }, "12": { "machines": 32, "compact": 503, "sources": 3 }, "13": { "machines": 14, "compact": 199, "sources": 3 }, "14": { "machines": 29, "compact": 522, "sources": 3 }, "15": { "machines": 9, "compact": 183, "sources": 1 }, "16": { "machines": 21, "compact": 262, "sources": 7 }, "17": { "machines": 23, "compact": 337, "sources": 7 }, "18": { "machines": 37, "compact": 491, "sources": 14 }, "19": { "machines": 54, "compact": 1501, "sources": 6 }, "20": { "machines": 59, "compact": 879, "sources": 17 }, "21": { "machines": 104, "compact": 1937, "sources": 14 }, "22": { "machines": 118, "compact": 2149, "sources": 16 }, "23": { "machines": 173, "compact": 3399, "sources": 32 }, "36": { "machines": 12, "compact": 152, "sources": 2 }, "37": { "machines": 10, "compact": 205, "sources": 2 }, "38": { "machines": 14, "compact": 290, "sources": 3 }, "39": { "machines": 6, "compact": 75, "sources": 2 }, "40": { "machines": 11, "compact": 156, "sources": 2 }, "41": { "machines": 8, "compact": 128, "sources": 2 }, "42": { "machines": 19, "compact": 553, "sources": 2 }, "43": { "machines": 19, "compact": 303, "sources": 2 }, "44": { "machines": 16, "compact": 365, "sources": 2 }, "45": { "machines": 29, "compact": 452, "sources": 3 }, "46": { "machines": 13, "compact": 261, "sources": 2 }, "47": { "machines": 18, "compact": 492, "sources": 3 }, "48": { "machines": 21, "compact": 321, "sources": 3 }, "49": { "machines": 38, "compact": 594, "sources": 5 }, "50": { "machines": 49, "compact": 716, "sources": 9 }, "51": { "machines": 56, "compact": 737, "sources": 19 }, "52": { "machines": 77, "compact": 987, "sources": 28 }, "53": { "machines": 95, "compact": 1222, "sources": 31 }, "54": { "machines": 128, "compact": 2451, "sources": 28 }, "55": { "machines": 185, "compact": 3039, "sources": 53 }, "68": { "machines": 13, "compact": 182, "sources": 3 }, "69": { "machines": 13, "compact": 186, "sources": 3 }, "71": { "machines": 15, "compact": 403, "sources": 4 }, "73": { "machines": 9, "compact": 165, "sources": 3 }, "74": { "machines": 11, "compact": 125, "sources": 3 }, "75": { "machines": 25, "compact": 468, "sources": 4 }, "76": { "machines": 11, "compact": 118, "sources": 3 }, "77": { "machines": 10, "compact": 193, "sources": 3 }, "78": { "machines": 19, "compact": 286, "sources": 3 }, "79": { "machines": 10, "compact": 269, "sources": 2 }, "80": { "machines": 18, "compact": 305, "sources": 3 }, "81": { "machines": 41, "compact": 499, "sources": 20 }, "82": { "machines": 46, "compact": 976, "sources": 8 }, "83": { "machines": 50, "compact": 742, "sources": 22 }, "84": { "machines": 76, "compact": 1958, "sources": 12 }, "85": { "machines": 97, "compact": 2156, "sources": 20 }, "86": { "machines": 101, "compact": 2217, "sources": 22 }, "87": { "machines": 130, "compact": 2794, "sources": 20 }, "100": { "machines": 12, "compact": 149, "sources": 3 }, "101": { "machines": 23, "compact": 389, "sources": 3 }, "102": { "machines": 11, "compact": 145, "sources": 3 }, "103": { "machines": 18, "compact": 257, "sources": 4 }, "104": { "machines": 10, "compact": 139, "sources": 2 }, "105": { "machines": 25, "compact": 433, "sources": 3 }, "106": { "machines": 24, "compact": 363, "sources": 3 }, "107": { "machines": 26, "compact": 481, "sources": 4 }, "108": { "machines": 21, "compact": 442, "sources": 5 }, "109": { "machines": 29, "compact": 552, "sources": 3 }, "110": { "machines": 9, "compact": 85, "sources": 3 }, "111": { "machines": 26, "compact": 483, "sources": 3 }, "112": { "machines": 12, "compact": 160, "sources": 3 }, "113": { "machines": 20, "compact": 291, "sources": 6 }, "114": { "machines": 20, "compact": 291, "sources": 6 }, "115": { "machines": 39, "compact": 564, "sources": 10 }, "116": { "machines": 61, "compact": 931, "sources": 14 }, "117": { "machines": 72, "compact": 1121, "sources": 23 }, "118": { "machines": 95, "compact": 1191, "sources": 54 }, "119": { "machines": 131, "compact": 1646, "sources": 70 }, "132": { "machines": 14, "compact": 229, "sources": 2 }, "133": { "machines": 12, "compact": 123, "sources": 5 }, "134": { "machines": 24, "compact": 371, "sources": 6 }, "135": { "machines": 9, "compact": 106, "sources": 3 }, "136": { "machines": 30, "compact": 804, "sources": 3 }, "137": { "machines": 14, "compact": 250, "sources": 2 }, "138": { "machines": 26, "compact": 383, "sources": 6 }, "139": { "machines": 22, "compact": 386, "sources": 3 }, "140": { "machines": 16, "compact": 337, "sources": 3 }, "141": { "machines": 24, "compact": 421, "sources": 3 }, "142": { "machines": 16, "compact": 236, "sources": 2 }, "143": { "machines": 22, "compact": 323, "sources": 6 }, "144": { "machines": 13, "compact": 171, "sources": 3 }, "145": { "machines": 28, "compact": 403, "sources": 10 }, "146": { "machines": 37, "compact": 566, "sources": 12 }, "147": { "machines": 52, "compact": 783, "sources": 16 }, "148": { "machines": 83, "compact": 1076, "sources": 40 }, "149": { "machines": 95, "compact": 1208, "sources": 48 }, "150": { "machines": 116, "compact": 1666, "sources": 49 }, "151": { "machines": 147, "compact": 2143, "sources": 55 } };
-
-  // src/campaign5.ts
-  var val = (r3) => reference(r3)[0];
-  var n3 = (x2) => x2 < 0 ? "1 1 sub " + n3(-x2) + " sub" : x2 <= 3 && x2 >= 1 ? String(x2) : x2 === 0 ? "1 1 sub" : x2 % 3 ? n3(Math.floor(x2 / 3)) + " 3 mul " + n3(x2 % 3) + " add" : n3(x2 / 3) + " 3 mul";
-  var pow = (base2, k) => k === 1 ? base2 : k % 2 ? pow(base2, k - 1) + " " + base2 + " mul" : pow(base2, k / 2) + " " + pow(base2, k / 2) + " mul";
-  var frac2 = (a2, b2) => n3(a2) + " " + n3(b2) + " div";
-  var z3 = (a2, b2) => n3(a2) + " " + n3(b2) + " i mul add";
-  var shift2 = (a2) => "X " + n3(a2) + " sub";
-  var sh = (a2, upper = true) => "I " + n3(a2) + " " + (upper ? "E12" : "E21") + " mul add";
-  var mat = (a2, b2, c6, d) => n3(a2) + " " + n3(b2) + " row " + n3(c6) + " " + n3(d) + " row mat";
-  var bin = (a2, b2, op2) => a2 + " " + b2 + " " + op2;
-  var sum = (a2, b2) => bin(a2, b2, "add");
-  var sub = (a2, b2) => bin(a2, b2, "sub");
-  var prod = (a2, b2) => bin(a2, b2, "mul");
-  var div2 = (a2, b2) => bin(a2, b2, "div");
-  var sq2 = (a2) => a2 + " sq";
-  var cube2 = (a2) => a2 + " cube";
-  var inverse = (a2) => a2 + " inv";
-  var trans = (a2) => a2 + " trans";
-  var same = (a2, b2) => eq(a2, b2);
-  var nonzero = (a2) => !zero(a2);
-  var int2 = (v2) => v2.k === "n" && v2.v[0][1] === 1n;
-  var positive2 = (v2) => int2(v2) && v2.v[0][0] > 0n;
-  var pairEq = (a2, b2, s2, p4) => same(add(a2, b2), s2) && same(mul(a2, b2), p4);
-  var safe = (f2) => (a2, b2) => {
-    try {
-      return f2(a2, b2);
-    } catch {
-      return false;
-    }
-  };
-  var component = (a2, i2, x2, y2 = 1) => {
-    const q5 = a2.v[i2];
-    return !!q5 && q5[0] * BigInt(y2) === BigInt(x2) * q5[1];
-  };
-  var peval = (p4, x2) => op("comp", p4, num(x2));
-  var degree = (p4, k) => p4.k === "p" && p4.v.length === k + 1;
-  var rankOne = (m3) => m3.k === "m" && nonzero(m3) && zero(op("det", m3));
-  var proj = (m3) => rankOne(m3) && same(op("sq", m3), m3);
-  var exact = (name2, lead, ...recipes) => ({ name: name2, lead, recipes });
-  var property = (name2, goal, lead, recipe, test) => ({ name: name2, goal, lead, recipes: [recipe], test });
-  var pair = (name2, goal, lead, a2, b2, test) => ({ name: name2, goal, lead, recipes: [a2, b2], test, paired: true });
-  var quadraticPair = (name2, lead, a2, b2, kind) => {
-    const A4 = val(a2), B5 = val(b2), S4 = add(A4, B5), P6 = mul(A4, B5);
-    return pair(name2, "A + B = " + str(S4) + "; AB = " + str(P6), lead, a2, b2, (x2, y2) => (kind === "integer" ? positive2(x2) && positive2(y2) : x2.k === kind && y2.k === kind) && pairEq(x2, y2, S4, P6));
-  };
-  var p3 = pow("3", 5);
-  var p2 = pow("2", 7);
-  var u0 = sum(p3, p2);
-  var v0 = sub(p3, p2);
-  var q1 = frac2(7, 12);
-  var q22 = frac2(5, 18);
-  var q32 = frac2(11, 17);
-  var q4 = frac2(13, 19);
-  var c12 = z3(3, 2);
-  var c2 = z3(2, -5);
-  var c3 = z3(4, 3);
-  var c4 = z3(5, -2);
-  var P3 = prod(sq2(shift2(2)), shift2(-3));
-  var Q2 = prod(shift2(-1), shift2(4));
-  var R2 = prod(shift2(2), shift2(-5));
-  var U2 = prod(sh(3), sh(2, false));
-  var W2 = mat(2, 3, 1, 2);
-  var T = prod(sh(5, false), sh(-2));
-  var N = prod(prod(sh(3), "E21"), inverse(sh(3)));
-  var J3 = prod(prod(U2, "E11"), inverse(U2));
-  var challenges = [
-    [
-      exact("Power junction", "Factor the difference of two squares rather than expanding it.", prod(sum(pow("3", 3), pow("2", 3)), sub(pow("3", 3), pow("2", 3)))),
-      quadraticPair("Packing dimensions", "The two positive dimensions are the roots of the same quadratic.", n3(21), n3(40), "integer"),
-      exact("Mixed radix", "Pack two independent quantities into one larger base.", sum(prod(n3(73), n3(64)), n3(29))),
-      property("Residue specification", "500 < n < 800; n \u2261 2 (mod 7); n \u2261 4 (mod 11); n \u2261 3 (mod 13)", "First solve two congruences, then adjust by their common period.", n3(653), (a2) => positive2(a2) && a2.v[0][0] > 500n && a2.v[0][0] < 800n && a2.v[0][0] % 7n === 2n && a2.v[0][0] % 11n === 4n && a2.v[0][0] % 13n === 3n),
-      pair("Difference of squares", "A + B = 77; A\xB2 \u2212 B\xB2 = 1155; A,B > 0", "Factor A\xB2 \u2212 B\xB2. The other factor gives the difference.", n3(46), n3(31), (a2, b2) => positive2(a2) && positive2(b2) && same(add(a2, b2), num(77)) && same(op("sub", op("sq", a2), op("sq", b2)), num(1155))),
-      exact("Euclidean warehouse", "The dividend and divisor share a useful intermediate; send a packed value and both reduction products.", u0, prod(u0, n3(19)), bin(prod(u0, n3(19)), n3(23), "quo"), bin(prod(u0, n3(19)), n3(23), "mod")),
-      exact("Nested factorization", "A sum of cubes can be manufactured from its factors.", sum(pow(n3(17), 3), pow(n3(23), 3))),
-      pair("Bezout coefficients", "137A + 241B = 1; |A| \u2264 120; A,B \u2208 \u2124", "Use the extended Euclidean algorithm. The bound selects one representative.", n3(95), n3(-54), (a2, b2) => int2(a2) && int2(b2) && a2.v[0][0] >= -120n && a2.v[0][0] <= 120n && same(add(mul(num(137), a2), mul(num(241), b2)), num(1))),
-      exact("Three prime powers", "A common outer factor connects three different exports.", prod(n3(31), sum(p3, p2)), prod(n3(31), sub(p3, p2)), prod(n3(31), sum(p3, pow("2", 5)))),
-      property("Consecutive factors", "n = k(k+1)(k+2), 9000 < n < 12000; k \u2208 \u2115", "Bound k using the cube, then exploit the three consecutive terms.", prod(prod(n3(21), n3(22)), n3(23)), (a2) => positive2(a2) && a2.v[0][0] > 9000n && a2.v[0][0] < 12000n && [20n, 21n, 22n].some((k) => a2.v[0][0] === k * (k + 1n) * (k + 2n))),
-      exact("Large-scale packing", "Recognize a binary place-value expansion with a signed correction.", sub(prod(sum(pow("3", 7), n3(41)), pow("2", 9)), n3(53))),
-      pair("Integer reconstruction", "A + B = 186; A \u2261 5 (mod 17); B \u2261 5 (mod 19); 30 < A,B < 150", "Translate the second congruence using the sum. Solve the resulting congruences for A.", n3(124), n3(62), (a2, b2) => positive2(a2) && positive2(b2) && same(add(a2, b2), num(186)) && a2.v[0][0] > 30n && a2.v[0][0] < 150n && b2.v[0][0] > 30n && b2.v[0][0] < 150n && a2.v[0][0] % 17n === 5n && b2.v[0][0] % 19n === 5n)
-    ],
-    [
-      exact("Harmonic bridge", "Use the product and sum of two base fractions.", div2(prod(prod("2", q1), q22), sum(q1, q22))),
-      quadraticPair("Rational roots", "Use the sum and product to solve a quadratic with rational roots.", q1, q22, "n"),
-      exact("Bilinear balance", "A common numerator and denominator may cancel before constructing either.", div2(sub(sq2(q32), sq2(q4)), sum(q32, q4)), div2(sum(q32, q4), sub(q32, q4))),
-      property("Farey neighbours", "7/13 < x < 6/11; denominator \u2264 24", "The mediant is the first fraction between these neighbours.", frac2(13, 24), (a2) => a2.k === "n" && a2.v[0][1] <= 24n && 13n * a2.v[0][0] > 7n * a2.v[0][1] && 11n * a2.v[0][0] < 6n * a2.v[0][1]),
-      exact("Continued fraction tower", "Work from the bottom of the continued fraction.", sum("2", inverse(sum("3", inverse(sum("2", inverse(sum("1", inverse("3"))))))))),
-      pair("Reciprocal constraints", "A \u2212 B = 11/30; 1/A \u2212 1/B = \u221233/8; A,B > 0", "The reciprocal difference determines the product. Solve a quadratic.", frac2(8, 15), frac2(1, 6), (a2, b2) => a2.k === "n" && b2.k === "n" && a2.v[0][0] > 0n && b2.v[0][0] > 0n && same(op("sub", a2, b2), num(11, 30)) && same(op("sub", op("inv", a2), op("inv", b2)), num(-33, 8))),
-      exact("Egyptian exchange", "Use three distinct denominators and a shared partial sum.", sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), sub(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), inverse(sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))))),
-      exact("Mobius cascade", "Repeated translation and inversion transform the same ratio. Construct the two iterates.", inverse(sum("2", inverse(sum("3", q32)))), inverse(sum("2", inverse(sum("3", inverse(sum("2", inverse(sum("3", q32))))))))),
-      pair("Linear mixing system", "3A + 5B = \u2212562/437; 7A \u2212 2B = 1545/437", "Solve the two simultaneous linear equations; reuse denominators when constructing the two fractions.", frac2(7, 19), frac2(-11, 23), (a2, b2) => a2.k === "n" && b2.k === "n" && same(add(mul(num(3), a2), mul(num(5), b2)), num(-562, 437)) && same(op("sub", mul(num(7), a2), mul(num(2), b2)), num(1545, 437))),
-      exact("Difference of cubes", "Factor before building long numerator and denominator streams.", div2(sub(cube2(q32), cube2(q4)), sub(q32, q4))),
-      quadraticPair("Signed rational roots", "The roots have opposite signs. The discriminant is a rational square.", frac2(-11, 14), frac2(17, 15), "n"),
-      exact("Reciprocal network", "The first two exports combine into the third; look for a common denominator.", div2(sum(q32, q4), prod(q32, q4)), div2(sub(q32, q4), prod(q32, q4)), div2(sum(q32, q4), sub(q32, q4)))
-    ],
-    [
-      property("Oblique unit vector", "|z| = 1; Re(z) = 5/13; Im(z) > 0", "Use a Pythagorean triple or the quotient of conjugate Gaussian integers.", div2(z3(5, 12), n3(13)), (a2) => a2.k === "c" && component(a2, 0, 5, 13) && a2.v[1][0] > 0n && same(op("abs", a2), num(1))),
-      exact("Gaussian division", "Multiply by the conjugate, or build the quotient directly.", div2(cube2(c12), c2)),
-      // The short inversion discovery at order 7 is deliberately retained.
-      exact("Inverse discovery placeholder", "Invert 1 + i.", inverse(z3(1, 1))),
-      exact("Cartesian recovery", "A single compound complex stream supplies two real coordinates and its norm.", sq2(prod(c12, c3)) + " re", sq2(prod(c12, c3)) + " im", prod(c12, c3) + " abs sq"),
-      // The reciprocal offset (3/10 + 11/10 i) at order 9 is retained.
-      exact("Reciprocal offset placeholder", "Invert 3 \u2212 i and add i.", sum(inverse(z3(3, -1)), "i")),
-      quadraticPair("Gaussian quadratic", "Find the two Gaussian integer roots from their sum and product.", c12, c4, "c"),
-      property("Gaussian square root", "z\xB2 = \u221248 + 286i; Re(z) > 0", "Use the equations for both Cartesian coordinates and the modulus.", z3(11, 13), (a2) => a2.k === "c" && a2.v[0][0] > 0n && same(op("sq", a2), val(z3(-48, 286)))),
-      exact("Orthogonal signal pair", "Normalize a Gaussian vector, rotate it by \u03C0/2 and scale the two streams differently.", prod(div2(c3, c3 + " abs"), frac2(7, 11)), prod(prod(div2(c3, c3 + " abs"), "i"), frac2(11, 7))),
-      property("Circle with offset", "|z \u2212 (11 + 3i)| = 17; Re(z) = 19; Im(z) < 0", "Find the second coordinate using the circle equation and a Pythagorean triple.", z3(19, -12), (a2) => a2.k === "c" && component(a2, 0, 19) && a2.v[1][0] < 0n && same(op("abs", op("sub", a2, val(z3(11, 3)))), num(17))),
-      pair("Orthogonal Gaussian basis", "A + B = 7 + 9i; B = 2iA; A,B \u2208 \u2102", "Treat the second constraint as a linear relation in the first.", div2(z3(7, 9), z3(1, 2)), prod(div2(z3(7, 9), z3(1, 2)), z3(0, 2)), (a2, b2) => a2.k === "c" && b2.k === "c" && same(add(a2, b2), val(z3(7, 9))) && same(b2, mul(val(z3(0, 2)), a2))),
-      exact("Norm and phase decomposition", "A common quotient supplies two nonlinear exports and its argument.", cube2(div2(prod(c12, c4), c3)), inverse(cube2(div2(prod(c12, c4), c3))), div2(prod(c12, c4), c3) + " arg"),
-      exact("Complex interference network", "Factor the difference of two Gaussian squares and share both base signals.", sub(sq2(c12), sq2(c4)), prod(sum(c12, c4), sum(c12, c4)), div2(sub(c12, c4), sum(c12, c4)))
-    ],
-    [
-      property("Hermite construction", "Monic quartic; double roots at 2 and \u22123", "Use each linear factor twice.", prod(sq2(shift2(2)), sq2(shift2(-3))), (a2) => degree(a2, 4) && component(a2, 4, 1) && [2, -3].every((r3) => zero(peval(a2, r3)) && zero(peval(op("diff", a2), r3)))),
-      exact("Polynomial division by design", "Build the exact quotient polynomial before multiplying by the divisor.", prod(P3, Q2), P3 + " diff", Q2 + " diff"),
-      property("Interpolation from a slope", "deg P = 3; P(1)=P(4)=0; P\u2032(1)=\u22129; P(0)=8", "Write P as (X\u22121)(X\u22124) times an affine factor.", prod(prod(shift2(1), shift2(4)), sum("X", "2")), (a2) => degree(a2, 3) && zero(peval(a2, 1)) && zero(peval(a2, 4)) && same(peval(op("diff", a2), 1), num(-9)) && same(peval(a2, 0), num(8))),
-      exact("Composition in reverse", "Identify the quadratic inner polynomial from the coefficient pattern.", sum(cube2(Q2), prod(n3(3), Q2)), prod(Q2, Q2 + " diff")),
-      property("Symmetric antiderivative", "Monic quintic, odd; P\u2032(1)=P\u2032(\u22121)=0; P(1)=\u22122", "Use the odd monomials and solve the two linear conditions.", sub(sub("X sq sq X mul", "X cube"), prod("2", "X")), (a2) => degree(a2, 5) && component(a2, 5, 1) && [0, 2, 4].every((i2) => component(a2, i2, 0)) && zero(peval(op("diff", a2), 1)) && zero(peval(op("diff", a2), -1)) && same(peval(a2, 1), num(-2))),
-      exact("Finite difference calculus", "Shift the common polynomial by one and subtract; also export the second difference.", sub(bin(cube2(Q2), sum("X", "1"), "comp"), cube2(Q2)), sum(sub(bin(cube2(Q2), sum("X", "2"), "comp"), prod("2", bin(cube2(Q2), sum("X", "1"), "comp"))), cube2(Q2))),
-      property("Prescribed stationary points", "Monic quartic; P\u2032(\u22121)=P\u2032(2)=P\u2032(3)=0; P(0)=7", "Factor the derivative and match coefficients of the antiderivative.", sum(sum(sub("X sq sq", prod(frac2(16, 3), "X cube")), prod(n3(2), "X sq")), sum(prod(n3(24), "X"), n3(7))), (a2) => degree(a2, 4) && component(a2, 4, 1) && [-1, 2, 3].every((r3) => zero(peval(op("diff", a2), r3))) && same(peval(a2, 0), num(7))),
-      exact("Shifted factor identity", "A common factor must survive a translation; build both sides together.", prod(P3, R2), bin(prod(P3, R2), shift2(1), "comp"), bin(P3, R2, "comp")),
-      pair("Bezout pair", "A(X)(X\u22122) + B(X)(X\u22125) = 1; deg A = deg B = 1; A(0)=1", "Use a constant Bezout identity, then add a multiple of X\u22125 to A and subtract a multiple of X\u22122 from B.", sum(frac2(1, 3), prod(frac2(-2, 15), shift2(5))), sub(frac2(-1, 3), prod(frac2(-2, 15), shift2(2))), (a2, b2) => degree(a2, 1) && degree(b2, 1) && same(peval(a2, 0), num(1)) && same(add(mul(a2, val(shift2(2))), mul(b2, val(shift2(5)))), num(1))),
-      exact("Even\u2013odd decomposition", "Reflect a non-even polynomial in X, then combine the original and reflected streams.", div2(sum(prod(P3, Q2), bin(prod(P3, Q2), prod(n3(-1), "X"), "comp")), "2"), div2(sub(prod(P3, Q2), bin(prod(P3, Q2), prod(n3(-1), "X"), "comp")), "2")),
-      property("Double contact interpolation", "Monic quartic; P(1)=P\u2032(1)=0; P(\u22121)=12; P\u2032(\u22121)=\u221220", "Factor out (X\u22121)\xB2 and solve for the remaining monic quadratic.", prod(sq2(shift2(1)), sum("X sq", "2")), (a2) => degree(a2, 4) && component(a2, 4, 1) && zero(peval(a2, 1)) && zero(peval(op("diff", a2), 1)) && same(peval(a2, -1), num(12)) && same(peval(op("diff", a2), -1), num(-20))),
-      exact("Composite tooling", "Compose two different polynomials in both orders and export their derivative difference.", bin(P3, Q2, "comp"), bin(Q2, P3, "comp"), sub(bin(P3, Q2, "comp"), bin(Q2, P3, "comp")) + " diff")
-    ],
-    [
-      property("Oblique projector", "P\xB2 = P; rank P = 1; P\u2081\u2082 = 6/13; P\u2082\u2082 = 9/13", "Use a rank-one outer product with a normalized scalar product.", div2(mat(4, 6, 6, 9), n3(13)), (a2) => proj(a2) && component(a2, 1, 6, 13) && component(a2, 3, 9, 13)),
-      property("Conjugated nilpotent", "N\xB2 = 0; N\u2082\u2081 = 2; N\u2081\u2081 = 6", "Conjugate a multiple of an elementary nilpotent by a shear.", prod(n3(2), N), (a2) => a2.k === "m" && same(op("sq", a2), mul(num(0), I)) && component(a2, 2, 2) && component(a2, 0, 6)),
-      exact("Noncommuting transmission", "Produce two matrix products and the commutator; retain the order of factors.", prod(U2, W2), prod(W2, U2), sub(prod(U2, W2), prod(W2, U2))),
-      property("Trace and determinant", "tr A = 7; det A = 5; A\u2081\u2082 = 5; A\u2082\u2081 \u2260 0", "Use the two diagonal roots after choosing a nonzero off-diagonal entry.", mat(2, 5, 1, 5), (a2) => a2.k === "m" && same(op("tr", a2), num(7)) && same(op("det", a2), num(5)) && component(a2, 1, 5) && a2.v[2][0] !== 0n),
-      exact("Inverse conjugation", "Conjugate a nontrivial matrix and export the conjugate and inverse.", prod(prod(U2, T), inverse(U2)), inverse(prod(prod(U2, T), inverse(U2)))),
-      pair("Two-component inverse", "AB = I; A\u2081\u2082 = 7; A\u2082\u2081 = 4; tr A = 12; det A = 7", "Use determinant and trace to recover the diagonal, then form the adjugate.", mat(5, 7, 4, 7), inverse(mat(5, 7, 4, 7)), (a2, b2) => a2.k === "m" && b2.k === "m" && component(a2, 1, 7) && component(a2, 2, 4) && same(op("tr", a2), num(12)) && same(op("det", a2), num(7)) && same(mul(a2, b2), I)),
-      exact("Gram decomposition", "Transpose the shared matrix product; build both Gram matrices and their difference.", prod(trans(T), T), prod(T, trans(T)), sub(prod(trans(T), T), prod(T, trans(T)))),
-      property("Nonorthogonal reflection", "A\xB2 = I; tr A = 0; A\u2081\u2082 = 12/5; A\u2082\u2081 = 4/15", "For a trace-zero matrix use a\xB2+bc=1.", frac2(3, 5) + " " + frac2(12, 5) + " row " + frac2(4, 15) + " " + frac2(-3, 5) + " row mat", (a2) => a2.k === "m" && same(op("sq", a2), I) && zero(op("tr", a2)) && component(a2, 1, 12, 5) && component(a2, 2, 4, 15)),
-      pair("Complementary projections", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=\u22127/9; P\u2082\u2081=\u22122/9", "Construct one oblique projector from an outer product and subtract it from I.", div2(mat(7, -7, -2, 2), n3(9)), sub("I", div2(mat(7, -7, -2, 2), n3(9))), (a2, b2) => proj(a2) && proj(b2) && same(add(a2, b2), I) && zero(mul(a2, b2)) && component(a2, 1, -7, 9) && component(a2, 2, -2, 9)),
-      exact("Cayley\u2013Hamilton network", "Use trace and determinant to reduce the polynomial in the same matrix.", cube2(U2), sub(sq2(U2), prod(n3(7), U2)), inverse(sub(cube2(U2), prod("2", U2)))),
-      property("Unimodular exchange", "det A = 1; A\u2081\u2082 = 13; A\u2082\u2081 = 8; tr A = 22", "Recover the two diagonal entries from their sum and product.", mat(7, 13, 8, 15), (a2) => a2.k === "m" && same(op("det", a2), num(1)) && same(op("tr", a2), num(22)) && component(a2, 1, 13) && component(a2, 2, 8)),
-      exact("Projector algebra", "Conjugate one rank-one projector, then build a complementary projection and an involution.", J3, sub("I", J3), sub(prod("2", J3), "I"))
-    ]
-  ];
-  var product = (name2, recipe, lead) => [name2, recipe, lead];
-  var g0 = sum(pow("3", 6), pow("2", 5));
-  var g1 = sum(pow("3", 3), n3(10));
-  var pack0 = sum(prod(g0, n3(64)), g1);
-  var r0 = frac2(17, 23);
-  var r1 = frac2(11, 29);
-  var rS = sum(r0, r1);
-  var rD = sub(r0, r1);
-  var rP = prod(r0, r1);
-  var o0 = div2(z3(3, 2), z3(2, -1));
-  var o1 = z3(1, -2);
-  var oS = sum(o0, o1);
-  var oD = sub(o0, o1);
-  var p02 = prod(sq2(shift2(1)), shift2(-2));
-  var p12 = prod(shift2(3), shift2(-4));
-  var p2p = bin(p02, p12, "comp");
-  var m0 = prod(sh(4), sh(3, false));
-  var m1 = mat(3, 1, 2, 1);
-  var mP = prod(m0, m1);
-  var mQ = prod(m1, m0);
-  var mJ = prod(prod(mP, "E11"), inverse(mP));
-  var plants = [
-    { name: "Gearworks", products: [
-      product("Core stock", g0, "Share the sum of two prime powers."),
-      product("Machined stock", prod(g0, g1), "Use the same stock and a common gear ratio."),
-      product("Trim parts", sub(g0, g1), "Reuse the core and reduction charge."),
-      product("Encoded batches", pack0, "Pack a base-64 block and a small tag."),
-      product("Batch quotient", bin(pack0, n3(64), "quo"), "Recover the block through Euclidean division."),
-      product("Batch residue", bin(pack0, n3(64), "mod"), "Recover the tag from the packing line."),
-      product("Reduced stock", bin(prod(g0, g1), n3(19), "quo"), "Use the earlier machining line before reduction."),
-      product("Reinforced stock", sum(prod(g0, g1), prod(g0, g0)), "Factor out the shared core stock.")
-    ] },
-    { name: "Precision hydraulics", products: [
-      product("Base pressure", r0, "Factor the two prime ratios."),
-      product("Mixed pressure", rS, "Share the first ratio with a second pressure input."),
-      product("Pressure gap", rD, "Both original ratios also supply the difference."),
-      product("Contact pressure", rP, "Produce a product from the same two lines."),
-      product("Harmonic pressure", div2(prod("2", rP), rS), "Combine the pressure product and sum."),
-      product("Return valve", inverse(rD), "Invert the differential pressure."),
-      product("Compensation ratio", div2(rD, rS), "Use the shared sum and difference."),
-      product("Calibrated return", inverse(sum(rP, div2(rD, rS))), "Combine the product and compensation ratio before inversion.")
-    ] },
-    { name: "Optical workshop", products: [
-      product("Reference beam", o0, "Produce an exact Gaussian quotient."),
-      product("Interference beam", oS, "Mix the reference beam with a second quotient."),
-      product("Difference beam", oD, "Use both quotients at the subtractor."),
-      product("Quadratic signal", sq2(oS), "Duplicate the interference beam before squaring."),
-      product("Real channel", sq2(oS) + " re", "Extract the real part from the quadratic signal."),
-      product("Imaginary channel", sq2(oS) + " im", "Use the same quadratic signal."),
-      product("Intensity", oS + " abs sq", "Squared modulus of the interference beam."),
-      product("Phase compensation", div2(oD, oS), "Divide the difference by the sum.")
-    ] },
-    { name: "Tooling workshop", products: [
-      product("Base contour", p02, "Use a repeated linear factor."),
-      product("Finish slope", p02 + " diff", "Differentiate the base contour."),
-      product("Finish curvature", p02 + " diff diff", "The slope can also feed a second derivative."),
-      product("Gear contour", p2p, "Compose the base contour with the new inner profile."),
-      product("Gear slope", p2p + " diff", "Share the composed contour before differentiation."),
-      product("Shifted contour", bin(p2p, shift2(2), "comp"), "Translate the composite profile."),
-      product("Even tooling", div2(sum(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reflect the gear contour and average the two streams."),
-      product("Odd tooling", div2(sub(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reuse the same reflection and subtract.")
-    ] },
-    { name: "Transmission workshop", products: [
-      product("Transmission", m0, "Compose two elementary shears."),
-      product("Inverse transmission", inverse(m0), "Use the same transmission through inversion."),
-      product("Transposed transmission", trans(m0), "Supply the transpose from the original stream."),
-      product("Forward gearing", mP, "Introduce a second transmission."),
-      product("Reverse gearing", mQ, "Use both matrices in the opposite order."),
-      product("Commutator", sub(mP, mQ), "Subtract two existing gearing streams."),
-      product("Oblique filter", mJ, "Conjugate E11 by the forward transmission."),
-      product("Complementary filter", sub("I", mJ), "Subtract the same rank-one filter from the identity.")
-    ] }
-  ];
-  var pilotSizes = [
-    [2, 3, 3, 4, 5, 5, 7, 8],
-    [2, 3, 4, 4, 5, 6, 6, 8],
-    [2, 2, 3, 4, 4, 6, 7, 8],
-    [2, 3, 3, 4, 5, 6, 6, 8],
-    [2, 3, 4, 5, 5, 6, 7, 8]
-  ];
-  var raises = [
-    [[], [], [[0, 40], [1, 40]], [], [[2, 40]], [[0, 60], [3, 40], [4, 40]], [], [[1, 60], [5, 40], [6, 40]]],
-    [[], [[0, 40]], [], [[1, 40], [2, 40]], [[3, 40]], [], [[0, 60], [4, 40], [5, 40]], [[1, 60]]],
-    [[], [[0, 40], [1, 40]], [], [[2, 40]], [[0, 60], [3, 40]], [], [[3, 60]], [[4, 40], [5, 40]]],
-    [[], [[1, 40]], [[0, 40], [2, 40]], [], [[3, 40]], [[0, 60]], [[3, 60], [4, 40], [5, 40]], []],
-    [[], [[0, 40]], [[1, 40]], [], [[0, 60], [3, 40], [4, 40]], [[2, 40]], [[1, 60]], [[5, 40], [6, 40]]]
-  ];
-  var phaseBriefs = [
-    [
-      "Establish a core stock line and a machining branch.",
-      "Add a trim customer without duplicating all core equipment.",
-      "No new customer: double the two original rates. Parallelize sources and remove bottlenecks.",
-      "Connect a base-64 packing branch to the existing stock.",
-      "Supply packed quotients and scale trim production.",
-      "No new customer: rebalance the three high-demand lines.",
-      "Recover packed residues and connect the stock reduction line.",
-      "Add reinforced stock while increasing three established quotas."
-    ],
-    [
-      "Produce a reference ratio and a blended pressure.",
-      "Use both pressure streams to supply the differential line and raise base output.",
-      "Supply the product of the same two input ratios.",
-      "No new customer: increase the blended and differential pressure rates.",
-      "Use the product and sum to supply a harmonic regulator.",
-      "Add a reciprocal return line without losing existing supply.",
-      "No new customer: scale the base and both finishing lines.",
-      "Complete compensation and calibration using shared upstream streams."
-    ],
-    [
-      "Establish a Gaussian reference and an interference signal.",
-      "No new customer: double both optical rates before adding processing branches.",
-      "Create a differential signal from the same two input beams.",
-      "Add a quadratic signal while scaling the difference beam.",
-      "No new customer: increase reference and nonlinear signal capacity.",
-      "Extract both Cartesian channels from the shared quadratic signal.",
-      "Add intensity measurement and bring the quadratic branch to full rate.",
-      "Produce phase compensation while doubling both Cartesian deliveries."
-    ],
-    [
-      "Produce a profile and its slope from a common contour.",
-      "Extract curvature and increase slope supply.",
-      "No new customer: double contour and curvature capacity.",
-      "Introduce a new inner polynomial and compose the two profiles.",
-      "Differentiate the composite contour, increasing its upstream quota.",
-      "Add a shifted contour and bring base production to full rate.",
-      "No new customer: scale all three composite processing branches.",
-      "Separate even and odd tooling via a shared reflection."
-    ],
-    [
-      "Establish an invertible transmission and its inverse.",
-      "Share the transmission with a transpose branch while doubling base output.",
-      "Introduce a second matrix and raise inverse production.",
-      "Build the reverse product without altering the forward multiplication order.",
-      "No new customer: scale both ordered assemblies and the main transmission.",
-      "Use the two assembly products to build the commutator.",
-      "Conjugate a rank-one projector and bring inverse production to full rate.",
-      "Deliver complementary projectors while increasing the finishing quotas."
-    ]
-  ];
-  var campaign5 = /* @__PURE__ */ new Map();
-  var pilotIndex = (d, phase2) => d * 32 + 16 + phase2;
-  var campaign5Key = (i2) => "v5-order-" + i2;
-  var activeOrderKey = (i2) => campaign5.has(i2) ? campaign5Key(i2) : revised.has(i2) ? revisionKey(i2) : orderKey(i2);
-  var activeMission = (i2, base2) => campaign5.get(i2) ?? revised.get(i2) ?? base2;
-  function challengeMission(d, i2, ch) {
-    const budget = campaign5Pars[i2]?.machines ?? 1, count = i2 % 32 < 8 ? 8 : 12;
-    if (ch.paired || ch.test) {
-      return {
-        name: ch.name,
-        d,
-        goal: ch.goal,
-        hint: ch.lead,
-        lead: ch.lead,
-        recipe: ch.recipes[0],
-        otherRecipe: ch.paired ? ch.recipes[1] : void 0,
-        paired: ch.paired,
-        test: safe(ch.test),
-        par: budget,
-        count
-      };
-    }
-    const lanes2 = ch.recipes.map((recipe, j) => {
-      const target = val(recipe);
-      return { name: ch.recipes.length === 1 ? ch.name : "Shipment " + (j + 1), d, recipe, target, goal: str(target), test: (a2) => eq(a2, target), hint: ch.lead, lead: ch.lead, par: budget, count };
-    });
-    return lanes2.length === 1 ? lanes2[0] : { ...lanes2[0], name: ch.name, goal: lanes2.length + " distinct simultaneous shipments", target: void 0, recipe: void 0, lanes: lanes2 };
-  }
-  for (const [d, world2] of challenges.entries()) {
-    if (world2.length !== 12) throw Error("Missing campaign challenges " + d);
-    for (const [j, ch] of world2.entries()) {
-      if (d === 2 && (j === 2 || j === 4)) continue;
-      const i2 = d * 32 + 4 + j;
-      campaign5.set(i2, challengeMission(d, i2, ch));
-    }
-  }
-  var pilots = plants.map((plant, d) => {
-    const products2 = plant.products.map(([name2, recipe, lead]) => {
-      const target = val(recipe);
-      return { name: name2, d, recipe, lead, hint: lead, target, goal: str(target), test: (a2) => eq(a2, target), par: 0, count: 20 };
-    });
-    const quota = [];
-    return pilotSizes[d].map((size2, stage) => {
-      const previous = quota.length;
-      while (quota.length < size2) quota.push(20);
-      for (const [i3, rate2] of raises[d][stage]) quota[i3] = rate2;
-      const i2 = pilotIndex(d, stage), par = campaign5Pars[i2]?.machines ?? 1;
-      const m3 = {
-        name: plant.name + " " + (stage + 1),
-        d,
-        goal: size2 + " continuous depots",
-        lanes: products2.slice(0, size2),
-        count: 20,
-        par,
-        industrial: { index: -1, quotas: [...quota] },
-        foundry: { stage, previous, brief: phaseBriefs[d][stage], pilot: true, raised: raises[d][stage].map(([i3]) => i3) },
-        hint: phaseBriefs[d][stage],
-        test: () => false
-      };
-      campaign5.set(i2, m3);
-      return m3;
-    });
-  });
-  for (const [i2, m3] of qualityCampaign) campaign5.set(i2, m3);
-  function campaign5Floor(m3) {
-    if (m3.foundry) return revisionFloor(m3);
-    const c6 = revisionFloor(m3);
-    if (m3.paired) delete c6[0].lane;
-    return c6;
-  }
-
-  // src/mastery.ts
-  var masteryChallenges = [
-    { index: 4, name: "Power junction", title: "Addition chains", description: "Deliver the original target using only addition and subtraction, sources and routing. No multiplication, other arithmetic or memory machines.", rule: "additive", budget: 22 },
-    { index: 15, name: "Integer reconstruction", title: "From unity", description: "Complete the original order using only 1 as a raw resource. Constant Processors may embed only 1; Registers and Counters are not allowed.", rule: "only-ones", budget: 16 },
-    { index: 42, name: "Egyptian exchange", title: "Single supply", description: "Deliver all three targets with at most one Source of each raw resource. No Constant Processor or Register; share the supply rather than duplicating it.", rule: "limited-sources", budget: 26 },
-    { index: 75, name: "Orthogonal signal pair", title: "Geometric construction", description: "Deliver both signals without Modulus, either as a standalone machine or inside a Program.", rule: "no-modulus", budget: 29 },
-    { index: 100, name: "Hermite construction", title: "Quartic without Multiply", description: "Construct the quartic without Multiply or an equivalent product processor. Square and Cube are permitted.", rule: "no-multiply", budget: 11 },
-    { index: 246, name: "Bit census", title: "No copies", description: "Complete independent validation without any Splitter. Other routing machines are allowed.", rule: "no-splitters", budget: 25 },
-    { index: 133, name: "Conjugated nilpotent", title: "Elementary construction", description: "Construct the nilpotent matrix without Inverse, Divide, Row or Assemble, including equivalent operations inside other processors.", rule: "no-inverse-or-assembly", budget: 15 }
-  ];
-  var transport = ["belt", "cross", "split", "tunnelIn", "tunnelOut", "merger", "distributor", "priorityMerger", "overflow", "hub", "src"];
-  var programs = (c6) => c6.id === "program" ? c6.program ?? ["sq"] : [];
-  var multiply = (c6) => c6.id === "mul" || c6.id === "sum" && c6.mode === 1 || c6.id === "constant" && c6.mode === 2 || c6.id === "dual" && c6.mode === 2 || programs(c6).includes("mul");
-  var inverseOrAssembly = (c6) => ["inv", "div", "row", "mat"].includes(c6.id) || c6.id === "constant" && c6.mode === 5 || c6.id === "dual" && c6.mode === 2 || programs(c6).some((k) => ["inv", "div", "row", "mat"].includes(k));
-  var masteryChallenge = (key2, name2) => masteryChallenges.find((c6) => activeOrderKey(c6.index) === key2 && c6.name === name2);
-  function masterySatisfied(ch, cells) {
-    if (ch.budget !== void 0 && costOf(cells) > ch.budget) return false;
-    switch (ch.rule) {
-      case "additive":
-        return cells.every((c6) => [...transport, "add", "sub"].includes(c6.id) || c6.id === "constant" && (c6.mode ?? 0) <= 1 || c6.id === "dual" && c6.mode === 1);
-      case "only-ones":
-        return cells.every((c6) => c6.id !== "src" || c6.res === "1") && !cells.some((c6) => c6.id === "register" || c6.id === "counter" || c6.id === "constant" && (c6.res ?? "1") !== "1");
-      case "no-splitters":
-        return !cells.some((c6) => c6.id === "split");
-      case "limited-sources": {
-        const sources2 = cells.filter((c6) => c6.id === "src").map((c6) => c6.res);
-        return new Set(sources2).size === sources2.length && !cells.some((c6) => c6.id === "constant" || c6.id === "register");
-      }
-      case "no-modulus":
-        return !cells.some((c6) => c6.id === "abs" || programs(c6).includes("abs"));
-      case "no-multiply":
-        return !cells.some(multiply);
-      case "no-inverse-or-assembly":
-        return !cells.some(inverseOrAssembly);
-    }
-  }
-
-  // src/logistics-data.ts
-  var logisticsData = [{ "index": 0, "name": "Equal dispatch", "brief": "Serve two customers equally from one full-rate supply.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 4, "minTotal": 60 }, { "index": 1, "name": "Three-way exchange", "brief": "Share a supply among three equal customers without copying cargo.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 5, "minTotal": 60 }, { "index": 2, "name": "Four terminals", "brief": "Build a balanced four-way network.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }], "footprint": 14, "minTotal": 60 }, { "index": 3, "name": "Asymmetric branches", "brief": "Two customers need 15 crates; three need 10.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 1, "y": 4, "id": "hub", "dir": 0, "lane": 4 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 15, "minTotal": 60 }, { "index": 4, "name": "Six assembly lines", "brief": "Feed six independent customers at equal rates.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": -5, "id": "hub", "dir": 0, "lane": 4 }, { "x": 1, "y": -4, "id": "hub", "dir": 0, "lane": 5 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 20, "minTotal": 60 }, { "index": 5, "name": "Octagonal distribution", "brief": "Reach eight customers through a three-stage network.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 7, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 14, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 10, "y": 5, "id": "hub", "dir": 0, "lane": 2 }, { "x": 9, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": 15, "id": "hub", "dir": 0, "lane": 4 }, { "x": -1, "y": 14, "id": "hub", "dir": 0, "lane": 5 }, { "x": -5, "y": 10, "id": "hub", "dir": 0, "lane": 6 }, { "x": -4, "y": 9, "id": "hub", "dir": 0, "lane": 7 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }, { "pattern": "1", "quota": 7, "allowed": [0] }], "footprint": 46, "minTotal": 60 }, { "index": 6, "name": "Nine districts", "brief": "Distribute one finite stream to nine customers.", "hint": "A Distributor divides original cargo rather than copying it. Cascade different branching ratios to meet each quota.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 5, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 4, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 0, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": -1, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 1, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 0, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 1, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": -1, "y": -4, "id": "hub", "dir": 0, "lane": 8 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }, { "pattern": "1", "quota": 6, "allowed": [0] }], "footprint": 23, "minTotal": 60 }, { "index": 7, "name": "Interleaved megafactory", "brief": "Combine two half-rate suppliers, serve 27 customers and deliver all 60 original crates per window. Every customer must receive both origins.", "hint": "Merge both streams and build a three-stage ternary distribution tree. An odd number of channels preserves alternating origins.", "par": 14, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 14, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 14, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 10, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": 9, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 11, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 10, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 11, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": 9, "y": -4, "id": "hub", "dir": 0, "lane": 8 }, { "x": 0, "y": 15, "id": "hub", "dir": 0, "lane": 9 }, { "x": -1, "y": 14, "id": "hub", "dir": 0, "lane": 10 }, { "x": 1, "y": 14, "id": "hub", "dir": 0, "lane": 11 }, { "x": -5, "y": 10, "id": "hub", "dir": 0, "lane": 12 }, { "x": -4, "y": 9, "id": "hub", "dir": 0, "lane": 13 }, { "x": -4, "y": 11, "id": "hub", "dir": 0, "lane": 14 }, { "x": 5, "y": 10, "id": "hub", "dir": 0, "lane": 15 }, { "x": 4, "y": 11, "id": "hub", "dir": 0, "lane": 16 }, { "x": 4, "y": 9, "id": "hub", "dir": 0, "lane": 17 }, { "x": 0, "y": -15, "id": "hub", "dir": 0, "lane": 18 }, { "x": 1, "y": -14, "id": "hub", "dir": 0, "lane": 19 }, { "x": -1, "y": -14, "id": "hub", "dir": 0, "lane": 20 }, { "x": 5, "y": -10, "id": "hub", "dir": 0, "lane": 21 }, { "x": 4, "y": -9, "id": "hub", "dir": 0, "lane": 22 }, { "x": 4, "y": -11, "id": "hub", "dir": 0, "lane": 23 }, { "x": -5, "y": -10, "id": "hub", "dir": 0, "lane": 24 }, { "x": -4, "y": -11, "id": "hub", "dir": 0, "lane": 25 }, { "x": -4, "y": -9, "id": "hub", "dir": 0, "lane": 26 }], "sources": [{ "pattern": "10", "value": 1 }, { "pattern": "01", "value": 2 }], "customers": [{ "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }, { "pattern": "1", "quota": 2, "allowed": [0, 1], "minimum": { "0": 1, "1": 1 } }], "footprint": 97, "minTotal": 60 }, { "index": 8, "name": "Hot standby", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 4, "minTotal": 60 }, { "index": 9, "name": "Frequent outages", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 40, "1": 20 } }], "footprint": 4, "minTotal": 60 }, { "index": 10, "name": "Three-tier supply", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1100", "value": 1 }, { "pattern": "1000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1, 2], "minimum": { "0": 30, "1": 15, "2": 15 } }], "footprint": 5, "minTotal": 60 }, { "index": 11, "name": "Balanced priority trunk", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "11110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0, 1], "minimum": { "0": 24, "1": 6 } }, { "pattern": "1", "quota": 30, "allowed": [0, 1], "minimum": { "0": 24, "1": 6 } }], "footprint": 6, "minTotal": 60 }, { "index": 12, "name": "Priority refinery", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1], "minimum": { "0": 12 } }, { "pattern": "1", "quota": 40, "allowed": [0, 1], "minimum": { "0": 25 } }], "footprint": 6, "minTotal": 60 }, { "index": 13, "name": "Priority three-way exchange", "brief": "Run the trunk at full rate; meet the minimum deliveries from preferred suppliers in every window.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 1, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15, "1": 5 } }], "footprint": 7, "minTotal": 60 }, { "index": 14, "name": "Dual reserve network", "brief": "Feed nine customers from three suppliers; every customer must receive at least three primary crates and one from each reserve.", "hint": "Give the high-priority supply the rear inlet. Use the other inlets only when the preferred line has no cargo.", "par": 5, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 6, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 5, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 5, "y": -1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 1, "y": 5, "id": "hub", "dir": 0, "lane": 3 }, { "x": 0, "y": 4, "id": "hub", "dir": 0, "lane": 4 }, { "x": 2, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 1, "y": -5, "id": "hub", "dir": 0, "lane": 6 }, { "x": 2, "y": -4, "id": "hub", "dir": 0, "lane": 7 }, { "x": 0, "y": -4, "id": "hub", "dir": 0, "lane": 8 }], "sources": [{ "pattern": "1100", "value": 1 }, { "pattern": "1000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3, "1": 1, "2": 1 } }], "footprint": 26, "minTotal": 60 }, { "index": 15, "name": "Cascading reserve", "brief": "Merge intermittent primary sources, prioritize them over emergency freight, then serve a throttled depot and three surplus customers.", "hint": "Combine primary streams, prioritize that trunk, divert surplus, then balance the excess branch.", "par": 4, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "110", "value": 1 }, { "pattern": "100000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1, 2], "minimum": { "0": 10, "1": 10 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }, { "pattern": "1", "quota": 13, "allowed": [0, 1, 2], "minimum": { "0": 10, "2": 3 } }], "footprint": 11, "minTotal": 60 }, { "index": 16, "name": "Overflow startup", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 4, "minTotal": 60 }, { "index": 17, "name": "Narrow service network", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 15, "allowed": [0] }], "footprint": 7, "minTotal": 60 }, { "index": 18, "name": "High-demand processing bank", "brief": "Keep two throttled primary customers saturated and send excess to a third customer.", "hint": "Join the primary branch to a Distributor; the two restricted depots consume 20 crates each.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 6, "minTotal": 60 }, { "index": 19, "name": "Three customer cascade", "brief": "Keep the restricted customer saturated and send all excess freight to the other customer.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 6, "minTotal": 60 }, { "index": 20, "name": "Unequal cascade", "brief": "Saturate three serial restricted customers (10, 15, 15) and route the final 20 crates to a fourth depot.", "hint": "Feed the Overflow valve from behind. Its front goes to the restricted customer, its clockwise outlet receives surplus.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 2 }, { "x": -2, "y": 0, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100000", "quota": 10, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 9, "minTotal": 60 }, { "index": 21, "name": "Combined surplus supply", "brief": "Combine two half-rate lines and saturate the slow depot; deliver all excess to the other depot.", "hint": "Merge the supplies, then divert overflow from the slow customer.", "par": 2, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "10", "value": 1 }, { "pattern": "01", "value": 2 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1] }, { "pattern": "1", "quota": 40, "allowed": [0, 1] }], "footprint": 6, "minTotal": 60 }, { "index": 22, "name": "Service guarantee and surplus", "brief": "Combine intermittent primary and reserve supplies. Keep the low-capacity line full and distribute surplus.", "hint": "Use preferred-inlet arbitration followed by backpressure routing.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1000", "quota": 15, "allowed": [0, 1] }, { "pattern": "1", "quota": 45, "allowed": [0, 1], "minimum": { "0": 30 } }], "footprint": 6, "minTotal": 60 }, { "index": 23, "name": "Surplus distribution network", "brief": "Protect the primary supply; saturate a restricted customer and balance the surplus across six independent production lines.", "hint": "Prioritize the trunk, divert the surplus and cascade three-way then two-way distribution.", "par": 6, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 9, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 8, "id": "hub", "dir": 0, "lane": 2 }, { "x": -4, "y": 4, "id": "hub", "dir": 0, "lane": 3 }, { "x": -3, "y": 3, "id": "hub", "dir": 0, "lane": 4 }, { "x": 6, "y": 4, "id": "hub", "dir": 0, "lane": 5 }, { "x": 5, "y": 5, "id": "hub", "dir": 0, "lane": 6 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "100000", "value": 2 }, { "pattern": "1", "value": 3 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0, 1, 2], "minimum": { "0": 12 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }, { "pattern": "1", "quota": 6, "allowed": [0, 1, 2], "minimum": { "0": 3 } }], "footprint": 28, "minTotal": 60 }, { "index": 24, "name": "Protected passage", "brief": "Deliver freight across a protected surface. The two endpoints are free in the machine count.", "hint": "Place aligned underground endpoints on opposite sides of the protected strip.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 3, 2], "walls": [[0, -2, 0, 2]] }, { "index": 25, "name": "Twin service corridors", "brief": "Carry two independent cargo streams through a protected strip to their assigned depots.", "hint": "Use distinct aligned portal pairs; transport must retain the origin of each cargo.", "par": 0, "terminals": [{ "x": -2, "y": -2, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": 2, "id": "feed", "dir": 0, "lane": 1, "res": "S2" }, { "x": 2, "y": -2, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }, { "pattern": "1", "quota": 60, "allowed": [1] }], "footprint": 8, "minTotal": 120, "bounds": [-3, -3, 3, 3], "walls": [[0, -3, 0, 3]] }, { "index": 26, "name": "Long underground span", "brief": "Bridge a ten-tile forbidden zone in a single underground passage.", "hint": "An entrance can connect to an aligned exit at most twelve tiles away.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 11, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 12, 2], "walls": [[0, -2, 9, 2]] }, { "index": 27, "name": "Two protected districts", "brief": "Pass through two protected districts with intermediate surface access.", "hint": "The full distance exceeds the maximum tunnel length. Chain two underground links.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 17, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-3, -2, 18, 2], "walls": [[0, -2, 5, 2], [9, -2, 15, 2]] }, { "index": 28, "name": "Underground exchange", "brief": "Send one stream across the barrier and divide it among three customers beyond the wall.", "hint": "Carry the trunk below the protected land, then distribute it.", "par": 1, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": 2, "y": -1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-3, -3, 5, 3], "walls": [[0, -3, 0, 3]] }, { "index": 29, "name": "Emergency supply conduit", "brief": "Prefer the intermittent supply, use the reserve during gaps and carry the combined trunk under protected land.", "hint": "Place a Priority merger before the entrance.", "par": 1, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 6, "minTotal": 60, "bounds": [-5, -3, 4, 3], "walls": [[0, -3, 1, 3]] }, { "index": 30, "name": "Surplus below the wall", "brief": "Keep a slow customer saturated on the source side; send all surplus through a tunnel to the other district.", "hint": "An Overflow valve sends its preferred stream toward the slow customer; turn the surplus line to the tunnel entrance.", "par": 1, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 7, "minTotal": 60, "bounds": [-4, -3, 4, 4], "walls": [[0, -3, 0, 4]] }, { "index": 31, "name": "Subsurface industrial interchange", "brief": "Serve six customers across two protected districts from one finite supply.", "hint": "Split the supply into three branches, carry the long-distance trunk below two walls, then split each branch again.", "par": 4, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 18, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 17, "y": 1, "id": "hub", "dir": 0, "lane": 1 }, { "x": -2, "y": 2, "id": "hub", "dir": 0, "lane": 2 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 3 }, { "x": -2, "y": -2, "id": "hub", "dir": 0, "lane": 4 }, { "x": -1, "y": -1, "id": "hub", "dir": 0, "lane": 5 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }, { "pattern": "1", "quota": 10, "allowed": [0] }], "footprint": 16, "minTotal": 60, "bounds": [-4, -5, 19, 5], "walls": [[0, -5, 5, 5], [9, -5, 15, 5]] }];
-
-  // src/logistics-revision-data.ts
-  var logisticsRevisionData = [{ "index": 0, "name": "Balanced dispatch", "brief": "Deliver 30 unique shipments to each customer from one supply.", "hint": "Divide, do not duplicate, the incoming stream.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0] }, { "pattern": "1", "quota": 30, "allowed": [0] }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 1, "name": "Parallel square presses", "brief": "Square every changing input. Each processor takes two ticks; sustain 60 finished items at a single depot.", "hint": "Run two presses in parallel, divide the work and reunite the finished freight.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0], "rule": "sq" }], "footprint": 8, "minTotal": 60, "revision": 2, "cycle": 2 }, { "index": 2, "name": "Alternating treatments", "brief": "Even-index shipments must be squared; odd-index shipments cubed. Both customers require 30 / 60 ticks.", "hint": "Round-robin dispatch preserves the sequence parity. Treat each branch separately.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0], "rule": "sq", "position": [2, 0] }, { "pattern": "1", "quota": 30, "allowed": [0], "rule": "cube", "position": [2, 1] }], "footprint": 6, "minTotal": 60, "revision": 2 }, { "index": 3, "name": "Premium freight", "brief": "Preserve all 45 premium shipments and use 15 reserve shipments per 60 ticks. Both sources compete for one depot.", "hint": "Give the premium source rear-input priority.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1 }, { "pattern": "1", "value": 2 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 4, "name": "Shared reserve pool", "brief": "Keep two independent premium production lines at full rate, drawing only the missing freight from one common reserve. The premium supply rates swap in the second regime.", "hint": "Let local priorities preserve each premium source, and let the shared reserve follow backpressure.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 1, "id": "feed", "dir": 3, "lane": 1, "res": "S2" }, { "x": -1, "y": 2, "id": "feed", "dir": 0, "lane": 2, "res": "S3" }, { "x": 1, "y": -1, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }, { "pattern": "1110", "value": 2 }, { "pattern": "110", "value": 3 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 15, "1": 45 } }, { "pattern": "1", "quota": 60, "allowed": [0, 2], "minimum": { "0": 20, "2": 40 } }], "footprint": 9, "minTotal": 120, "revision": 2, "regimes": [{ "name": "Shift change", "sources": ["1", "110", "1110"], "customers": [{ "minimum": { "0": 20, "1": 40 } }, { "minimum": { "0": 15, "2": 45 } }] }] }, { "index": 5, "name": "Premium machining", "brief": "Transform premium and reserve freight into squares. One processor takes two ticks. All 45 premium items must survive, even at full load.", "hint": "Choose the preferred source before balancing the load across independent presses.", "par": 5, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -1, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1110", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [4, 6, 8, 10] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 }, "rule": "sq" }], "footprint": 10, "minTotal": 60, "revision": 2, "cycle": 2 }, { "index": 6, "name": "Surplus dispatch", "brief": "Keep the 20-item service fully supplied and deliver all remaining freight to the other customer.", "hint": "A full primary inlet must redirect the next shipment to the surplus outlet.", "par": 1, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 7, "name": "Three-stage demand cascade", "brief": "Saturate the first two customers in order, and deliver all excess to the third. Two demand schedules vary independently; certify the same unchanged factory in every regime.", "hint": "Cascade two overflow valves so the second customer receives only what the first cannot accept.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": -1, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0] }, { "pattern": "1000", "quota": 15, "allowed": [0] }, { "pattern": "1", "quota": 25, "allowed": [0] }], "footprint": 6, "minTotal": 60, "revision": 2, "regimes": [{ "name": "First customer busy", "customers": [{ "pattern": "110", "quota": 40 }, { "pattern": "100000", "quota": 10 }, { "quota": 10 }] }, { "name": "Second customer busy", "customers": [{ "pattern": "100000", "quota": 10 }, { "pattern": "110", "quota": 40 }, { "quota": 10 }] }] }, { "index": 8, "name": "Heat-limited processing", "brief": "The primary line squares freight at one item per three ticks. Secondary demand takes the unchanged surplus. During a cooling upgrade the same plant must adapt to one item per two ticks.", "hint": "Let the processor throttle the primary line; route unused cargo around it.", "par": 2, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0], "rule": "sq" }, { "pattern": "1", "quota": 40, "allowed": [0] }], "footprint": 5, "minTotal": 60, "revision": 2, "cycle": 3, "regimes": [{ "name": "Cooling restored", "cycle": 2, "customers": [{ "quota": 30 }, { "quota": 30 }] }] }, { "index": 9, "name": "Protected passage", "brief": "A protected strip bisects the site. Move real freight beneath it at full throughput.", "hint": "Use aligned underground endpoints across the strip; they cost zero machines.", "par": 0, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0] }], "footprint": 4, "minTotal": 60, "bounds": [-3, -2, 3, 2], "walls": [[0, -2, 0, 2]], "revision": 2 }, { "index": 10, "name": "Express freight", "brief": "The floor is open, but every shipment must arrive within three ticks of emission. Deliver 60 per window.", "hint": "A tunnel reduces transport time across a long span; a normal belt is too slow.", "par": 0, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 11, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1 }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0], "deadline": 3 }], "footprint": 4, "minTotal": 60, "revision": 2 }, { "index": 11, "name": "Adaptive underground plant", "brief": "Prioritize premium supply and carry the combined trunk under protected land. Keep the primary square press saturated; divide the surplus equally between cubed freight and unchanged freight. Certify the same factory after a cooling upgrade.", "hint": "Arbitrate before tunnelling, divert the surplus from the limited press, then share it between the two remaining customers.", "par": 5, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 12, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 10, "y": 3, "id": "hub", "dir": 0, "lane": 1 }, { "x": 9, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1110", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [4, 6, 8, 10] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "sq" }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "cube" }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 } }], "footprint": 12, "minTotal": 60, "bounds": [-4, -3, 17, 5], "walls": [[0, -3, 8, 5]], "revision": 2, "cycle": 3, "regimes": [{ "name": "Cooling restored", "cycle": 2, "customers": [{ "quota": 30, "minimum": { "0": 15 } }, { "quota": 15, "minimum": { "0": 15 } }, { "quota": 15, "minimum": { "0": 15 } }] }] }];
-
-  // src/logistics.ts
-  var logisticsFamilies = ["Flow distribution", "Priority supply", "Overflow management", "Underground works"];
-  var logisticsSpecs = logisticsData;
-  var logisticsRevisionSpecs = logisticsRevisionData;
-  var groupSize = (s2) => s2.revision ? 3 : 8;
-  function regimeSpec(s2, r3) {
-    return { ...s2, regimes: void 0, cycle: r3.cycle ?? s2.cycle, minTotal: r3.minTotal ?? s2.minTotal, sources: s2.sources.map((v2, i2) => ({ ...v2, pattern: r3.sources?.[i2] ?? v2.pattern })), customers: s2.customers.map((v2, i2) => ({ ...v2, ...r3.customers?.[i2] })) };
-  }
-  var asOrder = (s2) => ({
-    name: s2.name,
-    d: s2.revision ? 1 : 0,
-    processing: s2.workshop !== void 0 ? 1 : void 0,
-    goal: s2.brief,
-    lead: s2.brief,
-    hint: s2.hint,
-    par: s2.par,
-    twoStar: s2.par + Math.max(1, Math.ceil(s2.par / 3)),
-    count: 20,
-    logistics: s2,
-    industrial: { index: s2.index, quotas: s2.customers.map((c6) => c6.quota) },
-    lanes: s2.customers.map((c6, i2) => ({ name: c6.product !== void 0 ? ["Core stock", "Finished tooling"][i2] : "Freight D" + (i2 + 1), goal: customerText(c6), d: 0, par: 0, count: c6.quota, hint: s2.hint, logistics: s2, test: () => false })),
-    test: () => false
-  });
-  var logisticsOrders = logisticsSpecs.map(asOrder);
-  var logisticsRevisionOrders = logisticsRevisionSpecs.map(asOrder);
-  var hub = (lane2, x2, y2) => ({ id: "hub", dir: 0, lane: lane2, x: x2, y: y2 });
-  var feed = (lane2, x2, y2, dir2 = 0) => ({ id: "feed", dir: dir2, lane: lane2, x: x2, y: y2, res: "S" + (lane2 + 1) });
-  var valueCustomer = (product2, quota) => ({ product: product2, pattern: "1", quota, allowed: [] });
-  var stock = [hub(0, 5, 0), hub(1, 5, 4)];
-  var press = [...stock, feed(0, -2, 10), hub(2, 3, 10)];
-  var shapes = [2, -3, 5, 7, -4, 9, 11];
-  var workshopSpecs = [
-    { workshop: 0, revision: 2, index: 0, name: "Tooling contracts", brief: "Deliver 15 and 225 continuously. Both orders remain active as the workshop expands.", hint: "One stream of 15 can supply the two customers at once.", par: 7, footprint: 16, terminals: stock, sources: [], customers: [valueCustomer(15, 20), valueCustomer(225, 20)], minTotal: 40 },
-    { workshop: 1, revision: 2, index: 1, name: "Numbered production run", brief: "Keep both tool orders running. Square every numbered shipment from S1 and deliver 60 finished pieces per window to D3. Each shipment can count once.", hint: "A square press takes two ticks. The arrival rate exceeds the capacity of one press.", par: 11, footprint: 25, terminals: press, sources: [{ pattern: "1", value: 1, values: shapes }], customers: [valueCustomer(15, 20), valueCustomer(225, 20), { pattern: "1", quota: 60, allowed: [0], rule: "sq" }], minTotal: 100 },
-    { workshop: 2, revision: 2, index: 2, name: "Priority tooling order", brief: "Maintain the finished freight line and increase D1 to 30. S1 delivers urgent work in two different schedules; all its shipments must be processed, with S2 filling spare capacity.", hint: "Keep the existing square presses. Supply their common input with priority freight before accepting reserve freight.", par: 13, footprint: 29, terminals: [...press, feed(1, -1, 9, 1)], sources: [{ pattern: "1110", value: 1, values: shapes }, { pattern: "1", value: 1, values: [4, 8, -2, 6] }], customers: [valueCustomer(15, 30), valueCustomer(225, 20), { pattern: "1", quota: 60, allowed: [0, 1], rule: "sq", minimum: { 0: 45 } }], minTotal: 110, regimes: [{ name: "Reserve demand", sources: ["1000", "1"], customers: [{}, {}, { minimum: { 0: 15 } }] }] }
-  ];
-  var workshopOrders = workshopSpecs.map(asOrder);
-  function extendWorkshop(cells, s2) {
-    const result = cells.map((c6) => ({ ...c6 })), keys = new Set(result.map((c6) => c6.x + "," + c6.y));
-    for (const t3 of s2.terminals) {
-      if (result.some((c6) => c6.id === t3.id && c6.lane === t3.lane)) continue;
-      if (result.length >= 7e3) return;
-      let x2 = t3.x, y2 = t3.y;
-      if (keys.has(x2 + "," + y2)) {
-        let found = false;
-        for (let r3 = 1; !found; r3++) for (let dx2 = -r3; dx2 <= r3 && !found; dx2++) for (let dy2 = -r3; dy2 <= r3 && !found; dy2++) {
-          if (Math.max(Math.abs(dx2), Math.abs(dy2)) !== r3 || keys.has(t3.x + dx2 + "," + (t3.y + dy2))) continue;
-          x2 = t3.x + dx2;
-          y2 = t3.y + dy2;
-          found = true;
-        }
-      }
-      result.push({ ...t3, x: x2, y: y2 });
-      keys.add(x2 + "," + y2);
-    }
-    return floorProblem(s2, result) ? void 0 : result;
-  }
-  var within = (r3, x2, y2) => x2 >= r3[0] && x2 <= r3[2] && y2 >= r3[1] && y2 <= r3[3];
-  var buildable = (s2, x2, y2) => (!s2.bounds || within(s2.bounds, x2, y2)) && !s2.walls?.some((r3) => within(r3, x2, y2));
-  function logisticsFloor(s2) {
-    return s2.terminals.map((c6) => ({ ...c6 }));
-  }
-  function floorProblem(s2, cells) {
-    const same2 = (a2, b2) => (s2.workshop !== void 0 || a2.x === b2.x && a2.y === b2.y && a2.dir === b2.dir) && a2.id === b2.id && a2.lane === b2.lane && a2.res === b2.res;
-    const fixed2 = cells.filter((c6) => c6.id === "feed" || c6.id === "hub");
-    if (fixed2.length !== s2.terminals.length || s2.terminals.some((c6) => !fixed2.some((f2) => same2(c6, f2)))) return s2.workshop !== void 0 ? "Supply stations and customer IDs must be preserved." : "Supply stations and depots are fixed.";
-    if (cells.some((c6) => !buildable(s2, c6.x, c6.y))) return "Equipment outside the buildable site or on a protected surface.";
-    return void 0;
-  }
-  var pulse = (pattern, tick) => pattern[(tick - 1) % pattern.length] === "1";
-  function rate60(pattern) {
-    return 60 * [...pattern].filter((x2) => x2 === "1").length / pattern.length;
-  }
-  function customerText(c6) {
-    if (c6.product !== void 0) return c6.product + " \xB7 " + c6.quota + " / 60 ticks \xB7 reproducible stock";
-    return c6.quota + " / 60 ticks \xB7 " + c6.allowed.map((i2) => "S" + (i2 + 1)).join(" or ") + (c6.minimum ? " \xB7 " + Object.entries(c6.minimum).map(([i2, n4]) => "\u2265 " + n4 + " from S" + (+i2 + 1)).join(", ") : "") + (rate60(c6.pattern) < 60 ? " \xB7 service capacity " + rate60(c6.pattern) : "") + (c6.rule ? " \xB7 " + { sq: "x\xB2", cube: "x\xB3", inv: "1/x" }[c6.rule] : " \xB7 unchanged") + (c6.position ? " \xB7 item index \u2261 " + c6.position[1] + " mod " + c6.position[0] + " (first = 0)" : "") + (c6.deadline ? " \xB7 \u2264 " + c6.deadline + " ticks from emission" : "");
-  }
-  var FreightLedger = class {
-    constructor(spec2) {
-      this.spec = spec2;
-      this.serials = spec2.sources.map(() => 0);
-    }
-    origins = /* @__PURE__ */ new WeakMap();
-    freightDerived = /* @__PURE__ */ new WeakSet();
-    delivered = /* @__PURE__ */ new WeakSet();
-    serials;
-    lastOrigin = -1;
-    lastIssue = "";
-    emit(lane2, tick = 0) {
-      const s2 = this.spec.sources[lane2], serial = this.serials[lane2]++;
-      const value = num(s2.values ? s2.values[serial % s2.values.length] : s2.value);
-      this.origins.set(value, { origin: lane2, serial, original: value, tick });
-      this.freightDerived.add(value);
-      return value;
-    }
-    trace(v2, args) {
-      if (!this.spec.revision) return v2;
-      const tags = new Set(args.map((a2) => this.origins.get(a2)).filter((a2) => !!a2));
-      const copy = { ...v2 };
-      if (args.some((a2) => this.freightDerived.has(a2))) this.freightDerived.add(copy);
-      if (tags.size === 1) this.origins.set(copy, [...tags][0]);
-      return copy;
-    }
-    receive(lane2, v2, tick = 0) {
-      const tag = this.origins.get(v2), c6 = this.spec.customers[lane2];
-      this.lastOrigin = tag?.origin ?? -1;
-      if (c6?.product !== void 0) {
-        this.lastOrigin = -1;
-        this.lastIssue = this.freightDerived.has(v2) ? "Numbered freight belongs to the freight customer" : !eq(v2, num(c6.product)) ? "Wrong stock value" : "";
-        return !this.lastIssue;
-      }
-      this.lastIssue = !tag ? "Not original freight" : this.delivered.has(tag) ? "Duplicate shipment" : !c6?.allowed.includes(tag.origin) ? "Wrong supply station" : c6.position && tag.serial % c6.position[0] !== c6.position[1] ? "Wrong shipment position" : c6.deadline !== void 0 && tick - tag.tick > c6.deadline ? "Delivery deadline exceeded" : !eq(v2, c6.rule ? op(c6.rule, tag.original) : tag.original) ? "Wrong processing result" : "";
-      if (this.lastIssue) return false;
-      this.delivered.add(tag);
-      return true;
-    }
-  };
-
-  // src/budgets.ts
-  var budgets = { "campaign": [3, 3, 3, 5, 7, 5, 5, 8, 5, 7, 7, 7, 7, 7, 7, 7, 6, 7, 9, 8, 10, 10, 11, 10, 9, 14, 18, 21, 25, 36, 52, 76, 3, 2, 5, 5, 4, 5, 4, 4, 5, 6, 7, 6, 6, 5, 7, 6, 5, 8, 6, 7, 9, 7, 4, 7, 6, 13, 17, 21, 24, 33, 46, 67, 3, 5, 6, 4, 6, 7, 4, 6, 3, 6, 6, 4, 6, 10, 5, 6, 6, 4, 7, 4, 8, 3, 6, 7, 7, 12, 13, 19, 26, 44, 66, 87, 3, 4, 4, 9, 4, 4, 4, 4, 6, 7, 5, 8, 4, 4, 8, 8, 9, 6, 5, 4, 7, 7, 7, 10, 9, 14, 19, 20, 22, 37, 55, 74, 3, 3, 3, 3, 6, 3, 4, 7, 5, 3, 7, 5, 6, 6, 8, 3, 9, 10, 8, 9, 11, 14, 5, 7, 9, 16, 21, 24, 27, 45, 66, 95, 2, 2, 4, 3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3, 4, 3, 5, 2, 4, 3, 4, 3, 4, 6, 4, 6, 8, 9, 12, 17, 23, 32, 2, 2, 2, 4, 5, 2, 2, 4, 6, 7, 7, 6, 5, 2, 7, 6, 10, 5, 6, 10, 7, 5, 6, 13, 8, 13, 17, 20, 22, 30, 38, 49], "independent": [10, 17, 24, 31, 38, 63, 93, 135, 9, 16, 22, 28, 33, 47, 67, 95, 7, 13, 17, 23, 33, 56, 83, 115, 10, 15, 23, 27, 31, 52, 76, 104, 9, 16, 21, 27, 33, 58, 84, 118, 4, 7, 10, 13, 17, 24, 32, 41, 8, 15, 21, 26, 28, 41, 54, 73], "lab": [6, 2, 2, 8, 1, 3, 1, 5, 6, 10, 12, 4, 22, 27, 15, 22, 89, 13, 16, 45, 29, 53, 25, 28, 47, 52, 91, 6, 10, 8, 12, 34, 15, 32, 11, 40, 26, 33, 36, 6, 25, 27, 43, 42, 20, 39, 42, 42, 10, 29, 18, 9, 22, 19, 19, 2, 10, 32, 13, 14, 7, 20, 29, 39, 30, 84, 12, 11, 3, 6, 4, 5], "classic": [[3, 5, 5, 5, 6, 6, 5], [8, 7, 7, 9, 9, 7, 8], [5, 5, 6, 7, 7, 8, 6], [9, 9, 10, 7, 11, 12, 10], [9, 9, 9, 10, 9, 13, 11]], "days": [[9, 10, 9, 10, 8, 8, 11, 9, 11, 12, 12, 12, 8, 10, 13, 10, 12, 9, 12, 12, 10, 9, 8, 11, 14, 8, 10, 14, 10, 8, 12, 8, 14, 7, 13, 9, 10, 11, 10, 6, 8, 5, 10, 9, 6, 8, 10, 8, 9, 7, 16, 10, 8, 9, 12, 8, 9, 7, 8, 13, 9, 6, 14, 10, 11, 10, 8, 13, 10, 9, 10, 10, 13, 11, 11, 9, 11, 8, 10, 6, 13, 7, 14, 11, 12, 9, 13, 10, 7, 8, 13, 12, 8, 11, 12, 7, 10, 10, 15, 11, 9, 7, 10, 8, 13, 8, 15, 11, 7, 7, 8, 8, 9, 10, 6, 12, 9, 10, 11, 8, 11, 11, 8, 10, 9, 9, 12, 8, 11, 12, 11, 10, 9, 10, 12, 9, 10, 12, 11, 13, 9, 10, 12, 8, 11, 10, 13, 14, 11, 7, 8, 6, 11, 8, 13, 13, 10, 7, 8, 9, 16, 10, 12, 7, 8, 7, 12, 7, 12, 10, 7, 10, 10, 7, 11, 8, 9, 11, 11, 11, 8, 9, 13, 8, 12, 10, 12, 12, 9, 10, 11, 11, 15, 10, 12, 13, 10, 9, 9, 10, 15, 11, 12, 13, 11, 9, 11, 8, 15, 8, 10, 7, 10, 10, 11, 10, 6, 8, 13, 9, 8, 7, 13, 10, 10, 8, 6, 11, 8, 8, 13, 10, 11, 8, 11, 12, 6, 9, 8, 6, 12, 8, 10, 10, 10, 10, 8, 7, 14, 8, 11, 13, 9, 12, 7, 9, 15, 10, 10, 8, 10, 11, 11, 9, 6, 8, 13, 9, 10, 6, 12, 9, 12, 11, 16, 10, 7, 8, 11, 10, 10, 8, 15, 11, 8, 6, 11, 10, 11, 9, 9, 13, 9, 8, 10, 9, 12, 9, 10, 14, 10, 8, 10, 9, 14, 10, 14, 9, 10, 10, 10, 8, 9, 11, 13, 13, 10, 10, 13, 10, 10, 10, 13, 12, 10, 7, 12, 11, 13, 10, 15, 12, 9, 8, 12, 10, 11, 10, 7, 9, 9, 8, 7, 11, 12, 8, 10, 12, 9, 9, 10, 6, 7, 8, 12, 12, 8, 10, 11, 10, 8, 10, 11, 10, 9, 11, 10, 11, 12, 8, 14, 14, 8, 8, 12, 7, 14, 10, 10, 6, 9, 8, 14, 7, 14, 9, 10, 10, 6, 8, 11, 10, 12, 7, 13, 12, 8, 10, 8, 10, 6, 7, 14, 11, 9, 10, 13, 9, 10, 7, 12, 12, 8, 11, 13, 9, 10, 5, 10, 14, 11, 6, 10, 5, 14, 8, 12, 11, 8, 10, 12, 9, 14, 10, 13, 10, 8, 6, 10, 7, 13, 10, 10, 12, 10, 8, 12, 8, 8, 11, 12, 11, 8, 7, 13, 10, 10, 9, 11, 14, 10, 8, 8, 10, 12, 9, 16, 12, 11, 10, 12, 7, 13, 12, 15, 12, 8, 10, 10, 6], [5, 8, 12, 11, 4, 11, 10, 9, 5, 9, 7, 7, 9, 5, 6, 8, 11, 6, 8, 11, 7, 5, 10, 7, 2, 5, 13, 8, 8, 7, 8, 6, 11, 4, 12, 11, 7, 10, 5, 11, 5, 8, 11, 11, 5, 9, 8, 8, 8, 9, 8, 9, 5, 7, 10, 11, 8, 8, 10, 7, 2, 8, 8, 4, 8, 7, 11, 8, 9, 7, 11, 8, 3, 5, 10, 9, 7, 8, 9, 9, 7, 6, 12, 11, 9, 11, 10, 7, 9, 7, 10, 8, 5, 11, 8, 8, 8, 4, 11, 9, 7, 10, 9, 6, 7, 9, 11, 10, 5, 8, 7, 8, 3, 8, 11, 8, 8, 5, 9, 6, 8, 10, 7, 8, 2, 8, 10, 7, 6, 5, 11, 8, 9, 6, 11, 6, 8, 7, 9, 8, 4, 9, 9, 9, 7, 7, 11, 10, 5, 8, 9, 8, 7, 6, 10, 11, 7, 7, 6, 6, 10, 9, 9, 7, 6, 10, 8, 10, 7, 7, 13, 6, 8, 8, 7, 5, 5, 7, 8, 8, 4, 8, 5, 9, 7, 9, 13, 13, 5, 8, 8, 8, 10, 4, 11, 7, 8, 7, 4, 8, 10, 5, 11, 6, 7, 7, 9, 9, 7, 8, 12, 11, 5, 7, 8, 8, 8, 8, 11, 6, 7, 8, 7, 9, 7, 6, 11, 8, 7, 9, 10, 9, 7, 9, 12, 9, 7, 9, 9, 6, 7, 6, 10, 7, 7, 5, 6, 4, 10, 8, 11, 11, 9, 4, 7, 4, 8, 7, 10, 8, 7, 8, 7, 9, 7, 7, 11, 9, 9, 11, 11, 11, 11, 8, 9, 9, 10, 7, 7, 6, 8, 7, 11, 8, 8, 7, 11, 9, 2, 7, 10, 9, 8, 8, 4, 6, 6, 6, 11, 8, 5, 4, 12, 10, 7, 7, 10, 10, 10, 8, 9, 6, 8, 7, 10, 8, 9, 10, 8, 9, 4, 9, 10, 10, 5, 9, 10, 8, 8, 9, 10, 12, 6, 10, 9, 6, 5, 7, 11, 9, 5, 5, 11, 9, 8, 5, 10, 6, 6, 5, 9, 8, 2, 9, 11, 12, 7, 7, 8, 9, 9, 10, 9, 9, 5, 8, 11, 7, 5, 6, 11, 10, 7, 9, 9, 7, 8, 9, 11, 9, 7, 10, 8, 9, 7, 6, 9, 10, 5, 8, 11, 6, 7, 7, 12, 6, 7, 5, 8, 6, 5, 5, 10, 9, 5, 5, 7, 7, 11, 4, 8, 7, 9, 11, 8, 10, 7, 10, 8, 10, 8, 10, 8, 9, 8, 6, 11, 8, 7, 9, 10, 8, 7, 9, 10, 11, 7, 8, 8, 7, 8, 5, 13, 8, 6, 7, 7, 10, 9, 7, 11, 9, 8, 8, 10, 9, 9, 6, 10, 10, 5, 5, 7, 7, 8, 7, 12, 11, 7, 11, 6, 9, 6, 8, 10, 8, 10, 9, 8, 6], [9, 9, 12, 15, 7, 10, 13, 13, 6, 11, 11, 10, 8, 10, 10, 15, 7, 10, 9, 13, 7, 10, 10, 13, 11, 11, 6, 11, 9, 10, 14, 11, 12, 7, 13, 12, 9, 8, 11, 13, 8, 8, 11, 9, 10, 11, 15, 11, 11, 7, 11, 9, 11, 8, 8, 13, 9, 9, 9, 14, 9, 8, 11, 14, 10, 9, 12, 1, 8, 11, 10, 14, 7, 10, 9, 14, 6, 9, 13, 14, 7, 11, 11, 10, 12, 12, 9, 10, 12, 9, 13, 12, 11, 8, 13, 10, 7, 8, 13, 11, 10, 8, 12, 12, 11, 6, 9, 11, 9, 8, 11, 11, 8, 12, 9, 7, 6, 10, 8, 14, 9, 11, 9, 13, 9, 10, 12, 12, 9, 10, 13, 12, 9, 9, 7, 15, 9, 9, 13, 12, 7, 10, 14, 12, 4, 7, 11, 11, 11, 9, 10, 12, 10, 9, 12, 12, 10, 11, 9, 11, 10, 9, 10, 13, 12, 7, 15, 12, 10, 7, 12, 11, 8, 10, 12, 16, 9, 11, 13, 13, 9, 10, 10, 12, 6, 10, 13, 9, 9, 11, 10, 12, 9, 12, 13, 11, 9, 10, 12, 16, 6, 8, 11, 13, 11, 8, 14, 11, 10, 9, 11, 14, 9, 10, 8, 11, 9, 9, 13, 11, 9, 9, 13, 9, 9, 9, 12, 11, 9, 10, 8, 14, 11, 11, 11, 11, 11, 9, 12, 14, 9, 9, 13, 11, 6, 8, 10, 11, 7, 9, 11, 10, 9, 10, 12, 14, 7, 9, 10, 12, 6, 10, 12, 12, 11, 11, 10, 12, 11, 9, 11, 3, 11, 6, 11, 12, 10, 9, 10, 10, 9, 9, 10, 14, 8, 10, 8, 12, 9, 6, 12, 9, 11, 10, 12, 12, 9, 11, 12, 11, 8, 8, 8, 14, 9, 10, 10, 10, 9, 9, 12, 12, 7, 8, 13, 15, 5, 11, 13, 13, 10, 11, 10, 13, 9, 11, 11, 11, 10, 8, 10, 11, 9, 9, 13, 14, 10, 9, 12, 13, 11, 8, 11, 11, 12, 5, 7, 9, 9, 6, 11, 13, 7, 9, 11, 14, 9, 10, 8, 14, 9, 9, 13, 13, 9, 10, 11, 13, 8, 11, 12, 11, 7, 8, 11, 10, 12, 9, 13, 12, 9, 10, 10, 10, 10, 9, 10, 13, 9, 9, 13, 13, 8, 9, 9, 12, 11, 11, 12, 16, 9, 7, 11, 11, 11, 6, 13, 5, 9, 9, 13, 9, 9, 8, 6, 14, 10, 9, 11, 11, 7, 11, 9, 12, 7, 11, 10, 11, 7, 10, 6, 14, 8, 11, 14, 13, 11, 12, 11, 11, 11, 9, 13, 14, 12, 8, 11, 10, 10, 7, 12, 9, 8, 9, 10, 15, 9, 7, 11, 11, 11, 8, 13, 13, 9, 11, 13, 13, 9, 10, 12, 16, 10, 12, 14, 11, 10, 8, 11, 11], [13, 9, 13, 11, 12, 10, 14, 11, 11, 8, 13, 13, 15, 13, 12, 13, 11, 11, 14, 13, 12, 13, 10, 15, 11, 13, 11, 15, 14, 11, 10, 14, 11, 9, 12, 15, 12, 12, 15, 16, 11, 10, 15, 13, 15, 13, 15, 11, 11, 9, 15, 11, 15, 11, 11, 12, 13, 11, 13, 11, 13, 9, 14, 13, 13, 8, 14, 16, 16, 8, 12, 13, 11, 10, 15, 16, 12, 13, 13, 13, 9, 12, 13, 12, 12, 12, 10, 15, 9, 11, 11, 15, 13, 11, 10, 15, 14, 13, 10, 13, 14, 11, 15, 13, 14, 8, 15, 14, 14, 9, 11, 12, 10, 9, 14, 11, 16, 12, 14, 10, 13, 10, 13, 11, 14, 11, 11, 16, 11, 10, 13, 16, 12, 11, 13, 15, 12, 10, 11, 12, 14, 13, 12, 14, 9, 12, 14, 15, 12, 10, 12, 13, 9, 12, 13, 12, 15, 14, 9, 11, 14, 10, 13, 14, 15, 9, 14, 13, 10, 9, 15, 13, 15, 9, 13, 13, 13, 7, 12, 13, 15, 11, 13, 11, 10, 13, 16, 8, 11, 13, 13, 16, 12, 12, 11, 15, 12, 14, 9, 14, 11, 11, 11, 14, 13, 11, 13, 16, 11, 10, 13, 14, 12, 12, 11, 12, 8, 8, 15, 14, 16, 10, 13, 13, 13, 10, 16, 10, 13, 12, 12, 13, 12, 10, 13, 14, 16, 8, 12, 13, 12, 8, 14, 10, 13, 14, 14, 15, 12, 13, 12, 14, 13, 13, 12, 13, 8, 11, 14, 13, 12, 13, 10, 14, 12, 13, 10, 13, 13, 12, 12, 14, 10, 9, 16, 15, 17, 9, 14, 15, 12, 10, 15, 13, 13, 11, 14, 10, 11, 10, 15, 11, 13, 10, 12, 14, 11, 10, 14, 11, 13, 13, 12, 12, 13, 12, 11, 15, 18, 12, 12, 15, 11, 10, 13, 15, 12, 11, 12, 14, 9, 11, 12, 13, 14, 13, 12, 12, 11, 11, 15, 13, 12, 12, 13, 15, 13, 13, 14, 13, 15, 11, 13, 12, 13, 7, 13, 13, 15, 11, 13, 13, 11, 11, 15, 11, 12, 11, 15, 11, 11, 9, 14, 14, 15, 11, 10, 14, 11, 12, 13, 14, 13, 11, 12, 13, 11, 11, 13, 14, 15, 10, 11, 15, 11, 9, 13, 16, 13, 12, 15, 13, 12, 12, 13, 11, 14, 13, 13, 13, 12, 9, 13, 13, 14, 10, 11, 13, 12, 10, 12, 12, 15, 10, 12, 13, 14, 8, 14, 16, 13, 9, 12, 13, 9, 11, 15, 14, 14, 12, 13, 13, 11, 10, 12, 12, 14, 14, 10, 15, 10, 12, 12, 13, 15, 10, 11, 15, 14, 10, 11, 13, 14, 11, 14, 13, 12, 10, 14, 14, 15, 10, 14, 11, 10, 10, 16, 11, 14, 12, 12, 11, 11, 10, 12, 12, 11, 9, 13, 16], [18, 9, 14, 15, 16, 8, 10, 10, 19, 24, 25, 7, 16, 19, 12, 14, 16, 15, 8, 12, 10, 21, 23, 21, 8, 14, 13, 12, 16, 12, 17, 13, 10, 8, 20, 22, 29, 11, 14, 19, 14, 9, 17, 18, 11, 10, 13, 23, 25, 23, 11, 11, 12, 14, 13, 10, 18, 6, 10, 13, 15, 19, 24, 9, 10, 18, 12, 12, 18, 15, 3, 8, 10, 19, 24, 18, 10, 14, 12, 13, 17, 16, 12, 7, 10, 11, 19, 18, 25, 11, 18, 18, 15, 15, 16, 17, 11, 10, 10, 21, 21, 28, 9, 12, 16, 12, 12, 16, 19, 8, 12, 12, 23, 15, 24, 7, 17, 14, 12, 9, 14, 15, 11, 12, 8, 22, 24, 26, 4, 13, 15, 10, 13, 16, 16, 10, 10, 11, 21, 28, 22, 11, 16, 16, 14, 15, 16, 15, 8, 8, 14, 13, 25, 25, 10, 12, 18, 15, 11, 18, 17, 10, 8, 12, 22, 22, 21, 9, 12, 15, 11, 12, 18, 12, 5, 13, 13, 15, 19, 27, 9, 16, 17, 14, 16, 16, 16, 12, 13, 9, 21, 27, 23, 7, 12, 14, 11, 15, 19, 18, 8, 9, 10, 20, 20, 24, 10, 17, 18, 15, 13, 19, 17, 9, 12, 10, 19, 22, 28, 7, 14, 19, 9, 14, 15, 19, 8, 10, 11, 21, 29, 26, 9, 16, 18, 12, 15, 18, 14, 8, 11, 11, 17, 22, 26, 11, 13, 14, 14, 14, 16, 15, 9, 8, 12, 25, 26, 19, 8, 15, 10, 13, 6, 17, 16, 10, 8, 13, 16, 21, 24, 12, 8, 17, 16, 7, 14, 16, 11, 13, 11, 15, 27, 26, 7, 15, 19, 10, 15, 14, 16, 8, 9, 8, 18, 20, 24, 7, 14, 16, 13, 14, 19, 18, 6, 12, 14, 18, 20, 29, 12, 15, 18, 12, 15, 18, 18, 8, 9, 13, 22, 11, 23, 9, 12, 14, 14, 13, 15, 16, 11, 11, 12, 17, 24, 24, 10, 11, 19, 13, 11, 17, 15, 10, 10, 12, 17, 21, 21, 8, 13, 15, 16, 14, 16, 13, 11, 10, 9, 15, 21, 22, 10, 12, 13, 14, 10, 16, 19, 6, 5, 12, 22, 22, 32, 6, 16, 19, 12, 13, 18, 19, 11, 12, 11, 26, 18, 23, 12, 15, 15, 10, 15, 17, 17, 11, 11, 9, 20, 21, 27, 11, 13, 20, 8, 8, 17, 16, 12, 11, 13, 19, 15, 26, 10, 16, 15, 16, 16, 17, 14, 11, 11, 14, 15, 26, 23, 9, 14, 18, 14, 11, 17, 16, 10, 7, 10, 21, 22, 21, 11, 13, 16, 14, 9, 19, 15, 8, 11, 11, 13, 21, 30, 10, 13, 13, 13, 10, 16, 14, 10, 7, 11, 25, 21, 25, 11, 14, 9, 9, 15, 18, 19, 5, 11, 11, 23, 22, 26, 10], [6, 8, 8, 9, 11, 7, 6, 9, 8, 5, 10, 11, 10, 9, 9, 8, 6, 7, 10, 5, 9, 10, 8, 8, 7, 6, 8, 9, 11, 7, 6, 7, 7, 9, 8, 7, 10, 7, 9, 8, 9, 8, 8, 10, 9, 7, 6, 7, 3, 7, 8, 9, 9, 8, 7, 9, 7, 9, 8, 7, 9, 11, 5, 10, 5, 8, 9, 10, 9, 7, 8, 7, 8, 7, 9, 7, 9, 8, 7, 7, 7, 7, 9, 8, 8, 7, 9, 6, 5, 7, 11, 6, 10, 9, 7, 9, 8, 7, 6, 9, 11, 7, 7, 11, 5, 7, 8, 8, 8, 6, 7, 7, 6, 6, 7, 10, 8, 10, 7, 7, 4, 8, 11, 8, 7, 9, 7, 7, 7, 9, 9, 8, 10, 11, 7, 9, 6, 6, 7, 8, 12, 6, 9, 6, 8, 6, 8, 8, 8, 7, 9, 8, 6, 5, 8, 8, 9, 8, 7, 10, 6, 8, 9, 8, 8, 8, 5, 9, 6, 10, 6, 10, 10, 6, 5, 11, 6, 6, 7, 10, 7, 10, 10, 6, 6, 7, 10, 8, 9, 10, 10, 7, 6, 6, 10, 6, 11, 8, 6, 8, 8, 8, 8, 6, 10, 7, 9, 7, 8, 5, 9, 11, 12, 5, 7, 8, 6, 7, 10, 11, 7, 8, 8, 10, 4, 9, 8, 7, 8, 8, 5, 10, 4, 8, 6, 10, 9, 9, 5, 8, 9, 10, 5, 8, 9, 8, 10, 5, 9, 5, 10, 9, 9, 6, 6, 11, 5, 6, 9, 6, 11, 8, 9, 10, 8, 7, 8, 6, 11, 8, 6, 9, 6, 7, 8, 11, 9, 6, 8, 8, 7, 7, 6, 7, 8, 10, 7, 5, 4, 9, 9, 10, 6, 8, 7, 8, 4, 9, 8, 7, 12, 11, 4, 8, 9, 7, 8, 9, 11, 7, 9, 6, 5, 6, 10, 8, 10, 8, 8, 11, 8, 4, 7, 8, 9, 8, 8, 11, 5, 10, 11, 5, 7, 8, 8, 7, 7, 9, 6, 10, 9, 8, 4, 8, 6, 8, 6, 9, 9, 7, 8, 8, 6, 7, 8, 9, 7, 9, 6, 10, 3, 5, 10, 9, 12, 9, 8, 8, 8, 7, 11, 5, 10, 10, 7, 9, 7, 7, 8, 9, 12, 5, 7, 11, 7, 5, 9, 7, 8, 9, 9, 9, 7, 10, 7, 9, 9, 8, 7, 7, 3, 8, 9, 8, 9, 9, 5, 9, 7, 10, 5, 8, 9, 9, 7, 10, 5, 6, 11, 10, 11, 7, 9, 7, 7, 7, 10, 8, 9, 10, 9, 8, 6, 7, 10, 6, 10, 7, 7, 6, 6, 7, 9, 8, 10, 8, 7, 7, 8, 9, 6, 10, 12, 7, 7, 10, 6, 7, 8, 10, 6, 6, 7, 8, 4, 8, 7, 8, 10, 8, 7, 8, 6, 8, 10, 8, 8, 10, 8, 8], [9, 12, 9, 13, 13, 13, 10, 12, 9, 13, 13, 10, 9, 13, 10, 6, 7, 9, 9, 11, 15, 13, 10, 8, 9, 12, 13, 12, 11, 14, 10, 10, 10, 14, 10, 12, 14, 13, 8, 9, 7, 10, 12, 12, 8, 13, 11, 12, 8, 16, 14, 12, 10, 14, 13, 8, 9, 12, 12, 12, 12, 12, 7, 10, 9, 15, 10, 10, 11, 12, 11, 8, 9, 9, 10, 13, 14, 13, 7, 11, 9, 11, 14, 15, 10, 13, 12, 10, 9, 13, 12, 9, 12, 13, 8, 10, 7, 12, 12, 13, 10, 15, 9, 10, 10, 15, 7, 9, 13, 13, 12, 10, 12, 11, 12, 14, 12, 14, 9, 10, 6, 13, 12, 10, 12, 17, 10, 7, 10, 11, 10, 11, 12, 14, 6, 11, 6, 14, 13, 14, 12, 10, 11, 12, 11, 13, 10, 11, 12, 12, 10, 9, 7, 13, 13, 12, 9, 12, 12, 9, 8, 13, 10, 8, 13, 16, 5, 6, 11, 13, 10, 13, 14, 12, 10, 11, 8, 13, 12, 12, 11, 12, 10, 10, 9, 10, 11, 14, 11, 16, 8, 9, 5, 14, 15, 7, 8, 10, 10, 10, 10, 15, 10, 12, 13, 15, 7, 9, 9, 12, 11, 12, 12, 15, 12, 11, 11, 14, 10, 12, 11, 9, 7, 10, 4, 13, 12, 14, 12, 16, 8, 10, 9, 12, 13, 9, 13, 12, 13, 11, 9, 13, 11, 15, 12, 12, 10, 13, 6, 14, 11, 12, 12, 13, 9, 9, 11, 13, 14, 11, 13, 13, 8, 10, 6, 13, 9, 10, 15, 15, 10, 7, 7, 14, 13, 12, 11, 11, 11, 12, 12, 16, 14, 13, 12, 10, 8, 7, 9, 12, 10, 10, 9, 15, 10, 9, 8, 13, 14, 12, 14, 11, 9, 13, 7, 10, 11, 10, 9, 11, 8, 9, 9, 15, 12, 11, 11, 13, 9, 11, 10, 10, 12, 13, 15, 10, 11, 6, 7, 12, 13, 12, 11, 12, 10, 8, 9, 16, 12, 14, 13, 15, 12, 10, 8, 12, 12, 11, 8, 11, 9, 8, 7, 14, 11, 13, 10, 15, 11, 10, 8, 9, 15, 13, 12, 15, 11, 11, 10, 11, 10, 13, 10, 13, 11, 8, 9, 13, 14, 13, 12, 14, 11, 9, 11, 11, 11, 10, 13, 9, 8, 10, 8, 13, 12, 12, 10, 14, 10, 10, 10, 14, 8, 14, 11, 14, 12, 10, 10, 11, 13, 10, 12, 13, 8, 10, 10, 12, 15, 14, 12, 13, 12, 8, 10, 13, 11, 12, 12, 14, 10, 11, 7, 13, 14, 12, 12, 15, 10, 13, 9, 13, 8, 7, 10, 15, 5, 11, 11, 13, 10, 12, 13, 14, 10, 12, 7, 11, 12, 13, 15, 15, 11, 8, 11, 14, 14, 10, 13, 15, 8, 9, 9, 16, 10, 13, 14, 12, 11, 12]] };
-
   // src/industrial-pars.ts
   var industrialPars = [75, 219, 35, 141, 33, 151, 34, 138, 41, 166, 252];
 
   // src/industrial.ts
-  var designs3 = [
+  var designs2 = [
     [
       ["Power works", "3 3 mul 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul 2 mul add", "3 2 mul 1 add", "U V mul", "U V sub"],
       ["Precision gears", "3 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul 2 mul 2 mul 2 mul add", "3 3 mul 2 add", "U V quo", "U V mod"],
@@ -2410,16 +1331,16 @@
     ]
   ];
   function department(d, j, rate2) {
-    const [name2, u2, v2, p4, q5] = designs3[d][j];
+    const [name2, u2, v2, p4, q5] = designs2[d][j];
     const expand4 = (s2) => s2.split(" ").map((t3) => t3 === "U" ? u2 : t3 === "V" ? v2 : t3).join(" ");
     return { name: name2, domain: d, rate: rate2, recipes: [u2, expand4(p4), expand4(q5)] };
   }
   var industrialProjects = [
-    ...designs3.flatMap((_, d) => [
+    ...designs2.flatMap((_, d) => [
       { name: ["Ironworks", "Hydraulic complex", "Signal complex", "Profile factory", "Machine works"][d], d, stage: 0, departments: [department(d, 0, 20), department(d, 1, 40)] },
       { name: ["Steel megafactory", "High-pressure refinery", "Optical megafactory", "Precision mill", "Heavy engineering"][d], d, stage: 1, departments: [department(d, 2, 20), department(d, 3, 40), department(d, 4, 60), department(d, 5, 60)] }
     ]),
-    { name: "Grand Industrial Exchange", d: 4, stage: 2, departments: designs3.map((_, d) => department(d, d === 0 ? 5 : 3, d === 0 ? 60 : d === 1 ? 40 : d === 2 ? 60 : d === 3 ? 40 : 60)) }
+    { name: "Grand Industrial Exchange", d: 4, stage: 2, departments: designs2.map((_, d) => department(d, d === 0 ? 5 : 3, d === 0 ? 60 : d === 1 ? 40 : d === 2 ? 60 : d === 3 ? 40 : 60)) }
   ];
   var industrialOrders = industrialProjects.map((p4, i2) => {
     const quotas = p4.departments.flatMap((g2) => g2.recipes.map(() => timedQuota(g2.rate)));
@@ -2927,9 +1848,9 @@
   var congruenceSlots = congruenceTasks.map((_, i2) => 113 + i2);
 
   // src/laboratory.ts
-  var seq2 = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => i2 + lo);
+  var seq = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => i2 + lo);
   function scope(hi, pair2 = false, lo = 0) {
-    const xs = seq2(lo, hi);
+    const xs = seq(lo, hi);
     const domain3 = xs.flatMap((x2) => (pair2 ? xs : [0]).map((y2) => [x2, y2]));
     return { domain: domain3, pair: pair2, range: lo + " \u2264 " + (pair2 ? "X, Y" : "X") + " \u2264 " + hi + "." };
   }
@@ -2944,7 +1865,7 @@
     return n4;
   }
   function factors(x2) {
-    return seq2(1, x2).filter((d) => x2 % d === 0).length;
+    return seq(1, x2).filter((d) => x2 % d === 0).length;
   }
   var stream = { ...scope(9), history: true };
   var word = scope(15, true);
@@ -3052,7 +1973,7 @@
       "Sum all positive integers at most X that are divisible by 3 or 5. Count each integer only once.",
       "Whole arithmetic progressions can be summed in a few operations. Which terms overlap?",
       "For d = 3, 5 and 15 set n = X div d and S(d) = dn(n+1) div 2. Send S(3) + S(5) \u2212 S(15).",
-      (x2) => [seq2(1, x2).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
+      (x2) => [seq(1, x2).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
       one2([0, 3, 5, 15, 30])
     ),
     task2(
@@ -3167,7 +2088,7 @@
       "Treat X as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
       "Start from the most significant bit. Each 1 in the Gray word toggles the decoded bit.",
       "Copy the first bit. Each next decoded bit is the sum of the preceding decoded bit and the incoming Gray bit modulo 2. " + bitHint,
-      (x2) => [seq2(0, 31).find((n4) => gray(n4) === x2)],
+      (x2) => [seq(0, 31).find((n4) => gray(n4) === x2)],
       one2([0, 1, 3, 7, 16, 31])
     ),
     task2(
@@ -3195,7 +2116,7 @@
       "Build a six-bit word. From most significant to least significant, use X\u2082 Y\u2082 X\u2081 Y\u2081 X\u2080 Y\u2080.",
       "Each pair of digits forms one base-four digit.",
       "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating X and Y.",
-      (x2, y2) => [seq2(0, 2).reduce((s2, i2) => s2 + ((x2 >> i2 & 1) * 2 + (y2 >> i2 & 1)) * 4 ** i2, 0)],
+      (x2, y2) => [seq(0, 2).reduce((s2, i2) => s2 + ((x2 >> i2 & 1) * 2 + (y2 >> i2 & 1)) * 4 ** i2, 0)],
       pairs2
     )
   ];
@@ -3525,21 +2446,21 @@
     },
     {
       name: "Mystery Lab",
-      ids: seq2(57, 68),
+      ids: seq(57, 68),
       intro: "Study six examples. Choose five more inputs yourself. Your factory must pass every possible case."
     },
     {
       name: "Mystery Streams",
-      ids: seq2(69, 72),
+      ids: seq(69, 72),
       intro: "Probe with a sequence of up to six values. Reproduce the rule on independent longer hidden streams."
     }
   ];
   var integerSectionCount = sections.length;
   sections.push(
-    { name: "Rationals", ids: seq2(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
-    { name: "Complex numbers", ids: seq2(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
-    { name: "Polynomials", ids: seq2(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
-    { name: "Matrices", ids: seq2(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
+    { name: "Rationals", ids: seq(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
+    { name: "Complex numbers", ids: seq(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
+    { name: "Polynomials", ids: seq(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
+    { name: "Matrices", ids: seq(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
   );
   var routingSection = sections.length;
   sections.push({ name: "Stream routing", ids: routingSlots, intro: "Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research." });
@@ -4005,32 +2926,32 @@
   var raw = (res2) => ({ id: "src", args: [], res: res2 });
   var x = f("X");
   var y = f("Y");
-  var t2 = raw("X");
+  var t = raw("X");
   var one3 = raw("1");
   var two = raw("2");
   var three = raw("3");
   var i = raw("i");
   var identity = raw("I");
   var add2 = (a2, b2) => f("add", a2, b2);
-  var sub2 = (a2, b2) => f("sub", a2, b2);
+  var sub = (a2, b2) => f("sub", a2, b2);
   var mul2 = (a2, b2) => f("mul", a2, b2);
-  var div3 = (a2, b2) => f("div", a2, b2);
-  var inv3 = (a2) => f("inv", a2);
-  var sq3 = (a2) => f("sq", a2);
+  var div = (a2, b2) => f("div", a2, b2);
+  var inv2 = (a2) => f("inv", a2);
+  var sq = (a2) => f("sq", a2);
   var diff = (a2) => f("diff", a2);
   var comp = (a2, b2) => f("comp", a2, b2);
   var conj = (a2) => f("conj", a2);
   var re = (a2) => f("re", a2);
   var im = (a2) => f("im", a2);
-  var trans2 = (a2) => f("trans", a2);
+  var trans = (a2) => f("trans", a2);
   var det = (a2) => f("det", a2);
   var tr = (a2) => f("tr", a2);
   var quo = (a2, b2) => f("quo", a2, b2);
-  var c02 = sub2(one3, one3);
-  var c42 = sq3(two);
-  var c122 = mul2(three, c42);
-  var minusOne = sub2(one3, two);
-  var cmp2 = (mode, a2, b2) => ({ ...f("compare", a2, b2), mode });
+  var c0 = sub(one3, one3);
+  var c4 = sq(two);
+  var c12 = mul2(three, c4);
+  var minusOne = sub(one3, two);
+  var cmp = (mode, a2, b2) => ({ ...f("compare", a2, b2), mode });
   var ev = (formula, a2, b2) => {
     const { id: id2, args, res: res2, mode } = formula;
     if (id2 === "X") return a2;
@@ -4042,14 +2963,14 @@
   var unique = (values) => [...new Map(values.map((v2) => [str(v2), v2])).values()];
   var range2 = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, j) => a2 + j);
   var fractions = unique([-3, -2, -1, 0, 1, 2, 3, 4, 5].flatMap((n4) => [1, 2, 3].map((d) => num(n4, d))));
-  var positive3 = fractions.filter((v2) => v2.v[0][0] > 0n);
+  var positive = fractions.filter((v2) => v2.v[0][0] > 0n);
   var unit = fractions.filter((v2) => {
     const [n4, d] = v2.v[0];
     return n4 > -d && n4 < d;
   });
   var twelfths = range2(-24, 24).map((n4) => num(n4, 12));
   var gaussian = range2(-2, 2).flatMap((a2) => range2(-2, 2).map((b2) => vec("c", a2, b2)));
-  var nonzero2 = gaussian.filter((v2) => !zero(v2));
+  var nonzero = gaussian.filter((v2) => !zero(v2));
   var polys = unique([
     ...range2(-2, 2).flatMap((a2) => [vec("p", a2, 1), vec("p", a2, -1, 1), vec("p", a2, 0, 1), vec("p", a2, 1, -1, 1)]),
     vec("p", 0),
@@ -4071,7 +2992,7 @@
     vec("m", 3, 1, -2, 2)
   ];
   var invertible = mats.filter((m3) => !zero(op("det", m3)));
-  var rankOne2 = mats.filter((m3) => !zero(m3) && zero(op("det", m3)));
+  var rankOne = mats.filter((m3) => !zero(m3) && zero(op("det", m3)));
   var cayley = mats.filter((m3) => !zero(op("det", op("add", m3, I))));
   var smallMatrices = [vec("m", 0, 1, 0, 0), vec("m", 1, 0, 0, 1), vec("m", 1, 2, 0, 1), vec("m", 0, -1, 1, 0), vec("m", 1, -1, 2, 0), vec("m", 2, 1, 1, 2), vec("m", 0, 0, 0, 0), vec("m", 1, 1, 1, 1), vec("m", -1, 0, 0, 1), vec("m", 0, 0, 1, 0), vec("m", 0, 3, -2, 1), vec("m", 3, 1, -2, 2)];
   var smallInvertible = smallMatrices.filter((m3) => !zero(op("det", m3)));
@@ -4079,60 +3000,60 @@
   function order(s2) {
     specs.push(s2);
   }
-  var R3 = 1;
-  var C2 = 2;
-  var P4 = 3;
-  var M3 = 4;
+  var R = 1;
+  var C = 2;
+  var P = 3;
+  var M2 = 4;
   var addOrder = (d, name2, goal, brief, rangeText, lead, hint, xs, ys, target, outputs, reference2, admit, expected) => order({ d, name: name2, goal, brief, range: rangeText, lead, hint, xs, ys, target, outputs, reference: reference2, admit, expected });
-  addOrder(R3, "Harmonic workshop", "2XY / (X + Y)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert X and Y, add, invert again, then multiply by 2.", positive3, positive3, [div3(mul2(two, mul2(x, y)), add2(x, y))], void 0, [mul2(two, inv3(add2(inv3(x), inv3(y))))]);
-  addOrder(R3, "Newton workshop", "(X + 2/X) / 2", "Perform one Newton step for the positive square root of 2.", "X is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by X. Add X, divide the sum by 2.", positive3, void 0, [div3(add2(x, div3(two, x)), two)]);
-  var floor = quo(mul2(x, c122), c122);
-  addOrder(R3, "Fraction refinery", "D1: \u230AX\u230B \xB7 D2: {X}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 X \u2264 2; 12X is always an integer.", "Clear the denominator without rounding.", "Multiply X by 12, use Euclidean Quotient by 12 for D1, subtract that floor from X for D2.", twelfths, void 0, [floor, sub2(x, floor)], ["Floor", "Fractional part"]);
-  var clipped = sub2(mul2(x, cmp2(4, x, c02)), mul2(sub2(x, one3), cmp2(4, x, one3)));
-  addOrder(R3, "Saturation gate", "min(1, max(0, X))", "Clamp the rational input into the interval [0,1]. Do not drop out-of-range items.", "X may be negative, zero, inside the interval or above one.", "Turn two comparisons into numerical 0/1 masks.", "Use X\xB7[X>0] \u2212 (X\u22121)\xB7[X>1]. Comparator modes produce the masks.", fractions, void 0, [clipped], void 0, void 0, void 0, (a2) => [a2.v[0][0] < 0n ? num(0) : a2.v[0][0] > a2.v[0][1] ? num(1) : a2]);
-  addOrder(R3, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div3(add2(x, y), add2(one3, mul2(x, y)))]);
-  var gap = sub2(x, y);
-  var sign = sub2(one3, mul2(two, cmp2(2, x, y)));
-  addOrder(R3, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive3, positive3, [div3(mul2(gap, sign), add2(x, y))]);
-  addOrder(R3, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive3, positive3, [div3(add2(x, y), sub2(x, y))], void 0, void 0, (a2, b2) => !eq(a2, b2));
-  addOrder(R3, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive3, positive3, [div3(sub2(inv3(y), inv3(x)), sub2(y, x))], void 0, [mul2(minusOne, inv3(mul2(x, y)))], (a2, b2) => !eq(a2, b2));
-  addOrder(C2, "Unit direction", "X / |X|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers X \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split X. Feed one branch into Modulus, then Divide X by |X|.", nonzero2, void 0, [div3(x, f("abs", x))]);
+  addOrder(R, "Harmonic workshop", "2XY / (X + Y)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert X and Y, add, invert again, then multiply by 2.", positive, positive, [div(mul2(two, mul2(x, y)), add2(x, y))], void 0, [mul2(two, inv2(add2(inv2(x), inv2(y))))]);
+  addOrder(R, "Newton workshop", "(X + 2/X) / 2", "Perform one Newton step for the positive square root of 2.", "X is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by X. Add X, divide the sum by 2.", positive, void 0, [div(add2(x, div(two, x)), two)]);
+  var floor = quo(mul2(x, c12), c12);
+  addOrder(R, "Fraction refinery", "D1: \u230AX\u230B \xB7 D2: {X}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 X \u2264 2; 12X is always an integer.", "Clear the denominator without rounding.", "Multiply X by 12, use Euclidean Quotient by 12 for D1, subtract that floor from X for D2.", twelfths, void 0, [floor, sub(x, floor)], ["Floor", "Fractional part"]);
+  var clipped = sub(mul2(x, cmp(4, x, c0)), mul2(sub(x, one3), cmp(4, x, one3)));
+  addOrder(R, "Saturation gate", "min(1, max(0, X))", "Clamp the rational input into the interval [0,1]. Do not drop out-of-range items.", "X may be negative, zero, inside the interval or above one.", "Turn two comparisons into numerical 0/1 masks.", "Use X\xB7[X>0] \u2212 (X\u22121)\xB7[X>1]. Comparator modes produce the masks.", fractions, void 0, [clipped], void 0, void 0, void 0, (a2) => [a2.v[0][0] < 0n ? num(0) : a2.v[0][0] > a2.v[0][1] ? num(1) : a2]);
+  addOrder(R, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div(add2(x, y), add2(one3, mul2(x, y)))]);
+  var gap = sub(x, y);
+  var sign = sub(one3, mul2(two, cmp(2, x, y)));
+  addOrder(R, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive, positive, [div(mul2(gap, sign), add2(x, y))]);
+  addOrder(R, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive, positive, [div(add2(x, y), sub(x, y))], void 0, void 0, (a2, b2) => !eq(a2, b2));
+  addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive, positive, [div(sub(inv2(y), inv2(x)), sub(y, x))], void 0, [mul2(minusOne, inv2(mul2(x, y)))], (a2, b2) => !eq(a2, b2));
+  addOrder(C, "Unit direction", "X / |X|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers X \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split X. Feed one branch into Modulus, then Divide X by |X|.", nonzero, void 0, [div(x, f("abs", x))]);
   var herm = mul2(conj(x), y);
-  addOrder(C2, "Oriented frame", "D1: Re(X\u0304Y) \xB7 D2: Im(X\u0304Y)", "Send the scalar product and signed oriented area of two planar vectors.", "Both X and Y are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate X, multiply by Y, split and extract Real part and Imaginary.", gaussian, gaussian, [re(herm), im(herm)], ["Dot product", "Signed area"]);
-  addOrder(C2, "Line mirror", "Y X\u0304 / Y\u0304", "Reflect the point X across the line through 0 with direction Y.", "X arbitrary Gaussian integer; Y \u2260 0.", "Rotate to the real axis, conjugate, rotate back.", "Multiply Y by Conjugate(X), divide by Conjugate(Y).", gaussian, nonzero2, [div3(mul2(y, conj(x)), conj(y))]);
-  var projection = div3(mul2(y, re(mul2(x, conj(y)))), re(mul2(y, conj(y))));
-  addOrder(C2, "Orthogonal decomposition", "D1: proj_Y(X) \xB7 D2: X \u2212 proj_Y(X)", "Resolve X into the component parallel to Y and the perpendicular remainder.", "X arbitrary; Y is nonzero.", "The scalar projection coefficient is Re(XY\u0304)/|Y|\xB2.", "Build Y\u0304; compute Re(XY\u0304) and Re(YY\u0304). Multiply their ratio by Y; split and subtract from X.", gaussian, nonzero2, [projection, sub2(x, projection)], ["Parallel", "Perpendicular"]);
-  addOrder(C2, "Cayley gate", "(X \u2212 i) / (X + i)", "Transform the complex plane by a M\xF6bius map; every real input lands on the unit circle.", "Gaussian integer X, excluding \u2212i.", "Build the two translations in parallel.", "Split X and i; subtract in one branch, add in the other. Divide.", gaussian, void 0, [div3(sub2(x, i), add2(x, i))], void 0, void 0, (a2) => !eq(a2, vec("c", 0, -1)));
-  addOrder(C2, "Cubic trace", "X\xB3 + X\u0304\xB3", "Produce the real cubic trace of each complex input.", "All Gaussian integers in the bank.", "Conjugation commutes with powers.", "Cube X, extract the real part, multiply it by 2.", gaussian, void 0, [add2(f("cube", x), f("cube", conj(x)))], void 0, [mul2(two, re(f("cube", x)))]);
-  addOrder(C2, "Gram area", "Squared parallelogram area", "Return the squared area of the parallelogram spanned by X and Y.", "Both inputs are Gaussian integers; collinear and zero cases occur.", "The two components of XY\u0304 satisfy a Pythagorean identity.", "Conjugate one input, multiply, extract the imaginary part, square it.", gaussian, gaussian, [sub2(mul2(re(mul2(x, conj(x))), re(mul2(y, conj(y)))), sq3(re(mul2(x, conj(y)))))], void 0, [sq3(im(herm))]);
-  addOrder(C2, "Circle inversion", "4X / |X|\xB2", "Invert X in the circle of radius 2.", "X is a nonzero Gaussian integer.", "Use X\xB7X\u0304 = |X|\xB2.", "Conjugate X, invert, multiply by 4.", nonzero2, void 0, [div3(mul2(c42, x), re(mul2(x, conj(x))))], void 0, [mul2(c42, inv3(conj(x)))]);
-  addOrder(P4, "Wronskian", "P Q\u2032 \u2212 P\u2032 Q", "Compute the Wronskian of the polynomial inputs P and Q.", "Blue X supplies P, blue Y supplies Q. Both are of degree at most 3.", "Differentiate each input only once.", "Split P and Q. Build P\xB7Q\u2032 and P\u2032\xB7Q using Derivative and Multiply; subtract.", polys, polys, [sub2(mul2(x, diff(y)), mul2(diff(x), y))]);
-  addOrder(P4, "Taylor remainder", "P(t) \u2212 P(0) \u2212 tP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue X supplies P; the raw X source is the formal variable t.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the raw variable and subtract both terms.", polys, void 0, [sub2(sub2(x, comp(x, c02)), mul2(t2, comp(diff(x), c02)))]);
-  var reflected = comp(x, mul2(minusOne, t2));
-  addOrder(P4, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue X supplies P; the raw X source is the indeterminate t.", "Reflect the argument.", "Compose P with \u2212t. Send (P(t)+P(\u2212t))/2 to D1, (P(t)\u2212P(\u2212t))/2 to D2.", polys, void 0, [div3(add2(x, reflected), two), div3(sub2(x, reflected), two)], ["Even part", "Odd part"]);
-  addOrder(P4, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys, void 0, [div3(sub2(comp(x, add2(t2, one3)), comp(x, sub2(t2, one3))), two)]);
+  addOrder(C, "Oriented frame", "D1: Re(X\u0304Y) \xB7 D2: Im(X\u0304Y)", "Send the scalar product and signed oriented area of two planar vectors.", "Both X and Y are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate X, multiply by Y, split and extract Real part and Imaginary.", gaussian, gaussian, [re(herm), im(herm)], ["Dot product", "Signed area"]);
+  addOrder(C, "Line mirror", "Y X\u0304 / Y\u0304", "Reflect the point X across the line through 0 with direction Y.", "X arbitrary Gaussian integer; Y \u2260 0.", "Rotate to the real axis, conjugate, rotate back.", "Multiply Y by Conjugate(X), divide by Conjugate(Y).", gaussian, nonzero, [div(mul2(y, conj(x)), conj(y))]);
+  var projection = div(mul2(y, re(mul2(x, conj(y)))), re(mul2(y, conj(y))));
+  addOrder(C, "Orthogonal decomposition", "D1: proj_Y(X) \xB7 D2: X \u2212 proj_Y(X)", "Resolve X into the component parallel to Y and the perpendicular remainder.", "X arbitrary; Y is nonzero.", "The scalar projection coefficient is Re(XY\u0304)/|Y|\xB2.", "Build Y\u0304; compute Re(XY\u0304) and Re(YY\u0304). Multiply their ratio by Y; split and subtract from X.", gaussian, nonzero, [projection, sub(x, projection)], ["Parallel", "Perpendicular"]);
+  addOrder(C, "Cayley gate", "(X \u2212 i) / (X + i)", "Transform the complex plane by a M\xF6bius map; every real input lands on the unit circle.", "Gaussian integer X, excluding \u2212i.", "Build the two translations in parallel.", "Split X and i; subtract in one branch, add in the other. Divide.", gaussian, void 0, [div(sub(x, i), add2(x, i))], void 0, void 0, (a2) => !eq(a2, vec("c", 0, -1)));
+  addOrder(C, "Cubic trace", "X\xB3 + X\u0304\xB3", "Produce the real cubic trace of each complex input.", "All Gaussian integers in the bank.", "Conjugation commutes with powers.", "Cube X, extract the real part, multiply it by 2.", gaussian, void 0, [add2(f("cube", x), f("cube", conj(x)))], void 0, [mul2(two, re(f("cube", x)))]);
+  addOrder(C, "Gram area", "Squared parallelogram area", "Return the squared area of the parallelogram spanned by X and Y.", "Both inputs are Gaussian integers; collinear and zero cases occur.", "The two components of XY\u0304 satisfy a Pythagorean identity.", "Conjugate one input, multiply, extract the imaginary part, square it.", gaussian, gaussian, [sub(mul2(re(mul2(x, conj(x))), re(mul2(y, conj(y)))), sq(re(mul2(x, conj(y)))))], void 0, [sq(im(herm))]);
+  addOrder(C, "Circle inversion", "4X / |X|\xB2", "Invert X in the circle of radius 2.", "X is a nonzero Gaussian integer.", "Use X\xB7X\u0304 = |X|\xB2.", "Conjugate X, invert, multiply by 4.", nonzero, void 0, [div(mul2(c4, x), re(mul2(x, conj(x))))], void 0, [mul2(c4, inv2(conj(x)))]);
+  addOrder(P, "Wronskian", "P Q\u2032 \u2212 P\u2032 Q", "Compute the Wronskian of the polynomial inputs P and Q.", "Blue X supplies P, blue Y supplies Q. Both are of degree at most 3.", "Differentiate each input only once.", "Split P and Q. Build P\xB7Q\u2032 and P\u2032\xB7Q using Derivative and Multiply; subtract.", polys, polys, [sub(mul2(x, diff(y)), mul2(diff(x), y))]);
+  addOrder(P, "Taylor remainder", "P(t) \u2212 P(0) \u2212 tP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue X supplies P; the raw X source is the formal variable t.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the raw variable and subtract both terms.", polys, void 0, [sub(sub(x, comp(x, c0)), mul2(t, comp(diff(x), c0)))]);
+  var reflected = comp(x, mul2(minusOne, t));
+  addOrder(P, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue X supplies P; the raw X source is the indeterminate t.", "Reflect the argument.", "Compose P with \u2212t. Send (P(t)+P(\u2212t))/2 to D1, (P(t)\u2212P(\u2212t))/2 to D2.", polys, void 0, [div(add2(x, reflected), two), div(sub(x, reflected), two)], ["Even part", "Odd part"]);
+  addOrder(P, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys, void 0, [div(sub(comp(x, add2(t, one3)), comp(x, sub(t, one3))), two)]);
   var derivative = diff(x);
-  addOrder(P4, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(t)=at\xB2+bt+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The t-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub2(sq3(derivative), mul2(two, mul2(x, diff(derivative))))], void 0, void 0, void 0, (a2) => {
+  addOrder(P, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(t)=at\xB2+bt+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The t-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub(sq(derivative), mul2(two, mul2(x, diff(derivative))))], void 0, void 0, void 0, (a2) => {
     const [c6, b2, k] = a2.v;
     return [op("sub", op("sq", { k: "n", v: [b2] }), op("mul", num(4), op("mul", { k: "n", v: [k] }, { k: "n", v: [c6] })))];
   });
-  addOrder(P4, "Composition commutator", "P \u2218 Q \u2212 Q \u2218 P", "Compose the two input polynomials in both possible orders and send their difference.", "P and Q both have degree at most 3.", "Composition need not be commutative.", "Split both inputs into two Compose machines with reversed A/B ports; subtract.", polys, polys, [sub2(comp(x, y), comp(y, x))]);
-  addOrder(P4, "Double-root detector", "P(a)=0 and P\u2032(a)=0", "Send 1 if a is a root of multiplicity at least two (the zero polynomial qualifies); otherwise 0.", "Blue X supplies P; blue Y supplies the point a\u2208{\u22122,\u22121,0,1,2}.", "Test the value and derivative at a.", "Compose P and P\u2032 with a. Test each against zero, multiply the two Boolean results.", polys, points2, [mul2(f("test", comp(x, y), c02), f("test", comp(diff(x), y), c02))]);
-  addOrder(P4, "Tangent forge", "P(a) + P\u2032(a)(t\u2212a)", "Produce the full affine tangent polynomial at a.", "Blue X supplies P, blue Y a rational point; raw X is t.", "The tangent has slope P\u2032(a) and passes through (a,P(a)).", "Evaluate P and P\u2032 at a using Compose. Multiply the slope by t\u2212a and add P(a).", polys, points2, [add2(comp(x, y), mul2(comp(diff(x), y), sub2(t2, y)))]);
-  addOrder(M3, "Adjugate press", "adj(A)", "Produce the adjugate even for singular matrices.", "Blue X supplies a 2\xD72 matrix A, including singular matrices.", "For a 2\xD72 matrix, use its trace rather than its inverse.", "Split A; compute Trace and subtract the original matrix from the scalar multiple of I. In this game scalar addition/subtraction with matrices uses I.", mats, void 0, [sub2(tr(x), x)], void 0, void 0, void 0, (a2) => [vecAdj(a2)]);
+  addOrder(P, "Composition commutator", "P \u2218 Q \u2212 Q \u2218 P", "Compose the two input polynomials in both possible orders and send their difference.", "P and Q both have degree at most 3.", "Composition need not be commutative.", "Split both inputs into two Compose machines with reversed A/B ports; subtract.", polys, polys, [sub(comp(x, y), comp(y, x))]);
+  addOrder(P, "Double-root detector", "P(a)=0 and P\u2032(a)=0", "Send 1 if a is a root of multiplicity at least two (the zero polynomial qualifies); otherwise 0.", "Blue X supplies P; blue Y supplies the point a\u2208{\u22122,\u22121,0,1,2}.", "Test the value and derivative at a.", "Compose P and P\u2032 with a. Test each against zero, multiply the two Boolean results.", polys, points2, [mul2(f("test", comp(x, y), c0), f("test", comp(diff(x), y), c0))]);
+  addOrder(P, "Tangent forge", "P(a) + P\u2032(a)(t\u2212a)", "Produce the full affine tangent polynomial at a.", "Blue X supplies P, blue Y a rational point; raw X is t.", "The tangent has slope P\u2032(a) and passes through (a,P(a)).", "Evaluate P and P\u2032 at a using Compose. Multiply the slope by t\u2212a and add P(a).", polys, points2, [add2(comp(x, y), mul2(comp(diff(x), y), sub(t, y)))]);
+  addOrder(M2, "Adjugate press", "adj(A)", "Produce the adjugate even for singular matrices.", "Blue X supplies a 2\xD72 matrix A, including singular matrices.", "For a 2\xD72 matrix, use its trace rather than its inverse.", "Split A; compute Trace and subtract the original matrix from the scalar multiple of I. In this game scalar addition/subtraction with matrices uses I.", mats, void 0, [sub(tr(x), x)], void 0, void 0, void 0, (a2) => [vecAdj(a2)]);
   function vecAdj(a2) {
     const [w2, b2, c6, d] = a2.v;
     return { k: "m", v: [d, [-b2[0], b2[1]], [-c6[0], c6[1]], w2] };
   }
-  addOrder(M3, "Commutator press", "AB \u2212 BA", "Produce the matrix commutator. Commuting and noncommuting input pairs both occur.", "Blue X,Y supply 2\xD72 matrices A,B.", "Matrix multiplication is not commutative.", "Split A and B. Build AB and BA using two Multiply machines with opposite input order; subtract.", smallMatrices, smallMatrices, [sub2(mul2(x, y), mul2(y, x))]);
-  var xt = trans2(x);
-  addOrder(M3, "Symmetry separator", "D1: (A+A\u1D40)/2 \xB7 D2: (A\u2212A\u1D40)/2", "Split every matrix into symmetric and skew-symmetric parts.", "A is an arbitrary matrix in the bank.", "Transpose once, share both A and A\u1D40.", "Use Add and Subtract with A,A\u1D40. Divide both outputs by 2.", mats, void 0, [div3(add2(x, xt), two), div3(sub2(x, xt), two)], ["Symmetric", "Skew-symmetric"]);
-  addOrder(M3, "Spectral discriminant", "Discriminant of \u03C7_A", "Determine the discriminant of the characteristic polynomial exactly.", "A includes matrices with real, repeated and complex eigenvalues.", "Use the coefficients of the characteristic polynomial.", "Square Trace; multiply Determinant by 4; subtract.", mats, void 0, [sub2(sq3(tr(x)), mul2(c42, det(x)))]);
-  addOrder(M3, "Change of basis", "B\u207B\xB9AB", "Express A in the basis encoded by B.", "A arbitrary; B invertible.", "Respect the order of the three factors.", "Split B, invert one branch. Multiply B\u207B\xB9 by A, then multiply on the right by B.", smallMatrices, smallInvertible, [mul2(mul2(inv3(y), x), y)]);
+  addOrder(M2, "Commutator press", "AB \u2212 BA", "Produce the matrix commutator. Commuting and noncommuting input pairs both occur.", "Blue X,Y supply 2\xD72 matrices A,B.", "Matrix multiplication is not commutative.", "Split A and B. Build AB and BA using two Multiply machines with opposite input order; subtract.", smallMatrices, smallMatrices, [sub(mul2(x, y), mul2(y, x))]);
+  var xt = trans(x);
+  addOrder(M2, "Symmetry separator", "D1: (A+A\u1D40)/2 \xB7 D2: (A\u2212A\u1D40)/2", "Split every matrix into symmetric and skew-symmetric parts.", "A is an arbitrary matrix in the bank.", "Transpose once, share both A and A\u1D40.", "Use Add and Subtract with A,A\u1D40. Divide both outputs by 2.", mats, void 0, [div(add2(x, xt), two), div(sub(x, xt), two)], ["Symmetric", "Skew-symmetric"]);
+  addOrder(M2, "Spectral discriminant", "Discriminant of \u03C7_A", "Determine the discriminant of the characteristic polynomial exactly.", "A includes matrices with real, repeated and complex eigenvalues.", "Use the coefficients of the characteristic polynomial.", "Square Trace; multiply Determinant by 4; subtract.", mats, void 0, [sub(sq(tr(x)), mul2(c4, det(x)))]);
+  addOrder(M2, "Change of basis", "B\u207B\xB9AB", "Express A in the basis encoded by B.", "A arbitrary; B invertible.", "Respect the order of the three factors.", "Split B, invert one branch. Multiply B\u207B\xB9 by A, then multiply on the right by B.", smallMatrices, smallInvertible, [mul2(mul2(inv2(y), x), y)]);
   var gram = mul2(x, xt);
-  addOrder(M3, "Projector forge", "Orthogonal projector onto im(A)", "Produce the orthogonal projector onto the image of a nonzero rank-one matrix.", "Every A has rank exactly 1.", "AA\u1D40 has one nonzero eigenvalue; its trace normalizes it.", "Multiply A by its transpose, split the result, compute Trace, divide the matrix by that scalar.", rankOne2, void 0, [div3(gram, tr(gram))]);
-  addOrder(M3, "Frobenius gauge", "Frobenius inner product", "Return the exact Frobenius inner product of two matrices, including negative values.", "Blue X,Y supply 2\xD72 matrices.", "Apply the trace to an ordered product.", "Transpose A, multiply by B, take Trace.", smallMatrices, smallMatrices, [tr(mul2(xt, y))]);
-  addOrder(M3, "Matrix Cayley map", "(A\u2212I)(A+I)\u207B\xB9", "Apply the rational Cayley transform to every admissible matrix.", "A+I is invertible, though A itself need not be.", "The two shifted matrices share A and I.", "Split A and I. Build A\u2212I and A+I; invert the sum and multiply in the displayed order.", cayley, void 0, [mul2(sub2(x, identity), inv3(add2(x, identity)))]);
+  addOrder(M2, "Projector forge", "Orthogonal projector onto im(A)", "Produce the orthogonal projector onto the image of a nonzero rank-one matrix.", "Every A has rank exactly 1.", "AA\u1D40 has one nonzero eigenvalue; its trace normalizes it.", "Multiply A by its transpose, split the result, compute Trace, divide the matrix by that scalar.", rankOne, void 0, [div(gram, tr(gram))]);
+  addOrder(M2, "Frobenius gauge", "Frobenius inner product", "Return the exact Frobenius inner product of two matrices, including negative values.", "Blue X,Y supply 2\xD72 matrices.", "Apply the trace to an ordered product.", "Transpose A, multiply by B, take Trace.", smallMatrices, smallMatrices, [tr(mul2(xt, y))]);
+  addOrder(M2, "Matrix Cayley map", "(A\u2212I)(A+I)\u207B\xB9", "Apply the rational Cayley transform to every admissible matrix.", "A+I is invertible, though A itself need not be.", "The two shifted matrices share A and I.", "Split A and I. Build A\u2212I and A+I; invert the sum and multiply in the displayed order.", cayley, void 0, [mul2(sub(x, identity), inv2(add2(x, identity)))]);
   var objectReferences = specs.map((s2) => s2.reference ?? s2.target);
   var objectTasks = specs.map((s2, index) => {
     const banks = s2.ys ? [s2.xs, s2.ys] : [s2.xs];
@@ -4471,6 +3392,228 @@
     }
   };
 
+  // src/quality-pars.ts
+  var qualityPars = { "c168": 7, "c169": 7, "c170": 6, "c171": 9, "c172": 10, "c173": 11, "c174": 9, "c175": 7, "c176": 8, "c177": 8, "c178": 7, "c179": 9, "c180": 11, "c181": 9, "c182": 10, "c183": 18, "c200": 11, "c201": 9, "c202": 20, "c203": 5, "c204": 19, "c205": 11, "c206": 16, "c207": 22, "c208": 8, "c209": 13, "c210": 12, "c211": 13, "c212": 26, "c213": 12, "c214": 19, "c215": 10, "d0:0": 13, "d0:1": 26, "d0:2": 16, "d0:3": 18, "d0:4": 11, "d0:5": 23, "d0:6": 14, "d0:7": 17, "d1:0": 15, "d1:1": 24, "d1:2": 10, "d1:3": 12, "d1:4": 11, "d1:5": 38, "d1:6": 15, "d1:7": 26, "d2:0": 8, "d2:1": 20, "d2:2": 14, "d2:3": 9, "d2:4": 16, "d2:5": 15, "d2:6": 9, "d2:7": 21, "d3:0": 11, "d3:1": 24, "d3:2": 14, "d3:3": 22, "d3:4": 22, "d3:5": 30, "d3:6": 17, "d3:7": 28, "d4:0": 18, "d4:1": 27, "d4:2": 11, "d4:3": 15, "d4:4": 16, "d4:5": 41, "d4:6": 11, "d4:7": 21, "d5:0": 8, "d5:1": 7, "d5:2": 7, "d5:3": 13, "d5:4": 10, "d5:5": 9, "d5:6": 8, "d5:7": 17, "d6:0": 18, "d6:1": 13, "d6:2": 9, "d6:3": 24, "d6:4": 13, "d6:5": 19, "d6:6": 10, "d6:7": 27 };
+
+  // src/quality-contracts.ts
+  var s = (label2, recipe, lead, goal) => [label2, recipe, lead, goal];
+  var job = (name2, ...shipments) => ({ name: name2, shipments });
+  var rule = (name2, goal, recipe, lead, test, other) => ({ name: name2, rule: { goal, recipe, lead, test, other } });
+  var v = (recipe) => reference(recipe)[0];
+  var n = (x2) => x2 < 0 ? "1 1 sub " + n(-x2) + " sub" : x2 === 0 ? "1 1 sub" : x2 <= 3 ? String(x2) : x2 % 3 ? n(Math.floor(x2 / 3)) + " 3 mul " + n(x2 % 3) + " add" : n(x2 / 3) + " 3 mul";
+  var B2 = (a2, b2, id2) => a2 + " " + b2 + " " + id2;
+  var plus2 = (a2, b2) => B2(a2, b2, "add");
+  var minus2 = (a2, b2) => B2(a2, b2, "sub");
+  var times2 = (a2, b2) => B2(a2, b2, "mul");
+  var div2 = (a2, b2) => B2(a2, b2, "div");
+  var sq2 = (a2) => a2 + " sq";
+  var cube = (a2) => a2 + " cube";
+  var inv3 = (a2) => a2 + " inv";
+  var D = (a2) => a2 + " diff";
+  var J = (a2) => a2 + " integrate";
+  var frac = (a2, b2) => div2(n(a2), n(b2));
+  var z = (a2, b2) => plus2(n(a2), times2(n(b2), "i"));
+  var shift = (a2) => minus2("X", n(a2));
+  var E = (k) => times2(n(k), "X") + " exp";
+  var shear = (a2, upper = true) => plus2("I", times2(n(a2), upper ? "E12" : "E21"));
+  var M3 = (a2, b2, c6, d) => n(a2) + " " + n(b2) + " row " + n(c6) + " " + n(d) + " row mat";
+  var int = (x2) => x2.k === "n" && x2.v[0][1] === 1n;
+  var positive2 = (x2) => int(x2) && x2.v[0][0] > 0n;
+  var cmp2 = (x2, y2) => x2.k === "n" && y2.k === "n" && x2.v[0][0] * y2.v[0][1] < y2.v[0][0] * x2.v[0][1];
+  var coeff = (x2, i2, a2, b2 = 1) => !!x2.v[i2] && x2.v[i2][0] * BigInt(b2) === BigInt(a2) * x2.v[i2][1];
+  var at = (x2, k) => op("comp", x2, num(k));
+  var deg = (x2, k) => x2.k === "p" && x2.v.length === k + 1;
+  var rank1 = (x2) => x2.k === "m" && !zero(x2) && zero(op("det", x2));
+  var subtract = (a2, b2) => op("sub", a2, b2);
+  var f0 = (x2) => op("origin", x2);
+  var deriv = (x2) => op("diff", x2);
+  var ode = (a2, b2, rhs, y0, y1) => (x2) => x2.k === "f" && eq(f0(x2), num(y0)) && eq(f0(deriv(x2)), num(y1)) && eq(add(add(deriv(deriv(x2)), mul(num(a2), deriv(x2))), mul(num(b2), x2)), v(rhs));
+  var first = (k, rhs, y0) => (x2) => x2.k === "f" && eq(f0(x2), num(y0)) && eq(subtract(deriv(x2), mul(num(k), x2)), v(rhs));
+  var pairSumProduct = (a2, b2, kind, integer3 = false) => {
+    const S4 = add(v(a2), v(b2)), P6 = mul(v(a2), v(b2));
+    return { goal: "A + B = " + str(S4) + "; AB = " + str(P6) + (integer3 ? "; A,B positive integers" : ""), test: (x2, y2) => x2.k === kind && y2.k === kind && (!integer3 || positive2(x2) && positive2(y2)) && eq(add(x2, y2), S4) && eq(mul(x2, y2), P6) };
+  };
+  var coupled = (name2, a2, b2, kind, lead, integer3 = false) => {
+    const p4 = pairSumProduct(a2, b2, kind, integer3);
+    return rule(name2, p4.goal, a2, lead, p4.test, b2);
+  };
+  var seq2 = "1 sum";
+  var rec = "2 1 rec";
+  var fib = "1 1 rec";
+  var alt = "1 2 sub prod";
+  var S = (a2) => a2 + " sum";
+  var P2 = (a2) => a2 + " prod";
+  var delta = (a2) => a2 + " delta";
+  var q2 = plus2(sq2(seq2), times2("2", seq2));
+  var r = plus2(rec, seq2);
+  var F = times2(plus2("X", "1"), E(2));
+  var G = times2(sq2("X"), E(-1));
+  var H = plus2(E(2), E(-1));
+  var L = times2(plus2(sq2("X"), "1"), E(1));
+  var seqOrder = [
+    job("Triangular packing", s("Triangular stream", S(seq2), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq2(seq2), "Square the same counting stream."), s("Tetrahedral stream", S(S(seq2)), "Accumulate the triangular output once more.")),
+    job("Binomial tower", s("Cube sequence", cube(seq2), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq2)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq2))), "Differentiate the previous stream once more.")),
+    job("Pell transmission", s("Pell terms", rec, "Identify the second-order recurrence from the first terms."), s("Pell partial sums", S(rec), "Branch before accumulating."), s("Pell increments", delta(rec), "Use one recurrence to feed the original and the difference unit.")),
+    job("Factorial gearbox", s("Factorial", P2(seq2), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq2, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq2(P2(seq2)), "The first exported product can supply the squared stream.")),
+    job("Signed accumulator", s("Alternating squares", times2(sq2(seq2), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S(times2(sq2(seq2), alt)), "Accumulate the signed values, not the magnitudes.")),
+    job("Finite-difference recovery", s("Quadratic signal", q2, "A single counter provides both n\xB2 and 2n."), s("Linear increments", delta(q2), "The differences of the quadratic signal are linear."), s("Cumulative increments", S(delta(q2)), "A running sum recovers a translated copy of the original stream.")),
+    job("Geometric bridge", s("Amplified clock", plus2(P2("2"), P2("3")), "Two product accumulators provide two exponential signals."), s("Interference clock", minus2(P2("3"), P2("2")), "Reverse the sign of one combination."), s("Compound clock", times2(P2("2"), P2("3")), "The product is itself a geometric progression.")),
+    job("Harmonic moment", s("Harmonic sum", S(inv3(seq2)), "Generate consecutive reciprocals before summing."), s("Second moment", S(sq2(inv3(seq2))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq2), "The same rational stream is exported directly.")),
+    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq2), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq2)), "Take forward differences only after the two streams have combined.")),
+    job("Complex oscillator", s("Rotating amplitude", times2(seq2, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq2, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq2, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
+    job("Gaussian growth", s("Gaussian signal", P2(plus2("1", "i")), "The modulus grows, while the phase advances by \u03C0/4."), s("Energy", P2(plus2("1", "i")) + " abs sq", "Squared modulus is an integer geometric sequence."), s("Conjugate signal", P2(plus2("1", "i")) + " conj", "Conjugate each original value.")),
+    job("Polynomial inventory", s("Polynomial powers", P2(shift(-2)), "Keep multiplying by the same shifted linear factor."), s("Slopes", D(P2(shift(-2))), "Differentiate each polynomial object, not the sequence index."), s("Finite differences", delta(P2(shift(-2))), "The other branch subtracts consecutive polynomial objects.")),
+    job("Noncommuting clock", s("Forward clock", P2(plus2("I", "E12")), "A unipotent matrix gives linear growth in its upper entry."), s("Reverse clock", P2(plus2("I", "E21")), "The lower shear is the transpose of the upper shear."), s("Ordered assembly", times2(P2(plus2("I", "E12")), P2(plus2("I", "E21"))), "The two ordered streams must combine at matching indices.")),
+    job("Matrix recurrence", s("Fibonacci power", P2(plus2(plus2("E12", "E21"), "E22")), "A fixed matrix generates Fibonacci entries."), s("Trace clock", P2(plus2(plus2("E12", "E21"), "E22")) + " tr", "Trace gives the Lucas sequence with the corresponding offset."), s("Determinant clock", P2(plus2(plus2("E12", "E21"), "E22")) + " det", "The determinant alternates. A cheaper independent sequence may suffice.")),
+    job("Cauchy sequence", s("Mixed recurrence", r, "Construct a linear drift and an independent recurrence."), s("Running sum", S(r), "A common intermediate supplies the accumulating branch."), s("Second difference", delta(delta(r)), "Two finite differences remove the linear drift.")),
+    job("Clockworks dispatch", s("Integer clock", plus2(S(sq2(seq2)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div2(seq2, plus2(seq2, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq2, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq2, P2("i")), "Reuse the counter with a periodic signal."))
+  ];
+  var funcOrder = [
+    job("Response and slope", s("Response", F, "Build one exponential polynomial."), s("First derivative", D(F), "Reuse the response before differentiation."), s("Integral from zero", J(F), "A definite primitive is a different branch of the same function.")),
+    rule("Driven initial value", "f\u2032 \u2212 3f = 2Xe\xB3\u02E3; f(0)=1", times2(plus2(sq2("X"), "1"), E(3)), "Remove the integrating factor e\xB3\u02E3; the residual is a polynomial derivative.", first(3, times2(times2("2", "X"), E(3)), 1)),
+    job("Time-reversal symmetry", s("Even component", div2(plus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Reflect the same function in the origin, then average."), s("Odd component", div2(minus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Subtract instead of adding."), s("Original response", L, "One copy of the original function can supply both components.")),
+    rule("Forced second order", "f\u2033 \u2212 2f\u2032 + f = 2e\u02E3; f(0)=0, f\u2032(0)=0", times2(sq2("X"), E(1)), "The repeated characteristic root eliminates the first derivatives of the polynomial factor.", ode(-2, 1, times2("2", E(1)), 0, 0)),
+    job("Scaled measurement", s("Fast response", B2(G, times2("3", "X"), "comp"), "Compose the original response with 3X."), s("Slow response", B2(G, times2("2", "X"), "comp"), "Use the same original response at a different scale."), s("Fast slope", D(B2(G, times2("3", "X"), "comp")), "Differentiate after changing the time variable.")),
+    rule("Boundary condition", "f\u2032 + 2f = 3e\u02E3; f(0)=4", plus2(E(1), times2("3", E(-2))), "A particular solution uses e\u02E3; adjust it with the homogeneous mode e\u207B\xB2\u02E3.", first(-2, times2("3", E(1)), 4)),
+    job("Transfer network", s("Kernel", H, "Two exponential rates make a common kernel."), s("Impulse integral", J(H), "Integrate the kernel from zero."), s("Double integral", J(J(H)), "Reuse the first antiderivative."), s("Instant slope", D(H), "Differentiate the common kernel.")),
+    rule("Three independent coefficients", "f\u2033 \u2212 5f\u2032 + 6f = 2; f(0)=3, f\u2032(0)=2", plus2(plus2(times2(frac(6, 1), E(2)), times2(frac(-10, 3), E(3))), frac(1, 3)), "Find the constant particular solution, then solve the two initial conditions.", ode(-5, 6, n(2), 3, 2)),
+    job("Exponential algebra", s("Square response", sq2(minus2(E(1), "2")), "A difference of an exponential and a constant is the common base."), s("Cubic response", cube(minus2(E(1), "2")), "Share the same base."), s("Derivative of cubic", D(cube(minus2(E(1), "2"))), "Differentiate the cubic output rather than expanding it.")),
+    rule("Zero-order feedback", "f\u2032 \u2212 2f = 3e\u207B\u02E3; f(0)=2", minus2(times2("3", E(2)), E(-1)), "The forcing exponential has a different rate; solve for a constant multiplier.", first(2, times2("3", E(-1)), 2)),
+    job("Integration by parts", s("Weighted pulse", times2(cube("X"), E(2)), "Use a cubic polynomial envelope."), s("Pulse area", J(times2(cube("X"), E(2))), "The integral removes the primitive at zero."), s("Second moment area", J(times2(sq2("X"), times2(cube("X"), E(2)))), "Multiply the original pulse by X\xB2 before integrating.")),
+    rule("Repeated eigenmode", "f\u2033 + 4f\u2032 + 4f = 0; f(0)=3, f\u2032(0)=\u22121", times2(plus2("3", times2(n(5), "X")), E(-2)), "Use the two solutions e\u207B\xB2\u02E3 and Xe\u207B\xB2\u02E3, then recover the coefficients.", ode(4, 4, n(0), 3, -1)),
+    job("Product and Wronskian", s("Product", times2(F, G), "Multiply the two exponential-polynomial sources."), s("Wronskian", minus2(times2(F, D(G)), times2(D(F), G)), "Compute F\xB7G\u2032\u2212F\u2032\xB7G; both derivatives also use the original sources."), s("Product slope", D(times2(F, G)), "The sum of product-rule terms can use a separate derivative machine.")),
+    rule("Resonant ramp", "f\u2033 \u2212 4f\u2032 + 4f = 6Xe\xB2\u02E3; f(0)=2, f\u2032(0)=7", times2(plus2(plus2(cube("X"), times2("3", "X")), "2"), E(2)), "Factor e\xB2\u02E3. The second derivative of the remaining polynomial is 6X.", ode(-4, 4, times2(times2(n(6), "X"), E(2)), 2, 7)),
+    job("Jet factory", s("Response", times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)), "A cubic envelope feeds all the measurements."), s("Initial slope", D(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))) + " origin", "Evaluate the derivative at zero."), s("Curvature", D(D(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)))), "Apply two derivatives to the full product."), s("Integrated response", J(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))), "Use the unmodified response for the integral.")),
+    rule("Coupled modes", "A\u2032 = 2A + B; B\u2032 = 3B; A(0)=2, B(0)=1", plus2(E(2), E(3)), "Solve the second equation first, then use an integrating factor in the first.", (a2, b2) => a2.k === "f" && b2.k === "f" && eq(f0(a2), num(2)) && eq(f0(b2), num(1)) && eq(deriv(a2), add(mul(num(2), a2), b2)) && eq(deriv(b2), mul(num(3), b2)), E(3))
+  ];
+  function make59(d, design, key2) {
+    const count = d === 5 ? 12 : 10, par = qualityPars[key2] ?? 1;
+    if (design.rule) {
+      const r3 = design.rule;
+      return {
+        d,
+        name: design.name,
+        goal: r3.goal,
+        recipe: r3.recipe,
+        otherRecipe: r3.other,
+        paired: !!r3.other,
+        lead: r3.lead,
+        hint: r3.lead,
+        count,
+        par,
+        test: (a2, b2) => {
+          try {
+            return r3.test(a2, b2);
+          } catch {
+            return false;
+          }
+        }
+      };
+    }
+    const lanes2 = design.shipments.map(([name2, recipe, lead, goal]) => {
+      const stream2 = d === 5 ? reference(recipe, count + 2).slice(0, count) : void 0;
+      const target = stream2 ? void 0 : v(recipe);
+      return { d, name: name2, recipe, lead, hint: lead, stream: stream2, target, count, par, goal: goal ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)), test: (a2) => eq(a2, stream2?.[0] ?? target) };
+    });
+    return lanes2.length === 1 ? { ...lanes2[0], name: design.name } : { ...lanes2[0], name: design.name, goal: lanes2.length + " distinct simultaneous shipments", lanes: lanes2, target: void 0, stream: void 0, recipe: void 0 };
+  }
+  var qualityCampaign = /* @__PURE__ */ new Map();
+  for (const [d, world2] of [[5, seqOrder], [6, funcOrder]]) for (const [j, design] of world2.entries()) {
+    const i2 = d * 32 + 8 + j;
+    qualityCampaign.set(i2, make59(d, design, "c" + i2));
+  }
+  var a0 = n(35);
+  var b0 = n(27);
+  var k0 = plus2(a0, b0);
+  var k1 = minus2(a0, b0);
+  var p0 = frac(13, 17);
+  var p1 = frac(7, 19);
+  var c02 = z(4, 3);
+  var c1 = z(2, -3);
+  var X0 = times2(sq2(shift(2)), shift(-3));
+  var X1 = times2(shift(4), shift(-1));
+  var A0 = times2(shear(4), shear(2, false));
+  var A1 = M3(2, 1, 3, 2);
+  var diag = (a2, b2) => plus2(times2(n(a2), "E11"), times2(n(b2), "E22"));
+  var dailyDesigns = [
+    [
+      coupled("Freight dimensions", n(29), n(46), "n", "Find the two positive roots of the quadratic given by the sum and product.", true),
+      job("Mixed-radix dispatch", s("Payload", plus2(times2(n(173), n(37)), n(29)), "Construct the packed integer from a block and a remainder."), s("Block", B2(plus2(times2(n(173), n(37)), n(29)), n(37), "quo"), "The divisor is the block size."), s("Tag", B2(plus2(times2(n(173), n(37)), n(29)), n(37), "mod"), "Use the remainder, not ordinary division.")),
+      rule("Coprime certificates", "89A + 144B = 1; |A| \u2264 72; A,B integers", n(-55), "Back-substitute the Euclidean algorithm. The bound fixes the representative.", (a2, b2) => int(a2) && int(b2) && a2.v[0][0] >= -72n && a2.v[0][0] <= 72n && eq(add(mul(num(89), a2), mul(num(144), b2)), num(1)), n(34)),
+      job("Square difference works", s("Sum", k0, "The common factors of two squares are their sum and difference."), s("Difference", k1, "Build the second factor."), s("Area", times2(k0, k1), "Multiply the two factors without calculating the squares.")),
+      rule("Triple residue", "1000 \u2264 n < 1800; n \u2261 3 mod 11; n \u2261 2 mod 13; n \u2261 7 mod 17", n(1367), "Combine the first two congruences, then adjust by 143.", (x2) => positive2(x2) && x2.v[0][0] >= 1000n && x2.v[0][0] < 1800n && x2.v[0][0] % 11n === 3n && x2.v[0][0] % 13n === 2n && x2.v[0][0] % 17n === 7n),
+      job("Radix conversion", s("Encoded word", n(2987), "Recognize the binary structure of a number near 3000."), s("Upper byte", B2(n(2987), n(256), "quo"), "Count complete 256 blocks."), s("Lower byte", B2(n(2987), n(256), "mod"), "Subtract those blocks, or use remainder."), s("Low octal digit", B2(n(2987), n(8), "mod"), "The last octal digit also follows from the lower byte.")),
+      rule("Factor and sum", "AB = 1763; A + B = 84; A,B positive integers; A < B", n(41), "Recover two integer factors with the given sum.", (a2, b2) => positive2(a2) && positive2(b2) && cmp2(a2, b2) && eq(mul(a2, b2), num(1763)) && eq(add(a2, b2), num(84)), n(43)),
+      rule("GCD and LCM specification", "gcd(A,B)=18; lcm(A,B)=1386; A+B=324; 0<A<B", n(126), "Divide both values by the GCD. The reduced factors are coprime and their product is 77.", (a2, b2) => {
+        if (!positive2(a2) || !positive2(b2) || !cmp2(a2, b2)) return false;
+        let x2 = a2.v[0][0], y2 = b2.v[0][0];
+        while (y2) [x2, y2] = [y2, x2 % y2];
+        return x2 === 18n && a2.v[0][0] * b2.v[0][0] === 18n * 1386n && eq(add(a2, b2), num(324));
+      }, n(198))
+    ],
+    [
+      coupled("Fractional dimensions", frac(8, 21), frac(13, 34), "n", "Use the discriminant of the quadratic with rational roots."),
+      job("Pressure balance", s("Mixed pressure", plus2(p0, p1), "Both prime denominators occur in all three orders."), s("Pressure product", times2(p0, p1), "Reuse the two fractions."), s("Harmonic pressure", div2(times2("2", times2(p0, p1)), plus2(p0, p1)), "Express the harmonic mean using the other two outputs.")),
+      rule("Narrow interval", "11/19 < x < 7/12; denominator \u2264 31", frac(18, 31), "The endpoints are Farey neighbours; test their mediant.", (a2) => a2.k === "n" && a2.v[0][1] <= 31n && cmp2(num(11, 19), a2) && cmp2(a2, num(7, 12))),
+      job("Continued fraction exports", s("Inner ratio", plus2("2", inv3(plus2("3", inv3("2")))), "Work outward from the last denominator."), s("Outer ratio", inv3(plus2("3", inv3(plus2("2", inv3(plus2("3", inv3("2"))))))), "The same inner continued fraction appears in a longer chain.")),
+      rule("Rational reciprocal pair", "A \u2212 B = 5/12; 1/B \u2212 1/A = 30/7; A,B > 0", frac(7, 12), "Use the reciprocal difference to determine AB, then solve a quadratic.", (a2, b2) => a2.k === "n" && b2.k === "n" && cmp2(num(0), b2) && eq(subtract(a2, b2), num(5, 12)) && eq(subtract(op("inv", b2), op("inv", a2)), num(30, 7)), frac(1, 6)),
+      job("Reciprocal cube identity", s("Symmetric term", plus2(plus2(sq2(p0), times2(p0, p1)), sq2(p1)), "Factor the difference of cubes."), s("Difference of cubes", minus2(cube(p0), cube(p1)), "Multiply the symmetric factor by the difference."), s("Normalized difference", div2(minus2(p0, p1), plus2(p0, p1)), "Share the initial two fractions.")),
+      rule("Linear ratio mixer", "2A + 3B = 17/21; 3A \u2212 B = 11/14", frac(19, 66), "Solve the linear system exactly before building the fractions.", (a2, b2) => a2.k === "n" && b2.k === "n" && eq(add(mul(num(2), a2), mul(num(3), b2)), num(17, 21)) && eq(subtract(mul(num(3), a2), b2), num(11, 14)), frac(6, 77)),
+      job("Fraction network", s("Sum of three", plus2(plus2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Build the three unit fractions."), s("Product of three", times2(times2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Reuse the denominators."), s("Normalized difference", div2(minus2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Use the same base rational objects."))
+    ],
+    [
+      rule("Gaussian square constraint", "z\xB2 = 45 \u2212 108i; Re(z)>0", z(9, -6), "Recover the real and imaginary parts from the square and its modulus.", (x2) => x2.k === "c" && x2.v[0][0] > 0n && eq(op("sq", x2), v(z(45, -108)))),
+      job("Quadrature transmitter", s("Signal", div2(c02, c1), "Use an exact complex quotient."), s("Rotated signal", times2(div2(c02, c1), "i"), "Rotate the common signal by \u03C0/2."), s("Energy", div2(c02, c1) + " abs sq", "Conjugate multiplication is another route to energy.")),
+      coupled("Gaussian roots", z(7, 2), z(-3, 4), "c", "Recover the two roots of the quadratic over the Gaussian integers."),
+      rule("Circle intersection", "|z \u2212 (2 + 3i)| = 13; Re(z)=7; Im(z)<3", z(7, -9), "Solve the shifted circle equation and choose the negative branch.", (x2) => x2.k === "c" && coeff(x2, 0, 7) && x2.v[1][0] < 3n * x2.v[1][1] && eq(op("abs", subtract(x2, v(z(2, 3)))), num(13))),
+      job("Conjugate cancellation", s("Sum", plus2(inv3(c02), inv3(c1)), "Compute both reciprocal streams."), s("Difference", minus2(inv3(c02), inv3(c1)), "Subtract the same two streams."), s("Product", times2(inv3(c02), inv3(c1)), "A shared product can also supply both reciprocal denominators.")),
+      rule("Unit vector angle", "|z|=1; Re(z)=\u22127/25; Im(z)>0", div2(z(-7, 24), n(25)), "Use the 7\u201324\u201325 Pythagorean triple.", (x2) => x2.k === "c" && coeff(x2, 0, -7, 25) && x2.v[1][0] > 0n && eq(op("abs", x2), num(1))),
+      rule("Complex linear pair", "A+B=11\u22127i; B=(2\u2212i)A", div2(z(11, -7), z(3, -1)), "Substitute the second relation into the first to determine A.", (a2, b2) => a2.k === "c" && b2.k === "c" && eq(add(a2, b2), v(z(11, -7))) && eq(b2, mul(v(z(2, -1)), a2)), times2(z(2, -1), div2(z(11, -7), z(3, -1)))),
+      job("Third-order interference", s("Cubic difference", minus2(cube(c02), cube(c1)), "Use the factorization of a difference of cubes."), s("Cross term", plus2(plus2(sq2(c02), times2(c02, c1)), sq2(c1)), "The symmetric factor is a separate export."), s("Phase ratio", div2(minus2(c02, c1), plus2(c02, c1)), "Reuse the two original complex streams."))
+    ],
+    [
+      rule("Hermite contact", "Monic quartic P; P(2)=P\u2032(2)=P(\u22121)=P\u2032(\u22121)=0", times2(sq2(shift(2)), sq2(shift(-1))), "Use both linear factors twice.", (x2) => deg(x2, 4) && coeff(x2, 4, 1) && [2, -1].every((k) => zero(at(x2, k)) && zero(at(deriv(x2), k)))),
+      job("Composition and chain", s("Composite", B2(X0, X1, "comp"), "Build two nontrivial polynomials."), s("Reverse composite", B2(X1, X0, "comp"), "Composition order matters."), s("Composite derivative", D(B2(X0, X1, "comp")), "Differentiate the first composite.")),
+      rule("Slope interpolation", "Monic cubic P; P(\u22122)=P(3)=0; P\u2032(3)=20", times2(times2(shift(-2), shift(3)), shift(-1)), "Divide the polynomial by the two known linear factors; the derivative determines the last root.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(x2, -2)) && zero(at(x2, 3)) && eq(at(deriv(x2), 3), num(20))),
+      job("Translation station", s("Forward shift", B2(X0, shift(-1), "comp"), "Compose with X+1."), s("Backward shift", B2(X0, shift(1), "comp"), "Compose the common original with X\u22121."), s("Central difference", minus2(B2(X0, shift(-1), "comp"), B2(X0, shift(1), "comp")), "Subtract the translated branches.")),
+      rule("Polynomial Bezout", "(X\u22121)A+(X\u22124)B=1; deg A=deg B=1; A(0)=1", plus2(frac(1, 3), times2(frac(-1, 6), shift(4))), "Start from the constant B\xE9zout identity and transfer a common multiple.", (a2, b2) => deg(a2, 1) && deg(b2, 1) && eq(at(a2, 0), num(1)) && eq(add(mul(v(shift(1)), a2), mul(v(shift(4)), b2)), num(1)), minus2(frac(-1, 3), times2(frac(-1, 6), shift(1)))),
+      job("Symmetry decomposition", s("Even profile", div2(plus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "Reflect the product and average."), s("Odd profile", div2(minus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "The two components reconstruct the original."), s("Original profile", times2(X0, X1), "Share the common original.")),
+      rule("Prescribed stationary points", "Monic cubic P; P\u2032(\u22122)=P\u2032(3)=0; P(0)=4", plus2(minus2(cube("X"), times2(frac(3, 2), sq2("X"))), minus2(n(4), times2(n(18), "X"))), "Factor the derivative and choose its leading coefficient from monicity.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(deriv(x2), -2)) && zero(at(deriv(x2), 3)) && eq(at(x2, 0), num(4))),
+      job("Product-rule exports", s("Product", times2(X0, X1), "Two factors feed all three outputs."), s("Product slope", D(times2(X0, X1)), "Differentiate the product."), s("Cross slope", minus2(times2(D(X0), X1), times2(X0, D(X1))), "The antisymmetric combination uses individual derivatives."))
+    ],
+    [
+      rule("Oblique projection pair", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=10/7; P\u2082\u2082=5/7", div2(M3(2, 10, 1, 5), n(7)), "Make a rank-one projector, then subtract it from I.", (a2, b2) => rank1(a2) && rank1(b2) && eq(add(a2, b2), I) && zero(mul(a2, b2)) && coeff(a2, 1, 10, 7) && coeff(a2, 3, 5, 7), minus2("I", div2(M3(2, 10, 1, 5), n(7)))),
+      job("Commutator transmission", s("Forward product", times2(A0, A1), "Use the two factor matrices."), s("Reverse product", times2(A1, A0), "Swap the order of the same factors."), s("Commutator", minus2(times2(A0, A1), times2(A1, A0)), "Subtract the ordered products.")),
+      rule("Involution", "A\xB2=I; tr A=0; A\u2081\u2082=8/3; A\u2082\u2081=1/3", div2(M3(1, 8, 1, -1), "3"), "For a trace-zero matrix use a\xB2+bc=1.", (a2) => a2.k === "m" && eq(op("sq", a2), I) && zero(op("tr", a2)) && coeff(a2, 1, 8, 3) && coeff(a2, 2, 1, 3)),
+      job("Gram comparison", s("Left Gram", times2(A1, A1 + " trans"), "Transpose the common factor."), s("Right Gram", times2(A1 + " trans", A1), "Reverse the multiplication order."), s("Gram gap", minus2(times2(A1, A1 + " trans"), times2(A1 + " trans", A1)), "Subtract the two products.")),
+      rule("Nilpotent calibration", "N\xB2=0; N\u2082\u2081=3; N\u2081\u2081=12", times2(times2(shear(4), times2("3", "E21")), inv3(shear(4))), "Conjugate a multiple of an elementary nilpotent.", (a2) => a2.k === "m" && zero(op("sq", a2)) && coeff(a2, 0, 12) && coeff(a2, 2, 3)),
+      job("Spectral transformation", s("Conjugated diagonal", times2(times2(A0, diag(2, 5)), inv3(A0)), "Share the change-of-basis matrix and its inverse."), s("Squared operator", times2(times2(A0, diag(4, 25)), inv3(A0)), "Square the diagonal before conjugation."), s("Spectral inverse", inv3(times2(times2(A0, diag(2, 5)), inv3(A0))), "Invert the same operator.")),
+      rule("Unimodular inverse pair", "AB=I; A\u2081\u2082=5; A\u2082\u2081=3; tr A=10; det A=1", M3(2, 5, 3, 8), "Find the two diagonal roots using trace and determinant.", (a2, b2) => a2.k === "m" && b2.k === "m" && eq(mul(a2, b2), I) && coeff(a2, 1, 5) && coeff(a2, 2, 3) && eq(op("tr", a2), num(10)) && eq(op("det", a2), num(1)), inv3(M3(2, 5, 3, 8))),
+      job("Matrix polynomial network", s("Second power", sq2(A0), "Build a single transmission matrix."), s("Shifted polynomial", plus2(minus2(sq2(A0), times2(n(7), A0)), "I"), "A polynomial in the same matrix can be reduced using Cayley\u2013Hamilton."), s("Inverse response", inv3(plus2(minus2(sq2(A0), times2(n(7), A0)), "I")), "Invert the shifted operator."))
+    ],
+    [
+      job("Cumulative cubes", s("Cube clock", cube(plus2(seq2, "2")), "Start the counter at three."), s("Cumulative clock", S(cube(plus2(seq2, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq2, "2"))), "Take finite differences on the same input.")),
+      job("Recurrence bridge", s("Recurrence", "3 2 rec", "Infer the coefficients from the initial terms."), s("Running recurrence", S("3 2 rec"), "Reuse one recurrence."), s("Second difference", delta(delta("3 2 rec")), "Differentiate the stream twice.")),
+      job("Compound interest", s("Ratio growth", P2(frac(3, 2)), "Generate an exact geometric progression."), s("Accumulated growth", S(P2(frac(3, 2))), "Sum each successive term."), s("Discount clock", inv3(P2(frac(3, 2))), "Use the reciprocal of each term.")),
+      job("Alternating drift", s("Signed signal", times2(plus2(sq2(seq2), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S(times2(plus2(sq2(seq2), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq2(times2(plus2(sq2(seq2), "3"), alt)), "Squaring removes the alternating sign.")),
+      job("Vector clock", s("Complex orbit", P2(z(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z(2, 1)) + " re", seq2), "Combine the real channel with a counter.")),
+      job("Rational telescoping", s("Rational increment", inv3(times2(seq2, plus2(seq2, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S(inv3(times2(seq2, plus2(seq2, "1")))), "The sum telescopes to a rational function of the index.")),
+      job("Polynomial pulse train", s("Power stream", P2(plus2("X", "3")), "Repeated polynomial multiplication raises the degree."), s("Derivative stream", D(P2(plus2("X", "3"))), "Differentiate each polynomial separately."), s("Second difference stream", delta(delta(P2(plus2("X", "3")))), "Compare objects two index steps apart.")),
+      job("Ordered matrix clocks", s("Upper powers", P2(shear(2)), "Use the powers of a fixed shear."), s("Lower powers", P2(shear(3, false)), "Use a second shear."), s("Matrix commutators", minus2(times2(P2(shear(2)), P2(shear(3, false))), times2(P2(shear(3, false)), P2(shear(2)))), "Combine both synchronized streams in both orders."))
+    ],
+    [
+      rule("First-order forcing", "f\u2032 \u2212 2f = e\u207B\u02E3; f(0)=1", minus2(times2(frac(4, 3), E(2)), times2(frac(1, 3), E(-1))), "A forcing term with a different exponent admits a scalar multiple as particular solution.", first(2, E(-1), 1)),
+      job("Integral and slope factory", s("Base function", times2(shift(2), E(-1)), "Use a polynomial envelope."), s("Integrated function", J(times2(shift(2), E(-1))), "Integrate from zero."), s("Slope", D(times2(shift(2), E(-1))), "Differentiate the same base.")),
+      rule("Second-order resonance", "f\u2033 \u2212 6f\u2032 + 9f = 2e\xB3\u02E3; f(0)=1, f\u2032(0)=3", times2(plus2(sq2("X"), "1"), E(3)), "Factor out e\xB3\u02E3; the remaining second derivative is constant.", ode(-6, 9, times2("2", E(3)), 1, 3)),
+      job("Symmetric response", s("Even response", div2(plus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Reflect the original in X=0."), s("Odd response", div2(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Subtract the reflected copy."), s("Odd slope", D(div2(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2")), "Differentiate the odd response.")),
+      rule("Gradient recovery", "f\u2033 \u2212 f = 0; f(0)=5, f\u2032(0)=1", plus2(times2("3", E(1)), times2("2", E(-1))), "Use both characteristic roots and solve the initial-value system.", ode(0, -1, n(0), 5, 1)),
+      job("Composed response", s("Slow response", B2(times2(sq2(shift(-1)), E(1)), times2("2", "X"), "comp"), "Compose the original with 2X."), s("Fast response", B2(times2(sq2(shift(-1)), E(1)), times2("3", "X"), "comp"), "Use a different time scale."), s("Fast accumulated response", J(B2(times2(sq2(shift(-1)), E(1)), times2("3", "X"), "comp")), "Integrate the fast copy.")),
+      rule("Coupled initial conditions", "A\u2032=A+B; B\u2032=2B; A(0)=3, B(0)=2", plus2(E(1), times2("2", E(2))), "Solve B first, then recover A using the integrating factor.", (a2, b2) => a2.k === "f" && b2.k === "f" && eq(f0(a2), num(3)) && eq(f0(b2), num(2)) && eq(deriv(a2), add(a2, b2)) && eq(deriv(b2), mul(num(2), b2)), times2("2", E(2))),
+      job("Exponential Wronskian", s("Product", times2(times2("X", E(-1)), times2(shift(-2), E(2))), "Two distinct envelope functions are the base."), s("Wronskian", minus2(times2(times2("X", E(-1)), D(times2(shift(-2), E(2)))), times2(D(times2("X", E(-1))), times2(shift(-2), E(2)))), "Compute the antisymmetric derivative combination."), s("Product integral", J(times2(times2("X", E(-1)), times2(shift(-2), E(2)))), "Integrate the product directly."))
+    ]
+  ];
+  var qualityDays = dailyDesigns.map((world2, d) => world2.map((design, i2) => make59(d, design, "d" + d + ":" + i2)));
+
   // src/daily-index.ts
   var deck = [
     [73, 41, 82, 123, 164, 205, 246, 287, 146, 114, 155, 196, 237, 278, 319, 360, 219, 187, 228, 269, 310, 351, 392, 433, 292, 260, 301, 342, 383, 424, 465, 506, 365, 406, 374, 488, 456, 497, 9, 50, 438, 169, 447, 32, 0, 41, 82, 123, 511, 242, 520, 105, 73, 114, 155, 196, 55, 315, 64, 178, 146, 187, 228, 269, 128, 388, 137, 251, 219, 260, 301, 342, 201, 461, 210, 324, 292, 333, 374, 415, 274, 5, 283, 397, 365, 406, 447, 488, 347, 78, 356, 470, 438, 479, 520, 32, 420, 151, 429, 14, 511, 23, 137, 105, 493, 224, 502, 87, 55, 96, 210, 178, 37, 297, 46, 160, 128, 169, 283, 251, 110, 370, 119, 233, 201, 242, 356, 324, 183, 443, 192, 306, 274, 315, 429, 397, 256, 516, 265, 379, 347, 388, 502, 470, 329, 60, 338, 452, 420, 461, 119, 87, 402, 133, 411, 525, 493, 5, 192, 160, 475, 206, 484, 69, 37, 78, 265, 233, 19, 279, 28, 142, 110, 151, 338, 306, 165, 352, 101, 215, 183, 224, 411, 379, 238, 425, 174, 288, 256, 297, 484, 452, 311, 498, 247, 361, 329, 370, 28, 525, 384, 42, 320, 434, 402, 443, 101, 215, 457, 115, 393, 507, 475, 516, 174, 288, 1, 188, 466, 51, 19, 60, 247, 361, 74, 261, 10, 124, 92, 206, 320, 434, 147, 334, 83, 197, 165, 279, 393, 507, 220, 480, 156, 270, 238, 352, 10, 124, 293, 170, 229, 343, 311, 425, 83, 197, 366, 243, 302, 416, 384, 498, 156, 270, 439, 316, 375, 489, 457, 42, 302, 343, 512, 462, 448, 33, 1, 115, 375, 489, 56, 6, 521, 106, 74, 188, 448, 179, 129, 152, 138, 179, 147, 261, 521, 252, 202, 225, 211, 252, 220, 334, 65, 325, 275, 298, 284, 398, 293, 407, 284, 398, 348, 371, 357, 471, 366, 480, 357, 307, 421, 444, 430, 15, 439, 24, 430, 380, 494, 517, 503, 88, 512, 97, 503, 453, 38, 61, 47, 234, 56, 170, 47, 526, 111, 134, 193, 307, 129, 243, 120, 143, 184, 207, 266, 380, 275, 316, 193, 289, 257, 280, 339, 453, 348, 389, 266, 362, 330, 353, 412, 526, 421, 462, 339, 508, 403, 426, 485, 70, 38, 6, 412, 125, 476, 499, 102, 143, 184, 152, 485, 271, 20, 116, 248, 216, 257, 225, 175, 344, 93, 262, 321, 289, 330, 298, 248, 417, 166, 408, 394, 362, 403, 371, 321, 490, 239, 25, 467, 435, 476, 444, 467, 107, 312, 244, 84, 52, 20, 517, 84, 180, 385, 317, 157, 125, 166, 61, 303, 253, 458, 390, 230, 198, 239, 134, 376, 326, 2, 463, 303, 271, 312, 207, 449, 399, 75, 80, 376, 344, 385, 280, 139, 472, 148, 372, 449, 490, 458, 353, 285, 89, 221, 445, 522, 107, 2, 426, 431, 162],
@@ -4588,8 +3731,8 @@
   var size = (n4) => n4 <= 7 ? 1 : n4 <= 10 ? 2 : n4 <= 14 ? 3 : n4 <= 21 ? 4 : 5;
   var entry = (v2, i2, x2) => v2.v[i2][0] === BigInt(x2) * v2.v[i2][1];
   var scalar2 = (v2) => entry(v2, 1, 0) && entry(v2, 2, 0) && v2.v[0][0] * v2.v[3][1] === v2.v[3][0] * v2.v[0][1];
-  var mat2 = (f2) => (v2) => v2.k === "m" && f2(v2);
-  function matrix2(f2, a2, b2, j) {
+  var mat = (f2) => (v2) => v2.k === "m" && f2(v2);
+  function matrix(f2, a2, b2, j) {
     const A4 = small(a2), B5 = small(b2), C4 = small(-b2);
     const shear3 = (n4, upper) => "I " + (Math.abs(n4) === 1 ? "" : small(Math.abs(n4)) + " ") + (upper ? "E12" : "E21") + (Math.abs(n4) === 1 ? "" : " mul") + (n4 < 0 ? " sub" : " add");
     const u2 = shear3(a2, true), v2 = shear3(b2, false);
@@ -4633,7 +3776,7 @@
           u2 + " " + B5 + " E21 mul mul " + shear3(-a2, true) + " mul",
           {
             goal: "A\xB2 = 0, A\u2081\u2081 = " + a2 * b2 + ", A\u2082\u2081 = " + b2,
-            test: mat2((x2) => zero(mul(x2, x2)) && entry(x2, 0, a2 * b2) && entry(x2, 2, b2))
+            test: mat((x2) => zero(mul(x2, x2)) && entry(x2, 0, a2 * b2) && entry(x2, 2, b2))
           }
         ];
       case 5:
@@ -4643,7 +3786,7 @@
           "E11 " + A4 + " " + B5 + " div E12 mul add",
           {
             goal: "P\xB2 = P, rank P = 1, P\u2081\u2082 = " + str(num(a2, b2)),
-            test: mat2(
+            test: mat(
               (x2) => eq(mul(x2, x2), x2) && eq(op("tr", x2), num(1)) && eq({ k: "n", v: [x2.v[1]] }, num(a2, b2))
             )
           }
@@ -4655,7 +3798,7 @@
           A4 + " E11 mul " + B5 + " E22 mul sub",
           {
             goal: "tr A = " + (a2 - b2) + ", det A = \u2212" + a2 * b2,
-            test: mat2((x2) => eq(op("tr", x2), num(a2 - b2)) && eq(op("det", x2), num(-a2 * b2)))
+            test: mat((x2) => eq(op("tr", x2), num(a2 - b2)) && eq(op("det", x2), num(-a2 * b2)))
           }
         ];
       case 7:
@@ -4665,7 +3808,7 @@
           A4 + " E11 mul " + B5 + " E22 mul add E12 add",
           {
             goal: "A\xB2 \u2212 " + (a2 + b2) + "A + " + a2 * b2 + "I = 0, A non-scalar",
-            test: mat2((x2) => !scalar2(x2) && zero(add(add(mul(x2, x2), mul(num(-a2 - b2), x2)), mul(num(a2 * b2), I))))
+            test: mat((x2) => !scalar2(x2) && zero(add(add(mul(x2, x2), mul(num(-a2 - b2), x2)), mul(num(a2 * b2), I))))
           }
         ];
       case 11:
@@ -4847,7 +3990,7 @@
           ]
         ][f2];
       case 4:
-        return matrix2(f2, a2, b2, j);
+        return matrix(f2, a2, b2, j);
       case 5:
         return [
           ["Memory line", "Use a second-order linear recurrence starting at 0, 1.", A4 + " " + B5 + " rec"],
@@ -5107,7 +4250,7 @@
         return !zero(v2);
     }
   }
-  var exact2 = (name2, d, target, hint, par, count = 8) => ({
+  var exact = (name2, d, target, hint, par, count = 8) => ({
     name: name2,
     d,
     target,
@@ -5117,60 +4260,60 @@
     par,
     count
   });
-  var z4 = (...v2) => vec("c", ...v2);
+  var z2 = (...v2) => vec("c", ...v2);
   var p = (...v2) => vec("p", ...v2);
-  var m2 = (...v2) => vec("m", ...v2);
+  var m = (...v2) => vec("m", ...v2);
   var classic = [
-    exact2(
+    exact(
       "First shipment",
       0,
       num(5),
       "Place a right-facing belt in the orange gap. The adder combines 2 and 3. Keep the line running until eight crates reach the depot.",
       3
     ),
-    exact2(
+    exact(
       "Double shift",
       0,
       num(6),
       "Tap the adder and choose Replace. Select Multiply to turn 2 and 3 into 6.",
       3
     ),
-    exact2(
+    exact(
       "One more turn",
       0,
       num(9),
       "Tap the source marked 2 and change its output to 3. Use Multiply at the junction.",
       3
     ),
-    exact2(
+    exact(
       "Prime time",
       0,
       num(7),
       "Feed 2 and 3 to Multiply. Add another 1 to the result. Draw the second line from a new source into the side of Add.",
       5
     ),
-    exact2(
+    exact(
       "Heavy industry",
       0,
       num(17),
       "Build 3 \xD7 3, multiply by 2, then subtract 1. Swap the inputs of Subtract if needed.",
       7
     ),
-    exact2(
+    exact(
       "Split decision",
       1,
       num(2, 3),
       "Use Divide with 2 on input A and 3 on B. Tap the machine to swap A and B.",
       3
     ),
-    exact2("In reverse", 1, num(1, 9), "Square 3, then use Inverse. A single input is enough for each.", 3),
-    exact2("Fine balance", 1, num(5, 6), "Combine the reciprocals of 2 and 3.", 5),
-    exact2("Compound interest", 1, num(25, 4), "Square the sum of 1 and 3/2.", 6),
-    exact2("Precision work", 1, num(27, 8), "Cube a ratio of two adjacent integers.", 4),
-    exact2("Imaginary cargo", 2, z4(2, 1), "Set one source to i and add 2.", 3),
-    exact2("Mirror line", 2, z4(3, -2), "Build 3 + 2i and pass it through Conjugate. Subtraction also works.", 5),
-    exact2("Quarter turn", 2, z4(-3, 4), "Square a complex number with real part 1 and imaginary part 2.", 6),
-    exact2("True heading", 2, op("arg", z4(-1, 1)), "Feed i \u2212 1 to Argument. It lies in quadrant II.", 4),
+    exact("In reverse", 1, num(1, 9), "Square 3, then use Inverse. A single input is enough for each.", 3),
+    exact("Fine balance", 1, num(5, 6), "Combine the reciprocals of 2 and 3.", 5),
+    exact("Compound interest", 1, num(25, 4), "Square the sum of 1 and 3/2.", 6),
+    exact("Precision work", 1, num(27, 8), "Cube a ratio of two adjacent integers.", 4),
+    exact("Imaginary cargo", 2, z2(2, 1), "Set one source to i and add 2.", 3),
+    exact("Mirror line", 2, z2(3, -2), "Build 3 + 2i and pass it through Conjugate. Subtraction also works.", 5),
+    exact("Quarter turn", 2, z2(-3, 4), "Square a complex number with real part 1 and imaginary part 2.", 6),
+    exact("True heading", 2, op("arg", z2(-1, 1)), "Feed i \u2212 1 to Argument. It lies in quadrant II.", 4),
     {
       name: "On the circle",
       d: 2,
@@ -5180,10 +4323,10 @@
       count: 6,
       test: (a2) => (a2.k === "c" || a2.k === "rad") && !!a2.v[0][0] && !!a2.v[1][0] && eq(op("abs", a2), num(1))
     },
-    exact2("Variable supply", 3, p(1, 1), "X is a raw resource. Add the constant 1.", 3),
-    exact2("Perfect square", 3, p(1, 2, 1), "Route X + 1 through Square.", 4),
-    exact2("Chain rule", 3, p(3, 6, 3), "Differentiate the cube of X + 1.", 5),
-    exact2(
+    exact("Variable supply", 3, p(1, 1), "X is a raw resource. Add the constant 1.", 3),
+    exact("Perfect square", 3, p(1, 2, 1), "Route X + 1 through Square.", 4),
+    exact("Chain rule", 3, p(3, 6, 3), "Differentiate the cube of X + 1.", 5),
+    exact(
       "Factor floor",
       3,
       p(4, 10, 6),
@@ -5199,7 +4342,7 @@
       count: 6,
       test: cubic
     },
-    exact2("Off diagonal", 4, m2(0, 1, 1, 0), "Add E12 and its transpose, or combine two elementary sources.", 3),
+    exact("Off diagonal", 4, m(0, 1, 1, 0), "Add E12 and its transpose, or combine two elementary sources.", 3),
     {
       name: "Unit determinant",
       d: 4,
@@ -5207,7 +4350,7 @@
       hint: "Add a strictly upper triangular matrix to I.",
       par: 3,
       count: 8,
-      test: (a2) => a2.k === "m" && !eq(a2, I) && !eq(a2, m2(-1, 0, 0, -1)) && eq(op("det", a2), num(1))
+      test: (a2) => a2.k === "m" && !eq(a2, I) && !eq(a2, m(-1, 0, 0, -1)) && eq(op("det", a2), num(1))
     },
     {
       name: "Vanishing act",
@@ -5268,10 +4411,10 @@
   };
   function classicDaily(date) {
     let s2 = Number(date.replaceAll("-", "")), d = s2 % 5, a2 = 2 + s2 % 7, b2 = 1 + s2 * 13 % 5;
-    return exact2(
+    return exact(
       "Daily challenge",
       d,
-      [num(a2 * b2 + 7), num(a2 * a2 + 1, b2 + 3), z4(a2, -b2), p(a2 * b2, a2 + b2, 1), m2(1 + a2 * b2, a2, b2, 1)][d],
+      [num(a2 * b2 + 7), num(a2 * a2 + 1, b2 + 3), z2(a2, -b2), p(a2 * b2, a2 + b2, 1), m(1 + a2 * b2, a2, b2, 1)][d],
       [
         "Multiply " + a2 + " by " + b2 + ", then add 7. Build 7 as 2 \xD7 3 + 1.",
         "Square " + a2 + " and add 1. Divide the result by " + (b2 + 3) + ".",
@@ -5611,6 +4754,7 @@
         }
         if (l && (ports.length < l || ports.some((d) => !n4.input.has(d)))) continue;
         if (n4.id === "hub" && this.freight && !pulse(this.freight.spec.customers[n4.lane ?? 0].pattern, this.time)) continue;
+        if (n4.id === "hub" && this.mission.depotService && !pulse(this.mission.depotService[n4.lane ?? 0], this.time)) continue;
         if (!l && !(this.freight && n4.id === "feed" ? pulse(this.freight.spec.sources[n4.lane].pattern, this.time) : sourceTick)) continue;
         if (this.freight?.spec.cycle && n4.tick !== void 0 && !["hub", "feed", "src", "split", "filter", "switch", "register"].includes(n4.id) && this.time - n4.tick < this.freight.spec.cycle) continue;
         const args = ports.map((d) => n4.input.get(d));
@@ -5734,76 +4878,6 @@
         }
     }
   };
-
-  // src/scoring.ts
-  var scoreVersion = 42;
-  function recordOf(s2) {
-    if (!s2) return void 0;
-    s2 = repriceWorkshop(s2);
-    for (const n4 of [s2.best, s2.finishedCost]) {
-      if (n4 !== void 0 && Number.isSafeInteger(n4) && (n4 > 0 || n4 === 0 && (s2.done || s2.cleared))) return n4;
-    }
-    return s2.done || s2.cleared ? Infinity : void 0;
-  }
-  function currentRecordOf(s2, m3) {
-    const best = recordOf(s2);
-    return best !== void 0 && !timingCurrent(s2?.production, m3) ? Infinity : best;
-  }
-  function recordsFor(store, key2) {
-    return levels.map((_, i2) => {
-      const raw2 = store.getItem(key2 + orderKey(i2));
-      if (raw2) {
-        try {
-          return recordOf(JSON.parse(raw2));
-        } catch {
-        }
-      }
-      return void 0;
-    });
-  }
-  function campaignScores(store, key2) {
-    const records2 = recordsFor(store, key2);
-    const grades2 = records2.map((best, i2) => rating(best, levels[i2]));
-    for (const [i2, m3] of revised) {
-      let best;
-      try {
-        best = currentRecordOf(JSON.parse(store.getItem(key2 + revisionKey(i2)) ?? "null"), m3);
-      } catch {
-      }
-      if (best !== void 0) records2[i2] = records2[i2] ?? best;
-      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
-    }
-    for (const [i2, m3] of campaign5) {
-      let best;
-      try {
-        best = recordOf(JSON.parse(store.getItem(key2 + campaign5Key(i2)) ?? "null"));
-      } catch {
-      }
-      if (best !== void 0) records2[i2] = records2[i2] ?? best;
-      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
-    }
-    return { records: records2, grades: grades2 };
-  }
-  function regrade(p4, records2, grades2) {
-    const prior = p4.stars;
-    p4.stars = grades2 ? grades2.reduce((a2, b2) => a2 + b2, 0) : records2.reduce((sum2, best, i2) => sum2 + rating(best, levels[i2]), 0);
-    p4.starCredits = Math.max(p4.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p4.stars / 10));
-    p4.scoreVersion = scoreVersion;
-  }
-  var visibleOrder = (i2) => !!levels[i2] && !(i2 >= logisticsStart && i2 < logisticsRevisionStart) && (!levels[i2].task || labIds.includes(labSlotNumber(i2)));
-  function currentScores(store, key2) {
-    const records2 = levels.map((_, i2) => {
-      if (!visibleOrder(i2)) return void 0;
-      try {
-        return currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i2)) ?? "null"), activeMission(i2, levels[i2]));
-      } catch {
-        return void 0;
-      }
-    });
-    const grades2 = records2.map((best, i2) => rating(best, activeMission(i2, levels[i2])));
-    return { records: records2, grades: grades2 };
-  }
-  var goldenStar = (best, par) => best !== void 0 && Number.isSafeInteger(best) && best >= 0 && best < par;
 
   // src/diagnostics.ts
   var FlowDiagnostics = class {
@@ -5998,8 +5072,8 @@
       }, benchmarkCadence);
       if (measureFlow) this.diagnostics = new FlowDiagnostics(this.factory);
       const topology2 = commissioningTopology(this.factory);
-      this.warmup = (legacyProtocol ? mission2.industrial ? legacyWarmupFor(this.factory) : Math.max(60, cells.length * 2 + 30) : topology2.warmup) + warmupOffset;
-      this.stabilityWindows = Array.from({ length: !legacyProtocol && mission2.industrial && !mission2.logistics && topology2.longTest ? stabilityWindowCount : 0 }, () => this.counts.map(() => 0));
+      this.warmup = (legacyProtocol ? mission2.industrial ? legacyWarmupFor(this.factory) : Math.max(60, cells.length * 2 + 30) : topology2.warmup) + warmupOffset + (mission2.depotService ? 180 : 0);
+      this.stabilityWindows = Array.from({ length: !legacyProtocol && mission2.industrial && !mission2.logistics && (topology2.longTest || mission2.depotService) ? stabilityWindowCount : 0 }, () => this.counts.map(() => 0));
       this.regimeTests = (mission2.logistics?.regimes ?? []).map((r3) => {
         const s2 = regimeSpec(mission2.logistics, r3);
         return new _ProductionTest(cells, { ...mission2, logistics: s2, industrial: { ...mission2.industrial, quotas: s2.customers.map((c6) => c6.quota) } }, false, 0, legacyProtocol);
@@ -6079,6 +5153,987 @@
       return { cadence: benchmarkCadence, ...this.mission.industrial && !this.legacyProtocol ? { commissionVersion } : {}, ...this.stabilityWindows.length ? { stabilityWindows: this.stabilityWindows.map((w2) => [...w2]) } : {}, ...this.mission.processing ? { timingVersion } : {}, ...this.mission.industrial?.balanceVersion ? { balanceVersion: this.mission.industrial.balanceVersion } : {}, counts: [...this.counts], ...this.mission.logistics ? { freightOrigins: this.origins } : {}, ...this.regimeTests.length ? { freightRegimes: this.regimeTests.map((t3, i2) => ({ name: this.mission.logistics.regimes[i2].name, windows: t3.windows, origins: t3.origins })) } : {}, ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
     }
   };
+
+  // src/load-trials.ts
+  var loadTrialVersion = 1;
+  var loadTrialNames = ["Staggered collection", "Batch collection"];
+  var verifiedCoreSites = /* @__PURE__ */ new Set([26, 27, 28, 29, 30, 31, 58, 59, 60, 61, 62, 90, 91, 123, 154, 155]);
+  function supportsLoadTrial(m3) {
+    return !!m3.foundry && !m3.foundry.pilot && m3.foundry.stage >= 2 && (m3.d >= 5 || verifiedCoreSites.has(m3.d * 32 + 24 + m3.foundry.stage));
+  }
+  function loadScenarios(m3) {
+    if (!supportsLoadTrial(m3)) return [];
+    const n4 = m3.lanes.length, max = Math.max(...m3.industrial.quotas.filter((q5) => q5 < 55));
+    const open = Math.min(windowTicks, Math.max(30, max + 5));
+    const mask = (lane2, regime) => Array.from({ length: windowTicks }, (_, t3) => {
+      const phase2 = regime ? 0 : Math.floor(lane2 * windowTicks / n4);
+      const pos = (t3 + phase2) % windowTicks;
+      return m3.industrial.quotas[lane2] >= 55 || pos < open;
+    }).map((v2) => v2 ? "1" : "0").join("");
+    return loadTrialNames.map((_, r3) => ({ ...m3, depotService: Array.from({ length: n4 }, (_2, i2) => mask(i2, r3)) }));
+  }
+  var LoadTrial = class {
+    tests;
+    cells;
+    index = 0;
+    constructor(cells, m3, measureFlow = false) {
+      this.cells = cloneCells(cells);
+      this.tests = loadScenarios(m3).map((s2) => new ProductionTest(this.cells, s2, measureFlow));
+      if (!this.tests.length) throw Error("No load trial for this contract");
+    }
+    get active() {
+      return this.tests[Math.min(this.index, this.tests.length - 1)];
+    }
+    get phase() {
+      return Math.min(this.index, this.tests.length - 1);
+    }
+    get progress() {
+      return this.done ? 1 : (this.index + this.active.progress) / this.tests.length;
+    }
+    get done() {
+      return this.index >= this.tests.length;
+    }
+    step() {
+      if (!this.done) {
+        this.active.step();
+        if (this.active.done) this.index++;
+      }
+    }
+    record() {
+      if (!this.done || !this.tests.every((t3) => t3.qualified)) return;
+      return { version: loadTrialVersion, plan: { cost: costOf(this.cells), tiles: pack(this.cells) }, windows: this.tests.map((t3) => t3.allWindows.map((w2) => [...w2])) };
+    }
+  };
+  function betterLoadTrial(a2, b2) {
+    return !b2 || b2.version !== loadTrialVersion || a2.plan.cost < b2.plan.cost || a2.plan.cost === b2.plan.cost && a2.plan.tiles.length < b2.plan.tiles.length;
+  }
+
+  // src/foundry-pars.ts
+  var foundryPars = { "24": { "machines": 22, "compact": 347, "sources": 4 }, "25": { "machines": 35, "compact": 488, "sources": 6 }, "26": { "machines": 54, "compact": 1205, "sources": 4 }, "27": { "machines": 76, "compact": 1445, "sources": 9 }, "28": { "machines": 89, "compact": 1896, "sources": 11 }, "29": { "machines": 137, "compact": 2247, "sources": 38 }, "30": { "machines": 177, "compact": 3699, "sources": 39 }, "31": { "machines": 246, "compact": 4199, "sources": 44 }, "56": { "machines": 17, "compact": 269, "sources": 3 }, "57": { "machines": 25, "compact": 358, "sources": 6 }, "58": { "machines": 27, "compact": 463, "sources": 6 }, "59": { "machines": 59, "compact": 1001, "sources": 9 }, "60": { "machines": 78, "compact": 1403, "sources": 12 }, "61": { "machines": 121, "compact": 2071, "sources": 22 }, "62": { "machines": 133, "compact": 2493, "sources": 18 }, "63": { "machines": 210, "compact": 4475, "sources": 27 }, "88": { "machines": 8, "compact": 110, "sources": 2 }, "89": { "machines": 15, "compact": 163, "sources": 6 }, "90": { "machines": 17, "compact": 218, "sources": 6 }, "91": { "machines": 32, "compact": 470, "sources": 7 }, "92": { "machines": 48, "compact": 680, "sources": 10 }, "93": { "machines": 74, "compact": 1201, "sources": 14 }, "94": { "machines": 87, "compact": 1313, "sources": 19 }, "95": { "machines": 125, "compact": 2335, "sources": 21 }, "120": { "machines": 10, "compact": 131, "sources": 3 }, "121": { "machines": 18, "compact": 212, "sources": 6 }, "122": { "machines": 27, "compact": 385, "sources": 7 }, "123": { "machines": 34, "compact": 429, "sources": 10 }, "124": { "machines": 52, "compact": 749, "sources": 13 }, "125": { "machines": 77, "compact": 1418, "sources": 18 }, "126": { "machines": 144, "compact": 2287, "sources": 35 }, "127": { "machines": 199, "compact": 3918, "sources": 45 }, "152": { "machines": 12, "compact": 142, "sources": 3 }, "153": { "machines": 19, "compact": 264, "sources": 6 }, "154": { "machines": 26, "compact": 340, "sources": 10 }, "155": { "machines": 44, "compact": 603, "sources": 12 }, "156": { "machines": 65, "compact": 927, "sources": 21 }, "157": { "machines": 94, "compact": 1450, "sources": 27 }, "158": { "machines": 119, "compact": 2035, "sources": 29 }, "159": { "machines": 173, "compact": 3123, "sources": 46 } };
+
+  // src/foundries.ts
+  var designs3 = [
+    {
+      name: "Foundry",
+      formulas: {
+        U: "3 3 mul 3 mul 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul 2 mul 2 mul add",
+        V: "3 3 mul 3 mul 2 2 mul 2 mul 2 mul add",
+        W: "U V add",
+        Q: "U V quo",
+        R: "U V mod",
+        H: "W V mul",
+        J: "V 1 add",
+        K: "W 2 2 mul 2 mul 2 mul 2 mul 2 mul 2 mul 2 mul mul R add"
+      },
+      products: [
+        ["Forged cores", "U", "Look for a sum of two prime powers."],
+        ["Alloy billets", "W", "The core stream plus a common small alloy charge."],
+        ["Reduction gears", "Q", "Euclidean quotient of the core by the alloy charge."],
+        ["Trim inventory", "R", "The remainder of the same Euclidean division."],
+        ["Heavy bearings", "H", "Scale the alloy billets by the alloy charge."],
+        ["Oversize bearings", "W J mul", "Reuse the billets and vary the multiplier."],
+        ["Precision rings", "H U sub", "The heavy bearing stream also supplies this order."],
+        ["Square clearance", "U W V add mul", "Use a difference of two squares."],
+        ["Packed tags", "K", "Use a binary shift and the remainder stream."],
+        ["Packed quotient", "K V quo", "Carry the tagged parts through a reduction line."],
+        ["Packed residue", "K V mod", "Recover the remainder from the tagged parts."],
+        ["Reinforced frames", "W U R sub mul R add", "Combine the heavy bearings with the old quotient and residue."]
+      ],
+      briefs: [
+        "Establish a core-and-alloy supply.",
+        "Start the Euclidean reduction line and increase core production.",
+        "Recover leftover material while increasing the alloy supply.",
+        "Introduce a new bearing line without abandoning reduction.",
+        "Scale up core output and diversify the bearing line.",
+        "Use existing intermediates for two distinct finishing processes.",
+        "Introduce binary packing and reuse the reduction line.",
+        "Complete the packing network and reinforce the original bearings."
+      ]
+    },
+    {
+      name: "Refinery",
+      formulas: {
+        U: "3 cube 2 add 3 sq 2 add div",
+        V: "3 sq 2 sub 3 cube 1 sub div",
+        S: "U V add",
+        D: "U V sub",
+        P: "U V mul",
+        Q: "U V div",
+        H: "P 2 mul S div",
+        K: "D S div"
+      },
+      products: [
+        ["Pressure ratio", "U", "Factor the numerator and denominator independently."],
+        ["Mixed pressure", "S", "Blend the first ratio with a second, smaller fraction."],
+        ["Differential pressure", "D", "Share both fractions between the sum and difference."],
+        ["Reciprocal mixture", "S inv", "Invert the blended pressure stream."],
+        ["Compound pressure", "P", "Multiply the two base ratios."],
+        ["Ratio transfer", "Q", "Divide the two base ratios."],
+        ["Harmonic regulator", "H", "The harmonic mean uses the product and sum already in production."],
+        ["Quadratic regulator", "S sq D sq sub", "Exploit the difference of squares of the sum and difference."],
+        ["Cross-ratio", "K", "Divide the pressure difference by the mixture."],
+        ["Cross-ratio return", "K inv", "The previous regulator can be inverted."],
+        ["Cubic compensation", "K cube P mul", "Use the cross-ratio together with the old product."],
+        ["Final calibration", "H K add inv", "Combine the harmonic regulator with the cross-ratio."]
+      ],
+      briefs: [
+        "Build two related pressure products.",
+        "Split the input ratios to make a differential line.",
+        "Introduce inversion and raise the blend rate.",
+        "Use both pressure streams in a compound product.",
+        "Expand the pressure transfer network.",
+        "Add harmonic and quadratic regulators without duplicating all ratios.",
+        "Build a shared cross-ratio and its inverse.",
+        "Finish the precision calibration network."
+      ]
+    },
+    {
+      name: "Signal works",
+      formulas: {
+        U: "3 i sub inv i add",
+        V: "1 2 sq i mul add 2 i add div",
+        S: "U V add",
+        D: "U V sub",
+        P: "U V mul",
+        Q: "U V div",
+        Z: "S S abs div"
+      },
+      products: [
+        ["Optical amplitude", "U", "Form a single Gaussian quotient."],
+        ["Squared amplitude", "U sq", "Share the amplitude before squaring it."],
+        ["Mirrored amplitude", "U conj", "Conjugate the same optical stream."],
+        ["Reciprocal amplitude", "U inv", "Invert the amplitude."],
+        ["Interference sum", "S", "Mix the original amplitude with another Gaussian quotient."],
+        ["Interference difference", "D", "Share the two amplitudes between add and subtract."],
+        ["Modulated signal", "P", "Multiply the two amplitudes."],
+        ["Phase compensation", "Q", "Divide the two amplitudes."],
+        ["In-phase component", "S sq re", "Square the interference sum; extract its real component."],
+        ["Quadrature component", "S sq im", "The same square supplies the imaginary component."],
+        ["Signal intensity", "S abs sq", "The squared modulus is the signal intensity."],
+        ["Unit direction", "Z", "Normalize the shared interference sum by its exact modulus."]
+      ],
+      briefs: [
+        "Establish an amplitude and a transformed stream.",
+        "Add conjugation and increase the original amplitude output.",
+        "Supply reciprocals at the same time as the existing signals.",
+        "Introduce a second amplitude and mix both signals.",
+        "Use the same inputs to produce a differential signal.",
+        "Build modulation and phase compensation on shared streams.",
+        "Extract Cartesian components from the same nonlinear signal.",
+        "Measure intensity and normalize the direction."
+      ]
+    },
+    {
+      name: "Profile mill",
+      formulas: {
+        U: "X 2 sub sq X 3 add mul",
+        V: "X 1 add X 2 sub mul",
+        W: "U V mul",
+        T: "W X 2 add comp",
+        R: "W X 2 mul comp"
+      },
+      products: [
+        ["Machined profile", "U", "Factor the cubic with a double root."],
+        ["Profile slope", "U diff", "Use a shared upstream polynomial."],
+        ["Profile curvature", "U diff diff", "Differentiate the slope once more."],
+        ["Translated profile", "U X 1 add comp", "Compose the original profile with a translation."],
+        ["Composite profile", "W", "Share the profile and a new quadratic factor."],
+        ["Composite slope", "W diff", "Derive the composite profile once."],
+        ["Offset tooling", "T", "Translate the composite profile."],
+        ["Scaled tooling", "R", "Compose with a scaling rather than a translation."],
+        ["Even profile", "W W 1 2 sub X mul comp add 2 div", "Separate the even part of the composite profile."],
+        ["Odd profile", "W W 1 2 sub X mul comp sub 2 div", "Share the reflected polynomial with the even-part line."],
+        ["Offset curvature", "T diff diff", "Derive an existing offset product twice."],
+        ["Final contour", "T R sub diff", "Differentiate the difference of two previous profiles."]
+      ],
+      briefs: [
+        "Build a profile and its first derivative.",
+        "Extract curvature and raise the base profile rate.",
+        "Add translation without duplicating all upstream operations.",
+        "Introduce a new factor and a composite profile.",
+        "Supply the composite slope while increasing the base output.",
+        "Reuse the composite product for two different compositions.",
+        "Separate the even and odd parts using a shared reflection.",
+        "Complete the finishing network with higher-order derivatives."
+      ]
+    },
+    {
+      name: "Matrix works",
+      formulas: {
+        U: "I 2 E12 mul add I 3 E21 mul add mul",
+        V: "2 1 row 1 1 row mat",
+        W: "U V mul",
+        Z: "V U mul",
+        P: "W E11 mul W inv mul"
+      },
+      products: [
+        ["Transmission matrix", "U", "Compose an upper and a lower shear."],
+        ["Reverse transmission", "U inv", "Invert the original transmission."],
+        ["Transposed transmission", "U trans", "A common matrix feeds both branches."],
+        ["Squared transmission", "U sq", "Reuse the original matrix before squaring."],
+        ["Forward assembly", "W", "Multiply the transmission by a second matrix."],
+        ["Reverse assembly", "Z", "Use the same matrices in reversed order."],
+        ["Commutator", "W Z sub", "Subtract the forward and reverse products."],
+        ["Change of basis", "W U inv mul", "Conjugate the second matrix by the first."],
+        ["Assembly inverse", "W inv", "Invert the forward assembly."],
+        ["Gram matrix", "W trans W mul", "Share the forward assembly with a transpose-and-product branch."],
+        ["Oblique projection", "P", "Conjugate an elementary projection by the forward assembly."],
+        ["Complementary projection", "I P sub", "Reuse the projection and subtract it from the identity."]
+      ],
+      briefs: [
+        "Build an invertible transmission and its inverse.",
+        "Add transposition and raise transmission output.",
+        "Supply powers of the same transmission at a different rate.",
+        "Introduce a second matrix and an ordered product.",
+        "Supply the reverse product while scaling up the transmission.",
+        "Use noncommutativity in two new assembly lines.",
+        "Add matrix inversion and a Gram matrix.",
+        "Build complementary projectors from one change of basis."
+      ]
+    }
+  ];
+  var foundrySizes = [2, 3, 4, 5, 6, 8, 10, 12];
+  var raisesByWorld = [
+    [[], [[0, 40]], [[1, 40]], [[2, 40]], [[0, 60]], [[4, 40], [6, 40]], [[1, 60], [5, 40]], [[2, 60], [8, 40]]],
+    [[], [[1, 40]], [[0, 40]], [[3, 40]], [[1, 60]], [[4, 40]], [[2, 40], [5, 40]], [[0, 60], [3, 60], [6, 40], [9, 40]]],
+    [[], [[1, 40]], [[2, 40]], [[0, 40]], [[1, 60]], [[4, 40], [7, 40]], [[0, 60], [5, 40]], [[2, 60], [6, 40], [9, 40], [11, 40]]],
+    [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[3, 40], [6, 40]], [[4, 60], [7, 40], [8, 40], [11, 40]]],
+    [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[0, 60], [3, 40]], [[4, 60], [6, 40], [8, 40], [9, 40]]]
+  ];
+  function expand2(recipe, formulas2) {
+    return recipe.split(" ").map((t3) => Object.hasOwn(formulas2, t3) ? expand2(formulas2[t3], formulas2) : t3).join(" ");
+  }
+  function foundryIndex(d, stage) {
+    return d * 32 + 24 + stage;
+  }
+  var foundries = designs3.map((design, d) => {
+    const quotas = [];
+    const products2 = design.products.map(([name2, formula, lead]) => {
+      const recipe = expand2(formula, design.formulas), target = reference(recipe)[0];
+      return { name: name2, d, goal: str(target), test: (v2) => eq(v2, target), target, recipe, lead, hint: lead, par: 0, count: 20 };
+    });
+    return foundrySizes.map((n4, stage) => {
+      const previous = quotas.length;
+      while (quotas.length < n4) quotas.push(20);
+      for (const [lane2, rate2] of raisesByWorld[d][stage]) quotas[lane2] = rate2;
+      const par = foundryPars[foundryIndex(d, stage)]?.machines ?? 1;
+      return calibrateIndustry({
+        name: design.name + " " + (stage + 1),
+        d,
+        goal: n4 + " continuous depots",
+        lanes: products2.slice(0, n4),
+        count: 20,
+        par,
+        processing: stage < 3 ? 1 : 2,
+        industrial: { index: -1, quotas: quotas.map(timedQuota) },
+        foundry: { stage, previous, brief: design.briefs[stage] },
+        hint: design.briefs[stage],
+        test: () => false
+      }, d * 8 + stage);
+    });
+  });
+  function foundryFloor(m3) {
+    return m3.lanes.map((_, lane2) => {
+      const district = Math.floor(lane2 / 4);
+      return { id: "hub", dir: 0, lane: lane2, x: 5 + district % 2 * 18, y: Math.floor(district / 2) * 28 + lane2 % 4 * 6 };
+    });
+  }
+
+  // src/late-foundry-pars.ts
+  var lateFoundryPars = { "184": { "machines": 15, "compact": 181, "sources": 3 }, "185": { "machines": 22, "compact": 284, "sources": 6 }, "186": { "machines": 23, "compact": 367, "sources": 6 }, "187": { "machines": 38, "compact": 603, "sources": 9 }, "188": { "machines": 45, "compact": 686, "sources": 10 }, "189": { "machines": 56, "compact": 870, "sources": 14 }, "190": { "machines": 77, "compact": 1146, "sources": 19 }, "191": { "machines": 89, "compact": 1473, "sources": 20 }, "216": { "machines": 11, "compact": 131, "sources": 3 }, "217": { "machines": 18, "compact": 223, "sources": 6 }, "218": { "machines": 26, "compact": 462, "sources": 6 }, "219": { "machines": 46, "compact": 652, "sources": 9 }, "220": { "machines": 59, "compact": 880, "sources": 12 }, "221": { "machines": 93, "compact": 1830, "sources": 12 }, "222": { "machines": 129, "compact": 2466, "sources": 24 }, "223": { "machines": 144, "compact": 2785, "sources": 24 } };
+
+  // src/late-foundries.ts
+  var A2 = "1 sum 3 sq 2 sub mod";
+  var B3 = "1 sum 2 3 add mod";
+  var Q = A2 + " sq " + B3 + " add";
+  var W = A2 + " 2 3 add mul " + B3 + " add";
+  var Z2 = Q + " i prod mul";
+  var J2 = "E21 E12 sub prod";
+  var C2 = W + " " + J2 + " mul";
+  var S2 = "I " + A2 + " E12 mul add";
+  var sequences = [
+    ["Seven-phase clock", A2, "n mod 7", 7, "Number the terms before reducing them modulo seven."],
+    ["Phase energy", Q, "(n mod 7)\xB2 + (n mod 5)", 35, "Both clocks can be shared with separate customers."],
+    ["Five-phase clock", B3, "n mod 5", 5, "Extract the other phase of the energy calculation."],
+    ["Phase difference", A2 + " " + B3 + " sub", "(n mod 7) \u2212 (n mod 5)", 35, "Reuse both phase streams; preserve the order of subtraction."],
+    ["Packed phase", W, "5(n mod 7) + (n mod 5)", 35, "Encode two residues as one mixed-radix value."],
+    ["Rotating energy", Z2, "[(n mod 7)\xB2 + (n mod 5)] i\u207F", 140, "Multiply the energy by a repeating quarter-turn."],
+    ["In-phase signal", Z2 + " re", "Re([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract one component of the rotating energy."],
+    ["Quadrature signal", Z2 + " im", "Im([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract the complementary component without rebuilding the oscillator."],
+    ["Rotation gear", J2, "J\u207F, J = E\u2082\u2081 \u2212 E\u2081\u2082", 4, "An accumulation in product mode can cycle through powers of a rotation."],
+    ["Encoded rotations", C2, "[5(n mod 7) + (n mod 5)] J\u207F, J = E\u2082\u2081 \u2212 E\u2081\u2082", 140, "Combine the encoded phase and the matrix oscillator."],
+    ["Shear commutator", S2 + " " + J2 + " mul " + J2 + " " + S2 + " mul sub", "SJ\u207F \u2212 J\u207FS, S = I + (n mod 7) E\u2081\u2082, J = E\u2082\u2081 \u2212 E\u2081\u2082", 28, "The two multiplication orders share the same moving shear and rotation."],
+    ["Rotation energy", C2 + " det", "det([5(n mod 7) + (n mod 5)] J\u207F), J = E\u2082\u2081 \u2212 E\u2081\u2082", 140, "Exploit the determinant of a scalar multiple of a rotation."]
+  ];
+  var F2 = "X sq 1 add 2 X mul exp mul";
+  var G2 = "X 2 sub X 1 2 sub mul exp mul";
+  var P3 = F2 + " " + G2 + " mul";
+  var R2 = P3 + " 1 2 sub X mul comp";
+  var E2 = P3 + " " + R2 + " add 2 div";
+  var O = P3 + " " + R2 + " sub 2 div";
+  var functions = [
+    ["Thermal response", F2, "", 0, "Produce a quadratic profile multiplied by an exponential."],
+    ["Response slope", F2 + " diff", "", 0, "Derive the shared response."],
+    ["Stored heat", F2 + " integrate", "", 0, "Integrate the response from zero."],
+    ["Return pulse", G2, "", 0, "Build a linear polynomial times a decaying exponential."],
+    ["Combined response", F2 + " " + G2 + " add", "", 0, "Combine the two original responses."],
+    ["Coupled response", P3, "", 0, "The product has a simpler exponential rate."],
+    ["Wronskian", F2 + " " + G2 + " diff mul " + F2 + " diff " + G2 + " mul sub", "", 0, "Combine the derivatives of both original signals in opposite products."],
+    ["Accumulated coupling", P3 + " integrate", "", 0, "Integrate the coupled response from zero."],
+    ["Symmetric response", E2, "", 0, "Reflect the coupled response across the vertical axis and average."],
+    ["Antisymmetric response", O, "", 0, "Reuse the reflected response, but take a half-difference."],
+    ["Curvature of coupling", P3 + " diff diff", "", 0, "The coupled response supports higher derivatives."],
+    ["Balanced output", E2 + " diff " + O + " integrate add", "", 0, "Combine the derivative of the even part with the primitive of the odd part."]
+  ];
+  var seqBriefs = [
+    "Commission two indexed streams. Each starts at n = 1, repeats indefinitely and must arrive in exact order.",
+    "Export the second clock, and increase the capacity of the first clock.",
+    "Add a signed phase difference using the synchronized clock streams.",
+    "Encode both phases into a single mixed-radix stream.",
+    "Introduce a complex oscillator while increasing the phase capacity.",
+    "Extract both quadratures from the rotating energy without disturbing its order.",
+    "Add a matrix rotation gear and combine it with the packed phase.",
+    "Finish the synchronous factory with a moving matrix commutator and a determinant export."
+  ];
+  var funBriefs = [
+    "Build a continuous exponential-polynomial response and its derivative.",
+    "Add a zero-based primitive. Increase the response capacity.",
+    "Introduce a second, decaying response with its own production line.",
+    "Combine both responses while increasing the slope rate.",
+    "Add their product. Reuse earlier processing or simplify the exponential algebra.",
+    "Supply the Wronskian and an accumulated response at the same time.",
+    "Reflect the coupled response and extract its even and odd parts.",
+    "Finish with curvature and a balanced response, retaining every earlier customer."
+  ];
+  var products = (data, d) => data.map(([name2, recipe, formula, period, lead]) => {
+    if (!period) {
+      const target = reference(recipe)[0];
+      return { name: name2, d, goal: str(target), target, recipe, lead, hint: lead, test: (v2) => eq(v2, target), par: 0, count: 20 };
+    }
+    const terms2 = reference(recipe, period * 2);
+    if (!terms2.slice(period).every((v2, i2) => eq(v2, terms2[i2]))) throw Error("Nonperiodic product: " + name2);
+    let length = period;
+    for (let k = 1; k < period; k++) if (period % k === 0 && terms2.every((v2, i2) => eq(v2, terms2[i2 % k]))) {
+      length = k;
+      break;
+    }
+    return { name: name2, d, goal: formula, cycle: terms2.slice(0, length), recipe, lead, hint: lead, test: () => false, par: 0, count: 20 };
+  });
+  var lateFoundries = [sequences, functions].map((data, world2) => {
+    const d = world2 + 5, lanes2 = products(data, d), quotas = [];
+    return foundrySizes.map((n4, stage) => {
+      const previous = quotas.length;
+      while (quotas.length < n4) quotas.push(15);
+      if (stage >= 1) quotas[0] = 25;
+      if (stage >= 2) quotas[1] = 25;
+      if (stage >= 3) quotas[2] = 20;
+      if (stage >= 4) quotas[3] = 25;
+      if (stage >= 5) quotas[4] = 25;
+      if (stage >= 6) quotas[5] = 25;
+      if (stage >= 7) quotas[6] = 25;
+      const reserve = quotas.map((q5, i2) => i2 === previous ? 25 : i2 > previous ? 20 : q5);
+      const brief = (world2 ? funBriefs : seqBriefs)[stage];
+      return {
+        name: (world2 ? "Calculus refinery" : "Sequence clockworks") + " " + (stage + 1),
+        d,
+        goal: n4 + " continuous depots",
+        lanes: lanes2.slice(0, n4),
+        count: 20,
+        par: lateFoundryPars[foundryIndex(d, stage)]?.machines ?? 1,
+        processing: stage < 3 ? 1 : 2,
+        industrial: { index: -1, quotas: [...quotas], reserve, balanceVersion: 60 },
+        foundry: { stage, previous, brief },
+        hint: brief,
+        lead: brief,
+        test: () => false
+      };
+    });
+  });
+  var lateFoundrySlots = lateFoundries.flatMap((w2, j) => w2.map((_, stage) => foundryIndex(j + 5, stage)));
+
+  // src/revised-pars.ts
+  var revisedPars = { "4": 11, "5": 13, "6": 14, "7": 14, "8": 17, "9": 13, "10": 14, "11": 14, "12": 9, "13": 13, "16": 12, "17": 19, "34": 9, "35": 9, "36": 14, "37": 16, "38": 7, "39": 14, "40": 14, "41": 8, "42": 9, "43": 14, "45": 8, "48": 12, "50": 17, "54": 14, "65": 7, "66": 9, "67": 11, "68": 14, "69": 15, "71": 9, "72": 6, "73": 10, "74": 18, "75": 17, "76": 14, "77": 9, "78": 10, "79": 11, "80": 14, "81": 9, "82": 15, "83": 18, "84": 22, "85": 12, "86": 9, "87": 19, "98": 6, "99": 12, "100": 11, "101": 10, "102": 14, "103": 12, "104": 16, "105": 12, "106": 15, "107": 12, "108": 13, "109": 15, "113": 12, "114": 16, "130": 12, "131": 12, "132": 14, "133": 10, "134": 14, "135": 21, "136": 15, "137": 14, "138": 26, "139": 26, "143": 23, "145": 15, "150": 18 };
+
+  // src/revisions.ts
+  var c = (a2, b2) => a2 + " " + b2 + " i mul add";
+  var shear2 = (a2, upper = true) => "I " + a2 + " " + (upper ? "E12" : "E21") + " mul add";
+  var matrix2 = (a2, b2, c6, d) => a2 + " " + b2 + " row " + c6 + " " + d + " row mat";
+  var z3 = c("2", "3");
+  var w = c("3", "2 2 mul");
+  var u = c("2 3 add", "3 2 mul 2 mul");
+  var a = "3 3 mul 2 mul";
+  var b = "3 2 add";
+  var q3 = "3 2 add 3 2 mul div";
+  var r2 = "3 2 mul 1 sub 3 sq div";
+  var g = "X 2 sub";
+  var h = "X 3 add";
+  var t2 = g + " " + h + " mul";
+  var m2 = matrix2("2", "3", "1", "2");
+  var n2 = shear2("3 2 add") + " " + shear2("2", false) + " mul";
+  var plans = [
+    [
+      [5, "Power station", "Use a common intermediate power to supply two different orders.", a + " 1 sub", a + " 3 mul 1 add"],
+      [6, "Steel ratios", "Two nearby multiples share a factor.", a + " " + b + " mul", a + " " + b + " 1 add mul"],
+      [7, "Square yard", "Look for a difference of squares and reuse the larger factor.", "3 3 mul 2 mul 1 sub 3 3 mul add", "3 3 mul 2 mul 1 sub 3 3 mul sub", "3 3 mul 2 mul 1 sub 3 3 mul add 3 3 mul 2 mul 1 sub 3 3 mul sub mul"],
+      [8, "Three-way distribution", "Reuse the square of a common intermediate across the three lines.", "3 2 add 3 2 add mul", "3 2 add 3 2 add mul 3 mul 1 sub", "3 2 add 3 2 add mul 2 mul 1 add"],
+      [9, "Factor constellation", "Factor all three orders before building separate lines.", "3 3 mul 1 add 3 2 add mul", "3 3 mul 1 add 3 2 mul 1 add mul", "3 2 add 3 2 mul 1 add mul"],
+      [10, "Kilo plant", "The two large targets share a power of three.", "3 3 mul 3 mul 3 mul 3 mul 1 add", "3 3 mul 3 mul 3 mul 3 mul 2 mul 1 sub"],
+      [11, "Double export", "Look for a common large factor and a small adjustment.", "3 3 mul 3 mul 3 mul 3 mul 2 mul 1 add", "3 3 mul 3 mul 3 mul 3 mul 3 mul 1 sub"],
+      [12, "Packing split", "Find the shared difference of two powers.", "3 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul sub", "3 3 mul 3 mul 3 mul 2 2 mul 2 mul 2 mul sub 3 mul 1 add"],
+      [13, "Single large dispatch", "Look for an integer power with a small correction.", "3 3 mul 3 mul 3 mul 3 mul 3 mul 2 2 mul 2 mul 1 add mul 1 sub"],
+      [14, "Bifurcation", "A common cubic product sits between the two exports.", "3 2 add 3 2 add mul 3 2 add mul 3 3 mul 1 add mul 1 sub", "3 2 add 3 2 add mul 3 2 add mul 3 3 mul 1 add mul 2 add"],
+      [17, "Near perfect square", "Find a square of a number you can build cheaply.", "3 3 mul 3 mul 2 mul 1 add 3 3 mul 3 mul 2 mul 1 add mul 2 sub"],
+      [18, "Balanced shipment", "Can all three exports reuse a single large common factor?", "3 3 mul 3 mul 3 mul 3 mul 2 mul", "3 3 mul 3 mul 3 mul 3 mul 2 3 add mul 1 sub", "3 3 mul 3 mul 3 mul 3 mul 3 3 mul mul 2 add"]
+    ],
+    [
+      [3, "Reciprocal pair", "Build one ratio and send its reciprocal to the other depot.", q3, q3 + " inv"],
+      [4, "Compound and reverse", "Find a common base; the requested exports are inverse powers.", r2 + " sq", r2 + " cube inv"],
+      [5, "Harmonic workshop", "A sum and difference share two rational inputs.", q3 + " " + r2 + " add", q3 + " " + r2 + " sub"],
+      [6, "Common denominator", "Look for a single rational denominator across all three targets.", q3 + " " + r2 + " mul", q3 + " " + r2 + " div", q3 + " " + r2 + " add"],
+      [7, "Continued fraction", "Reverse the nesting and look for a short continued fraction.", "1 2 3 2 add inv add inv add inv"],
+      [8, "Ratio network", "Generate one ratio; branch it into three distinct algebraic transformations.", q3 + " cube", q3 + " sq inv", q3 + " inv 1 add inv"],
+      [9, "Fractional balance", "The outputs are related by inversion and a translation.", r2 + " 1 add inv", r2 + " 1 sub inv"],
+      [10, "Fractional difference", "Use one common difference for both an inverse and a cube.", q3 + " " + r2 + " sub inv", q3 + " " + r2 + " sub cube"],
+      [11, "Power exchange", "A common nontrivial fraction underlies both exports.", "3 2 add 3 sq div sq cube", "3 2 add 3 sq div cube inv"],
+      [12, "Cross-ratio", "Look for two shared rational expressions and their cross-ratio.", q3 + " " + r2 + " add", q3 + " " + r2 + " sub", q3 + " " + r2 + " add " + q3 + " " + r2 + " sub div"],
+      [14, "Difference of reciprocals", "A reciprocal difference is easier to factor before expanding.", q3 + " inv " + r2 + " inv sub sq", q3 + " inv " + r2 + " inv add sq"],
+      [17, "Reciprocal cascade", "Try three successive inversions with a translation between each.", "1 3 2 add inv add inv 2 add inv 3 add inv", "1 3 2 add inv add inv 2 add inv 3 add"],
+      [23, "Egyptian network", "Share three prime denominators across an inverse and a sum.", "2 inv 3 inv add 3 2 add inv add", "2 inv 3 inv add 3 2 add inv add inv", "2 inv 3 inv add 3 2 add inv sub"],
+      [19, "Small denominator", "A single squared ratio can supply every branch.", q3 + " sq " + r2 + " add inv", q3 + " sq " + r2 + " sub inv", q3 + " sq " + r2 + " mul"]
+    ],
+    [
+      [2, "Mirror works", "Make one complex number and use its reflection for the second output.", c("3", "2"), c("3", "2") + " conj"],
+      [3, "Complex furnace", "Square one complex number, then recover both Cartesian components.", z3 + " sq", z3 + " sq re", z3 + " sq im"],
+      [4, "Phase analyser", "A rotation leaves the modulus unchanged. Use a common complex stream.", z3 + " arg", z3 + " i mul arg", z3 + " abs"],
+      [5, "Unit vector works", "Find the integer vector with length thirteen; use its modulus for normalization.", u, u + " abs", u + " " + u + " abs div"],
+      [6, "Rotation workshop", "Use the same complex intermediate for a rotation and a reflection of its square.", z3 + " " + w + " mul i mul", z3 + " " + w + " mul sq conj"],
+      // Order 7 (inverse of 1+i) is a useful discovery in optimization.
+      [8, "Cartesian workshop", "One cube supplies the real part, the imaginary part and its squared length.", z3 + " cube re", z3 + " cube im", z3 + " cube abs sq"],
+      [9, "Reciprocal offset", "Subtract i mentally, then invert the resulting complex number.", "3 i sub inv i add"],
+      [10, "Power and phase", "A shared complex power can be used to obtain distinct outputs.", w + " cube", w + " cube inv", w + " cube arg"],
+      [11, "Conjugate ratios", "Dividing by a complex number or its conjugate gives quotients of equal modulus.", z3 + " " + w + " div", z3 + " " + w + " conj div", z3 + " " + w + " div abs sq"],
+      [12, "Complex decomposition", "Recombine two ratios further downstream instead of building each coordinate separately.", z3 + " " + w + " div re", z3 + " " + w + " div im", z3 + " " + w + " div i add inv"],
+      [13, "Direction and distance", "Use a shared point and its inverse to provide independent measurements.", u + " inv arg", u + " inv abs", u + " inv"],
+      [14, "Gaussian reciprocal", "Find a complex number whose reciprocal yields both output coordinates.", "3 sq 2 i mul add inv", "3 sq 2 i mul add inv sq"],
+      [15, "Unit quotient", "The quotient of a number by its conjugate has unit modulus.", z3 + " " + z3 + " conj div", z3 + " " + z3 + " conj div sq"],
+      [16, "Roots and angles", "Extract the angle before and after squaring a common normalized stream.", z3 + " " + z3 + " abs div", z3 + " sq arg", z3 + " cube arg"],
+      [17, "Mixed coordinates", "Use a shared complex product and separate its real and imaginary parts.", z3 + " " + w + " mul re", z3 + " " + w + " mul im", z3 + " " + w + " mul inv"],
+      [18, "Fourth power works", "A shared fourth power feeds an inverse and a phase analyser.", z3 + " sq sq", z3 + " sq sq inv", z3 + " sq sq arg"],
+      [19, "Double mirror", "Use the reciprocal of a conjugate and compare it with the original ratio.", z3 + " " + w + " conj div", z3 + " " + w + " conj div inv", z3 + " " + w + " conj div conj"],
+      [20, "Complex cancellation", "The sums and differences of two Gaussian ratios share both inputs.", z3 + " inv " + w + " inv add", z3 + " inv " + w + " inv sub", z3 + " inv " + w + " inv mul"],
+      [21, "Orthogonal exports", "Scale a unit vector by a rational factor and rotate a second branch.", u + " " + u + " abs div 2 3 div mul", u + " " + u + " abs div i mul 3 2 div mul"],
+      [22, "Quadratic identity", "Use conjugation to factor a quadratic evaluated at a Gaussian point.", z3 + " sq " + z3 + " 3 mul sub 2 add", z3 + " sq " + z3 + " 3 mul sub 2 add inv"],
+      [23, "Long orbit works", "Reuse a sixth power, then derive two other exports from it.", z3 + " cube sq", z3 + " cube sq inv", z3 + " cube sq re"],
+      [24, "Interference plant", "Two nontrivial complex powers meet at a shared central stage.", z3 + " cube " + w + " sq div", z3 + " cube " + w + " sq div conj", z3 + " cube " + w + " sq div inv", z3 + " cube " + w + " sq div abs sq"]
+    ],
+    [
+      [3, "Derivative workshop", "Use a single shifted cubic as an intermediate for both outputs.", h + " cube", h + " cube diff"],
+      [4, "Factor floor II", "Factor the two polynomials and reuse the common linear factor.", g + " " + h + " mul", g + " " + g + " sq 1 add mul"],
+      [5, "Root catalogue", "Use a polynomial with three distinct roots and its derivatives.", "X " + g + " mul " + h + " mul", "X " + g + " mul " + h + " mul diff", "X " + g + " mul " + h + " mul diff diff"],
+      [6, "Symmetric curve", "A shared quadratic supports two different translations.", t2 + " sq", t2 + " sq diff"],
+      [7, "Composition workshop", "Notice the common inner polynomial.", t2 + " sq 1 add", t2 + " cube 2 sub"],
+      [8, "Hermite works", "A repeated factor produces a polynomial and two successive derivatives.", g + " cube " + h + " sq mul", g + " cube " + h + " sq mul diff", g + " cube " + h + " sq mul diff diff"],
+      [9, "Shift register", "Compose a common polynomial with two different linear arguments.", t2 + " cube X 1 add comp", t2 + " cube X 1 sub comp"],
+      [10, "Even and odd", "Share a translated power across the sum and difference.", g + " cube " + h + " cube add", g + " cube " + h + " cube sub"],
+      [11, "Tangent network", "Build the polynomial once and evaluate the derivative at two points.", t2 + " cube", t2 + " cube diff 1 comp", t2 + " cube diff 3 comp"],
+      [12, "Nested composition", "Reuse a shared composition as a base for its derivative and square.", t2 + " " + t2 + " comp", t2 + " " + t2 + " comp diff", t2 + " " + t2 + " comp sq"],
+      [13, "Double contact", "Build a polynomial with repeated roots and a translated copy.", g + " sq " + h + " sq mul", g + " sq " + h + " sq mul X 1 add comp"],
+      [14, "Stationary points", "Start with a polynomial with repeated linear factors; differentiate before multiplying.", g + " cube " + h + " sq mul diff " + g + " mul", g + " cube " + h + " sq mul diff " + h + " mul"],
+      [18, "Factor and differentiate", "All orders share two repeated linear factors.", g + " cube " + h + " cube mul", g + " cube " + h + " cube mul diff", g + " cube " + h + " cube mul diff diff"],
+      [19, "Interpolation plant", "Construct a polynomial with known zeros and evaluate its translate at a nonzero argument.", t2 + " X mul 2 div", t2 + " X mul 2 div X 1 add comp", t2 + " X mul 2 div diff"]
+    ],
+    [
+      [3, "Nilpotent workshop", "Build a nonzero nilpotent matrix by conjugating a matrix unit.", shear2("2") + " E21 mul " + shear2("2") + " inv mul", shear2("2") + " E21 mul " + shear2("2") + " inv mul trans"],
+      [4, "Projection works", "Conjugate E11 by an invertible shear to obtain an oblique projection.", shear2("3 2 add", false) + " E11 mul " + shear2("3 2 add", false) + " inv mul", "I " + shear2("3 2 add", false) + " E11 mul " + shear2("3 2 add", false) + " inv mul sub"],
+      [5, "Noncommuting products", "Make the same two shears available in both multiplication orders.", shear2("3") + " " + shear2("2", false) + " mul", shear2("2", false) + " " + shear2("3") + " mul"],
+      [6, "Adjugate workshop", "Use one common matrix and its inverse.", m2, m2 + " inv", m2 + " trans"],
+      [7, "Power line", "A single matrix supplies its inverse and square.", n2, n2 + " inv", n2 + " sq"],
+      [8, "Change of basis", "Conjugate a diagonal matrix by a nontrivial change of basis.", n2 + " E11 E22 2 mul add mul " + n2 + " inv mul", n2 + " E11 E22 2 mul add mul " + n2 + " inv mul sq"],
+      [9, "Matrix powers", "Reuse a matrix square as an intermediate in another export.", n2 + " sq", n2 + " cube", n2 + " sq inv"],
+      [10, "Gram plant", "Build a matrix and use its transpose in two distinct products.", m2 + " " + m2 + " trans mul", m2 + " trans " + m2 + " mul", m2 + " sq"],
+      [11, "Commutator works", "Two products share the same matrices in reversed order.", n2 + " " + m2 + " mul", m2 + " " + n2 + " mul", n2 + " " + m2 + " mul " + m2 + " " + n2 + " mul sub"],
+      [12, "Similarity network", "Reuse one conjugation for further matrix exports.", n2 + " " + m2 + " mul " + n2 + " inv mul", n2 + " " + m2 + " mul " + n2 + " inv mul trans", n2 + " " + m2 + " mul " + n2 + " inv mul sq"],
+      [16, "Shear refinery", "A common shear product feeds the upper and lower branches.", n2 + " sq " + shear2("2") + " mul", n2 + " sq " + shear2("2") + " trans mul", n2 + " sq inv"],
+      [18, "Matrix refinery", "The inverse and fourth power share a common underlying matrix.", n2 + " sq sq", n2 + " sq sq inv", n2 + " sq sq trans"],
+      [23, "Cayley plant", "Use the same matrix to generate a polynomial in that matrix and its inverse.", n2 + " sq " + n2 + " 3 mul sub I add", n2 + " sq " + n2 + " 3 mul sub I add inv"]
+    ]
+  ];
+  var revisionKey = (i2) => "rev" + i2;
+  var revised = /* @__PURE__ */ new Map();
+  for (const [d, world2] of plans.entries()) for (const [order3, name2, lead, ...recipes] of world2) {
+    const index = d * 32 + order3 - 1, par = revisedPars[index] ?? 1, count = order3 <= 4 ? 8 : order3 <= 12 ? 10 : 12;
+    const lanes2 = recipes.map((recipe, j) => {
+      const target = reference(recipe)[0];
+      return { name: recipes.length === 1 ? name2 : "Shipment " + (j + 1), d, goal: str(target), target, test: (a2) => eq(a2, target), hint: lead, lead, recipe, par, count };
+    });
+    const first2 = lanes2[0];
+    revised.set(index, calibrated(lanes2.length === 1 ? first2 : { ...first2, name: name2, goal: lanes2.length + " simultaneous shipments", target: void 0, recipe: void 0, lanes: lanes2 }, "rev" + index));
+  }
+  for (const [d, world2] of foundries.entries()) for (const [stage, m3] of world2.entries()) revised.set(foundryIndex(d, stage), m3);
+  for (const [d, world2] of lateFoundries.entries()) for (const [stage, m3] of world2.entries()) revised.set(foundryIndex(d + 5, stage), m3);
+  function revisionFloor(m3) {
+    if (m3.foundry) return foundryFloor(m3);
+    return Array.from({ length: m3.lanes?.length ?? 1 }, (_, lane2) => ({ id: "hub", dir: 0, x: 5, y: lane2 * 7, lane: lane2 }));
+  }
+
+  // src/campaign5-pars.ts
+  var campaign5Pars = { "4": { "machines": 12, "compact": 139, "sources": 3 }, "5": { "machines": 10, "compact": 243, "sources": 2 }, "6": { "machines": 13, "compact": 183, "sources": 3 }, "7": { "machines": 11, "compact": 171, "sources": 2 }, "8": { "machines": 12, "compact": 270, "sources": 3 }, "9": { "machines": 25, "compact": 983, "sources": 3 }, "10": { "machines": 16, "compact": 225, "sources": 3 }, "11": { "machines": 16, "compact": 436, "sources": 3 }, "12": { "machines": 32, "compact": 503, "sources": 3 }, "13": { "machines": 14, "compact": 199, "sources": 3 }, "14": { "machines": 29, "compact": 522, "sources": 3 }, "15": { "machines": 9, "compact": 183, "sources": 1 }, "16": { "machines": 21, "compact": 262, "sources": 7 }, "17": { "machines": 23, "compact": 337, "sources": 7 }, "18": { "machines": 37, "compact": 491, "sources": 14 }, "19": { "machines": 54, "compact": 1501, "sources": 6 }, "20": { "machines": 59, "compact": 879, "sources": 17 }, "21": { "machines": 104, "compact": 1937, "sources": 14 }, "22": { "machines": 118, "compact": 2149, "sources": 16 }, "23": { "machines": 173, "compact": 3399, "sources": 32 }, "36": { "machines": 12, "compact": 152, "sources": 2 }, "37": { "machines": 10, "compact": 205, "sources": 2 }, "38": { "machines": 14, "compact": 290, "sources": 3 }, "39": { "machines": 6, "compact": 75, "sources": 2 }, "40": { "machines": 11, "compact": 156, "sources": 2 }, "41": { "machines": 8, "compact": 128, "sources": 2 }, "42": { "machines": 19, "compact": 553, "sources": 2 }, "43": { "machines": 19, "compact": 303, "sources": 2 }, "44": { "machines": 16, "compact": 365, "sources": 2 }, "45": { "machines": 29, "compact": 452, "sources": 3 }, "46": { "machines": 13, "compact": 261, "sources": 2 }, "47": { "machines": 18, "compact": 492, "sources": 3 }, "48": { "machines": 21, "compact": 321, "sources": 3 }, "49": { "machines": 38, "compact": 594, "sources": 5 }, "50": { "machines": 49, "compact": 716, "sources": 9 }, "51": { "machines": 56, "compact": 737, "sources": 19 }, "52": { "machines": 77, "compact": 987, "sources": 28 }, "53": { "machines": 95, "compact": 1222, "sources": 31 }, "54": { "machines": 128, "compact": 2451, "sources": 28 }, "55": { "machines": 185, "compact": 3039, "sources": 53 }, "68": { "machines": 13, "compact": 182, "sources": 3 }, "69": { "machines": 13, "compact": 186, "sources": 3 }, "71": { "machines": 15, "compact": 403, "sources": 4 }, "73": { "machines": 9, "compact": 165, "sources": 3 }, "74": { "machines": 11, "compact": 125, "sources": 3 }, "75": { "machines": 25, "compact": 468, "sources": 4 }, "76": { "machines": 11, "compact": 118, "sources": 3 }, "77": { "machines": 10, "compact": 193, "sources": 3 }, "78": { "machines": 19, "compact": 286, "sources": 3 }, "79": { "machines": 10, "compact": 269, "sources": 2 }, "80": { "machines": 18, "compact": 305, "sources": 3 }, "81": { "machines": 41, "compact": 499, "sources": 20 }, "82": { "machines": 46, "compact": 976, "sources": 8 }, "83": { "machines": 50, "compact": 742, "sources": 22 }, "84": { "machines": 76, "compact": 1958, "sources": 12 }, "85": { "machines": 97, "compact": 2156, "sources": 20 }, "86": { "machines": 101, "compact": 2217, "sources": 22 }, "87": { "machines": 130, "compact": 2794, "sources": 20 }, "100": { "machines": 12, "compact": 149, "sources": 3 }, "101": { "machines": 23, "compact": 389, "sources": 3 }, "102": { "machines": 11, "compact": 145, "sources": 3 }, "103": { "machines": 18, "compact": 257, "sources": 4 }, "104": { "machines": 10, "compact": 139, "sources": 2 }, "105": { "machines": 25, "compact": 433, "sources": 3 }, "106": { "machines": 24, "compact": 363, "sources": 3 }, "107": { "machines": 26, "compact": 481, "sources": 4 }, "108": { "machines": 21, "compact": 442, "sources": 5 }, "109": { "machines": 29, "compact": 552, "sources": 3 }, "110": { "machines": 9, "compact": 85, "sources": 3 }, "111": { "machines": 26, "compact": 483, "sources": 3 }, "112": { "machines": 12, "compact": 160, "sources": 3 }, "113": { "machines": 20, "compact": 291, "sources": 6 }, "114": { "machines": 20, "compact": 291, "sources": 6 }, "115": { "machines": 39, "compact": 564, "sources": 10 }, "116": { "machines": 61, "compact": 931, "sources": 14 }, "117": { "machines": 72, "compact": 1121, "sources": 23 }, "118": { "machines": 95, "compact": 1191, "sources": 54 }, "119": { "machines": 131, "compact": 1646, "sources": 70 }, "132": { "machines": 14, "compact": 229, "sources": 2 }, "133": { "machines": 12, "compact": 123, "sources": 5 }, "134": { "machines": 24, "compact": 371, "sources": 6 }, "135": { "machines": 9, "compact": 106, "sources": 3 }, "136": { "machines": 30, "compact": 804, "sources": 3 }, "137": { "machines": 14, "compact": 250, "sources": 2 }, "138": { "machines": 26, "compact": 383, "sources": 6 }, "139": { "machines": 22, "compact": 386, "sources": 3 }, "140": { "machines": 16, "compact": 337, "sources": 3 }, "141": { "machines": 24, "compact": 421, "sources": 3 }, "142": { "machines": 16, "compact": 236, "sources": 2 }, "143": { "machines": 22, "compact": 323, "sources": 6 }, "144": { "machines": 13, "compact": 171, "sources": 3 }, "145": { "machines": 28, "compact": 403, "sources": 10 }, "146": { "machines": 37, "compact": 566, "sources": 12 }, "147": { "machines": 52, "compact": 783, "sources": 16 }, "148": { "machines": 83, "compact": 1076, "sources": 40 }, "149": { "machines": 95, "compact": 1208, "sources": 48 }, "150": { "machines": 116, "compact": 1666, "sources": 49 }, "151": { "machines": 147, "compact": 2143, "sources": 55 } };
+
+  // src/campaign5.ts
+  var val = (r3) => reference(r3)[0];
+  var n3 = (x2) => x2 < 0 ? "1 1 sub " + n3(-x2) + " sub" : x2 <= 3 && x2 >= 1 ? String(x2) : x2 === 0 ? "1 1 sub" : x2 % 3 ? n3(Math.floor(x2 / 3)) + " 3 mul " + n3(x2 % 3) + " add" : n3(x2 / 3) + " 3 mul";
+  var pow = (base2, k) => k === 1 ? base2 : k % 2 ? pow(base2, k - 1) + " " + base2 + " mul" : pow(base2, k / 2) + " " + pow(base2, k / 2) + " mul";
+  var frac2 = (a2, b2) => n3(a2) + " " + n3(b2) + " div";
+  var z4 = (a2, b2) => n3(a2) + " " + n3(b2) + " i mul add";
+  var shift2 = (a2) => "X " + n3(a2) + " sub";
+  var sh = (a2, upper = true) => "I " + n3(a2) + " " + (upper ? "E12" : "E21") + " mul add";
+  var mat2 = (a2, b2, c6, d) => n3(a2) + " " + n3(b2) + " row " + n3(c6) + " " + n3(d) + " row mat";
+  var bin = (a2, b2, op2) => a2 + " " + b2 + " " + op2;
+  var sum = (a2, b2) => bin(a2, b2, "add");
+  var sub2 = (a2, b2) => bin(a2, b2, "sub");
+  var prod = (a2, b2) => bin(a2, b2, "mul");
+  var div3 = (a2, b2) => bin(a2, b2, "div");
+  var sq3 = (a2) => a2 + " sq";
+  var cube2 = (a2) => a2 + " cube";
+  var inverse = (a2) => a2 + " inv";
+  var trans2 = (a2) => a2 + " trans";
+  var same = (a2, b2) => eq(a2, b2);
+  var nonzero2 = (a2) => !zero(a2);
+  var int2 = (v2) => v2.k === "n" && v2.v[0][1] === 1n;
+  var positive3 = (v2) => int2(v2) && v2.v[0][0] > 0n;
+  var pairEq = (a2, b2, s2, p4) => same(add(a2, b2), s2) && same(mul(a2, b2), p4);
+  var safe = (f2) => (a2, b2) => {
+    try {
+      return f2(a2, b2);
+    } catch {
+      return false;
+    }
+  };
+  var component = (a2, i2, x2, y2 = 1) => {
+    const q5 = a2.v[i2];
+    return !!q5 && q5[0] * BigInt(y2) === BigInt(x2) * q5[1];
+  };
+  var peval = (p4, x2) => op("comp", p4, num(x2));
+  var degree = (p4, k) => p4.k === "p" && p4.v.length === k + 1;
+  var rankOne2 = (m3) => m3.k === "m" && nonzero2(m3) && zero(op("det", m3));
+  var proj = (m3) => rankOne2(m3) && same(op("sq", m3), m3);
+  var exact2 = (name2, lead, ...recipes) => ({ name: name2, lead, recipes });
+  var property = (name2, goal, lead, recipe, test) => ({ name: name2, goal, lead, recipes: [recipe], test });
+  var pair = (name2, goal, lead, a2, b2, test) => ({ name: name2, goal, lead, recipes: [a2, b2], test, paired: true });
+  var quadraticPair = (name2, lead, a2, b2, kind) => {
+    const A4 = val(a2), B5 = val(b2), S4 = add(A4, B5), P6 = mul(A4, B5);
+    return pair(name2, "A + B = " + str(S4) + "; AB = " + str(P6), lead, a2, b2, (x2, y2) => (kind === "integer" ? positive3(x2) && positive3(y2) : x2.k === kind && y2.k === kind) && pairEq(x2, y2, S4, P6));
+  };
+  var p3 = pow("3", 5);
+  var p2 = pow("2", 7);
+  var u0 = sum(p3, p2);
+  var v0 = sub2(p3, p2);
+  var q1 = frac2(7, 12);
+  var q22 = frac2(5, 18);
+  var q32 = frac2(11, 17);
+  var q4 = frac2(13, 19);
+  var c13 = z4(3, 2);
+  var c2 = z4(2, -5);
+  var c3 = z4(4, 3);
+  var c42 = z4(5, -2);
+  var P4 = prod(sq3(shift2(2)), shift2(-3));
+  var Q2 = prod(shift2(-1), shift2(4));
+  var R3 = prod(shift2(2), shift2(-5));
+  var U2 = prod(sh(3), sh(2, false));
+  var W2 = mat2(2, 3, 1, 2);
+  var T = prod(sh(5, false), sh(-2));
+  var N = prod(prod(sh(3), "E21"), inverse(sh(3)));
+  var J3 = prod(prod(U2, "E11"), inverse(U2));
+  var challenges = [
+    [
+      exact2("Power junction", "Factor the difference of two squares rather than expanding it.", prod(sum(pow("3", 3), pow("2", 3)), sub2(pow("3", 3), pow("2", 3)))),
+      quadraticPair("Packing dimensions", "The two positive dimensions are the roots of the same quadratic.", n3(21), n3(40), "integer"),
+      exact2("Mixed radix", "Pack two independent quantities into one larger base.", sum(prod(n3(73), n3(64)), n3(29))),
+      property("Residue specification", "500 < n < 800; n \u2261 2 (mod 7); n \u2261 4 (mod 11); n \u2261 3 (mod 13)", "First solve two congruences, then adjust by their common period.", n3(653), (a2) => positive3(a2) && a2.v[0][0] > 500n && a2.v[0][0] < 800n && a2.v[0][0] % 7n === 2n && a2.v[0][0] % 11n === 4n && a2.v[0][0] % 13n === 3n),
+      pair("Difference of squares", "A + B = 77; A\xB2 \u2212 B\xB2 = 1155; A,B > 0", "Factor A\xB2 \u2212 B\xB2. The other factor gives the difference.", n3(46), n3(31), (a2, b2) => positive3(a2) && positive3(b2) && same(add(a2, b2), num(77)) && same(op("sub", op("sq", a2), op("sq", b2)), num(1155))),
+      exact2("Euclidean warehouse", "The dividend and divisor share a useful intermediate; send a packed value and both reduction products.", u0, prod(u0, n3(19)), bin(prod(u0, n3(19)), n3(23), "quo"), bin(prod(u0, n3(19)), n3(23), "mod")),
+      exact2("Nested factorization", "A sum of cubes can be manufactured from its factors.", sum(pow(n3(17), 3), pow(n3(23), 3))),
+      pair("Bezout coefficients", "137A + 241B = 1; |A| \u2264 120; A,B \u2208 \u2124", "Use the extended Euclidean algorithm. The bound selects one representative.", n3(95), n3(-54), (a2, b2) => int2(a2) && int2(b2) && a2.v[0][0] >= -120n && a2.v[0][0] <= 120n && same(add(mul(num(137), a2), mul(num(241), b2)), num(1))),
+      exact2("Three prime powers", "A common outer factor connects three different exports.", prod(n3(31), sum(p3, p2)), prod(n3(31), sub2(p3, p2)), prod(n3(31), sum(p3, pow("2", 5)))),
+      property("Consecutive factors", "n = k(k+1)(k+2), 9000 < n < 12000; k \u2208 \u2115", "Bound k using the cube, then exploit the three consecutive terms.", prod(prod(n3(21), n3(22)), n3(23)), (a2) => positive3(a2) && a2.v[0][0] > 9000n && a2.v[0][0] < 12000n && [20n, 21n, 22n].some((k) => a2.v[0][0] === k * (k + 1n) * (k + 2n))),
+      exact2("Large-scale packing", "Recognize a binary place-value expansion with a signed correction.", sub2(prod(sum(pow("3", 7), n3(41)), pow("2", 9)), n3(53))),
+      pair("Integer reconstruction", "A + B = 186; A \u2261 5 (mod 17); B \u2261 5 (mod 19); 30 < A,B < 150", "Translate the second congruence using the sum. Solve the resulting congruences for A.", n3(124), n3(62), (a2, b2) => positive3(a2) && positive3(b2) && same(add(a2, b2), num(186)) && a2.v[0][0] > 30n && a2.v[0][0] < 150n && b2.v[0][0] > 30n && b2.v[0][0] < 150n && a2.v[0][0] % 17n === 5n && b2.v[0][0] % 19n === 5n)
+    ],
+    [
+      exact2("Harmonic bridge", "Use the product and sum of two base fractions.", div3(prod(prod("2", q1), q22), sum(q1, q22))),
+      quadraticPair("Rational roots", "Use the sum and product to solve a quadratic with rational roots.", q1, q22, "n"),
+      exact2("Bilinear balance", "A common numerator and denominator may cancel before constructing either.", div3(sub2(sq3(q32), sq3(q4)), sum(q32, q4)), div3(sum(q32, q4), sub2(q32, q4))),
+      property("Farey neighbours", "7/13 < x < 6/11; denominator \u2264 24", "The mediant is the first fraction between these neighbours.", frac2(13, 24), (a2) => a2.k === "n" && a2.v[0][1] <= 24n && 13n * a2.v[0][0] > 7n * a2.v[0][1] && 11n * a2.v[0][0] < 6n * a2.v[0][1]),
+      exact2("Continued fraction tower", "Work from the bottom of the continued fraction.", sum("2", inverse(sum("3", inverse(sum("2", inverse(sum("1", inverse("3"))))))))),
+      pair("Reciprocal constraints", "A \u2212 B = 11/30; 1/A \u2212 1/B = \u221233/8; A,B > 0", "The reciprocal difference determines the product. Solve a quadratic.", frac2(8, 15), frac2(1, 6), (a2, b2) => a2.k === "n" && b2.k === "n" && a2.v[0][0] > 0n && b2.v[0][0] > 0n && same(op("sub", a2, b2), num(11, 30)) && same(op("sub", op("inv", a2), op("inv", b2)), num(-33, 8))),
+      exact2("Egyptian exchange", "Use three distinct denominators and a shared partial sum.", sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), sub2(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), inverse(sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))))),
+      exact2("Mobius cascade", "Repeated translation and inversion transform the same ratio. Construct the two iterates.", inverse(sum("2", inverse(sum("3", q32)))), inverse(sum("2", inverse(sum("3", inverse(sum("2", inverse(sum("3", q32))))))))),
+      pair("Linear mixing system", "3A + 5B = \u2212562/437; 7A \u2212 2B = 1545/437", "Solve the two simultaneous linear equations; reuse denominators when constructing the two fractions.", frac2(7, 19), frac2(-11, 23), (a2, b2) => a2.k === "n" && b2.k === "n" && same(add(mul(num(3), a2), mul(num(5), b2)), num(-562, 437)) && same(op("sub", mul(num(7), a2), mul(num(2), b2)), num(1545, 437))),
+      exact2("Difference of cubes", "Factor before building long numerator and denominator streams.", div3(sub2(cube2(q32), cube2(q4)), sub2(q32, q4))),
+      quadraticPair("Signed rational roots", "The roots have opposite signs. The discriminant is a rational square.", frac2(-11, 14), frac2(17, 15), "n"),
+      exact2("Reciprocal network", "The first two exports combine into the third; look for a common denominator.", div3(sum(q32, q4), prod(q32, q4)), div3(sub2(q32, q4), prod(q32, q4)), div3(sum(q32, q4), sub2(q32, q4)))
+    ],
+    [
+      property("Oblique unit vector", "|z| = 1; Re(z) = 5/13; Im(z) > 0", "Use a Pythagorean triple or the quotient of conjugate Gaussian integers.", div3(z4(5, 12), n3(13)), (a2) => a2.k === "c" && component(a2, 0, 5, 13) && a2.v[1][0] > 0n && same(op("abs", a2), num(1))),
+      exact2("Gaussian division", "Multiply by the conjugate, or build the quotient directly.", div3(cube2(c13), c2)),
+      // The short inversion discovery at order 7 is deliberately retained.
+      exact2("Inverse discovery placeholder", "Invert 1 + i.", inverse(z4(1, 1))),
+      exact2("Cartesian recovery", "A single compound complex stream supplies two real coordinates and its norm.", sq3(prod(c13, c3)) + " re", sq3(prod(c13, c3)) + " im", prod(c13, c3) + " abs sq"),
+      // The reciprocal offset (3/10 + 11/10 i) at order 9 is retained.
+      exact2("Reciprocal offset placeholder", "Invert 3 \u2212 i and add i.", sum(inverse(z4(3, -1)), "i")),
+      quadraticPair("Gaussian quadratic", "Find the two Gaussian integer roots from their sum and product.", c13, c42, "c"),
+      property("Gaussian square root", "z\xB2 = \u221248 + 286i; Re(z) > 0", "Use the equations for both Cartesian coordinates and the modulus.", z4(11, 13), (a2) => a2.k === "c" && a2.v[0][0] > 0n && same(op("sq", a2), val(z4(-48, 286)))),
+      exact2("Orthogonal signal pair", "Normalize a Gaussian vector, rotate it by \u03C0/2 and scale the two streams differently.", prod(div3(c3, c3 + " abs"), frac2(7, 11)), prod(prod(div3(c3, c3 + " abs"), "i"), frac2(11, 7))),
+      property("Circle with offset", "|z \u2212 (11 + 3i)| = 17; Re(z) = 19; Im(z) < 0", "Find the second coordinate using the circle equation and a Pythagorean triple.", z4(19, -12), (a2) => a2.k === "c" && component(a2, 0, 19) && a2.v[1][0] < 0n && same(op("abs", op("sub", a2, val(z4(11, 3)))), num(17))),
+      pair("Orthogonal Gaussian basis", "A + B = 7 + 9i; B = 2iA; A,B \u2208 \u2102", "Treat the second constraint as a linear relation in the first.", div3(z4(7, 9), z4(1, 2)), prod(div3(z4(7, 9), z4(1, 2)), z4(0, 2)), (a2, b2) => a2.k === "c" && b2.k === "c" && same(add(a2, b2), val(z4(7, 9))) && same(b2, mul(val(z4(0, 2)), a2))),
+      exact2("Norm and phase decomposition", "A common quotient supplies two nonlinear exports and its argument.", cube2(div3(prod(c13, c42), c3)), inverse(cube2(div3(prod(c13, c42), c3))), div3(prod(c13, c42), c3) + " arg"),
+      exact2("Complex interference network", "Factor the difference of two Gaussian squares and share both base signals.", sub2(sq3(c13), sq3(c42)), prod(sum(c13, c42), sum(c13, c42)), div3(sub2(c13, c42), sum(c13, c42)))
+    ],
+    [
+      property("Hermite construction", "Monic quartic; double roots at 2 and \u22123", "Use each linear factor twice.", prod(sq3(shift2(2)), sq3(shift2(-3))), (a2) => degree(a2, 4) && component(a2, 4, 1) && [2, -3].every((r3) => zero(peval(a2, r3)) && zero(peval(op("diff", a2), r3)))),
+      exact2("Polynomial division by design", "Build the exact quotient polynomial before multiplying by the divisor.", prod(P4, Q2), P4 + " diff", Q2 + " diff"),
+      property("Interpolation from a slope", "deg P = 3; P(1)=P(4)=0; P\u2032(1)=\u22129; P(0)=8", "Write P as (X\u22121)(X\u22124) times an affine factor.", prod(prod(shift2(1), shift2(4)), sum("X", "2")), (a2) => degree(a2, 3) && zero(peval(a2, 1)) && zero(peval(a2, 4)) && same(peval(op("diff", a2), 1), num(-9)) && same(peval(a2, 0), num(8))),
+      exact2("Composition in reverse", "Identify the quadratic inner polynomial from the coefficient pattern.", sum(cube2(Q2), prod(n3(3), Q2)), prod(Q2, Q2 + " diff")),
+      property("Symmetric antiderivative", "Monic quintic, odd; P\u2032(1)=P\u2032(\u22121)=0; P(1)=\u22122", "Use the odd monomials and solve the two linear conditions.", sub2(sub2("X sq sq X mul", "X cube"), prod("2", "X")), (a2) => degree(a2, 5) && component(a2, 5, 1) && [0, 2, 4].every((i2) => component(a2, i2, 0)) && zero(peval(op("diff", a2), 1)) && zero(peval(op("diff", a2), -1)) && same(peval(a2, 1), num(-2))),
+      exact2("Finite difference calculus", "Shift the common polynomial by one and subtract; also export the second difference.", sub2(bin(cube2(Q2), sum("X", "1"), "comp"), cube2(Q2)), sum(sub2(bin(cube2(Q2), sum("X", "2"), "comp"), prod("2", bin(cube2(Q2), sum("X", "1"), "comp"))), cube2(Q2))),
+      property("Prescribed stationary points", "Monic quartic; P\u2032(\u22121)=P\u2032(2)=P\u2032(3)=0; P(0)=7", "Factor the derivative and match coefficients of the antiderivative.", sum(sum(sub2("X sq sq", prod(frac2(16, 3), "X cube")), prod(n3(2), "X sq")), sum(prod(n3(24), "X"), n3(7))), (a2) => degree(a2, 4) && component(a2, 4, 1) && [-1, 2, 3].every((r3) => zero(peval(op("diff", a2), r3))) && same(peval(a2, 0), num(7))),
+      exact2("Shifted factor identity", "A common factor must survive a translation; build both sides together.", prod(P4, R3), bin(prod(P4, R3), shift2(1), "comp"), bin(P4, R3, "comp")),
+      pair("Bezout pair", "A(X)(X\u22122) + B(X)(X\u22125) = 1; deg A = deg B = 1; A(0)=1", "Use a constant Bezout identity, then add a multiple of X\u22125 to A and subtract a multiple of X\u22122 from B.", sum(frac2(1, 3), prod(frac2(-2, 15), shift2(5))), sub2(frac2(-1, 3), prod(frac2(-2, 15), shift2(2))), (a2, b2) => degree(a2, 1) && degree(b2, 1) && same(peval(a2, 0), num(1)) && same(add(mul(a2, val(shift2(2))), mul(b2, val(shift2(5)))), num(1))),
+      exact2("Even\u2013odd decomposition", "Reflect a non-even polynomial in X, then combine the original and reflected streams.", div3(sum(prod(P4, Q2), bin(prod(P4, Q2), prod(n3(-1), "X"), "comp")), "2"), div3(sub2(prod(P4, Q2), bin(prod(P4, Q2), prod(n3(-1), "X"), "comp")), "2")),
+      property("Double contact interpolation", "Monic quartic; P(1)=P\u2032(1)=0; P(\u22121)=12; P\u2032(\u22121)=\u221220", "Factor out (X\u22121)\xB2 and solve for the remaining monic quadratic.", prod(sq3(shift2(1)), sum("X sq", "2")), (a2) => degree(a2, 4) && component(a2, 4, 1) && zero(peval(a2, 1)) && zero(peval(op("diff", a2), 1)) && same(peval(a2, -1), num(12)) && same(peval(op("diff", a2), -1), num(-20))),
+      exact2("Composite tooling", "Compose two different polynomials in both orders and export their derivative difference.", bin(P4, Q2, "comp"), bin(Q2, P4, "comp"), sub2(bin(P4, Q2, "comp"), bin(Q2, P4, "comp")) + " diff")
+    ],
+    [
+      property("Oblique projector", "P\xB2 = P; rank P = 1; P\u2081\u2082 = 6/13; P\u2082\u2082 = 9/13", "Use a rank-one outer product with a normalized scalar product.", div3(mat2(4, 6, 6, 9), n3(13)), (a2) => proj(a2) && component(a2, 1, 6, 13) && component(a2, 3, 9, 13)),
+      property("Conjugated nilpotent", "N\xB2 = 0; N\u2082\u2081 = 2; N\u2081\u2081 = 6", "Conjugate a multiple of an elementary nilpotent by a shear.", prod(n3(2), N), (a2) => a2.k === "m" && same(op("sq", a2), mul(num(0), I)) && component(a2, 2, 2) && component(a2, 0, 6)),
+      exact2("Noncommuting transmission", "Produce two matrix products and the commutator; retain the order of factors.", prod(U2, W2), prod(W2, U2), sub2(prod(U2, W2), prod(W2, U2))),
+      property("Trace and determinant", "tr A = 7; det A = 5; A\u2081\u2082 = 5; A\u2082\u2081 \u2260 0", "Use the two diagonal roots after choosing a nonzero off-diagonal entry.", mat2(2, 5, 1, 5), (a2) => a2.k === "m" && same(op("tr", a2), num(7)) && same(op("det", a2), num(5)) && component(a2, 1, 5) && a2.v[2][0] !== 0n),
+      exact2("Inverse conjugation", "Conjugate a nontrivial matrix and export the conjugate and inverse.", prod(prod(U2, T), inverse(U2)), inverse(prod(prod(U2, T), inverse(U2)))),
+      pair("Two-component inverse", "AB = I; A\u2081\u2082 = 7; A\u2082\u2081 = 4; tr A = 12; det A = 7", "Use determinant and trace to recover the diagonal, then form the adjugate.", mat2(5, 7, 4, 7), inverse(mat2(5, 7, 4, 7)), (a2, b2) => a2.k === "m" && b2.k === "m" && component(a2, 1, 7) && component(a2, 2, 4) && same(op("tr", a2), num(12)) && same(op("det", a2), num(7)) && same(mul(a2, b2), I)),
+      exact2("Gram decomposition", "Transpose the shared matrix product; build both Gram matrices and their difference.", prod(trans2(T), T), prod(T, trans2(T)), sub2(prod(trans2(T), T), prod(T, trans2(T)))),
+      property("Nonorthogonal reflection", "A\xB2 = I; tr A = 0; A\u2081\u2082 = 12/5; A\u2082\u2081 = 4/15", "For a trace-zero matrix use a\xB2+bc=1.", frac2(3, 5) + " " + frac2(12, 5) + " row " + frac2(4, 15) + " " + frac2(-3, 5) + " row mat", (a2) => a2.k === "m" && same(op("sq", a2), I) && zero(op("tr", a2)) && component(a2, 1, 12, 5) && component(a2, 2, 4, 15)),
+      pair("Complementary projections", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=\u22127/9; P\u2082\u2081=\u22122/9", "Construct one oblique projector from an outer product and subtract it from I.", div3(mat2(7, -7, -2, 2), n3(9)), sub2("I", div3(mat2(7, -7, -2, 2), n3(9))), (a2, b2) => proj(a2) && proj(b2) && same(add(a2, b2), I) && zero(mul(a2, b2)) && component(a2, 1, -7, 9) && component(a2, 2, -2, 9)),
+      exact2("Cayley\u2013Hamilton network", "Use trace and determinant to reduce the polynomial in the same matrix.", cube2(U2), sub2(sq3(U2), prod(n3(7), U2)), inverse(sub2(cube2(U2), prod("2", U2)))),
+      property("Unimodular exchange", "det A = 1; A\u2081\u2082 = 13; A\u2082\u2081 = 8; tr A = 22", "Recover the two diagonal entries from their sum and product.", mat2(7, 13, 8, 15), (a2) => a2.k === "m" && same(op("det", a2), num(1)) && same(op("tr", a2), num(22)) && component(a2, 1, 13) && component(a2, 2, 8)),
+      exact2("Projector algebra", "Conjugate one rank-one projector, then build a complementary projection and an involution.", J3, sub2("I", J3), sub2(prod("2", J3), "I"))
+    ]
+  ];
+  var product = (name2, recipe, lead) => [name2, recipe, lead];
+  var g0 = sum(pow("3", 6), pow("2", 5));
+  var g1 = sum(pow("3", 3), n3(10));
+  var pack0 = sum(prod(g0, n3(64)), g1);
+  var r0 = frac2(17, 23);
+  var r1 = frac2(11, 29);
+  var rS = sum(r0, r1);
+  var rD = sub2(r0, r1);
+  var rP = prod(r0, r1);
+  var o0 = div3(z4(3, 2), z4(2, -1));
+  var o1 = z4(1, -2);
+  var oS = sum(o0, o1);
+  var oD = sub2(o0, o1);
+  var p02 = prod(sq3(shift2(1)), shift2(-2));
+  var p12 = prod(shift2(3), shift2(-4));
+  var p2p = bin(p02, p12, "comp");
+  var m0 = prod(sh(4), sh(3, false));
+  var m1 = mat2(3, 1, 2, 1);
+  var mP = prod(m0, m1);
+  var mQ = prod(m1, m0);
+  var mJ = prod(prod(mP, "E11"), inverse(mP));
+  var plants = [
+    { name: "Gearworks", products: [
+      product("Core stock", g0, "Share the sum of two prime powers."),
+      product("Machined stock", prod(g0, g1), "Use the same stock and a common gear ratio."),
+      product("Trim parts", sub2(g0, g1), "Reuse the core and reduction charge."),
+      product("Encoded batches", pack0, "Pack a base-64 block and a small tag."),
+      product("Batch quotient", bin(pack0, n3(64), "quo"), "Recover the block through Euclidean division."),
+      product("Batch residue", bin(pack0, n3(64), "mod"), "Recover the tag from the packing line."),
+      product("Reduced stock", bin(prod(g0, g1), n3(19), "quo"), "Use the earlier machining line before reduction."),
+      product("Reinforced stock", sum(prod(g0, g1), prod(g0, g0)), "Factor out the shared core stock.")
+    ] },
+    { name: "Precision hydraulics", products: [
+      product("Base pressure", r0, "Factor the two prime ratios."),
+      product("Mixed pressure", rS, "Share the first ratio with a second pressure input."),
+      product("Pressure gap", rD, "Both original ratios also supply the difference."),
+      product("Contact pressure", rP, "Produce a product from the same two lines."),
+      product("Harmonic pressure", div3(prod("2", rP), rS), "Combine the pressure product and sum."),
+      product("Return valve", inverse(rD), "Invert the differential pressure."),
+      product("Compensation ratio", div3(rD, rS), "Use the shared sum and difference."),
+      product("Calibrated return", inverse(sum(rP, div3(rD, rS))), "Combine the product and compensation ratio before inversion.")
+    ] },
+    { name: "Optical workshop", products: [
+      product("Reference beam", o0, "Produce an exact Gaussian quotient."),
+      product("Interference beam", oS, "Mix the reference beam with a second quotient."),
+      product("Difference beam", oD, "Use both quotients at the subtractor."),
+      product("Quadratic signal", sq3(oS), "Duplicate the interference beam before squaring."),
+      product("Real channel", sq3(oS) + " re", "Extract the real part from the quadratic signal."),
+      product("Imaginary channel", sq3(oS) + " im", "Use the same quadratic signal."),
+      product("Intensity", oS + " abs sq", "Squared modulus of the interference beam."),
+      product("Phase compensation", div3(oD, oS), "Divide the difference by the sum.")
+    ] },
+    { name: "Tooling workshop", products: [
+      product("Base contour", p02, "Use a repeated linear factor."),
+      product("Finish slope", p02 + " diff", "Differentiate the base contour."),
+      product("Finish curvature", p02 + " diff diff", "The slope can also feed a second derivative."),
+      product("Gear contour", p2p, "Compose the base contour with the new inner profile."),
+      product("Gear slope", p2p + " diff", "Share the composed contour before differentiation."),
+      product("Shifted contour", bin(p2p, shift2(2), "comp"), "Translate the composite profile."),
+      product("Even tooling", div3(sum(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reflect the gear contour and average the two streams."),
+      product("Odd tooling", div3(sub2(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reuse the same reflection and subtract.")
+    ] },
+    { name: "Transmission workshop", products: [
+      product("Transmission", m0, "Compose two elementary shears."),
+      product("Inverse transmission", inverse(m0), "Use the same transmission through inversion."),
+      product("Transposed transmission", trans2(m0), "Supply the transpose from the original stream."),
+      product("Forward gearing", mP, "Introduce a second transmission."),
+      product("Reverse gearing", mQ, "Use both matrices in the opposite order."),
+      product("Commutator", sub2(mP, mQ), "Subtract two existing gearing streams."),
+      product("Oblique filter", mJ, "Conjugate E11 by the forward transmission."),
+      product("Complementary filter", sub2("I", mJ), "Subtract the same rank-one filter from the identity.")
+    ] }
+  ];
+  var pilotSizes = [
+    [2, 3, 3, 4, 5, 5, 7, 8],
+    [2, 3, 4, 4, 5, 6, 6, 8],
+    [2, 2, 3, 4, 4, 6, 7, 8],
+    [2, 3, 3, 4, 5, 6, 6, 8],
+    [2, 3, 4, 5, 5, 6, 7, 8]
+  ];
+  var raises = [
+    [[], [], [[0, 40], [1, 40]], [], [[2, 40]], [[0, 60], [3, 40], [4, 40]], [], [[1, 60], [5, 40], [6, 40]]],
+    [[], [[0, 40]], [], [[1, 40], [2, 40]], [[3, 40]], [], [[0, 60], [4, 40], [5, 40]], [[1, 60]]],
+    [[], [[0, 40], [1, 40]], [], [[2, 40]], [[0, 60], [3, 40]], [], [[3, 60]], [[4, 40], [5, 40]]],
+    [[], [[1, 40]], [[0, 40], [2, 40]], [], [[3, 40]], [[0, 60]], [[3, 60], [4, 40], [5, 40]], []],
+    [[], [[0, 40]], [[1, 40]], [], [[0, 60], [3, 40], [4, 40]], [[2, 40]], [[1, 60]], [[5, 40], [6, 40]]]
+  ];
+  var phaseBriefs = [
+    [
+      "Establish a core stock line and a machining branch.",
+      "Add a trim customer without duplicating all core equipment.",
+      "No new customer: double the two original rates. Parallelize sources and remove bottlenecks.",
+      "Connect a base-64 packing branch to the existing stock.",
+      "Supply packed quotients and scale trim production.",
+      "No new customer: rebalance the three high-demand lines.",
+      "Recover packed residues and connect the stock reduction line.",
+      "Add reinforced stock while increasing three established quotas."
+    ],
+    [
+      "Produce a reference ratio and a blended pressure.",
+      "Use both pressure streams to supply the differential line and raise base output.",
+      "Supply the product of the same two input ratios.",
+      "No new customer: increase the blended and differential pressure rates.",
+      "Use the product and sum to supply a harmonic regulator.",
+      "Add a reciprocal return line without losing existing supply.",
+      "No new customer: scale the base and both finishing lines.",
+      "Complete compensation and calibration using shared upstream streams."
+    ],
+    [
+      "Establish a Gaussian reference and an interference signal.",
+      "No new customer: double both optical rates before adding processing branches.",
+      "Create a differential signal from the same two input beams.",
+      "Add a quadratic signal while scaling the difference beam.",
+      "No new customer: increase reference and nonlinear signal capacity.",
+      "Extract both Cartesian channels from the shared quadratic signal.",
+      "Add intensity measurement and bring the quadratic branch to full rate.",
+      "Produce phase compensation while doubling both Cartesian deliveries."
+    ],
+    [
+      "Produce a profile and its slope from a common contour.",
+      "Extract curvature and increase slope supply.",
+      "No new customer: double contour and curvature capacity.",
+      "Introduce a new inner polynomial and compose the two profiles.",
+      "Differentiate the composite contour, increasing its upstream quota.",
+      "Add a shifted contour and bring base production to full rate.",
+      "No new customer: scale all three composite processing branches.",
+      "Separate even and odd tooling via a shared reflection."
+    ],
+    [
+      "Establish an invertible transmission and its inverse.",
+      "Share the transmission with a transpose branch while doubling base output.",
+      "Introduce a second matrix and raise inverse production.",
+      "Build the reverse product without altering the forward multiplication order.",
+      "No new customer: scale both ordered assemblies and the main transmission.",
+      "Use the two assembly products to build the commutator.",
+      "Conjugate a rank-one projector and bring inverse production to full rate.",
+      "Deliver complementary projectors while increasing the finishing quotas."
+    ]
+  ];
+  var campaign5 = /* @__PURE__ */ new Map();
+  var pilotIndex = (d, phase2) => d * 32 + 16 + phase2;
+  var campaign5Key = (i2) => "v5-order-" + i2;
+  var activeOrderKey = (i2) => campaign5.has(i2) ? campaign5Key(i2) : revised.has(i2) ? revisionKey(i2) : orderKey(i2);
+  var activeMission = (i2, base2) => campaign5.get(i2) ?? revised.get(i2) ?? base2;
+  function challengeMission(d, i2, ch) {
+    const budget = campaign5Pars[i2]?.machines ?? 1, count = i2 % 32 < 8 ? 8 : 12;
+    if (ch.paired || ch.test) {
+      return {
+        name: ch.name,
+        d,
+        goal: ch.goal,
+        hint: ch.lead,
+        lead: ch.lead,
+        recipe: ch.recipes[0],
+        otherRecipe: ch.paired ? ch.recipes[1] : void 0,
+        paired: ch.paired,
+        test: safe(ch.test),
+        par: budget,
+        count
+      };
+    }
+    const lanes2 = ch.recipes.map((recipe, j) => {
+      const target = val(recipe);
+      return { name: ch.recipes.length === 1 ? ch.name : "Shipment " + (j + 1), d, recipe, target, goal: str(target), test: (a2) => eq(a2, target), hint: ch.lead, lead: ch.lead, par: budget, count };
+    });
+    return lanes2.length === 1 ? lanes2[0] : { ...lanes2[0], name: ch.name, goal: lanes2.length + " distinct simultaneous shipments", target: void 0, recipe: void 0, lanes: lanes2 };
+  }
+  for (const [d, world2] of challenges.entries()) {
+    if (world2.length !== 12) throw Error("Missing campaign challenges " + d);
+    for (const [j, ch] of world2.entries()) {
+      if (d === 2 && (j === 2 || j === 4)) continue;
+      const i2 = d * 32 + 4 + j;
+      campaign5.set(i2, challengeMission(d, i2, ch));
+    }
+  }
+  var pilots = plants.map((plant, d) => {
+    const products2 = plant.products.map(([name2, recipe, lead]) => {
+      const target = val(recipe);
+      return { name: name2, d, recipe, lead, hint: lead, target, goal: str(target), test: (a2) => eq(a2, target), par: 0, count: 20 };
+    });
+    const quota = [];
+    return pilotSizes[d].map((size2, stage) => {
+      const previous = quota.length;
+      while (quota.length < size2) quota.push(20);
+      for (const [i3, rate2] of raises[d][stage]) quota[i3] = rate2;
+      const i2 = pilotIndex(d, stage), par = campaign5Pars[i2]?.machines ?? 1;
+      const m3 = {
+        name: plant.name + " " + (stage + 1),
+        d,
+        goal: size2 + " continuous depots",
+        lanes: products2.slice(0, size2),
+        count: 20,
+        par,
+        industrial: { index: -1, quotas: [...quota] },
+        foundry: { stage, previous, brief: phaseBriefs[d][stage], pilot: true, raised: raises[d][stage].map(([i3]) => i3) },
+        hint: phaseBriefs[d][stage],
+        test: () => false
+      };
+      campaign5.set(i2, m3);
+      return m3;
+    });
+  });
+  for (const [i2, m3] of qualityCampaign) campaign5.set(i2, m3);
+  function campaign5Floor(m3) {
+    if (m3.foundry) return revisionFloor(m3);
+    const c6 = revisionFloor(m3);
+    if (m3.paired) delete c6[0].lane;
+    return c6;
+  }
+
+  // src/mastery.ts
+  var masteryChallenges = [
+    { index: 4, name: "Power junction", title: "Addition chains", description: "Deliver the original target using only addition and subtraction, sources and routing. No multiplication, other arithmetic or memory machines.", rule: "additive", budget: 22 },
+    { index: 15, name: "Integer reconstruction", title: "From unity", description: "Complete the original order using only 1 as a raw resource. Constant Processors may embed only 1; Registers and Counters are not allowed.", rule: "only-ones", budget: 16 },
+    { index: 42, name: "Egyptian exchange", title: "Single supply", description: "Deliver all three targets with at most one Source of each raw resource. No Constant Processor or Register; share the supply rather than duplicating it.", rule: "limited-sources", budget: 26 },
+    { index: 75, name: "Orthogonal signal pair", title: "Geometric construction", description: "Deliver both signals without Modulus, either as a standalone machine or inside a Program.", rule: "no-modulus", budget: 29 },
+    { index: 100, name: "Hermite construction", title: "Quartic without Multiply", description: "Construct the quartic without Multiply or an equivalent product processor. Square and Cube are permitted.", rule: "no-multiply", budget: 11 },
+    { index: 246, name: "Bit census", title: "No copies", description: "Complete independent validation without any Splitter. Other routing machines are allowed.", rule: "no-splitters", budget: 25 },
+    { index: 133, name: "Conjugated nilpotent", title: "Elementary construction", description: "Construct the nilpotent matrix without Inverse, Divide, Row or Assemble, including equivalent operations inside other processors.", rule: "no-inverse-or-assembly", budget: 15 }
+  ];
+  var transport = ["belt", "cross", "split", "tunnelIn", "tunnelOut", "merger", "distributor", "priorityMerger", "overflow", "hub", "src"];
+  var programs = (c6) => c6.id === "program" ? c6.program ?? ["sq"] : [];
+  var multiply = (c6) => c6.id === "mul" || c6.id === "sum" && c6.mode === 1 || c6.id === "constant" && c6.mode === 2 || c6.id === "dual" && c6.mode === 2 || programs(c6).includes("mul");
+  var inverseOrAssembly = (c6) => ["inv", "div", "row", "mat"].includes(c6.id) || c6.id === "constant" && c6.mode === 5 || c6.id === "dual" && c6.mode === 2 || programs(c6).some((k) => ["inv", "div", "row", "mat"].includes(k));
+  var masteryChallenge = (key2, name2) => masteryChallenges.find((c6) => activeOrderKey(c6.index) === key2 && c6.name === name2);
+  function masterySatisfied(ch, cells) {
+    if (ch.budget !== void 0 && costOf(cells) > ch.budget) return false;
+    switch (ch.rule) {
+      case "additive":
+        return cells.every((c6) => [...transport, "add", "sub"].includes(c6.id) || c6.id === "constant" && (c6.mode ?? 0) <= 1 || c6.id === "dual" && c6.mode === 1);
+      case "only-ones":
+        return cells.every((c6) => c6.id !== "src" || c6.res === "1") && !cells.some((c6) => c6.id === "register" || c6.id === "counter" || c6.id === "constant" && (c6.res ?? "1") !== "1");
+      case "no-splitters":
+        return !cells.some((c6) => c6.id === "split");
+      case "limited-sources": {
+        const sources2 = cells.filter((c6) => c6.id === "src").map((c6) => c6.res);
+        return new Set(sources2).size === sources2.length && !cells.some((c6) => c6.id === "constant" || c6.id === "register");
+      }
+      case "no-modulus":
+        return !cells.some((c6) => c6.id === "abs" || programs(c6).includes("abs"));
+      case "no-multiply":
+        return !cells.some(multiply);
+      case "no-inverse-or-assembly":
+        return !cells.some(inverseOrAssembly);
+    }
+  }
+
+  // src/scoring.ts
+  var scoreVersion = 42;
+  function recordOf(s2) {
+    if (!s2) return void 0;
+    s2 = repriceWorkshop(s2);
+    for (const n4 of [s2.best, s2.finishedCost]) {
+      if (n4 !== void 0 && Number.isSafeInteger(n4) && (n4 > 0 || n4 === 0 && (s2.done || s2.cleared))) return n4;
+    }
+    return s2.done || s2.cleared ? Infinity : void 0;
+  }
+  function currentRecordOf(s2, m3) {
+    const best = recordOf(s2);
+    return best !== void 0 && !timingCurrent(s2?.production, m3) ? Infinity : best;
+  }
+  function recordsFor(store, key2) {
+    return levels.map((_, i2) => {
+      const raw2 = store.getItem(key2 + orderKey(i2));
+      if (raw2) {
+        try {
+          return recordOf(JSON.parse(raw2));
+        } catch {
+        }
+      }
+      return void 0;
+    });
+  }
+  function campaignScores(store, key2) {
+    const records2 = recordsFor(store, key2);
+    const grades2 = records2.map((best, i2) => rating(best, levels[i2]));
+    for (const [i2, m3] of revised) {
+      let best;
+      try {
+        best = currentRecordOf(JSON.parse(store.getItem(key2 + revisionKey(i2)) ?? "null"), m3);
+      } catch {
+      }
+      if (best !== void 0) records2[i2] = records2[i2] ?? best;
+      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+    }
+    for (const [i2, m3] of campaign5) {
+      let best;
+      try {
+        best = recordOf(JSON.parse(store.getItem(key2 + campaign5Key(i2)) ?? "null"));
+      } catch {
+      }
+      if (best !== void 0) records2[i2] = records2[i2] ?? best;
+      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+    }
+    return { records: records2, grades: grades2 };
+  }
+  function regrade(p4, records2, grades2) {
+    const prior = p4.stars;
+    p4.stars = grades2 ? grades2.reduce((a2, b2) => a2 + b2, 0) : records2.reduce((sum2, best, i2) => sum2 + rating(best, levels[i2]), 0);
+    p4.starCredits = Math.max(p4.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p4.stars / 10));
+    p4.scoreVersion = scoreVersion;
+  }
+  var visibleOrder = (i2) => !!levels[i2] && !(i2 >= logisticsStart && i2 < logisticsRevisionStart) && (!levels[i2].task || labIds.includes(labSlotNumber(i2)));
+  function currentScores(store, key2) {
+    const records2 = levels.map((_, i2) => {
+      if (!visibleOrder(i2)) return void 0;
+      try {
+        return currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i2)) ?? "null"), activeMission(i2, levels[i2]));
+      } catch {
+        return void 0;
+      }
+    });
+    const grades2 = records2.map((best, i2) => rating(best, activeMission(i2, levels[i2])));
+    return { records: records2, grades: grades2 };
+  }
+  var goldenStar = (best, par) => best !== void 0 && Number.isSafeInteger(best) && best >= 0 && best < par;
 
   // src/engineering-pars.ts
   var engineeringPars = [{ "compact": 1628, "sources": 7 }, { "compact": 4686, "sources": 23 }, { "compact": 508, "sources": 8 }, { "compact": 2414, "sources": 21 }, { "compact": 384, "sources": 13 }, { "compact": 2403, "sources": 36 }, { "compact": 481, "sources": 9 }, { "compact": 2270, "sources": 28 }, { "compact": 513, "sources": 15 }, { "compact": 2899, "sources": 39 }, { "compact": 4679, "sources": 48 }];
@@ -6323,7 +6378,7 @@
   }
   function qualified(r3, m3) {
     if (!m3.industrial || !r3 || !timingCurrent(r3, m3) || r3.cadence !== benchmarkCadence || !r3.plan?.tiles?.length || r3.footprint !== r3.plan.tiles.length || !r3.windows || r3.windows.length !== windowCount || !testedWindows(r3).every((w2) => w2.length === m3.industrial.quotas.length && w2.every((n4, i2) => Number.isInteger(n4) && n4 >= m3.industrial.quotas[i2] && n4 <= windowTicks))) return false;
-    if (r3.plan.cost !== costOf(unpack2(r3.plan.tiles))) return false;
+    if (r3.plan.cost !== costOf(unpack(r3.plan.tiles))) return false;
     return true;
   }
   function industrialAwards(m3, production, engineering) {
@@ -6336,7 +6391,7 @@
     if (!m3.logistics && goal && records2.some((r3) => sourceCount(r3) <= goal.sources)) mask |= 16;
     const reserve = reserveQuotas(m3);
     if (!m3.logistics && reserve.some((n4, i2) => n4 > m3.industrial.quotas[i2]) && records2.some((r3) => testedWindows(r3).every((w2) => w2.every((n4, i2) => n4 >= reserve[i2])))) mask |= 32;
-    if (records2.some((r3) => directAward(m3, unpack2(r3.plan.tiles)))) mask |= 4;
+    if (records2.some((r3) => directAward(m3, unpack(r3.plan.tiles)))) mask |= 4;
     return mask;
   }
   var masteryAward = (m3, key2, cells) => {
@@ -6404,7 +6459,7 @@
           if (record && !timingCurrent(record, m3)) addAwards(result, key2, oldMask(key2) & 63);
           continue;
         }
-        addAwards(result, key2, oldMask(key2) & 63 | scoreAwards(m3, record.plan.cost) | directAward(m3, unpack2(record.plan.tiles)) | industrialAwards(m3, archive?.production ?? record, archive?.engineering));
+        addAwards(result, key2, oldMask(key2) & 63 | scoreAwards(m3, record.plan.cost) | directAward(m3, unpack(record.plan.tiles)) | industrialAwards(m3, archive?.production ?? record, archive?.engineering));
       } catch {
       }
     }
@@ -6503,7 +6558,7 @@
   // src/blueprints.ts
   var blueprintLimit = 100;
   var fixed = (c6) => c6.id === "hub" || c6.id === "feed";
-  var blueprintCells = (b2) => unpack2(b2.tiles);
+  var blueprintCells = (b2) => unpack(b2.tiles);
   function dimensions(cells) {
     return { width: Math.max(...cells.map((c6) => c6.x)) + 1, height: Math.max(...cells.map((c6) => c6.y)) + 1 };
   }
@@ -6532,7 +6587,7 @@
     if (tiles.some((t3) => !Array.isArray(t3) || t3.length < 4 || t3.length > 9 || t3[8] !== void 0 && t3[8] !== null && !Array.isArray(t3[8]))) return false;
     let cells;
     try {
-      cells = unpack2(tiles);
+      cells = unpack(tiles);
     } catch {
       return false;
     }
@@ -7003,7 +7058,7 @@
       if (!Array.isArray(o) || o.length !== windowCount || o.some((w2, j) => !Array.isArray(w2) || w2.length !== logistics.customers.length || w2.some((a2, i2) => !Array.isArray(a2) || a2.length !== logistics.sources.length || a2.some((n4, k) => !int3(n4, 0, windowTicks) || !logistics.customers[i2].allowed.includes(k) && n4 !== 0) || a2.reduce((s2, n4) => s2 + n4, 0) !== (logistics.customers[i2].product !== void 0 ? 0 : r3.windows[j][i2]) || Object.entries(logistics.customers[i2].minimum ?? {}).some(([k, n4]) => a2[+k] < n4))) || r3.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < logistics.minTotal)) return false;
     }
     try {
-      const c6 = unpack2(r3.plan.tiles);
+      const c6 = unpack(r3.plan.tiles);
       if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, mission2) || costOf(c6) !== r3.plan.cost || logistics && floorProblem(logistics, c6)) return false;
       const m3 = mission2 ?? ordersBySlot.get(slot2);
       if (industry && !logistics && r3.commissionVersion === commissionVersion && m3) {
@@ -7051,7 +7106,7 @@
       if (!object(v2.plan) || !int3(v2.plan.cost, 0, constructionLimit) || v2.plan.certified !== void 0 && typeof v2.plan.certified !== "boolean") return false;
       if (v2.plan.tiles !== void 0 && (!Array.isArray(v2.plan.tiles) || v2.plan.tiles.length > constructionLimit || v2.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9))) return false;
       try {
-        const cells = v2.plan.tiles ? unpack2(v2.plan.tiles) : v2.cells;
+        const cells = v2.plan.tiles ? unpack(v2.plan.tiles) : v2.cells;
         if (!validCells(cells) || !topology(cells, expected) || !processorFloor(cells, slot2, m3) || costOf(cells) !== v2.plan.cost || m3?.logistics && floorProblem(m3.logistics, cells)) return false;
       } catch {
         return false;
@@ -7059,6 +7114,20 @@
     }
     if (m3?.industrial && (v2.done || v2.cleared || v2.best > 0) && (!v2.production || !v2.plan)) return false;
     if (v2.production !== void 0 && !validProduction(v2.production, slot2, expected, m3)) return false;
+    if (v2.loadTrial !== void 0) {
+      const r3 = v2.loadTrial;
+      if (!m3 || !supportsLoadTrial(m3) || !object(r3) || r3.version !== loadTrialVersion || !object(r3.plan) || !int3(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || r3.plan.tiles.length > constructionLimit || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
+      try {
+        const cells = unpack(r3.plan.tiles);
+        if (!validCells(cells) || !topology(cells, expected) || !processorFloor(cells, slot2, m3) || costOf(cells) !== r3.plan.cost) return false;
+        const t3 = new LoadTrial(cells, m3);
+        while (!t3.done) t3.step();
+        const actual = t3.record();
+        if (!actual || JSON.stringify(actual.windows) !== JSON.stringify(r3.windows)) return false;
+      } catch {
+        return false;
+      }
+    }
     if (v2.engineering !== void 0) {
       if (!m3?.industrial || !object(v2.engineering) || Object.keys(v2.engineering).some((k) => !["compact", "supply"].includes(k))) return false;
       for (const r3 of Object.values(v2.engineering)) if (!validProduction(r3, slot2, expected, m3)) return false;
@@ -8308,7 +8377,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.1.0";
+  var version = "6.2.0";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -8986,7 +9055,7 @@
     slot = i2 === growthId ? review === void 0 ? growthSlot : reviewSlot(review) : i2 === -2 ? key2 : i2 === -3 ? "build" + customCode : activeOrderKey(i2);
     const prior = read(slot, void 0);
     mission = i2 === growthId ? growthOrders[review ?? (validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0)] : i2 >= 0 ? isV5() ? campaign5.get(i2) : isRevised() ? revised.get(i2) : levels[i2] : i2 === -1 ? sandbox : i2 === -2 ? daily(key2.slice(-10)) : custom;
-    state = materialize(prior ?? (review !== void 0 ? { cells: unpack2(site.records[review].plan.tiles), count: 0, done: false } : fresh(i2)));
+    state = materialize(prior ?? (review !== void 0 ? { cells: unpack(site.records[review].plan.tiles), count: 0, done: false } : fresh(i2)));
     if (inheritedWorkshop) state.cells = inheritedWorkshop;
     if (mission.logistics && floorProblem(mission.logistics, state.cells)) state.cells = floor2(i2);
     previousView = void 0;
@@ -9677,7 +9746,7 @@
     const arch = state.growth.archives[i2], kind = match[3];
     const r3 = kind === "rate" ? arch?.production : kind === "compact" ? arch?.engineering.compact : kind === "supply" ? arch?.engineering.supply : state.growth.records[i2];
     if (!r3?.plan.tiles) return true;
-    const cells = growSite(unpack2(r3.plan.tiles), state.growth.stage);
+    const cells = growSite(unpack(r3.plan.tiles), state.growth.stage);
     if (!cells) {
       toast("Checkpoint does not fit the active contracts");
       return true;
@@ -9708,6 +9777,103 @@
       }).join("") + "<h3>Ordered production</h3>" + btn("load" + signalStart, "<b>12</b><span>" + esc(signalExchange.name) + "<small>" + (available(signalStart) ? "6 depots \xB7 ordered 2:1 export \xB7 \u2605\u2605\u2605 \u2264 " + signalExchange.par : "Complete 8 Sequences foundations") + "</small></span><em>" + (available(signalStart) ? stars(signalStart) : "Locked") + "</em>", "", "level " + (id === signalStart ? "chosen" : "")).replace("<button", available(signalStart) ? "<button" : "<button disabled")
     );
   }
+  function loadTrialRecord() {
+    return state.loadTrial?.version === loadTrialVersion ? state.loadTrial : void 0;
+  }
+  function loadTrialReport(trial) {
+    if (!supportsLoadTrial(mission)) return;
+    const record = loadTrialRecord(), scenarios = loadScenarios(mission), quota = mission.industrial.quotas;
+    const congestion = (t3) => {
+      const d = t3.diagnostics;
+      if (!d || !d.ticks) return "";
+      const affected = [...d.metrics.values()].filter((m3) => !["belt", "cross", "hub", "tunnelIn", "tunnelOut"].includes(m3.id) && m3.blocked >= d.ticks / 4).sort((a2, b2) => b2.blocked - a2.blocked).slice(0, 6);
+      return affected.length ? '<details class="benchmark-info"><summary>Most blocked machines</summary><p>Output held during measurement. Some waiting may be intentional.</p>' + affected.map((m3) => btn("loadAt" + m3.x + "," + m3.y, img(m3.id, m3.id === "src" ? sim.at(m3.x, m3.y)?.res ?? "2" : "2", sim.at(m3.x, m3.y)?.dir ?? 0) + "<span>" + esc(catalog[m3.id][0]) + "<small>" + m3.x + ", " + m3.y + "</small></span><em>" + Math.round(m3.blocked / d.ticks * 100) + "%</em>", "", "level flow-row")).join("") + "</details>" : "";
+    };
+    const results = trial?.tests.map((t3, r3) => '<section class="engineering-card"><div class="row"><b>' + loadTrialNames[r3] + '</b><strong class="' + (t3.qualified ? "good" : "bad") + '">' + (t3.qualified ? "Passed" : "Failed") + "</strong></div><small>" + t3.allWindows.length + " windows \xB7 " + t3.rejected + " rejected shipments</small>" + quota.map((q5, i2) => {
+      const worst = Math.min(...t3.allWindows.map((w2) => w2[i2]));
+      return '<div class="reading"><span>D' + (i2 + 1) + '</span><b class="' + (worst >= q5 ? "good" : "bad") + '">' + worst + " / " + q5 + "</b></div>";
+    }).join("") + congestion(t3) + "</section>").join("") ?? "";
+    const ranges = (pattern) => {
+      const runs = [];
+      let start2 = -1;
+      for (let i2 = 0; i2 <= pattern.length; i2++) {
+        if (pattern[i2] === "1" && start2 < 0) start2 = i2;
+        else if (pattern[i2] !== "1" && start2 >= 0) {
+          runs.push(start2 + 1 + "\u2013" + i2);
+          start2 = -1;
+        }
+      }
+      return runs.join(", ");
+    };
+    show(
+      "Load resilience",
+      '<p>Customers collect in batches. During closed periods their depot accepts nothing, so shipments queue on the floor. Meet the original mathematical and rate contracts in every measurement window, under both independent collection schedules.</p><p class="lab-note">Optional. No effect on stars, unlocks or standard commissioning. The same unchanged factory is tested for 12 consecutive windows per schedule after warm-up.</p>' + (record ? '<div class="output"><b>\u2713 Certified load resilience</b><br>' + record.plan.cost + " machines \xB7 " + record.plan.tiles.length + " tiles</div>" : "") + (record ? '<div class="actions">' + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</div>" : "") + '<div class="actions">' + btn("loadTrialRun", "Run load trial", "", "primary") + btn("industrialReport", "Production lines", "", "outline") + '</div><details class="benchmark-info"><summary>Collection schedules \xB7 ticks 1\u201360</summary>' + scenarios.map((m3, r3) => "<h3>" + loadTrialNames[r3] + "</h3>" + m3.depotService.map((p4, i2) => '<div class="reading"><span>D' + (i2 + 1) + " \xB7 " + quota[i2] + " required</span><b>" + ranges(p4) + "</b></div>").join("")).join("") + "<p>Schedules repeat every 60 ticks. The displayed intervals are inclusive.</p></details>" + results + (record && !trial ? '<details class="benchmark-info"><summary>Archived results \xB7 lowest per window</summary>' + record.windows.map((w2, r3) => "<h3>" + loadTrialNames[r3] + "</h3>" + quota.map((q5, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i2])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" : "")
+    );
+  }
+  function runLoadTrial() {
+    if (!supportsLoadTrial(mission)) return;
+    const serial = ++benchmarkRun, key2 = slot, trial = new LoadTrial(state.cells, mission, true);
+    show("Load trial running", '<p>Testing an independent copy of the factory. The working layout and its commissioning records will not change.</p><progress id="loadProgress" max="1" value="0"></progress><p id="loadText" role="status">Warming up\u2026</p><div class="actions">' + btn("loadTrial", "Cancel", "", "outline") + "</div>");
+    const work = () => {
+      if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("loadProgress")) return;
+      const stop = performance.now() + 9;
+      do {
+        trial.step();
+      } while (!trial.done && performance.now() < stop);
+      $("loadProgress").value = trial.progress;
+      const t3 = trial.active;
+      $("loadText").textContent = loadTrialNames[trial.phase] + " \xB7 " + (t3.factory.time <= t3.warmup ? "Warming up \xB7 " + t3.factory.time + " / " + t3.warmup : "Measuring \xB7 " + Math.min(t3.measurementTicks, t3.factory.time - t3.warmup) + " / " + t3.measurementTicks);
+      if (!trial.done) {
+        requestAnimationFrame(work);
+        return;
+      }
+      const r3 = trial.record();
+      if (r3 && betterLoadTrial(r3, loadTrialRecord())) {
+        state.loadTrial = r3;
+        save();
+      }
+      loadTrialReport(trial);
+    };
+    requestAnimationFrame(work);
+  }
+  function handleLoadTrial(a2) {
+    if (a2 === "loadTrial") {
+      benchmarkRun++;
+      loadTrialReport();
+      return true;
+    }
+    if (a2 === "loadTrialRun") {
+      runLoadTrial();
+      return true;
+    }
+    if (a2.startsWith("loadAt")) {
+      const [x2, y2] = a2.slice(6).split(",").map(Number), c6 = find({ x: x2, y: y2 });
+      if (!c6) return true;
+      hide();
+      closeInspect();
+      cam.s = Math.min(75, Math.max(45, innerWidth / 10));
+      const top = $("order").getBoundingClientRect().bottom + 10, bottom = $("zoom").getBoundingClientRect().top - 10;
+      cam.x = innerWidth * 0.58 - x2 * cam.s;
+      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y2 * cam.s;
+      inspect(c6);
+      scaleUI();
+      return true;
+    }
+    if (a2 === "restoreLoadAsk" && loadTrialRecord()) {
+      show("Restore load-tested factory?", '<p>Replace the working floor with the archived load-tested layout. Undo restores the previous floor. Stars and other records are retained.</p><div class="actions">' + btn("loadTrial", "Cancel", "", "outline") + btn("restoreLoad", "Restore", "", "primary") + "</div>");
+      return true;
+    }
+    if (a2 === "restoreLoad" && loadTrialRecord()?.plan.tiles) {
+      const before = snapshot();
+      state.cells = unpack(loadTrialRecord().plan.tiles);
+      hide();
+      updateMap(before);
+      fit();
+      toast("Load-tested factory restored");
+      return true;
+    }
+    return false;
+  }
   function engineeringPanel() {
     if (!mission.industrial) return;
     const goals = engineeringGoals(mission), current = timingCurrent(state.production, mission), record = current ? state.production : void 0, archive = current ? state.engineering : void 0;
@@ -9716,7 +9882,7 @@
     const card = (title2, value, target, earned, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target + "</small><p>" + description + "</p>" + (restore ? btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
     show(
       "Engineering records",
-      '<div class="row"><b>' + Object.values(awards).filter(Boolean).length + " / 3 distinctions</b>" + btn("industrialReport", "Production lines", "", "outline") + "</div><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserveQuotas(mission).map((n4, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i2]) + " \u2192 " + quotaRate(n4) + "/min</b></div>").join("") + "</details>"
+      '<div class="row"><b>' + Object.values(awards).filter(Boolean).length + " / 3 distinctions</b>" + btn("industrialReport", "Production lines", "", "outline") + "</div><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + (supportsLoadTrial(mission) ? '<div class="actions">' + btn("loadTrial", "Load resilience" + (loadTrialRecord() ? " \xB7 \u2713" : ""), "", "outline") + "</div>" : "") + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserveQuotas(mission).map((n4, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i2]) + " \u2192 " + quotaRate(n4) + "/min</b></div>").join("") + "</details>"
     );
   }
   function handleEngineering(a2) {
@@ -9733,7 +9899,7 @@
       show("Restore archived factory?", "<p>Restore the independently commissioned " + match[2].toLowerCase() + ' record. The current floor is replaced; Undo restores it. All stars and engineering records stay intact.</p><div class="actions">' + btn("engineering", "Cancel", "", "outline") + btn("confirmEngineering" + match[2], "Restore", "", "primary") + "</div>");
     } else {
       const before = snapshot();
-      state.cells = unpack2(record.plan.tiles);
+      state.cells = unpack(record.plan.tiles);
       hide();
       updateMap(before);
       fit();
@@ -9926,7 +10092,7 @@
     const testResult = windows ? '<div class="output ' + (passed ? "" : "industry-fail") + '"><b>' + (passed ? "Commissioning passed" : "Commissioning failed") + "</b><br>" + (test ? "Latest test \xB7 " + test.allWindows.length + " windows \xB7 " + (test.rejected + test.regimeTests.reduce((n4, t3) => n4 + t3.rejected, 0)) + " rejected shipments" + (test.logisticsIssue ? "<br>" + esc(test.logisticsIssue) : "") : "Archived certified factory \xB7 " + record.plan.cost + " machines") + "</div>" : "";
     show(
       mission.logistics ? mission.name + " \xB7 contract rules" : id === growthId ? "Frontier \xB7 production lines" : mission.foundry ? mission.name + " \xB7 production lines" : "Production lines",
-      (id === growthId ? '<div class="row growth-current"><b>' + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</b>" + btn("growthMenu", "Roadmap", "", "outline") + "</div>" : "") + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + mission.logistics.minTotal + (mission.logistics.workshop !== void 0 ? " finished items" : " original shipments") + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? '<p class="lab-note">Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>' : "") + '<div class="metric-cards"><div><small>Live depots at target</small><b>' + ready2 + " / " + quota.length + "</b></div><div><small>Required total output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn("benchmark", "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (id === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + '<div class="actions industry-secondary">' + btn("scores", "Technology", "", "outline") + btn("optimize", "Optimization report", "", "outline") + (!mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '</div><details class="benchmark-info"><summary>Commissioning rules</summary><p>' + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. Changes require a new test.</p></details>" + (mission.processing ? '<div class="output">' + processingName(mission) + " \xB7 " + (mission.processing === 1 ? "1\u20132" : "1\u20134") + " ticks per operation \xB7 Sources 3 ticks</div>" : "") + (record && record.commissionVersion !== commissionVersion ? '<p class="lab-note">Archived under the previous test. Your record is retained; run updated commissioning to check the current floor.</p>' : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (stale ? '<p class="lab-note">Previous factory retained. The industrial demand or machining regime has changed; commission again to establish a current machine record.</p>' : "") + testResult + (test?.regimeTests.length ? test.regimeTests.map((r3, i2) => '<div class="output ' + (r3.qualified ? "" : "industry-fail") + '"><b>' + esc(mission.logistics.regimes[i2].name) + " \xB7 " + (r3.qualified ? "Passed" : "Failed") + "</b><br>" + r3.windows.map((w2) => w2.join(" / ")).join(" \xB7 ") + "</div>").join("") : "") + '<div class="industry-lanes">' + mission.lanes.map((m3, i2) => {
+      (id === growthId ? '<div class="row growth-current"><b>' + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</b>" + btn("growthMenu", "Roadmap", "", "outline") + "</div>" : "") + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + mission.logistics.minTotal + (mission.logistics.workshop !== void 0 ? " finished items" : " original shipments") + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? '<p class="lab-note">Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>' : "") + '<div class="metric-cards"><div><small>Live depots at target</small><b>' + ready2 + " / " + quota.length + "</b></div><div><small>Required total output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn("benchmark", "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (id === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + '<div class="actions industry-secondary">' + btn("scores", "Technology", "", "outline") + btn("optimize", "Optimization report", "", "outline") + (!mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + (supportsLoadTrial(mission) ? btn("loadTrial", "Load resilience" + (loadTrialRecord() ? " \xB7 \u2713" : ""), "", "outline") : "") + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '</div><details class="benchmark-info"><summary>Commissioning rules</summary><p>' + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. Changes require a new test.</p></details>" + (mission.processing ? '<div class="output">' + processingName(mission) + " \xB7 " + (mission.processing === 1 ? "1\u20132" : "1\u20134") + " ticks per operation \xB7 Sources 3 ticks</div>" : "") + (record && record.commissionVersion !== commissionVersion ? '<p class="lab-note">Archived under the previous test. Your record is retained; run updated commissioning to check the current floor.</p>' : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (stale ? '<p class="lab-note">Previous factory retained. The industrial demand or machining regime has changed; commission again to establish a current machine record.</p>' : "") + testResult + (test?.regimeTests.length ? test.regimeTests.map((r3, i2) => '<div class="output ' + (r3.qualified ? "" : "industry-fail") + '"><b>' + esc(mission.logistics.regimes[i2].name) + " \xB7 " + (r3.qualified ? "Passed" : "Failed") + "</b><br>" + r3.windows.map((w2) => w2.join(" / ")).join(" \xB7 ") + "</div>").join("") : "") + '<div class="industry-lanes">' + mission.lanes.map((m3, i2) => {
         const good = live2[i2] >= quota[i2], worst = windows ? Math.min(...windows.map((w2) => w2[i2])) : void 0;
         const pass = worst !== void 0 && worst >= quota[i2];
         const change = mission.foundry && mission.foundry.stage > 0 ? i2 >= mission.foundry.previous ? " \xB7 New" : quota[i2] > activeMission(id - 1, levels[id - 1]).industrial.quotas[i2] ? " \xB7 Higher quota" : "" : "";
@@ -11205,7 +11371,7 @@
     );
     if (!d && v2.v[0][1] !== 1n) throw Error();
     if (d < { n: 0, c: 2, p: 3, m: 4, sqrt: 2, rad: 2, angle: 2 }[k]) throw Error();
-    custom = exact2(
+    custom = exact(
       "Custom order",
       d,
       v2,
@@ -11394,7 +11560,7 @@
       settings();
       return;
     }
-    if (handleResearch(a2) || handleFoundry(a2) || handleGrowth(a2) || handleBlueprint(a2) || handleEngineering(a2) || handleFlow(a2)) return;
+    if (handleResearch(a2) || handleFoundry(a2) || handleGrowth(a2) || handleBlueprint(a2) || handleEngineering(a2) || handleLoadTrial(a2) || handleFlow(a2)) return;
     if (a2.includes(":")) {
       profileAction(a2);
       return;
@@ -11669,7 +11835,7 @@
       case "restoreProduction":
         if (state.production?.plan.tiles) {
           const prior = snapshot();
-          state.cells = unpack2(state.production.plan.tiles);
+          state.cells = unpack(state.production.plan.tiles);
           hide();
           updateMap(prior);
           fit();

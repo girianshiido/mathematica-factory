@@ -1,3 +1,4 @@
+import {LoadTrial,loadScenarios,loadTrialNames,supportsLoadTrial,betterLoadTrial,loadTrialVersion,type LoadTrialRecord} from './load-trials';
 import {signalExchange} from './signal-exchange';
 import {processingTicks,processingName,timingCurrent,quotaCeiling} from './timing';
 import {masteryChallenge} from './mastery';
@@ -151,7 +152,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.1.0';
+const version = '6.2.0';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -162,6 +163,7 @@ type Save = Result & {
   compactBest?: number;
   production?: ProductionRecord;
   engineering?:EngineeringArchive;
+  loadTrial?:LoadTrialRecord;
   growth?:GrowthProgress;
   commissionVersion?:number;
   probes?: number[][];
@@ -1994,6 +1996,63 @@ function industrialMenu(){
           '</small></span><em>'+(open?stars(industrialStart+i):'Locked')+'</em>','','level '+(id===industrialStart+i?'chosen':'')).replace('<button',open?'<button':'<button disabled');
     }).join('')+'<h3>Ordered production</h3>'+btn('load'+signalStart,'<b>12</b><span>'+esc(signalExchange.name)+'<small>'+(available(signalStart)?'6 depots · ordered 2:1 export · ★★★ ≤ '+signalExchange.par:'Complete 8 Sequences foundations')+'</small></span><em>'+(available(signalStart)?stars(signalStart):'Locked')+'</em>','','level '+(id===signalStart?'chosen':'')).replace('<button',available(signalStart)?'<button':'<button disabled'));
 }
+function loadTrialRecord(){return state.loadTrial?.version===loadTrialVersion?state.loadTrial:undefined;}
+function loadTrialReport(trial?:LoadTrial){
+  if(!supportsLoadTrial(mission))return;
+  const record=loadTrialRecord(),scenarios=loadScenarios(mission),quota=mission.industrial!.quotas;
+  const congestion=(t:ProductionTest)=>{
+    const d=t.diagnostics;if(!d||!d.ticks)return '';
+    const affected=[...d.metrics.values()].filter(m=>!['belt','cross','hub','tunnelIn','tunnelOut'].includes(m.id)&&m.blocked>=d.ticks/4).sort((a,b)=>b.blocked-a.blocked).slice(0,6);
+    return affected.length?'<details class="benchmark-info"><summary>Most blocked machines</summary><p>Output held during measurement. Some waiting may be intentional.</p>'+affected.map(m=>btn('loadAt'+m.x+','+m.y,img(m.id,m.id==='src'?sim.at(m.x,m.y)?.res??'2':'2',sim.at(m.x,m.y)?.dir??0)+'<span>'+esc(catalog[m.id][0])+'<small>'+m.x+', '+m.y+'</small></span><em>'+Math.round(m.blocked/d.ticks*100)+'%</em>','','level flow-row')).join('')+'</details>':'';
+  };
+  const results=trial?.tests.map((t,r)=>'<section class="engineering-card"><div class="row"><b>'+loadTrialNames[r]+'</b><strong class="'+(t.qualified?'good':'bad')+'">'+(t.qualified?'Passed':'Failed')+'</strong></div>'+
+    '<small>'+t.allWindows.length+' windows · '+t.rejected+' rejected shipments</small>'+
+    quota.map((q,i)=>{const worst=Math.min(...t.allWindows.map(w=>w[i]));return '<div class="reading"><span>D'+(i+1)+'</span><b class="'+(worst>=q?'good':'bad')+'">'+worst+' / '+q+'</b></div>';}).join('')+congestion(t)+'</section>').join('')??'';
+  const ranges=(pattern:string)=>{const runs:string[]=[];let start=-1;for(let i=0;i<=pattern.length;i++){if(pattern[i]==='1'&&start<0)start=i;else if(pattern[i]!=='1'&&start>=0){runs.push((start+1)+'–'+i);start=-1;}}return runs.join(', ');};
+  show('Load resilience',
+    '<p>Customers collect in batches. During closed periods their depot accepts nothing, so shipments queue on the floor. Meet the original mathematical and rate contracts in every measurement window, under both independent collection schedules.</p>'+
+    '<p class="lab-note">Optional. No effect on stars, unlocks or standard commissioning. The same unchanged factory is tested for 12 consecutive windows per schedule after warm-up.</p>'+
+    (record?'<div class="output"><b>✓ Certified load resilience</b><br>'+record.plan.cost+' machines · '+record.plan.tiles!.length+' tiles</div>':'')+
+    (record?'<div class="actions">'+btn('restoreLoadAsk','Restore load-tested factory','','outline')+'</div>':'')+
+    '<div class="actions">'+btn('loadTrialRun','Run load trial','','primary')+btn('industrialReport','Production lines','','outline')+'</div>'+
+    '<details class="benchmark-info"><summary>Collection schedules · ticks 1–60</summary>'+scenarios.map((m,r)=>'<h3>'+loadTrialNames[r]+'</h3>'+m.depotService!.map((p,i)=>'<div class="reading"><span>D'+(i+1)+' · '+quota[i]+' required</span><b>'+ranges(p)+'</b></div>').join('')).join('')+'<p>Schedules repeat every 60 ticks. The displayed intervals are inclusive.</p></details>'+results+
+    (record&&!trial?'<details class="benchmark-info"><summary>Archived results · lowest per window</summary>'+record.windows.map((w,r)=>'<h3>'+loadTrialNames[r]+'</h3>'+quota.map((q,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+Math.min(...w.map(row=>row[i]))+' / '+q+'</b></div>').join('')).join('')+'</details>':''));
+}
+function runLoadTrial(){
+  if(!supportsLoadTrial(mission))return;
+  const serial=++benchmarkRun,key=slot,trial=new LoadTrial(state.cells,mission,true);
+  show('Load trial running','<p>Testing an independent copy of the factory. The working layout and its commissioning records will not change.</p>'+
+    '<progress id="loadProgress" max="1" value="0"></progress><p id="loadText" role="status">Warming up…</p><div class="actions">'+btn('loadTrial','Cancel','','outline')+'</div>');
+  const work=()=>{
+    if(serial!==benchmarkRun||slot!==key||!modal.open||!$('loadProgress'))return;
+    const stop=performance.now()+9;do{trial.step();}while(!trial.done&&performance.now()<stop);
+    ($('loadProgress') as HTMLProgressElement).value=trial.progress;
+    const t=trial.active;
+    $('loadText').textContent=loadTrialNames[trial.phase]+' · '+(t.factory.time<=t.warmup?'Warming up · '+t.factory.time+' / '+t.warmup:'Measuring · '+Math.min(t.measurementTicks,t.factory.time-t.warmup)+' / '+t.measurementTicks);
+    if(!trial.done){requestAnimationFrame(work);return;}
+    const r=trial.record();if(r&&betterLoadTrial(r,loadTrialRecord())){state.loadTrial=r;save();}
+    loadTrialReport(trial);
+  };requestAnimationFrame(work);
+}
+function handleLoadTrial(a:string){
+  if(a==='loadTrial'){benchmarkRun++;loadTrialReport();return true;}
+  if(a==='loadTrialRun'){runLoadTrial();return true;}
+  if(a.startsWith('loadAt')){
+    const [x,y]=a.slice(6).split(',').map(Number),c=find({x,y});if(!c)return true;
+    hide();closeInspect();cam.s=Math.min(75,Math.max(45,innerWidth/10));
+    const top=$('order').getBoundingClientRect().bottom+10,bottom=$('zoom').getBoundingClientRect().top-10;
+    cam.x=innerWidth*.58-x*cam.s;cam.y=(bottom>top?(top+bottom)/2:innerHeight*.53)-y*cam.s;
+    inspect(c);scaleUI();return true;
+  }
+  if(a==='restoreLoadAsk'&&loadTrialRecord()){
+    show('Restore load-tested factory?','<p>Replace the working floor with the archived load-tested layout. Undo restores the previous floor. Stars and other records are retained.</p><div class="actions">'+btn('loadTrial','Cancel','','outline')+btn('restoreLoad','Restore','','primary')+'</div>');
+    return true;
+  }
+  if(a==='restoreLoad'&&loadTrialRecord()?.plan.tiles){
+    const before=snapshot();state.cells=unpack(loadTrialRecord()!.plan.tiles!);hide();updateMap(before);fit();toast('Load-tested factory restored');return true;
+  }
+  return false;
+}
 function engineeringPanel(){
   if(!mission.industrial)return;
   const goals=engineeringGoals(mission),current=timingCurrent(state.production,mission),record=current?state.production:undefined,archive=current?state.engineering:undefined;
@@ -2006,6 +2065,7 @@ function engineeringPanel(){
   show('Engineering records',
     '<div class="row"><b>'+Object.values(awards).filter(Boolean).length+' / 3 distinctions</b>'+btn('industrialReport','Production lines','','outline')+'</div>'+
     '<p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>'+
+    (supportsLoadTrial(mission)?'<div class="actions">'+btn('loadTrial','Load resilience'+(loadTrialRecord()?' · ✓':''),'','outline')+'</div>':'')+
     card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c?'restoreEngineeringCompact':'','Reduce the footprint, including belts, crossings and depots.')+
     card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s?'restoreEngineeringSupply':'','Share intermediate streams instead of duplicating raw supply.')+
     card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
@@ -2161,7 +2221,7 @@ function industrialReport(test?:ProductionTest){
     (id===growthId&&reviewingGrowth===undefined&&state.done&&mission.growthStage!+1<growthStages.length?'<div class="actions">'+btn('growthExpand','Expand factory','','primary')+'</div>':'')+
     (mission.logistics?.workshop!==undefined&&state.done&&mission.logistics.workshop<2?'<div class="actions">'+btn('workshopExpand','Expand workshop','','primary')+'</div>':'')+
     (mission.foundry&&state.done&&mission.foundry.stage<7?'<div class="actions">'+btn('foundryExpand',mission.foundry?.pilot?'Expand pilot':'Expand foundry','','primary')+'</div>':'')+
-    '<div class="actions industry-secondary">'+btn('scores','Technology','','outline')+btn('optimize','Optimization report','','outline')+(!mission.logistics?btn('engineering','Engineering records','','outline'):'')+(test?.diagnostics?btn('flowReport','Inspect measured flow','','outline'):'')+'</div>'+
+    '<div class="actions industry-secondary">'+btn('scores','Technology','','outline')+btn('optimize','Optimization report','','outline')+(!mission.logistics?btn('engineering','Engineering records','','outline'):'')+(supportsLoadTrial(mission)?btn('loadTrial','Load resilience'+(loadTrialRecord()?' · ✓':''),'','outline'):'')+(test?.diagnostics?btn('flowReport','Inspect measured flow','','outline'):'')+'</div>'+
     '<details class="benchmark-info"><summary>Commissioning rules</summary><p>'+ (mission.logistics?'Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. ':'Standard source speed: 1 item / 3 ticks. ')+(mission.processing?processingName(mission)+' · Machine cycles depend on the operation. See the machine library and inspector. ':'')+'Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. Changes require a new test.</p></details>'+
     (mission.processing?'<div class="output">'+processingName(mission)+' · '+(mission.processing===1?'1–2':'1–4')+' ticks per operation · Sources 3 ticks</div>':'')+
     (record&&record.commissionVersion!==commissionVersion?'<p class="lab-note">Archived under the previous test. Your record is retained; run updated commissioning to check the current floor.</p>':'')+
@@ -3792,7 +3852,7 @@ function dispatch(a: string) {
   }
   if (navigateDaily(a)) return;
   if(/^minimap-(auto|always|off|hidden)$/.test(a)){mapMode=a.slice(8) as typeof mapMode;mapOverride=undefined;write('minimap',mapMode);refreshMinimap();settings();return;}
-  if(handleResearch(a)||handleFoundry(a)||handleGrowth(a)||handleBlueprint(a)||handleEngineering(a)||handleFlow(a))return;
+  if(handleResearch(a)||handleFoundry(a)||handleGrowth(a)||handleBlueprint(a)||handleEngineering(a)||handleLoadTrial(a)||handleFlow(a))return;
   if (a.includes(':')) {
     profileAction(a);
     return;

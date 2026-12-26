@@ -488,3 +488,37 @@ Research remains optional. Existing orders, quotas, stars and machine-count targ
 The test-only engineering suite contains 24 lower-cost certified constructions across 11 existing foundries, including independent constant, dual and pipeline examples. Ten pipeline layouts fail commissioning if their overlapping processors are replaced by ordinary processors on the exact same floor: the throughput benefit is therefore causal, rather than a difference in routing alone. The new signal contract has an independently certified ordinary-machine solution and a smaller multiplexed solution under identical quotas. No listed comparison is a claim of global optimality.
 
 Research and saved processor configurations retain backwards-compatible IDs. The new contract is appended after the existing storage slots. The standard daily roster is unchanged. Regenerate the test-only engineering comparisons with `build-industrial-tech.ts` and `build-signal-exchange.ts`.
+
+## 6.2.0 — Load resilience
+
+Selected existing foundries now offer an independent **Load resilience** test,
+accessible from Production lines or Engineering records. No extra campaign
+level, research requirement, star threshold or compulsory quota was added.
+
+A customer may collect shipments only during part of each repeating 60-tick
+period. In **Staggered collection** the customers' collection windows differ;
+in **Batch collection** they start together. Depots with quotas near the
+physical maximum remain continuously open. All original mathematical
+specifications (including ordered streams) and minimum rates still apply.
+A closed depot holds its input instead of consuming or discarding cargo, so
+congestion can propagate back through the factory.
+
+Both schedules are independently simulated from an empty factory. After
+warm-up, each of 12 consecutive windows must meet every depot quota with no
+rejections, including during warm-up. The report shows minimum shipments per
+window and the most frequently blocked machines. It gives measurements, not
+technology recommendations. The best successful load-tested factory is
+archived separately (machine cost first, footprint as tiebreaker). It can
+be restored without sacrificing the normal commissioning records or stars;
+the restore can be undone. Imported load-trial archives are replayed rather
+than trusting numeric results.
+
+All supported sites have independently verified standard-machine solutions.
+The trials are optional engineering experiments; previously successful
+factories and the ordinary live simulation are not altered.
+
+Reference comparisons also verify that researched processors can lower the
+machine cost of resilient factories. A smaller layout that wins conventional
+commissioning can nevertheless fail a load trial: the reduced machine count
+and resilience records intentionally remain independent. No contract
+advertises which research could improve its solution.

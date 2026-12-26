@@ -2415,3 +2415,7 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .daily-shipment + .daily-shipment { border-top: 1px solid #bcc9bc; }
 .daily-shipment b { font: 700 .78rem/1.3 "Space", sans-serif; color: var(--ink); }
 .daily-shipment small { font: inherit; overflow-wrap: anywhere; min-width: 0; }
+/* Load trials use ordinary commissioning metrics, but their results are independent. */
+.engineering-card .row strong.good,.engineering-card .reading .good{color:#147865}
+.engineering-card .row strong.bad,.engineering-card .reading .bad{color:#a73524}
+.engineering-card .benchmark-info{min-width:0}

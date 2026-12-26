@@ -145,6 +145,7 @@ export type Mission = {
   recipe?: string;
   stream?: V[];
   signalExchange?:boolean;
+  depotService?:string[]; // Optional commissioning-only 60-tick customer collection schedules.
   cycle?: V[]; // Perpetual ordered stream, indexed independently at each depot.
   lanes?: Mission[];
   industrial?: {index:number; quotas:number[]; reserve?:number[]; previousQuotas?:number[]; balanceVersion?:number};
@@ -666,6 +667,7 @@ export class Factory {
       if(n.id==='dual'||n.id==='constant'){const error=processorProblem(n,this.mission.d);if(error){n.err=error;continue;}}
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
       if(n.id==='hub'&&this.freight&&!pulse(this.freight.spec.customers[n.lane??0].pattern,this.time))continue;
+      if(n.id==='hub'&&this.mission.depotService&&!pulse(this.mission.depotService[n.lane??0],this.time))continue;
       if (!l && !(this.freight&&n.id==='feed'?pulse(this.freight.spec.sources[n.lane!].pattern,this.time):sourceTick)) continue;
       // This site's power/thermal constraint applies equally to every processor.
       if(this.freight?.spec.cycle&&n.tick!==undefined&&!['hub','feed','src','split','filter','switch','register'].includes(n.id)&&this.time-n.tick<this.freight.spec.cycle)continue;
