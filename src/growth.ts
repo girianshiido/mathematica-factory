@@ -1,3 +1,4 @@
+import {timedQuota,timingCurrent} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
 import { eq, str, type V } from './math';
@@ -52,7 +53,7 @@ export const growthOrders:Mission[]=growthStages.map((s,stage)=>{
     }
   }
   return {name:s.name,d:s.domain,goal:lanes.length+' continuous production lines',lanes,count:20,par:growthPars[stage]?.machines??0,
-    growthStage:stage,industrial:{index:-1,quotas},hint:s.hint,test:()=>false};
+    growthStage:stage,processing:stage<3?1:2,industrial:{index:-1,quotas:quotas.map(timedQuota)},hint:s.hint,test:()=>false};
 });
 export const growthMaxDepots=growthOrders.at(-1)!.lanes!.length;
 export type GrowthArchive={production:ProductionRecord;engineering:EngineeringArchive};
@@ -74,7 +75,7 @@ export function growSite(cells:Cell[],stage:number):Cell[]|undefined{
 }
 export function recordMilestone(g:GrowthProgress,record:ProductionRecord,production:ProductionRecord,engineering:EngineeringArchive):GrowthProgress{
   const records=[...g.records],archives=[...g.archives],prior=records[g.stage];
-  if(!prior||record.plan.cost<prior.plan.cost||(record.plan.cost===prior.plan.cost&&record.footprint<prior.footprint))records[g.stage]=record;
+  if(!prior||!timingCurrent(prior,growthOrders[g.stage])||record.plan.cost<prior.plan.cost||(record.plan.cost===prior.plan.cost&&record.footprint<prior.footprint))records[g.stage]=record;
   archives[g.stage]={production,engineering};
   return {stage:g.stage,records,archives};
 }

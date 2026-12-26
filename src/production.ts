@@ -1,3 +1,4 @@
+import {timingVersion,processingTicks} from './timing';
 import {floorProblem,regimeSpec} from './logistics';
 import { Factory, type Cell, type Mission } from './game';
 import { FlowDiagnostics } from './diagnostics';
@@ -10,6 +11,7 @@ export const quotaRate=(n:number)=>Math.round(n*60000/(350*windowTicks));
 export const benchmarkCadence = 3;
 export const speedRate = (count:number) => Math.round(count*60000/(350*sampleTicks));
 export type ProductionRecord = {
+  timingVersion?:number;
   cadence?: number; // absent in the short-lived 4.0.0 full-speed benchmark
   counts: number[];
   freightOrigins?:number[][][];
@@ -38,7 +40,7 @@ function warmupFor(factory:Factory){
   const vertices=new Map<string,{weight:number;next:string[];degree:number;depth:number}>();
   const channel=(n:Cell,d:number)=>n.x+','+n.y+(n.id==='cross'?':'+d:'');
   for(const n of factory.nodes.values()){
-    const weight=n.id==='delay'?1+2**(n.mode??0):1;
+    const weight=n.id==='delay'?1+2**(n.mode??0):processingTicks(n,factory.mission);
     for(const d of n.id==='cross'?n.exits:[n.dir])vertices.set(channel(n,d),{weight,next:[],degree:0,depth:weight});
   }
   for(const n of factory.nodes.values())for(const d of n.exits){
@@ -74,7 +76,7 @@ export class ProductionTest {
   private phase=0;
   get phaseName(){return this.phase===0?'Normal operation':this.mission.logistics?.regimes?.[this.phase-1]?.name??'Complete';}
   get currentTest():ProductionTest{return this.phase===0?this:this.regimeTests[this.phase-1]??this;}
-  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false){
+  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false,warmupOffset=0){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
     this.windows=Array.from({length:windowCount},()=>this.counts.map(()=>0));
@@ -91,7 +93,7 @@ export class ProductionTest {
       }
     },benchmarkCadence);
     if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
-    this.warmup=mission.industrial?warmupFor(this.factory):Math.max(60,cells.length*2+30);
+    this.warmup=(mission.industrial?warmupFor(this.factory):Math.max(60,cells.length*2+30))+warmupOffset;
     this.regimeTests=(mission.logistics?.regimes??[]).map(r=>{
       const s=regimeSpec(mission.logistics!,r);
       return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}});
@@ -127,6 +129,6 @@ export class ProductionTest {
     minCount(this.counts)>=this.mission.count);}
   record():ProductionRecord|undefined{
     if(!this.qualified)return;
-    return {cadence:benchmarkCadence,counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
+    return {cadence:benchmarkCadence,...(this.mission.processing?{timingVersion}:{}),counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
   }
 }

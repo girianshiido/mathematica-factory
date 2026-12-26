@@ -1,3 +1,4 @@
+import {quotaUnit,quotaCeiling,timingCurrent} from './timing';
 import { type Mission } from './game';
 import { type ProductionRecord, benchmarkCadence, windowTicks } from './production';
 import { engineeringPars } from './engineering-pars';
@@ -9,20 +10,20 @@ import { campaign5Pars } from './campaign5-pars';
 
 export type EngineeringArchive={compact?:ProductionRecord;supply?:ProductionRecord};
 export const sourceCount=(r:ProductionRecord)=>r.plan.tiles?.filter(t=>t[2]==='src').length??Infinity;
-export const reserveQuotas=(m:Mission)=>m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(windowTicks,n+20));
+export const reserveQuotas=(m:Mission)=>m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(quotaCeiling(m),n+quotaUnit(m)));
 export function reserveScore(record:ProductionRecord|undefined,m:Mission){
-  if(!record?.windows||record.cadence!==benchmarkCadence)return 0;
+  if(!timingCurrent(record,m)||!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
   const ratios=quota.map((n,i)=>targets[i]===n?1:
     Math.max(0,Math.min(1,(Math.min(...record.windows!.map(w=>w[i]))-n)/(targets[i]-n))));
   return Math.min(...ratios);
 }
 export function hasReserve(record:ProductionRecord|undefined,m:Mission){
-  return !!record?.windows&&record.cadence===benchmarkCadence&&record.windows.every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
+  return timingCurrent(record,m)&&!!record?.windows&&record.cadence===benchmarkCadence&&record.windows.every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
 }
 const throughput=(r:ProductionRecord)=>r.counts.reduce((sum,n)=>sum+n,0);
 export function betterIndustrialRate(candidate:ProductionRecord,prior:ProductionRecord|undefined,m:Mission){
-  if(!prior?.windows||prior.cadence!==benchmarkCadence)return true;
+  if(!timingCurrent(prior,m)||!prior?.windows||prior.cadence!==benchmarkCadence)return true;
   const reserve=reserveScore(candidate,m)-reserveScore(prior,m);
   if(reserve)return reserve>0;
   const sum=throughput(candidate)-throughput(prior);
@@ -45,6 +46,8 @@ export function engineeringGoals(m:Mission){
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
   const goals=engineeringGoals(m);
   // 4.2 records are valid evidence and may also seed the new archives.
+  const valid=(r:ProductionRecord|undefined)=>timingCurrent(r,m)?r:undefined;
+  archive={compact:valid(archive?.compact),supply:valid(archive?.supply)};record=valid(record);
   const compact=Math.min(archive?.compact?.footprint??Infinity,record?.footprint??Infinity);
   const sources=Math.min(archive?.supply?sourceCount(archive.supply):Infinity,record?sourceCount(record):Infinity);
   return {compact:!!goals&&compact<=goals.compact,supply:!!goals&&sources<=goals.sources,reserve:hasReserve(record,m)};

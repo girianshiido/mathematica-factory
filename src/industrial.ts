@@ -1,3 +1,4 @@
+import {timedQuota} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
 import { eq, str, type V } from './math';
@@ -58,13 +59,13 @@ export const industrialProjects = [
   {name:'Grand Industrial Exchange',d:4,stage:2,departments:designs.map((_,d)=>department(d,d===0?5:3,d===0?60:d===1?40:d===2?60:d===3?40:60))},
 ];
 export const industrialOrders:Mission[]=industrialProjects.map((p,i)=>{
-  const quotas=p.departments.flatMap(g=>g.recipes.map(()=>g.rate));
+  const quotas=p.departments.flatMap(g=>g.recipes.map(()=>timedQuota(g.rate)));
   const lanes=p.departments.flatMap(g=>g.recipes.map((recipe,j)=>{
     const target=reference(recipe)[0];
     const hint='Look for a shared intermediate in '+g.name+'. Feed its downstream operations from a common stream.';
-    return {name:g.name+' · '+String.fromCharCode(65+j),d:g.domain,recipe,lead:hint,hint,target,goal:str(target),test:(v:V)=>eq(v,target),par:0,count:g.rate};
+    return {name:g.name+' · '+String.fromCharCode(65+j),d:g.domain,recipe,lead:hint,hint,target,goal:str(target),test:(v:V)=>eq(v,target),par:0,count:timedQuota(g.rate)};
   }));
-  return {name:p.name,d:p.d,goal:lanes.length+' continuous production lines',lanes,industrial:{index:i,quotas},count:20,
+  return {name:p.name,d:p.d,goal:lanes.length+' continuous production lines',lanes,processing:p.stage===0?1:2,industrial:{index:i,quotas},count:20,
     par:industrialPars[i]??200,hint:'All depots must meet their rate quotas in the same three consecutive measurement windows.',test:()=>false};
 });
 export function industrialFloor(m:Mission):Cell[]{

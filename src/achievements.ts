@@ -1,7 +1,8 @@
+import {timingCurrent} from './timing';
 import {masteryChallenge,masterySatisfied} from './mastery';
 import {daily,levels,type Cell,type Mission} from './game';
 import {activeMission,activeOrderKey} from './campaign5';
-import {goldenStar,visibleOrder,recordOf,type Result} from './scoring';
+import {goldenStar,visibleOrder,recordOf,currentRecordOf,type Result} from './scoring';
 import {costOf,savedLayout,unpack,type SavedPlan} from './plans';
 import {firstDay,todayISO,validDate} from './daily';
 import {growthOrders,growthSlot,validGrowthStage,type GrowthProgress} from './growth';
@@ -46,7 +47,7 @@ export function directAward(m:Mission,cells:Cell[]){
   return m.par>=4&&costOf(cells)<=m.par&&cells.length>0&&cells.every(c=>!['belt','cross','tunnelIn','tunnelOut'].includes(c.id))?4:0;
 }
 function qualified(r:ProductionRecord|undefined,m:Mission):r is ProductionRecord{
-  if(!m.industrial||!r||r.cadence!==benchmarkCadence||!r.plan?.tiles?.length||r.footprint!==r.plan.tiles.length||
+  if(!m.industrial||!r||!timingCurrent(r,m)||r.cadence!==benchmarkCadence||!r.plan?.tiles?.length||r.footprint!==r.plan.tiles.length||
      !r.windows||r.windows.length!==windowCount||!r.windows.every(w=>w.length===m.industrial!.quotas.length&&
        w.every((n,i)=>Number.isInteger(n)&&n>=m.industrial!.quotas[i]&&n<=windowTicks)))return false;
   if(r.plan.cost!==costOf(unpack(r.plan.tiles)))return false;
@@ -69,7 +70,7 @@ export function industrialAwards(m:Mission,production?:ProductionRecord,engineer
 type Evidence=Result&{cells:Cell[];plan?:SavedPlan;production?:ProductionRecord;engineering?:EngineeringArchive;growth?:GrowthProgress};
 const masteryAward=(m:Mission,key:string,cells:Cell[])=>{const challenge=masteryChallenge(key,m.name);return challenge&&masterySatisfied(challenge,cells)?64:0;};
 export function recordedAwards(m:Mission,s:Evidence,key=''){
-  const best=recordOf(s);if(best===undefined)return 0;
+  const best=currentRecordOf(s,m);if(best===undefined)return 0;
   let mask=scoreAwards(m,best);
   // A score alone never establishes the geometry of the solution. Input Lab
   // needs an independently certified plan, not a legacy practice batch.
@@ -111,8 +112,8 @@ export function migrateAchievements(store:Pick<Storage,'getItem'>,prefix:string,
   if(growth?.records&&Array.isArray(growth.records))for(let i=0;i<Math.min(growth.records.length,growthOrders.length);i++){
     const m=growthOrders[i],record=growth.records[i],archive=growth.archives?.[i];
     try{
-      if(!qualified(record,m))continue;
       const key=frontierKey(i);
+      if(!qualified(record,m)){if(record&&!timingCurrent(record,m))addAwards(result,key,oldMask(key)&63);continue;}
       addAwards(result,key,(oldMask(key)&63)|scoreAwards(m,record.plan.cost)|directAward(m,unpack(record.plan.tiles!))|
         industrialAwards(m,archive?.production??record,archive?.engineering));
     }catch{/* Invalid record is not an achievement. */}

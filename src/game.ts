@@ -1,3 +1,4 @@
+import {processingTicks,type ProcessingTier} from './timing';
 import {calculateConstant,calculateDual,processorProblem} from './processors';
 import {logisticsRevisionOrders, logisticsOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
@@ -144,6 +145,7 @@ export type Mission = {
   lanes?: Mission[];
   industrial?: {index:number; quotas:number[]};
   logistics?: LogisticsSpec;
+  processing?:ProcessingTier;
   growthStage?:number;
   foundry?:{stage:number;previous:number;brief:string;pilot?:boolean;raised?:number[]};
   optimizationKey?:string;
@@ -361,6 +363,7 @@ export type Node = Cell & {
   received?: V[];
   receivedPorts?: Map<number, V>;
   tick?: number;
+  readyAt?:number;
   previous?: V;
   seq?: V[];
   sent?: number;
@@ -544,7 +547,7 @@ export class Factory {
       if(n.id==='tunnelIn'||n.id==='tunnelOut'){
         if(!this.tunnelPartner(n)){n.err='No aligned tunnel partner within 12 tiles';continue;}
       }
-      if (n.out.size) continue;
+      if (n.out.size || n.readyAt!==undefined&&this.time<=n.readyAt) continue;
       // Preserve the single-input transport semantics without building argument
       // arrays and maps on every belt transfer.
       if(n.id==='belt'||n.id==='tunnelIn'||n.id==='tunnelOut'){
@@ -623,6 +626,7 @@ export class Factory {
       // This site's power/thermal constraint applies equally to every processor.
       if(this.freight?.spec.cycle&&n.tick!==undefined&&!['hub','feed','src','split','filter','switch','register'].includes(n.id)&&this.time-n.tick<this.freight.spec.cycle)continue;
       const args = ports.map((d) => n.input.get(d)!);
+      if(this.mission.processing){const duration=processingTicks(n,this.mission,args);n.readyAt=duration>1?this.time+duration-1:undefined;}
       if (ports.length) n.receivedPorts = new Map(n.input);
       n.input.clear();
       n.err = undefined;
@@ -715,6 +719,7 @@ export class Factory {
     }
     for (const n of this.nodes.values())
       for (const [pending, v] of n.out) {
+        if(n.readyAt!==undefined&&this.time<n.readyAt)continue;
         const d=n.id==='overflow'?(this.canTransfer(n,n.dir)?n.dir:(n.dir+1)%4):pending;
         const t=this.outlet(n,d),back=(d+2)%4;
         // Existing machines retain their exact transfer semantics. New

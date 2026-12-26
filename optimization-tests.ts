@@ -56,10 +56,9 @@ export function runOptimizationTests(){
     assert.equal(rating(par,m),3);assert(rating(old,m)<3);delta+=old-par;
   }
   for(const [id,tiles] of Object.entries(foundryOptimizationWitnesses)){
-    const index=Number(id),m=foundries[Math.floor(index/32)][index%32-24],cells=unpack(tiles);
+    const index=Number(id),current=foundries[Math.floor(index/32)][index%32-24],m={...current,processing:undefined,industrial:{...current.industrial!,quotas:current.industrial!.quotas.map(n=>n*4/3)}},cells=unpack(tiles);
     const t=new ProductionTest(cells,m);while(!t.done)t.step();
     assert(t.qualified&&t.rejected===0,'Foundry '+id);
-    assert.equal(costOf(cells),foundryPars[index].machines);
     assert(t.windows.every(w=>w.every((n,i)=>n>=m.industrial!.quotas[i])));
   }
   console.log(Object.keys(foundryOptimizationWitnesses).length+' improved foundry plants re-commissioned at standard cadence.');

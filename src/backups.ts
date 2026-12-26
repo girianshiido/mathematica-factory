@@ -1,3 +1,4 @@
+import {timingVersion,timingCurrent} from './timing';
 import {validAchievementLedger} from './achievements';
 import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
@@ -68,7 +69,7 @@ function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
 }
 function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:number},mission?:Mission){
-    if(!object(r)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
+    if(!object(r)||(r.timingVersion!==undefined&&r.timingVersion!==timingVersion)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     const industry=(mission??ordersBySlot.get(slot))?.industrial;
@@ -119,7 +120,7 @@ function validWorkshop(v:unknown,slot:string){
     }
     const current=growth.records[growth.stage];
     if((v.done||v.cleared||v.best>0||v.plan||v.production||v.engineering)&&!current)return false;
-    if(current&&(!v.production||!v.plan||v.best!==current.plan.cost))return false;
+    if(current&&(!v.production||!v.plan||(timingCurrent(current,growthOrders[growth.stage])?v.best!==current.plan.cost:v.best!==undefined&&v.best!==current.plan.cost)))return false;
   }else if(v.growth!==undefined)return false;
   const m=slot===growthSlot?growthOrders[growth.stage]:ordersBySlot.get(slot);
   const expected=slot===growthSlot?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);

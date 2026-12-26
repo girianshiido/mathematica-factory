@@ -1,3 +1,4 @@
+import {timedQuota} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
 import { eq, str, type V } from './math';
@@ -173,7 +174,7 @@ export const foundries:Mission[][]=designs.map((design,d)=>{
     for(const [lane,rate] of raisesByWorld[d][stage])quotas[lane]=rate;
     const par=foundryPars[foundryIndex(d,stage)]?.machines??1;
     return {name:design.name+' '+(stage+1),d,goal:n+' continuous depots',lanes:products.slice(0,n),count:20,par,
-      industrial:{index:-1,quotas:[...quotas]},foundry:{stage,previous,brief:design.briefs[stage]},hint:design.briefs[stage],test:()=>false};
+      processing:stage<3?1:2,industrial:{index:-1,quotas:quotas.map(timedQuota)},foundry:{stage,previous,brief:design.briefs[stage]},hint:design.briefs[stage],test:()=>false};
   });
 });
 export function foundryFloor(m:Mission):Cell[]{

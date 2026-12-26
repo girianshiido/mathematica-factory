@@ -1,3 +1,4 @@
+import {quotaUnit} from './src/timing';
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {foundries,foundryIndex,foundryLegacyRecipe} from './src/foundries';
@@ -56,7 +57,7 @@ function hashGraph(roots:Wire[]){
   return roots.map(visit).join(',')+'|'+parts.join(';');
 }
 function candidates(m:Mission,large=true){
-  const factors=m.industrial!.quotas.map(n=>n/20);
+  const factors=m.industrial!.quotas.map(n=>n/quotaUnit(m));
   const variants=foundryRoots(m,large),out:Candidate[]=[],seen=new Set<string>();
   if(process.argv.includes('--search48')&&m.lanes!.every(l=>l.target)){
     const targets=m.lanes!.map(l=>l.target!);
@@ -127,7 +128,7 @@ function parallelLine(unit:Cell[],factor:number):Cell[]{
   return cells;
 }
 function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
-  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.d,from,to,legacy?1:0,...local.industrial!.quotas].join('/');
+  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.d,m.processing??0,from,to,legacy?1:0,...local.industrial!.quotas].join('/');
   if(legacy)local.lanes=local.lanes!.map(l=>({...l,recipe:foundryLegacyRecipe(l.name)??l.recipe}));
   const old=cache.get(key);if(old)return old;
   const hubs=local.lanes!.map((_,lane):Cell=>({id:'hub',dir:0,x:5,y:lane*9,lane}));
@@ -145,12 +146,12 @@ function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
     const cells=[...a,...b.map(c=>({...c,x:c.x+shift,...(c.id==='hub'?{lane:c.lane!+center-from}:{})}))];
     assert(qualify(cells,local).qualified,'Split group '+key);cache.set(key,cells);return cells;
   }
-  const rate=local.industrial!.quotas[0];
-  if(rate>20){
+  const rate=local.industrial!.quotas[0],unitRate=quotaUnit(m);
+  if(rate>unitRate){
     // If a dense accelerated DAG cannot be routed, combine independently
     // verified 20-rate lines physically. This also supplies a hard upper bound.
-    const slow={...m,industrial:{index:-1,quotas:m.industrial!.quotas.map((q,i)=>i===from?20:q)}};
-    const unit=group(slow,from,to,legacy),cells=parallelLine(unit,rate/20);
+    const slow={...m,industrial:{index:-1,quotas:m.industrial!.quotas.map((q,i)=>i===from?unitRate:q)}};
+    const unit=group(slow,from,to,legacy),cells=parallelLine(unit,rate/unitRate);
     const t=qualify(cells,local);
     if(t.qualified){cache.set(key,cells);return cells;}
   }else{
@@ -178,7 +179,6 @@ function assemble(m:Mission,ends:number[],legacy=false){
 export function foundryPlant(d:number,stage:number,reserve=false){
   const base=foundries[d][stage];
   const recorded=foundryOptimizationWitnesses[foundryIndex(d,stage)];
-  if(!reserve&&recorded&&!process.argv.includes('--search48')){const cells=unpack(recorded),test=qualify(cells,base);assert(test.qualified);return {cells,test,cost:machineCount(cells)};}
   const m=reserve?{...base,industrial:{index:-1,quotas:reserveQuotas(base)}}:base,n=m.lanes!.length;
   // Compare natural districts to staggered districts on the same real simulator.
   // Reserve only needs one witness; base targets use the cheaper feasible plan.
@@ -186,6 +186,7 @@ export function foundryPlant(d:number,stage:number,reserve=false){
   const alternatives=[ends];
   if((!reserve||d===0)&&n>=5)alternatives.push(Array.from({length:Math.ceil(n/3)},(_,j)=>Math.min(n,(j+1)*3)));
   let best:{cells:Cell[];test:ProductionTest;cost:number}|undefined;
+  if(!reserve&&recorded&&!process.argv.includes('--search48')){const cells=unpack(recorded),test=qualify(cells,base);if(test.qualified)best={cells,test,cost:machineCount(cells)};}
   const mixes=[m];
   // A higher-rate shared layout can be cheaper than independent slower lines.
   // Compare the next-stage rate mix for the particularly large integer workshop.

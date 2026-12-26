@@ -1,3 +1,4 @@
+import {quotaUnit} from './src/timing';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { growthOrders,growthRecipes,growthStages } from './src/growth';
@@ -26,15 +27,16 @@ function distinctSources(outputs:Wire[]){
   return outputs.map(visit);
 }
 const cache=new Map<string,Cell[]>();
-function department(i:number,rate:number){
-  const key=i+':'+rate,cached=cache.get(key);if(cached)return cached;
-  const factor=rate/20,base=growthOrders[i],m:Mission={...base,lanes:base.lanes!.slice(i*2,i*2+2),industrial:{index:-1,quotas:[rate,rate]}};
+function department(i:number,rate:number,stage:number){
+  const key=i+':'+rate+':'+growthOrders[stage].processing,cached=cache.get(key);if(cached)return cached;
+  const base=growthOrders[i],factor=rate/quotaUnit(base),m:Mission={...base,processing:growthOrders[stage].processing,lanes:base.lanes!.slice(i*2,i*2+2),industrial:{index:-1,quotas:[rate,rate]}};
   let best:Cell[]|undefined;
-  for(let variant=0;variant<(factor>1?5:3);variant++){
-    const copies=Array.from({length:variant>=3?1:factor},()=>{
+  for(let variant=factor===2&&i===8?5:0;variant<(factor===2&&i===8?8:factor>1?5:3);variant++){
+    const copies=Array.from({length:variant>=3&&variant<5?1:variant>=5?Math.min(3,factor+1):factor},()=>{
       const expr=growthRecipes[i].map(expression);
-      const shared=variant===0||variant===3?merge(expr):variant===1||variant===4?distinctSources(merge(expr)):expr;
-      if(variant<3)return shared;
+      const v=variant>=5?variant-5:variant;
+      const shared=v===0||v===3?merge(expr):v===1||v===4?distinctSources(merge(expr)):expr;
+      if(variant<3||variant>=5)return shared;
       const memo=new Map<Wire,Wire>();
       function accelerate(w:Wire):Wire{
         if(memo.has(w))return memo.get(w)!;
@@ -48,7 +50,19 @@ function department(i:number,rate:number){
     const cells=compact(output,hubs);if(!cells)continue;
     if(best&&(machineCount(cells)>machineCount(best)||machineCount(cells)===machineCount(best)&&cells.length>=best.length))continue;
     const test=new ProductionTest(cells,m);while(!test.done)test.step();
-    if(test.qualified)best=cells;
+    if(test.qualified){
+      if(i===8&&rate===30){
+        // Re-run the same machine network with a shifted sampling phase
+        // covering all four inverse-machine phases and belt arrival shifts.
+        let reliable=true;
+        for(const offset of [1,2,3,7,13,31]){
+          const shifted=new ProductionTest(cells,m,false,offset);while(!shifted.done)shifted.step();
+          if(!shifted.qualified){reliable=false;break;}
+        }
+        if(!reliable)continue;
+      }
+      best=cells;
+    }
   }
   assert(best,'No reference department '+i+' at '+rate);
   cache.set(key,best);return best;
@@ -57,7 +71,7 @@ export function growthPlant(stage:number,reserve=false){
   const base=growthOrders[stage],quotas=(reserve?reserveQuotas(base):base.industrial!.quotas),m={...base,industrial:{index:-1,quotas}};
   const cells:Cell[]=[];let right=0,top=0,rowHeight=0;
   for(let i=0;i<=stage;i++){
-    const c=department(i,quotas[i*2]),xs=c.map(t=>t.x),ys=c.map(t=>t.y),left=Math.min(...xs),localTop=Math.min(...ys);
+    const c=department(i,quotas[i*2],stage),xs=c.map(t=>t.x),ys=c.map(t=>t.y),left=Math.min(...xs),localTop=Math.min(...ys);
     const width=Math.max(...xs)-left+1,height=Math.max(...ys)-localTop+1;
     if(i&&i%2===0){right=0;top+=rowHeight+5;rowHeight=0;}
     for(const t of c)cells.push({...t,x:t.x-left+right,y:t.y-localTop+top,...(t.id==='hub'?{lane:i*2+t.lane!}:{})});
@@ -65,7 +79,7 @@ export function growthPlant(stage:number,reserve=false){
   }
   assert(cells.length<=constructionLimit,'Phase '+(stage+1)+' exceeds tile limit: '+cells.length);
   const test=new ProductionTest(cells,m);while(!test.done)test.step();
-  assert(test.qualified,'Phase '+(stage+1)+' does not commission');
+  if(!test.qualified)console.log('FAIL',stage,reserve,test.windows,m.industrial!.quotas,test.rejected);assert(test.qualified,'Phase '+(stage+1)+' does not commission');
   return {cells,test,cost:machineCount(cells)};
 }
 if(process.argv.includes('--generate')){

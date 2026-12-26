@@ -2,7 +2,7 @@ import { type Factory, type Node, key } from './game';
 
 // Observed measurement-window statistics only; an idle cell is not by
 // itself proof of a bottleneck (it may be intentionally unconnected).
-export type FlowMetric={x:number;y:number;id:string;sent:number;blocked:number;active:number;faults:number;error?:string;missing:number;ports:number};
+export type FlowMetric={x:number;y:number;id:string;sent:number;blocked:number;busy:number;active:number;faults:number;error?:string;missing:number;ports:number};
 export class FlowDiagnostics {
   readonly metrics=new Map<string,FlowMetric>();
   ticks=0;
@@ -10,7 +10,7 @@ export class FlowDiagnostics {
   constructor(readonly factory:Factory){
     for(const n of factory.nodes.values()){
       const missing=n.id==='cross'?0:n.id==='multiplexer'?Number(!n.inlets.includes((n.dir+1)%4))+Number(!n.inlets.some(d=>d===(n.dir+3)%4||d===(n.dir+2)%4)):['merger','priorityMerger'].includes(n.id)?+(n.inlets.length===0):Math.max(0,factory.arity(n)-n.inlets.length);
-      this.metrics.set(key(n.x,n.y),{x:n.x,y:n.y,id:n.id,sent:0,blocked:0,active:0,faults:0,missing,ports:n.inlets.length});
+      this.metrics.set(key(n.x,n.y),{x:n.x,y:n.y,id:n.id,sent:0,blocked:0,busy:0,active:0,faults:0,missing,ports:n.inlets.length});
     }
   }
   sample(){
@@ -18,7 +18,7 @@ export class FlowDiagnostics {
     for(const move of this.factory.moves)this.metrics.get(key(move.x,move.y))!.sent++;
     for(const n of this.factory.nodes.values()){
       const m=this.metrics.get(key(n.x,n.y))!;
-      if(n.out.size)m.blocked++;
+      if(n.readyAt!==undefined&&this.factory.time<n.readyAt)m.busy++;else if(n.out.size)m.blocked++;
       if(n.tick===this.factory.time){m.active++;if(n.id==='hub')m.sent++;}
       if(n.err){m.faults++;m.error=n.err;}
     }

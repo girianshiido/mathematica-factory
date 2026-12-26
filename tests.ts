@@ -1,3 +1,5 @@
+import {runTimingTests} from "./timing-tests";
+runTimingTests();
 import {runLogisticsRevisionTests} from './logistics-revision-tests';
 import { runObjectTests } from './object-tests';
 runObjectTests();

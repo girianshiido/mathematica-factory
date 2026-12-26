@@ -1,3 +1,4 @@
+import {quotaUnit,quotaCeiling,timedQuota} from './src/timing';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { industrialProjects, industrialOrders } from './src/industrial';
@@ -20,8 +21,8 @@ export function referencePlant(index:number,reserve=false):Cell[]{
   const p=industrialProjects[index],m=industrialOrders[index],cells:Cell[]=[];
   let right=0,top=0,rowHeight=0;
   p.departments.forEach((g,j)=>{
-    const rate=reserve?Math.min(60,g.rate+20):g.rate;
-    const factor=rate/20;
+    const unit=quotaUnit(m),rate=reserve?Math.min(quotaCeiling(m),timedQuota(g.rate)+unit):timedQuota(g.rate);
+    const factor=rate/unit;
     const localMission={...m,lanes:m.lanes!.slice(j*3,j*3+3),industrial:{index,quotas:[rate,rate,rate]}};
     const route=(variant:number)=>{
       function distinctSources(outputs:Wire[]){
@@ -75,7 +76,7 @@ export function referencePlant(index:number,reserve=false):Cell[]{
   return cells;
 }
 export function testPlant(index:number,reserve=false){
-  const cells=referencePlant(index,reserve),base=industrialOrders[index],m=reserve?{...base,industrial:{index,quotas:base.industrial!.quotas.map(n=>Math.min(60,n+20))}}:base,test=new ProductionTest(cells,m);
+  const cells=referencePlant(index,reserve),base=industrialOrders[index],m=reserve?{...base,industrial:{index,quotas:base.industrial!.quotas.map(n=>Math.min(quotaCeiling(base),n+quotaUnit(base)))}}:base,test=new ProductionTest(cells,m);
   while(!test.done)test.step();
   if(!test.qualified)console.error(m.name,test.counts,test.windows,test.rejected,[...test.factory.nodes.values()].filter(n=>n.err).slice(0,8).map(n=>[n.id,n.x,n.y,n.err]));
   assert(test.qualified,m.name+' not qualified');

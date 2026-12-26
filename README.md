@@ -404,3 +404,33 @@ distinction is visible in order lists, results, daily details and
 Frontier checkpoints. It does not contribute to progression, research
 points, hint credits or the ordinary star total. Matching the threshold
 exactly still earns three ordinary stars.
+
+## Progressive machining times (5.7.0)
+
+Large industrial sites now use real processing cycles. Early foundries and
+Frontier phases introduce industrial machining, followed by precision
+machining. Ordinary campaign orders, pilot factories, daily challenges,
+Input Lab, Logistics Lab and Sandbox retain their existing rules.
+
+| Operation | Industrial | Precision |
+| --- | ---: | ---: |
+| Basic arithmetic, transport, assembly | 1 tick | 1 tick |
+| Multiplication, Euclidean operations, powers, determinant, modulus, derivative | 2 | 2 |
+| Division, scalar inverse, composition, integration, exponential | 2 | 3 |
+| Matrix inverse | 2 | 4 |
+
+A machine consumes its inputs once, makes its output available at the end
+of the cycle, then waits for output space before taking new inputs. Raw
+source cadence is unchanged. Constant Processors use the configured
+operation's duration, Dual Processors use the slower operation, and
+programmed chains use the sum of their operations' durations. Machine
+library and inspection show the active cycle durations.
+
+Industrial quotas are now 15/30/45 objects per 60 ticks (43/86/129 per
+minute). Reference layouts are commissioned against three consecutive
+windows; reserve requirements and machine, footprint and source budgets
+are regenerated using the new simulation. Reference budgets are achieved
+construction targets, not proofs of global optimality. Old factories
+and unlocks are retained; earlier commissioning evidence is marked as
+legacy until validated under the new rules. Earned research/hint credits
+are not confiscated.

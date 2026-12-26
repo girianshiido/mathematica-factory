@@ -1,3 +1,5 @@
+import {timingCurrent} from './timing';
+import type {Mission} from './game';
 import {repriceWorkshop} from './plans';
 import { orderKey, rating } from './contracts';
 import { levels,labSlotNumber,logisticsRevisionStart,logisticsStart } from './game';
@@ -7,7 +9,7 @@ import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campai
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 38;
+export const scoreVersion = 39;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -20,6 +22,12 @@ export function recordOf(s?: Result | null) {
   return s.done || s.cleared ? Infinity : undefined;
 }
 
+// Old industrial completions still count towards access and credits, but a
+// machine record earned before the processing regime needs recommissioning.
+export function currentRecordOf(s:(Result&{production?:{timingVersion?:number}})|null|undefined,m:Mission){
+  const best=recordOf(s);
+  return best!==undefined&&!timingCurrent(s?.production,m)?Infinity:best;
+}
 export function recordsFor(store: Pick<Storage, 'getItem'>, key: string) {
   return levels.map((_, i) => {
     const raw = store.getItem(key + orderKey(i));
@@ -41,7 +49,7 @@ export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
   const grades:number[] = records.map((best,i)=>rating(best,levels[i]));
   for(const [i,m] of revised){
     let best:number|undefined;
-    try{best=recordOf(JSON.parse(store.getItem(key+revisionKey(i))??'null'));}catch{}
+    try{best=currentRecordOf(JSON.parse(store.getItem(key+revisionKey(i))??'null'),m);}catch{}
     if(best!==undefined) records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,m));
   }
@@ -67,7 +75,7 @@ export const visibleOrder=(i:number)=>!!levels[i]&&(!(i>=logisticsStart&&i<logis
 export function currentScores(store:Pick<Storage,'getItem'>,key:string){
   const records=levels.map((_,i)=>{
     if(!visibleOrder(i))return undefined;
-    try{return recordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'));}catch{return undefined;}
+    try{return currentRecordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'),activeMission(i,levels[i]));}catch{return undefined;}
   });
   const grades:number[]=records.map((best,i)=>rating(best,activeMission(i,levels[i])));
   return {records,grades};
