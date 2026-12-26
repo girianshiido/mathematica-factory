@@ -2382,3 +2382,7 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .mastery-challenge h3{margin:5px 0 4px;font-size:1rem}
 .mastery-challenge p{margin:0 0 4px;font-size:.85rem;line-height:1.4;overflow-wrap:anywhere}
 .mastery-challenge small{font-size:.76rem;color:#6b5b40}
+
+/* The golden star is a separate, optional mastery distinction. */
+.gold-star { color:#bb8500; text-shadow:0 0 1px #805a00; font-style:normal; display:inline; margin-inline-start:.16em; font-weight:700; }
+.medals .gold-star { color:#e4ab19; -webkit-text-stroke:.7px #946604; text-shadow:0 1px 1px #8f64033b; }

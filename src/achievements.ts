@@ -1,7 +1,7 @@
 import {masteryChallenge,masterySatisfied} from './mastery';
 import {daily,levels,type Cell,type Mission} from './game';
 import {activeMission,activeOrderKey} from './campaign5';
-import {visibleOrder,recordOf,type Result} from './scoring';
+import {goldenStar,visibleOrder,recordOf,type Result} from './scoring';
 import {costOf,savedLayout,unpack,type SavedPlan} from './plans';
 import {firstDay,todayISO,validDate} from './daily';
 import {growthOrders,growthSlot,validGrowthStage,type GrowthProgress} from './growth';
@@ -40,7 +40,7 @@ export function validAchievementLedger(value:unknown):value is AchievementLedger
 }
 export function scoreAwards(m:Mission,best:number|undefined){
   if(best===undefined||!Number.isSafeInteger(best)||best<0)return 0;
-  return (best<=m.par?1:0)|(best<m.par?2:0);
+  return (best<=m.par?1:0)|(goldenStar(best,m.par)?2:0);
 }
 export function directAward(m:Mission,cells:Cell[]){
   return m.par>=4&&costOf(cells)<=m.par&&cells.length>0&&cells.every(c=>!['belt','cross','tunnelIn','tunnelOut'].includes(c.id))?4:0;

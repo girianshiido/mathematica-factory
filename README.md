@@ -372,3 +372,35 @@ a physically verified witness. Hidden Input Lab validation still applies.
 A first solution that already satisfies its extra constraint earns the
 mastery distinction immediately. See `mastery-tests.ts` for offline
 verification, not player-facing solutions.
+
+## Conditional multiplexing, free logistics and golden stars (5.6.0)
+
+The **Multiplexer** is a research machine (16 campaign wins, 3 RP). Facing
+right, A arrives from above, B from the left and C from below. A Boolean
+command selects A (1) or B (0); the machine consumes that object and the
+command only. The inactive stream stays queued. An empty selected branch
+waits; an empty inactive branch does not matter. Unlike a Selector, the
+Multiplexer can combine sparse, independently paced branches in command
+order. It appears automatically in the Machine library when available.
+The simulation tests certify improved physical layouts for two existing
+contracts at all three source cadences. Their objectives, hints and
+three-star thresholds remain unchanged; the game provides no indicators
+of which contracts benefit. These are constructive improvements, not
+claims of globally minimal solutions.
+
+Distributor, Priority merger and Overflow valve are free automatic
+licences after four campaign wins; underground transport and blueprint
+arrays after eight. Input Lab, Logistics Lab, custom orders and Sandbox
+grant all logistics licences. The three mathematical research purchases
+remain profile-specific. Former logistics purchases stay readable for
+backward compatibility but no longer consume research points, refunding
+their entire historical cost without repeated credit awards. Daily
+challenges retain their fixed machine roster.
+
+A separate **golden star** is displayed beside the three normal stars
+when the best validated cost is strictly below the current three-star
+threshold. Existing verified records qualify retroactively. The
+distinction is visible in order lists, results, daily details and
+Frontier checkpoints. It does not contribute to progression, research
+points, hint credits or the ordinary star total. Matching the threshold
+exactly still earns three ordinary stars.

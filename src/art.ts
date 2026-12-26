@@ -92,7 +92,7 @@ function block(n: Cell, hot = false, error = false) {
       ? ['#5cc3ff', '#306694', '#bbeaff']
       : src
         ? ['#59c9ad', '#26857c', '#aeefd4']
-        : id==='constant'||id==='dual'?['#bf9ce2','#72509e','#f2dcff']
+        : id==='constant'||id==='dual'||id==='multiplexer'?['#bf9ce2','#72509e','#f2dcff']
         : ['distributor','priorityMerger','overflow','tunnelIn','tunnelOut'].includes(id)
           ? ['#a8b8dc','#556c9d','#e3eaff']
         : logic
@@ -149,6 +149,16 @@ function block(n: Cell, hot = false, error = false) {
         if(id==='distributor') {label('1',-8,-10,12,'#405b9f',15);label('2',-8,11,12,'#405b9f',15);}
         if(id==='priorityMerger'||id==='overflow')path([-10,0,13,0],'#4168a1',5);
 
+        c.restore();
+      } else if(id==='multiplexer'){
+        c.save();c.translate(0,-7);c.rotate(dir*Math.PI/2);
+        // Two data paths and a differently coloured command port, rotating with the machine.
+        path([-18,0,1,0,16,0],ink,3);
+        path([0,-19,0,-8,8,0],ink,3);
+        path([0,18,0,9],'#72509e',3);
+        label('A',9,-13,13,'#72509e',15);
+        label('B',-13,-9,13,'#72509e',15);
+        label('C',-10,13,13,'#72509e',15);
         c.restore();
       } else if(id==='dual'){
         const marks=dualModes[n.mode??0]?.marks??dualModes[0].marks;

@@ -72,3 +72,6 @@ export function currentScores(store:Pick<Storage,'getItem'>,key:string){
   const grades:number[]=records.map((best,i)=>rating(best,activeMission(i,levels[i])));
   return {records,grades};
 }
+
+// The golden mastery star is a distinction, not a fourth progression star.
+export const goldenStar=(best:number|undefined,par:number)=>best!==undefined&&Number.isSafeInteger(best)&&best>=0&&best<par;

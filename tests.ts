@@ -778,3 +778,6 @@ import {runAchievementTests} from './achievement-tests';
 runAchievementTests();
 import {runMasteryTests} from './mastery-tests';
 runMasteryTests();
+
+import {runMultiplexerTests} from './multiplexer-tests';
+runMultiplexerTests();

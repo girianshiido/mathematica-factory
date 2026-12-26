@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {technologies,validResearch,researchEarned,researchBalance,researchProblem,unlockResearch,technologyAllowed,arrayAllowed,type Research} from './src/research';
+import {technologies,logisticsLicences,researchRefund,validResearch,researchEarned,researchBalance,researchProblem,unlockResearch,technologyAllowed,arrayAllowed,type Research} from './src/research';
 import {blueprintArray,createBlueprint,blueprintCells,blueprintRestriction,pasteBlock,dimensions,rotateBlock} from './src/blueprints';
 import {Factory,dx,dy,exact,type Cell,type Mission} from './src/game';
 import {num,str} from './src/math';
@@ -10,37 +10,41 @@ export function runResearchTests(){
   const p={campaign:16,lab:8,industrial:2,frontier:2,daily:10};
   assert.equal(researchEarned(p),11);
   const empty:Research=[];
-  assert(researchProblem('distribution',{...p,campaign:3},empty));
-  assert(researchProblem('overflow',p,empty));
   assert.equal(unlockResearch('overflow',p,empty),undefined);
-  let research=unlockResearch('distribution',p,empty)!;
-  assert.deepEqual(research,['distribution']);assert.deepEqual(empty,[]);
-  for(const t of ['arrays','priority','overflow','underground'])research=unlockResearch(t,p,research)!;
-  assert(validResearch(research));assert.equal(research.length,5);
-  assert.equal(researchBalance(p,research),1);
+  const legacy:Research=['distribution','priority','overflow','underground','arrays'];
+  assert(validResearch(legacy));assert.equal(researchRefund(legacy),10);
+  assert.equal(researchBalance(p,legacy),11,'refund all old points exactly once');
+  let research:Research=[...legacy];
   const enhanced={...p,industrial:6};
-  for(const t of ['constantProcessing','dualProcessing'])research=unlockResearch(t,enhanced,research)!;
-  assert(validResearch(research));assert.equal(research.length,technologies.length);
+  for(const t of ['constantProcessing','dualProcessing','multiplexing'])research=unlockResearch(t,enhanced,research)!;
+  assert(validResearch(research));assert.equal(research.length,technologies.length+logisticsLicences.length);
+  assert.equal(researchBalance(enhanced,research),8);assert.equal(researchRefund(research),10);
   assert.equal(unlockResearch('distribution',p,research),undefined);
+  assert(researchProblem('multiplexing',{...p,campaign:15},empty));
+  assert(researchProblem('multiplexing',{campaign:16,lab:0,daily:0,industrial:0,frontier:0},['dualProcessing']));
   assert(!validResearch(['overflow','distribution']));assert(!validResearch(['distribution','distribution']));
-  assert(!validResearch(['unknown']));assert(!technologyAllowed('tunnelIn',empty,'research'));
-  assert(technologyAllowed('tunnelIn',empty,'open'));assert(!technologyAllowed('tunnelIn',research,'standard'));
-  assert(technologyAllowed('tunnelIn',research,'research'));assert(arrayAllowed(research,'research'));
+  assert(!validResearch(['unknown']));assert(!technologyAllowed('tunnelIn',empty,'research',7));
+  assert(technologyAllowed('tunnelIn',empty,'research',8));
+  assert(technologyAllowed('tunnelIn',empty,'open'));assert(!technologyAllowed('tunnelIn',research,'standard',32));
+  assert(technologyAllowed('tunnelIn',legacy,'research'));assert(arrayAllowed(legacy,'research'));
   assert(!arrayAllowed(research,'standard'));assert(arrayAllowed(empty,'open'));
-  // Every new research machine must follow the same unlock rules; Daily
-  // never grants them, and ordinary Lab grants only Distributor for free.
   for(const t of technologies)for(const k of t.machines){
     assert(!technologyAllowed(k,research,'standard'));
     assert(technologyAllowed(k,research,'research'));
     assert(technologyAllowed(k,research,'lab'));
-    assert.equal(technologyAllowed(k,empty,'lab'),k==='distributor');
+    assert(!technologyAllowed(k,empty,'lab'));
     assert(technologyAllowed(k,empty,'open'));
-    assert(!technologyAllowed(k,empty,'research'));
+    assert(!technologyAllowed(k,empty,'research',100));
   }
-  assert(technologyAllowed('priorityMerger',['distribution','priority'],'research'));
-  assert(technologyAllowed('priorityMerger',['distribution','priority'],'lab'));
-  assert(!technologyAllowed('overflow',['distribution','priority'],'lab'));
-  assert(arrayAllowed(research,'lab'));assert(!arrayAllowed(empty,'lab'));
+  for(const t of logisticsLicences)for(const k of t.machines){
+    assert(!technologyAllowed(k,legacy,'standard',100));
+    assert(!technologyAllowed(k,empty,'research',t.wins-1));
+    assert(technologyAllowed(k,empty,'research',t.wins));
+    assert(technologyAllowed(k,legacy,'research',0));
+    assert(technologyAllowed(k,empty,'lab'));
+    assert(technologyAllowed(k,empty,'open'));
+  }
+  assert(arrayAllowed(empty,'lab'));assert(!arrayAllowed(empty,'research',7));assert(arrayAllowed(empty,'research',8));
   const cell=(id:string,x:number,y:number,dir=0,other:Partial<Cell>={}):Cell=>({id,x,y,dir,...other});
   const m=exact('Ones',0,num(1),'',4,8);
   const any:Mission={...m,test:()=>true};
@@ -96,9 +100,10 @@ export function runResearchTests(){
   assert.equal(pasteBlock(floor,array,{x:1,y:0})!.length,19);assert.equal(floor.length,1);
   const perm={domain:0,wins:32,allControl:true,history:false};
   assert(blueprintRestriction(module,{...perm,research,technologyMode:'standard'}));
-  assert(blueprintRestriction(module,{...perm,research:empty,technologyMode:'research'}));
+  assert(blueprintRestriction(module,{...perm,wins:7,research:empty,technologyMode:'research'}));
+  assert.equal(blueprintRestriction(module,{...perm,research:empty,technologyMode:'research'}),undefined);
   assert.equal(blueprintRestriction(module,{...perm,research,technologyMode:'research'}),undefined);
-  assert(blueprintRestriction(module,{...perm,research:empty,technologyMode:'lab'}));
+  assert.equal(blueprintRestriction(module,{...perm,research:empty,technologyMode:'lab'}),undefined);
   assert.equal(blueprintRestriction(module,{...perm,research,technologyMode:'lab'}),undefined);
   assert.equal(blueprintRestriction(module,{...perm,technologyMode:'open'}),undefined);
   const profile={name:'Research',last:1,completed:0,active:0,legacy:0,stars:0};

@@ -55,6 +55,7 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   constant: ['Constant Processor', 'x⋆c', 1, 0, 'One variable input; one built-in raw resource. Choose the operation, constant and operand order in the inspector. No free extra source.'],
   dual: ['Dual Processor', 'q/r', 2, 0, 'Two inputs, two distinct outputs. Facing right, A enters top, B left; the first result exits right, the second bottom. Connect both outlets. Configure the operation pair in the inspector.'],
   compare: ['Comparator', '≤', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars.'],
+  multiplexer: ['Multiplexer', 'MUX', 3, 0, 'Facing right: A enters top, B left, C bottom. C=1 consumes A; C=0 consumes B. Only the selected object and C are consumed. Waits for the selected stream.'],
   selector: ['Selector', '?', 3, 0, 'Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0.'],
   switch: ['Switch', '↳', 2, 0, 'Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block.'],
   buffer: ['Buffer', '▤', 1, 0, 'FIFO storage. Absorb bursts and release them in input order. Tap to set capacity.'],
@@ -488,7 +489,7 @@ export class Factory {
       });
     if(n.id==='switch') return [(n.dir+2)%4,(n.dir+3)%4].filter(d=>ds.includes(d));
     if(['distributor','overflow','tunnelIn'].includes(n.id))return ds.filter(d=>d===(n.dir+2)%4);
-    if(n.id==='selector') return ds;
+    if(n.id==='selector'||n.id==='multiplexer') return ds;
     return n.flip ? ds.reverse() : ds;
   }
   arity(n: Cell) {
@@ -585,6 +586,27 @@ export class Factory {
         n.out.set(side,item);n.last=item;n.tick=this.time;
         n.receivedPorts=new Map([[rear,item]]);n.input.delete(rear);
         if(n.id==='distributor')n.turn=((n.turn??0)+1)%connected.length;
+        continue;
+      }
+      if(n.id==='multiplexer'){
+        const [a,b,c]=[(n.dir+3)%4,(n.dir+2)%4,(n.dir+1)%4];
+        if(!n.inlets.includes(c)){n.err='Connect condition C';continue;}
+        const command=n.input.get(c);if(!command)continue;
+        if(this.freight?.spec.cycle&&n.tick!==undefined&&this.time-n.tick<this.freight.spec.cycle)continue;
+        let selected:number;
+        try{selected=flag(command)?a:b;}
+        catch(e){n.input.delete(c);n.receivedPorts=new Map([[c,command]]);n.err=(e as Error).message;n.tick=this.time;continue;}
+        if(!n.inlets.includes(selected)){n.err='Connect selected input '+(selected===a?'A':'B');continue;}
+        n.err=undefined;
+        const item=n.input.get(selected);if(!item)continue;
+        // A command and exactly one data item form an atomic transaction.
+        // Leave the inactive port (and its entire upstream FIFO) untouched.
+        n.receivedPorts=new Map([[selected,item],[c,command]]);
+        n.input.delete(selected);n.input.delete(c);
+        // Control contributes row provenance; freight retains the original
+        // selected shipment's identity, because the command is not cargo.
+        const v=batch?batch.trace(item,[item,command]):item;
+        n.out.set(n.dir,v);n.last=v;n.tick=this.time;
         continue;
       }
       const ports = n.inlets,
@@ -698,7 +720,7 @@ export class Factory {
         // Existing machines retain their exact transfer semantics. New
         // directed devices admit data only through their actual input ports.
         if(!t||t.id==='src'||t.id==='feed'||t.input.has(back)||t.exits.includes(back))continue;
-        if(['switch','distributor','overflow','tunnelIn','tunnelOut','dual','constant'].includes(t.id)&&!t.inlets.includes(back))continue;
+        if(['switch','distributor','overflow','tunnelIn','tunnelOut','dual','constant','multiplexer'].includes(t.id)&&!t.inlets.includes(back))continue;
         if(t.id==='tunnelOut'&&this.tunnelOrigins.get(key(t.x,t.y))!==n)continue;
         t.input.set(back,v);
         n.out.delete(pending);

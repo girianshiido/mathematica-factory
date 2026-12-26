@@ -62,7 +62,7 @@ function expectedTerminals(slot:string):{hubs:number;feeds:number}|undefined{
 }
 function processorFloor(cells:Cell[],slot:string,mission?:Mission){
   const d=mission?.d??ordersBySlot.get(slot)?.d??6;
-  return !cells.some(c=>isProcessor(c.id)&&(dateSlot(slot)||!!processorProblem(c,d)));
+  return !cells.some(c=>(c.id==='multiplexer'&&dateSlot(slot))||(isProcessor(c.id)&&(dateSlot(slot)||!!processorProblem(c,d))));
 }
 function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);

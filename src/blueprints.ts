@@ -65,7 +65,7 @@ export function blueprintRestriction(cells:Cell[],p:BuildPermissions):string|und
     if(!Object.hasOwn(catalog,c.id)||fixed(c))return 'Fixed stations cannot be copied.';
     if(catalog[c.id][3]>p.domain)return catalog[c.id][0]+' is locked in this domain.';
     if(machineTechnology(c.id)){
-      if(!technologyAllowed(c.id,p.research??[],p.technologyMode??'research'))return catalog[c.id][0]+' needs '+machineTechnology(c.id)!.title+' research (or is unavailable in this challenge).';
+      if(!technologyAllowed(c.id,p.research??[],p.technologyMode??'research',p.wins))return catalog[c.id][0]+' needs '+machineTechnology(c.id)!.title+' licence or research (or is unavailable in this challenge).';
     }else if(!controlUnlocked(c.id,p.wins,p.allControl))return catalog[c.id][0]+' needs an engineering licence.';
     const config=processorProblem(c,p.domain);if(config)return config;
     if(c.id==='lag'&&!p.history)return 'Lag is unavailable for this order.';
