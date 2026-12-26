@@ -69,3 +69,15 @@ export function calculateDual(c:Cell,a:V,b?:V):[V,V]{
 }
 
 export const calculatePipeline=(c:Cell,a:V,b?:V)=>op(pipelineModes[c.mode??0].op,a,b);
+
+
+// The same mode definitions drive execution and restrictions. Unknown
+// configurations are not evidence of mastery.
+export function primitiveOperations(c:Cell):readonly string[]|undefined{
+  if(c.id==='dual')return dualModes[c.mode??0]?.ops;
+  if(c.id==='constant'){const m=constantModes[c.mode??0];return m?[m.op]:undefined;}
+  if(c.id==='pipeline'){const m=pipelineModes[c.mode??0];return m?[m.op]:undefined;}
+  if(c.id==='program')return c.program??['sq'];
+  if(c.id==='sum')return ['sum',c.mode?'mul':'add'];
+  return [c.id];
+}

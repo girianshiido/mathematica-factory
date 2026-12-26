@@ -2,7 +2,7 @@ import {LoadTrial,loadTrialVersion,supportsLoadTrial} from './load-trials';
 import {lateFoundrySlots} from './late-foundries';
 import {qualityCampaign} from './quality-contracts';
 import {timingVersion,timingCurrent} from './timing';
-import {validAchievementLedger} from './achievements';
+import {validAchievementLedger,validMasteryEvidence} from './achievements';
 import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
 import { validResearch } from './research';
@@ -151,6 +151,15 @@ function validWorkshop(v:unknown,slot:string){
     if(!object(v.plan)||!int(v.plan.cost,0,constructionLimit)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
     if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
     try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||!processorFloor(cells,slot,m)||costOf(cells)!==v.plan.cost||(m?.logistics&&floorProblem(m.logistics,cells)))return false;}catch{return false;}
+  }
+  if(v.masteryEvidence!==undefined){
+    const e=v.masteryEvidence;
+    if(!m||!object(e)||!object(e.plan)||!int(e.plan.cost,0,constructionLimit)||!Array.isArray(e.plan.tiles)||
+      e.plan.tiles.length>constructionLimit||e.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
+    try{
+      const c=unpack(e.plan.tiles);
+      if(!validCells(c)||!topology(c,expected)||!processorFloor(c,slot,m)||!validMasteryEvidence(m,slot,{plan:{cost:e.plan.cost,tiles:e.plan.tiles,certified:e.plan.certified},cadence:e.cadence},true))return false;
+    }catch{return false;}
   }
   if(m?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
   if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;

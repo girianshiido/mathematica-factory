@@ -49,6 +49,23 @@ export function runCommissionTests(){
   assert.equal(stable.record()!.stabilityWindows!.length,stabilityWindowCount);
   const altered={...stable.record()!,windows:[[40],[40],[40]],stabilityWindows:Array.from({length:9},()=>[20])};
   assert(!hasReserve(altered,m));
+  assert(stable.periodicWindows>0,'Stable delay reaches an exact repeated state');
+  const scheduled={...m,depotService:['1'.repeat(46)+'0'.repeat(14)]};
+  for(const mission of [m,scheduled]){
+    const floor=[src(-1,0),tile('delay',0,0,0,undefined,0),tile('hub',1,0)];
+    const fast=new ProductionTest(floor,mission,true),slow=new ProductionTest(floor,mission,true,0,false,false);
+    while(!fast.done)fast.step();while(!slow.done)slow.step();
+    assert.deepEqual(fast.record(),slow.record());assert.deepEqual(fast.allWindows,slow.allWindows);
+    assert.deepEqual([...fast.diagnostics!.metrics],[...slow.diagnostics!.metrics]);
+    assert.equal(fast.diagnostics!.ticks,slow.diagnostics!.ticks);
+  }
+  // The audit's longer delayed shutdown cannot be mistaken for an infinite
+  // guarantee, even though its finite-window test still qualifies.
+  const late=gated.filter(c=>!(c.x===23&&c.y===10&&c.id==='src'));
+  late.push(src(23,8,1),tile('mul',23,9,1),src(24,9,2),tile('mul',23,10,1),src(24,10,2));
+  const delayed=run(late,foundry);assert(delayed.qualified);assert.equal(delayed.periodicWindows,0);
+  let lateDeliveries=0;const actual=new Factory(late,foundry,(ok,_,lane)=>{if(ok&&lane===0&&actual.time>9000)lateDeliveries++;},3,1,undefined,true);
+  for(let i=0;i<9180;i++)actual.step();assert.equal(lateDeliveries,0);
   // Preserve all later records and the active stage when updating an earlier one.
   const x=growthPlant(0),y=growthPlant(1),rec=x.test.record()!,second=y.test.record()!;
   const legacy={...rec,timingVersion:undefined,commissionVersion:undefined};

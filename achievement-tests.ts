@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Factory,exact,levels,logisticsStart,logisticsRevisionStart,labSlotIndex,type Cell} from './src/game';
 import {activeOrderKey,activeMission} from './src/campaign5';
-import {costOf,pack} from './src/plans';
+import {costOf,pack,unpack} from './src/plans';
 import {num} from './src/math';
 import {orderKey} from './src/contracts';
 import {achievements,achievementTotals,addAwards,completedAwards,directAward,recordedAwards,industrialAwards,migrateAchievements,validAchievementLedger,frontierKey,type AchievementLedger} from './src/achievements';
@@ -11,6 +11,7 @@ import {growthPlant} from './build-growth';
 import {archiveEngineering} from './src/engineering';
 import {makeBackup,parseBackup} from './src/backups';
 import {ProductionTest} from './src/production';
+import {witnesses as matrixWitnesses} from './campaign5-witnesses-4';
 import {logisticsRevisionWitnesses} from './logistics-revision-witnesses';
 export function runAchievementTests(){
   const m=exact('Direct assembly trial',0,num(5),'',4,8);
@@ -62,6 +63,16 @@ export function runAchievementTests(){
   assert.equal(migrated['day2026-12-24'],undefined);assert.equal(migrated['daily2027-01-01'],undefined);assert(migrated['daily2026-12-25']);
   assert.equal(migrated[frontierKey(0)]&57,57);assert.equal(migrated.map0,undefined);
   assert.deepEqual(migrateAchievements(store,'p:',keys,migrated,'2026-12-26'),migrated);
+  // The exact audit exploit: replacing an inverse with an equivalent Pipeline
+  // must not earn the mastery, even when the ordinary order has been completed.
+  const matrixKey=activeOrderKey(133),matrixMission=activeMission(133,levels[133]);
+  const floor=unpack(matrixWitnesses[133]).map(c=>c.id==='inv'?{...c,id:'pipeline',mode:6}:c);
+  const cheated={done:true,best:costOf(floor),cells:floor,plan:{cost:costOf(floor),tiles:pack(floor)}};
+  assert(!(completedAwards(matrixMission,cheated,false,matrixKey)&64));
+  put(matrixKey,cheated);
+  const revalidated=migrateAchievements(store,'p:',[...data.keys()],{[matrixKey]:65},'2026-12-26');
+  assert(!(revalidated[matrixKey]&64),'Legacy unproved mastery must not survive the correction');
+  assert(revalidated[matrixKey]&1,'Ordinary score is unchanged');
   const profile={name:'Awards',last:1,completed:0,active:0,legacy:0,stars:0};
   const backup=makeBackup(profile,[['achievements',JSON.stringify(migrated)]]);
   assert.deepEqual(parseBackup(JSON.stringify(backup)).entries,backup.entries);

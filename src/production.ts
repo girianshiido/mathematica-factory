@@ -1,6 +1,7 @@
 import {timingVersion,processingTicks} from './timing';
 import {floorProblem,regimeSpec} from './logistics';
 import { Factory, type Cell, type Mission } from './game';
+import { Periodicity } from './periodicity';
 import { FlowDiagnostics } from './diagnostics';
 import { costOf, pack, type SavedPlan } from './plans';
 
@@ -133,9 +134,15 @@ export class ProductionTest {
   done=false;
   readonly regimeTests:ProductionTest[];
   private phase=0;
+  private periodicity?:Periodicity;
+  private snapshots=new Map<number,number[][]>();
+  private period=0;
+  /** A verified repeated state with all intervening quota windows passing. */
+  get periodicWindows(){return this.qualified?this.period:0;}
+
   get phaseName(){return this.phase===0?'Normal operation':this.mission.logistics?.regimes?.[this.phase-1]?.name??'Complete';}
   get currentTest():ProductionTest{return this.phase===0?this:this.regimeTests[this.phase-1]??this;}
-  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false,warmupOffset=0,readonly legacyProtocol=false){
+  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false,warmupOffset=0,readonly legacyProtocol=false,readonly accelerate=true){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
     this.windows=Array.from({length:windowCount},()=>this.counts.map(()=>0));
@@ -152,7 +159,7 @@ export class ProductionTest {
           const origin=this.factory.freight?.lastOrigin;if(origin!==undefined&&origin>=0)this.origins[w][lane][origin]++;
         }else this.stabilityWindows[w-windowCount][lane]++;
       }
-    },benchmarkCadence);
+    },benchmarkCadence,1,undefined,true);
     if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
     const topology=commissioningTopology(this.factory);
     this.warmup=(legacyProtocol?(mission.industrial?legacyWarmupFor(this.factory):Math.max(60,cells.length*2+30)):topology.warmup)+warmupOffset+(mission.depotService?180:0);
@@ -160,6 +167,8 @@ export class ProductionTest {
     // crate by crate in every regime. For ordinary industrial sites, observe
     // longer whenever memory or feedback could mask a delayed shutdown.
     this.stabilityWindows=Array.from({length:!legacyProtocol&&mission.industrial&&!mission.logistics&&(topology.longTest||mission.depotService)?stabilityWindowCount:0},()=>this.counts.map(()=>0));
+    if(!legacyProtocol&&mission.industrial&&!mission.logistics)
+      this.periodicity=new Periodicity(this.factory);
     this.regimeTests=(mission.logistics?.regimes??[]).map(r=>{
       const s=regimeSpec(mission.logistics!,r);
       return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}},false,0,legacyProtocol);
@@ -176,7 +185,41 @@ export class ProductionTest {
     }
     this.factory.step();
     if(this.factory.time>this.warmup)this.diagnostics?.sample();
+    if(this.periodicity&&this.factory.time>=this.warmup&&(this.factory.time-this.warmup)%windowTicks===0)this.checkPeriod();
     if(this.factory.time>=this.warmup+this.measurementTicks){if(this.regimeTests.length)this.phase=1;else this.done=true;}
+  }
+  private checkPeriod(){
+    const elapsed=(this.factory.time-this.warmup)/windowTicks;
+    const prior=this.periodicity!.observe(elapsed);
+    const windows=this.allWindows;
+    if(prior!==undefined&&prior<elapsed&&!this.rejected&&windows.slice(prior,elapsed).every(w=>w.every((n,i)=>n>=this.mission.industrial!.quotas[i]))){
+      const period=elapsed-prior;
+      this.period=period;
+      const remaining=windows.length-elapsed;
+      const snapshot=this.snapshots.get(prior);
+      // A repeated exact state makes whole subsequent cycles identical.
+      // Replicate only complete cycles and their measured diagnostic totals.
+      if(this.accelerate&&remaining>0&&remaining%period===0&&(!this.diagnostics||snapshot)){
+        for(let i=elapsed;i<windows.length;i++){
+          const source=windows[prior+(i-elapsed)%period];
+          for(let lane=0;lane<source.length;lane++){
+            windows[i][lane]=source[lane];
+            if(i<windowCount)this.counts[lane]+=source[lane];
+          }
+        }
+        const ticks=remaining*windowTicks;
+        if(snapshot)this.diagnostics!.repeat(snapshot,remaining/period,ticks);
+        for(const n of this.factory.nodeList){
+          if(n.readyAt!==undefined)n.readyAt+=ticks;
+          if(n.tick!==undefined)n.tick+=ticks;
+          if(n.transferTick!==undefined)n.transferTick+=ticks;
+          for(const q of n.queue??[])q.ready+=ticks;
+          if(n.id==='hub')n.sent=(n.sent??0)+windows.slice(elapsed).reduce((sum,w)=>sum+w[n.lane??0],0);
+        }
+        this.factory.time+=ticks;
+      }
+    }
+    if(this.diagnostics)this.snapshots.set(elapsed,this.diagnostics.snapshot());
   }
   get logisticsIssue():string|undefined{
     if(this.layoutError)return this.layoutError;

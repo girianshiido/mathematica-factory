@@ -388,6 +388,9 @@ export type Node = Cell & {
   memoA?: V;
   memoB?: V;
   memoValue?: V;
+  targets?: (Node|undefined)[];
+  transferTick?: number;
+  transferCount?: number;
 };
 export const dx = [1, 0, -1, 0],
   dy = [0, 1, 0, -1],
@@ -431,6 +434,7 @@ export class Factory {
   freight?: FreightLedger;
   nodes = new Map<string, Node>();
   moves: Motion[] = [];
+  readonly nodeList:Node[];
   readonly tunnelPairs=new Map<string,Node>();
   readonly tunnelOrigins=new Map<string,Node>();
   time = 0;
@@ -441,6 +445,7 @@ export class Factory {
     public cadence = 3,
     seed = 1,
     scenario?: [number, number][],
+    readonly headless=false,
   ) {
     if (mission.task) this.batch = new Batch(mission.task, seed, scenario);
     if(mission.logistics)this.freight=new FreightLedger(mission.logistics);
@@ -452,6 +457,7 @@ export class Factory {
         inlets: [],
         exits: this.outputs(c),
       });
+    this.nodeList=[...this.nodes.values()];
     // Pair each entrance with the first portal ahead. Ordinary floor cells
     // are not involved; the two endpoint maps are immutable until rebuilding.
     for(const n of this.nodes.values())if(n.id==='tunnelIn'){
@@ -468,6 +474,7 @@ export class Factory {
     for (const n of this.nodes.values()) n.neighbors=dx.map((x,d)=>this.at(n.x+x,n.y+dy[d]));
     for (const n of this.nodes.values()) {n.inlets = this.ports(n);n.arityCount=this.arity(n);}
     for (const n of this.nodes.values()) {
+      n.targets=dx.map((_,d)=>{const t=this.outlet(n,d);return this.connected(n,d,t)?t:undefined;});
       if(['split','distributor','overflow','dual'].includes(n.id))
         n.activeExits=n.exits.filter(d=>this.connected(n,d));
       else n.activeExits=n.exits;
@@ -521,19 +528,19 @@ export class Factory {
     return !!t && !t.input.has((d+2)%4) && this.connected(n,d,t);
   }
   step(drain = false) {
-    this.moves = [];
+    if(!this.headless)this.moves = [];
     const batch = this.batch;
     if (batch?.failure || (batch?.complete && !drain)) return;
     this.time++;
     const sourceTick=(this.time-1)%this.cadence===0;
-    for (const n of this.nodes.values()) {
+    for (const n of this.nodeList) {
       if (n.id === 'cross') {
         // Each belt advances independently, even if the other outlet is blocked.
         for (const d of n.exits) {
           const back = (d + 2) % 4,
             item = n.input.get(back);
           if (!item || n.out.has(d)) continue;
-          (n.receivedPorts ??= new Map()).set(back, item);
+          if(!this.headless)(n.receivedPorts ??= new Map()).set(back, item);
           n.input.delete(back);
           n.out.set(d, item);
           n.tick = this.time;
@@ -557,7 +564,7 @@ export class Factory {
         const siteCycle=this.freight?.spec.cycle;
         if(ports.length===l&&ports.every(d=>n.input.has(d))&&queue.length+n.out.size<2&&(!siteCycle||n.tick===undefined||this.time-n.tick>=siteCycle)){
           const args=ports.map(d=>n.input.get(d)!);
-          n.receivedPorts=new Map(n.input);n.input.clear();n.tick=this.time;n.err=undefined;
+          if(!this.headless)n.receivedPorts=new Map(n.input);n.input.clear();n.tick=this.time;n.err=undefined;
           try{
             let v=calculatePipeline(n,args[0],args[1]);
             if(batch)v=batch.trace(v,args);
@@ -581,7 +588,7 @@ export class Factory {
         const lag=n.id==='delay'?delays[n.mode??0]??1:0;
         const capacity=n.id==='delay'?lag+1:capacities[n.mode??0]??4;
         if(item&&queue.length<capacity){
-          n.receivedPorts=new Map([[ports[0],item]]);
+          if(!this.headless)n.receivedPorts=new Map([[ports[0],item]]);
           n.input.delete(ports[0]);
           // With zero extra delay an empty buffer passes like a normal belt.
           if(!lag&&!queue.length&&!n.out.size){n.out.set(n.dir,item);n.last=item;n.tick=this.time;}
@@ -600,8 +607,8 @@ export class Factory {
         if(ports.length>1){n.err='Too many inputs';continue;}
         const item=n.input.get(ports[0]);
         if(!item)continue;
-        const received=n.receivedPorts??=new Map();
-        received.clear();for(const [d,v] of n.input)received.set(d,v);
+        if(!this.headless){const received=n.receivedPorts??=new Map();
+        received.clear();for(const [d,v] of n.input)received.set(d,v);}
         n.input.clear();n.err=undefined;n.tick=this.time;n.last=item;n.out.set(n.dir,item);
         continue;
       }
@@ -610,7 +617,7 @@ export class Factory {
         for(let i=0;i<ports.length;i++){
           const j=((n.id==='priorityMerger'?0:n.turn??0)+i)%ports.length,d=ports[j],v=n.input.get(d);
           if(!v)continue;
-          n.input.delete(d);n.receivedPorts=new Map([[d,v]]);
+          n.input.delete(d);if(!this.headless)n.receivedPorts=new Map([[d,v]]);
           n.out.set(n.dir,v);n.last=v;n.tick=this.time;n.turn=(j+1)%ports.length;
           break;
         }
@@ -632,7 +639,7 @@ export class Factory {
         // selects when the transfer phase sees actual backpressure.
         const side=n.id==='distributor'?connected[(n.turn??0)%connected.length]:n.dir;
         n.out.set(side,item);n.last=item;n.tick=this.time;
-        n.receivedPorts=new Map([[rear,item]]);n.input.delete(rear);
+        if(!this.headless)n.receivedPorts=new Map([[rear,item]]);n.input.delete(rear);
         if(n.id==='distributor')n.turn=((n.turn??0)+1)%connected.length;
         continue;
       }
@@ -643,13 +650,13 @@ export class Factory {
         if(this.freight?.spec.cycle&&n.tick!==undefined&&this.time-n.tick<this.freight.spec.cycle)continue;
         let selected:number;
         try{selected=flag(command)?a:b;}
-        catch(e){n.input.delete(c);n.receivedPorts=new Map([[c,command]]);n.err=(e as Error).message;n.tick=this.time;continue;}
+        catch(e){n.input.delete(c);if(!this.headless)n.receivedPorts=new Map([[c,command]]);n.err=(e as Error).message;n.tick=this.time;continue;}
         if(!n.inlets.includes(selected)){n.err='Connect selected input '+(selected===a?'A':'B');continue;}
         n.err=undefined;
         const item=n.input.get(selected);if(!item)continue;
         // A command and exactly one data item form an atomic transaction.
         // Leave the inactive port (and its entire upstream FIFO) untouched.
-        n.receivedPorts=new Map([[selected,item],[c,command]]);
+        if(!this.headless)n.receivedPorts=new Map([[selected,item],[c,command]]);
         n.input.delete(selected);n.input.delete(c);
         // Control contributes row provenance; freight retains the original
         // selected shipment's identity, because the command is not cargo.
@@ -673,7 +680,7 @@ export class Factory {
       if(this.freight?.spec.cycle&&n.tick!==undefined&&!['hub','feed','src','split','filter','switch','register'].includes(n.id)&&this.time-n.tick<this.freight.spec.cycle)continue;
       const args = ports.map((d) => n.input.get(d)!);
       if(this.mission.processing){const duration=processingTicks(n,this.mission,args);n.readyAt=duration>1?this.time+duration-1:undefined;}
-      if (ports.length) n.receivedPorts = new Map(n.input);
+      if (!this.headless&&ports.length) n.receivedPorts = new Map(n.input);
       n.input.clear();
       n.err = undefined;
       n.tick = this.time;
@@ -763,15 +770,17 @@ export class Factory {
         n.err = (e as Error).message;
       }
     }
-    for (const n of this.nodes.values())
+    for (const n of this.nodeList)
       for (const [pending, v] of n.out) {
         if(n.readyAt!==undefined&&this.time<n.readyAt)continue;
-        const d=n.id==='overflow'?(this.canTransfer(n,n.dir)?n.dir:(n.dir+1)%4):pending;
-        const t=this.outlet(n,d),back=(d+2)%4;
-        if(!t||!this.canTransfer(n,d,t))continue;
+        const front=n.targets![n.dir];
+        const d=n.id==='overflow'?(front&&!front.input.has((n.dir+2)%4)?n.dir:(n.dir+1)%4):pending;
+        const t=n.targets![d],back=(d+2)%4;
+        if(!t||t.input.has(back))continue;
         t.input.set(back,v);
         n.out.delete(pending);
-        this.moves.push({x:n.x,y:n.y,d,v});
+        if(this.headless){if(n.transferTick!==this.time){n.transferTick=this.time;n.transferCount=0;}n.transferCount!++;}
+        else this.moves.push({x:n.x,y:n.y,d,v});
       }
   }
 }

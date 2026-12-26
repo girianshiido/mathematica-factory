@@ -9,6 +9,7 @@ import {Certification} from './src/certification';
 import {verifyMath} from './build-campaign5';
 import {costOf} from './src/plans';
 import {wire,merge,node,raw,type Wire} from './wiring';
+import type {MasteryEvidence} from './src/achievements';
 import {masteryChallenges,masterySatisfied} from './src/mastery';
 const sourceTokens=new Set(['1','2','3','i','X','I','E11','E12','E21','E22']);
 const unary=new Set(['sq','cube','inv','abs','arg','re','im','conj','trans','det','tr','diff']);
@@ -34,6 +35,14 @@ const alternatives:Record<number,()=>Wire[]>={
 };
 export function runMasteryTests(){
  const fixtures:Record<number,Cell[]>={};
+ const rejects=(rule:string,id:string,mode:number)=>{
+   const ch=masteryChallenges.find(c=>c.rule===rule)!;
+   assert(!masterySatisfied(ch,[{id,mode,x:0,y:0,dir:0}]),rule+' '+id+' '+mode);
+ };
+ for(const [id,mode] of [['pipeline',3],['pipeline',6],['dual',2],['dual',4],['dual',7],['constant',5]] as const)rejects('no-inverse-or-assembly',id,mode);
+ for(const [id,mode] of [['pipeline',0],['dual',2],['constant',2],['sum',1]] as const)rejects('no-multiply',id,mode);
+ for(const [id,mode] of [['pipeline',7],['dual',6]] as const)rejects('no-modulus',id,mode);
+ rejects('additive','pipeline',0);rejects('additive','sum',0);rejects('no-modulus','dual',99);
  for(const ch of masteryChallenges){
    const m=activeMission(ch.index,levels[ch.index]);
    assert.equal(m.name,ch.name);
@@ -53,10 +62,13 @@ export function runMasteryTests(){
      try{const c=wire(r,hubs,three);if(!masterySatisfied(ch,c))continue;verifyMath(m,c);if(costOf(c)<best){best=costOf(c);chosen=c;}}catch{}
    }
    assert(chosen,'No valid mastered factory for '+ch.name);
-   const save={done:true,best,cells:chosen,plan:{cost:best,tiles:pack(chosen)}};
+   const save:{done:boolean;best:number;cells:Cell[];plan:{cost:number;tiles:ReturnType<typeof pack>};masteryEvidence?:MasteryEvidence}={done:true,best,cells:chosen,plan:{cost:best,tiles:pack(chosen)}};
    assert(recordedAwards(m,save,activeOrderKey(ch.index))&64);
    assert(completedAwards(m,save,false,activeOrderKey(ch.index))&64);
    assert(!(completedAwards(m,save,false,'map0')&64));
+   assert(save.masteryEvidence,'Preserve verified proof outside the best-score archive');
+   const overwritten={...save,cells:[],plan:{cost:0,tiles:[]}};
+   assert(recordedAwards(m,overwritten,activeOrderKey(ch.index))&64,'A later unrestricted record cannot erase earned mastery');
    fixtures[ch.index]=chosen;
    console.log('Mastery certified',ch.name,best,'machines',chosen.length,'tiles');
  }

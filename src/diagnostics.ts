@@ -6,22 +6,30 @@ export type FlowMetric={x:number;y:number;id:string;sent:number;blocked:number;b
 export class FlowDiagnostics {
   readonly metrics=new Map<string,FlowMetric>();
   ticks=0;
+  private pairs:{n:Node;m:FlowMetric}[]=[];
   private scopes=new Map<number,Set<string>>();
   constructor(readonly factory:Factory){
     for(const n of factory.nodes.values()){
       const missing=n.id==='cross'?0:n.id==='multiplexer'?Number(!n.inlets.includes((n.dir+1)%4))+Number(!n.inlets.some(d=>d===(n.dir+3)%4||d===(n.dir+2)%4)):['merger','priorityMerger'].includes(n.id)?+(n.inlets.length===0):Math.max(0,factory.arity(n)-n.inlets.length);
-      this.metrics.set(key(n.x,n.y),{x:n.x,y:n.y,id:n.id,sent:0,blocked:0,busy:0,active:0,faults:0,missing,ports:n.inlets.length});
+      const m={x:n.x,y:n.y,id:n.id,sent:0,blocked:0,busy:0,active:0,faults:0,missing,ports:n.inlets.length};
+      this.metrics.set(key(n.x,n.y),m);this.pairs.push({n,m});
     }
   }
   sample(){
     this.ticks++;
     for(const move of this.factory.moves)this.metrics.get(key(move.x,move.y))!.sent++;
-    for(const n of this.factory.nodes.values()){
-      const m=this.metrics.get(key(n.x,n.y))!;
+    for(const {n,m} of this.pairs){
+      if(this.factory.headless&&n.transferTick===this.factory.time)m.sent+=n.transferCount!;
       if(n.readyAt!==undefined&&this.factory.time<n.readyAt)m.busy++;else if(n.out.size)m.blocked++;
       if(n.tick===this.factory.time){m.active++;if(n.id==='hub')m.sent++;}
       if(n.err){m.faults++;m.error=n.err;}
     }
+  }
+  snapshot(){return this.pairs.map(({m})=>[m.sent,m.blocked,m.busy,m.active,m.faults]);}
+  repeat(snapshot:number[][],repeats:number,ticks:number){
+    const fields=['sent','blocked','busy','active','faults'] as const;
+    this.pairs.forEach(({m},i)=>fields.forEach((field,j)=>{m[field]+=(m[field]-snapshot[i][j])*repeats;}));
+    this.ticks+=ticks;
   }
   // Walk only actual upstream ports. Crossings are two independent channels,
   // rather than artificial joins between unrelated production departments.

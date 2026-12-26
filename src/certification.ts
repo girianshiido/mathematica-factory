@@ -116,7 +116,7 @@ export class Certification {
     return this.accepted + (this.complete ? 0 : this.factory.batch!.processed);
   }
   private restart() {
-    this.factory=new Factory(this.cells,this.mission,()=>{},this.cadence,1,this.suite.scenarios[this.index]);
+    this.factory=new Factory(this.cells,this.mission,()=>{},this.cadence,1,this.suite.scenarios[this.index],true);
     this.lastProgress=0;
     this.lastDelivered=0;
     this.drainTicks=0;

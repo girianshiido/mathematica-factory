@@ -498,6 +498,20 @@
     return [op(m3.ops[0], a2, b2), op(m3.ops[1], a2, b2)];
   }
   var calculatePipeline = (c6, a2, b2) => op(pipelineModes[c6.mode ?? 0].op, a2, b2);
+  function primitiveOperations(c6) {
+    if (c6.id === "dual") return dualModes[c6.mode ?? 0]?.ops;
+    if (c6.id === "constant") {
+      const m3 = constantModes[c6.mode ?? 0];
+      return m3 ? [m3.op] : void 0;
+    }
+    if (c6.id === "pipeline") {
+      const m3 = pipelineModes[c6.mode ?? 0];
+      return m3 ? [m3.op] : void 0;
+    }
+    if (c6.id === "program") return c6.program ?? ["sq"];
+    if (c6.id === "sum") return ["sum", c6.mode ? "mul" : "add"];
+    return [c6.id];
+  }
 
   // src/timing.ts
   var timingVersion = 1;
@@ -4462,11 +4476,12 @@
     return cells;
   }
   var Factory = class {
-    constructor(cells, mission2, deliver2, cadence = 3, seed = 1, scenario) {
+    constructor(cells, mission2, deliver2, cadence = 3, seed = 1, scenario, headless = false) {
       this.cells = cells;
       this.mission = mission2;
       this.deliver = deliver2;
       this.cadence = cadence;
+      this.headless = headless;
       if (mission2.task) this.batch = new Batch(mission2.task, seed, scenario);
       if (mission2.logistics) this.freight = new FreightLedger(mission2.logistics);
       for (const c6 of cells)
@@ -4477,6 +4492,7 @@
           inlets: [],
           exits: this.outputs(c6)
         });
+      this.nodeList = [...this.nodes.values()];
       for (const n4 of this.nodes.values()) if (n4.id === "tunnelIn") {
         for (let distance = 1; distance <= 12; distance++) {
           const end = this.at(n4.x + distance * dx[n4.dir], n4.y + distance * dy[n4.dir]);
@@ -4494,6 +4510,10 @@
         n4.arityCount = this.arity(n4);
       }
       for (const n4 of this.nodes.values()) {
+        n4.targets = dx.map((_, d) => {
+          const t3 = this.outlet(n4, d);
+          return this.connected(n4, d, t3) ? t3 : void 0;
+        });
         if (["split", "distributor", "overflow", "dual"].includes(n4.id))
           n4.activeExits = n4.exits.filter((d) => this.connected(n4, d));
         else n4.activeExits = n4.exits;
@@ -4504,6 +4524,7 @@
     freight;
     nodes = /* @__PURE__ */ new Map();
     moves = [];
+    nodeList;
     tunnelPairs = /* @__PURE__ */ new Map();
     tunnelOrigins = /* @__PURE__ */ new Map();
     time = 0;
@@ -4554,17 +4575,17 @@
       return !!t3 && !t3.input.has((d + 2) % 4) && this.connected(n4, d, t3);
     }
     step(drain = false) {
-      this.moves = [];
+      if (!this.headless) this.moves = [];
       const batch = this.batch;
       if (batch?.failure || batch?.complete && !drain) return;
       this.time++;
       const sourceTick = (this.time - 1) % this.cadence === 0;
-      for (const n4 of this.nodes.values()) {
+      for (const n4 of this.nodeList) {
         if (n4.id === "cross") {
           for (const d of n4.exits) {
             const back = (d + 2) % 4, item = n4.input.get(back);
             if (!item || n4.out.has(d)) continue;
-            (n4.receivedPorts ??= /* @__PURE__ */ new Map()).set(back, item);
+            if (!this.headless) (n4.receivedPorts ??= /* @__PURE__ */ new Map()).set(back, item);
             n4.input.delete(back);
             n4.out.set(d, item);
             n4.tick = this.time;
@@ -4594,7 +4615,7 @@
           const siteCycle = this.freight?.spec.cycle;
           if (ports2.length === l2 && ports2.every((d) => n4.input.has(d)) && queue.length + n4.out.size < 2 && (!siteCycle || n4.tick === void 0 || this.time - n4.tick >= siteCycle)) {
             const args2 = ports2.map((d) => n4.input.get(d));
-            n4.receivedPorts = new Map(n4.input);
+            if (!this.headless) n4.receivedPorts = new Map(n4.input);
             n4.input.clear();
             n4.tick = this.time;
             n4.err = void 0;
@@ -4627,7 +4648,7 @@
           const lag = n4.id === "delay" ? delays[n4.mode ?? 0] ?? 1 : 0;
           const capacity = n4.id === "delay" ? lag + 1 : capacities[n4.mode ?? 0] ?? 4;
           if (item && queue.length < capacity) {
-            n4.receivedPorts = /* @__PURE__ */ new Map([[ports2[0], item]]);
+            if (!this.headless) n4.receivedPorts = /* @__PURE__ */ new Map([[ports2[0], item]]);
             n4.input.delete(ports2[0]);
             if (!lag && !queue.length && !n4.out.size) {
               n4.out.set(n4.dir, item);
@@ -4652,9 +4673,11 @@
           }
           const item = n4.input.get(ports2[0]);
           if (!item) continue;
-          const received = n4.receivedPorts ??= /* @__PURE__ */ new Map();
-          received.clear();
-          for (const [d, v2] of n4.input) received.set(d, v2);
+          if (!this.headless) {
+            const received = n4.receivedPorts ??= /* @__PURE__ */ new Map();
+            received.clear();
+            for (const [d, v2] of n4.input) received.set(d, v2);
+          }
           n4.input.clear();
           n4.err = void 0;
           n4.tick = this.time;
@@ -4668,7 +4691,7 @@
             const j = ((n4.id === "priorityMerger" ? 0 : n4.turn ?? 0) + i2) % ports2.length, d = ports2[j], v2 = n4.input.get(d);
             if (!v2) continue;
             n4.input.delete(d);
-            n4.receivedPorts = /* @__PURE__ */ new Map([[d, v2]]);
+            if (!this.headless) n4.receivedPorts = /* @__PURE__ */ new Map([[d, v2]]);
             n4.out.set(n4.dir, v2);
             n4.last = v2;
             n4.tick = this.time;
@@ -4696,7 +4719,7 @@
           n4.out.set(side, item);
           n4.last = item;
           n4.tick = this.time;
-          n4.receivedPorts = /* @__PURE__ */ new Map([[rear, item]]);
+          if (!this.headless) n4.receivedPorts = /* @__PURE__ */ new Map([[rear, item]]);
           n4.input.delete(rear);
           if (n4.id === "distributor") n4.turn = ((n4.turn ?? 0) + 1) % connected.length;
           continue;
@@ -4715,7 +4738,7 @@
             selected2 = flag(command) ? a3 : b3;
           } catch (e) {
             n4.input.delete(c6);
-            n4.receivedPorts = /* @__PURE__ */ new Map([[c6, command]]);
+            if (!this.headless) n4.receivedPorts = /* @__PURE__ */ new Map([[c6, command]]);
             n4.err = e.message;
             n4.tick = this.time;
             continue;
@@ -4727,7 +4750,7 @@
           n4.err = void 0;
           const item = n4.input.get(selected2);
           if (!item) continue;
-          n4.receivedPorts = /* @__PURE__ */ new Map([[selected2, item], [c6, command]]);
+          if (!this.headless) n4.receivedPorts = /* @__PURE__ */ new Map([[selected2, item], [c6, command]]);
           n4.input.delete(selected2);
           n4.input.delete(c6);
           const v2 = batch ? batch.trace(item, [item, command]) : item;
@@ -4762,7 +4785,7 @@
           const duration = processingTicks(n4, this.mission, args);
           n4.readyAt = duration > 1 ? this.time + duration - 1 : void 0;
         }
-        if (ports.length) n4.receivedPorts = new Map(n4.input);
+        if (!this.headless && ports.length) n4.receivedPorts = new Map(n4.input);
         n4.input.clear();
         n4.err = void 0;
         n4.tick = this.time;
@@ -4866,16 +4889,75 @@
           n4.err = e.message;
         }
       }
-      for (const n4 of this.nodes.values())
+      for (const n4 of this.nodeList)
         for (const [pending, v2] of n4.out) {
           if (n4.readyAt !== void 0 && this.time < n4.readyAt) continue;
-          const d = n4.id === "overflow" ? this.canTransfer(n4, n4.dir) ? n4.dir : (n4.dir + 1) % 4 : pending;
-          const t3 = this.outlet(n4, d), back = (d + 2) % 4;
-          if (!t3 || !this.canTransfer(n4, d, t3)) continue;
+          const front = n4.targets[n4.dir];
+          const d = n4.id === "overflow" ? front && !front.input.has((n4.dir + 2) % 4) ? n4.dir : (n4.dir + 1) % 4 : pending;
+          const t3 = n4.targets[d], back = (d + 2) % 4;
+          if (!t3 || t3.input.has(back)) continue;
           t3.input.set(back, v2);
           n4.out.delete(pending);
-          this.moves.push({ x: n4.x, y: n4.y, d, v: v2 });
+          if (this.headless) {
+            if (n4.transferTick !== this.time) {
+              n4.transferTick = this.time;
+              n4.transferCount = 0;
+            }
+            n4.transferCount++;
+          } else this.moves.push({ x: n4.x, y: n4.y, d, v: v2 });
         }
+    }
+  };
+
+  // src/periodicity.ts
+  var Periodicity = class {
+    constructor(factory) {
+      this.factory = factory;
+    }
+    objects = /* @__PURE__ */ new WeakMap();
+    values = /* @__PURE__ */ new Map();
+    seen = /* @__PURE__ */ new Map();
+    value(v2) {
+      if (!v2) return 0;
+      let id2 = this.objects.get(v2);
+      if (id2 === void 0) {
+        const repr = v2.k + ":" + v2.v.map(([a2, b2]) => a2 + "/" + b2).join(",");
+        id2 = this.values.get(repr);
+        if (id2 === void 0) {
+          id2 = this.values.size + 1;
+          this.values.set(repr, id2);
+        }
+        this.objects.set(v2, id2);
+      }
+      return id2;
+    }
+    observe(window2) {
+      const f2 = this.factory, time = f2.time;
+      const entries = (m3) => Array.from(m3, ([d, v2]) => [d, this.value(v2)]);
+      const state2 = JSON.stringify([
+        time % f2.cadence,
+        f2.mission.depotService?.map((p4) => time % p4.length) ?? [],
+        f2.nodeList.map((n4) => {
+          const cycle = n4.id === "hub" ? (f2.mission.lanes?.[n4.lane ?? 0] ?? f2.mission).cycle : void 0;
+          const cursor = n4.id === "hub" ? cycle ? (n4.sent ?? 0) % cycle.length : 0 : n4.sent ?? 0;
+          return [
+            entries(n4.input),
+            entries(n4.out),
+            n4.id === "register" ? Number(!!n4.last) : 0,
+            this.value(n4.acc),
+            this.value(n4.previous),
+            n4.seq?.map((v2) => this.value(v2)) ?? [],
+            cursor,
+            n4.turn ?? 0,
+            Math.max(0, (n4.readyAt ?? 0) - time),
+            n4.queue?.map((q5) => [this.value(q5.v), Math.max(0, q5.ready - time)]) ?? [],
+            n4.err ?? ""
+          ];
+        })
+      ]);
+      const prior = this.seen.get(state2);
+      this.seen.set(state2, window2);
+      return prior;
     }
   };
 
@@ -4885,17 +4967,20 @@
       this.factory = factory;
       for (const n4 of factory.nodes.values()) {
         const missing = n4.id === "cross" ? 0 : n4.id === "multiplexer" ? Number(!n4.inlets.includes((n4.dir + 1) % 4)) + Number(!n4.inlets.some((d) => d === (n4.dir + 3) % 4 || d === (n4.dir + 2) % 4)) : ["merger", "priorityMerger"].includes(n4.id) ? +(n4.inlets.length === 0) : Math.max(0, factory.arity(n4) - n4.inlets.length);
-        this.metrics.set(key(n4.x, n4.y), { x: n4.x, y: n4.y, id: n4.id, sent: 0, blocked: 0, busy: 0, active: 0, faults: 0, missing, ports: n4.inlets.length });
+        const m3 = { x: n4.x, y: n4.y, id: n4.id, sent: 0, blocked: 0, busy: 0, active: 0, faults: 0, missing, ports: n4.inlets.length };
+        this.metrics.set(key(n4.x, n4.y), m3);
+        this.pairs.push({ n: n4, m: m3 });
       }
     }
     metrics = /* @__PURE__ */ new Map();
     ticks = 0;
+    pairs = [];
     scopes = /* @__PURE__ */ new Map();
     sample() {
       this.ticks++;
       for (const move of this.factory.moves) this.metrics.get(key(move.x, move.y)).sent++;
-      for (const n4 of this.factory.nodes.values()) {
-        const m3 = this.metrics.get(key(n4.x, n4.y));
+      for (const { n: n4, m: m3 } of this.pairs) {
+        if (this.factory.headless && n4.transferTick === this.factory.time) m3.sent += n4.transferCount;
         if (n4.readyAt !== void 0 && this.factory.time < n4.readyAt) m3.busy++;
         else if (n4.out.size) m3.blocked++;
         if (n4.tick === this.factory.time) {
@@ -4907,6 +4992,16 @@
           m3.error = n4.err;
         }
       }
+    }
+    snapshot() {
+      return this.pairs.map(({ m: m3 }) => [m3.sent, m3.blocked, m3.busy, m3.active, m3.faults]);
+    }
+    repeat(snapshot2, repeats, ticks) {
+      const fields = ["sent", "blocked", "busy", "active", "faults"];
+      this.pairs.forEach(({ m: m3 }, i2) => fields.forEach((field, j) => {
+        m3[field] += (m3[field] - snapshot2[i2][j]) * repeats;
+      }));
+      this.ticks += ticks;
     }
     // Walk only actual upstream ports. Crossings are two independent channels,
     // rather than artificial joins between unrelated production departments.
@@ -5047,10 +5142,11 @@
     return { warmup, longTest };
   }
   var ProductionTest = class _ProductionTest {
-    constructor(cells, mission2, measureFlow = false, warmupOffset = 0, legacyProtocol = false) {
+    constructor(cells, mission2, measureFlow = false, warmupOffset = 0, legacyProtocol = false, accelerate = true) {
       this.cells = cells;
       this.mission = mission2;
       this.legacyProtocol = legacyProtocol;
+      this.accelerate = accelerate;
       if (!supportsBenchmark(mission2)) throw Error("This order has no continuous production benchmark");
       this.counts = Array.from({ length: mission2.lanes?.length ?? 1 }, () => 0);
       this.windows = Array.from({ length: windowCount }, () => this.counts.map(() => 0));
@@ -5069,11 +5165,13 @@
             if (origin !== void 0 && origin >= 0) this.origins[w2][lane2][origin]++;
           } else this.stabilityWindows[w2 - windowCount][lane2]++;
         }
-      }, benchmarkCadence);
+      }, benchmarkCadence, 1, void 0, true);
       if (measureFlow) this.diagnostics = new FlowDiagnostics(this.factory);
       const topology2 = commissioningTopology(this.factory);
       this.warmup = (legacyProtocol ? mission2.industrial ? legacyWarmupFor(this.factory) : Math.max(60, cells.length * 2 + 30) : topology2.warmup) + warmupOffset + (mission2.depotService ? 180 : 0);
       this.stabilityWindows = Array.from({ length: !legacyProtocol && mission2.industrial && !mission2.logistics && (topology2.longTest || mission2.depotService) ? stabilityWindowCount : 0 }, () => this.counts.map(() => 0));
+      if (!legacyProtocol && mission2.industrial && !mission2.logistics)
+        this.periodicity = new Periodicity(this.factory);
       this.regimeTests = (mission2.logistics?.regimes ?? []).map((r3) => {
         const s2 = regimeSpec(mission2.logistics, r3);
         return new _ProductionTest(cells, { ...mission2, logistics: s2, industrial: { ...mission2.industrial, quotas: s2.customers.map((c6) => c6.quota) } }, false, 0, legacyProtocol);
@@ -5098,6 +5196,13 @@
     done = false;
     regimeTests;
     phase = 0;
+    periodicity;
+    snapshots = /* @__PURE__ */ new Map();
+    period = 0;
+    /** A verified repeated state with all intervening quota windows passing. */
+    get periodicWindows() {
+      return this.qualified ? this.period : 0;
+    }
     get phaseName() {
       return this.phase === 0 ? "Normal operation" : this.mission.logistics?.regimes?.[this.phase - 1]?.name ?? "Complete";
     }
@@ -5124,10 +5229,42 @@
       }
       this.factory.step();
       if (this.factory.time > this.warmup) this.diagnostics?.sample();
+      if (this.periodicity && this.factory.time >= this.warmup && (this.factory.time - this.warmup) % windowTicks === 0) this.checkPeriod();
       if (this.factory.time >= this.warmup + this.measurementTicks) {
         if (this.regimeTests.length) this.phase = 1;
         else this.done = true;
       }
+    }
+    checkPeriod() {
+      const elapsed = (this.factory.time - this.warmup) / windowTicks;
+      const prior = this.periodicity.observe(elapsed);
+      const windows = this.allWindows;
+      if (prior !== void 0 && prior < elapsed && !this.rejected && windows.slice(prior, elapsed).every((w2) => w2.every((n4, i2) => n4 >= this.mission.industrial.quotas[i2]))) {
+        const period = elapsed - prior;
+        this.period = period;
+        const remaining = windows.length - elapsed;
+        const snapshot2 = this.snapshots.get(prior);
+        if (this.accelerate && remaining > 0 && remaining % period === 0 && (!this.diagnostics || snapshot2)) {
+          for (let i2 = elapsed; i2 < windows.length; i2++) {
+            const source2 = windows[prior + (i2 - elapsed) % period];
+            for (let lane2 = 0; lane2 < source2.length; lane2++) {
+              windows[i2][lane2] = source2[lane2];
+              if (i2 < windowCount) this.counts[lane2] += source2[lane2];
+            }
+          }
+          const ticks = remaining * windowTicks;
+          if (snapshot2) this.diagnostics.repeat(snapshot2, remaining / period, ticks);
+          for (const n4 of this.factory.nodeList) {
+            if (n4.readyAt !== void 0) n4.readyAt += ticks;
+            if (n4.tick !== void 0) n4.tick += ticks;
+            if (n4.transferTick !== void 0) n4.transferTick += ticks;
+            for (const q5 of n4.queue ?? []) q5.ready += ticks;
+            if (n4.id === "hub") n4.sent = (n4.sent ?? 0) + windows.slice(elapsed).reduce((sum2, w2) => sum2 + w2[n4.lane ?? 0], 0);
+          }
+          this.factory.time += ticks;
+        }
+      }
+      if (this.diagnostics) this.snapshots.set(elapsed, this.diagnostics.snapshot());
     }
     get logisticsIssue() {
       if (this.layoutError) return this.layoutError;
@@ -6033,21 +6170,21 @@
     { index: 4, name: "Power junction", title: "Addition chains", description: "Deliver the original target using only addition and subtraction, sources and routing. No multiplication, other arithmetic or memory machines.", rule: "additive", budget: 22 },
     { index: 15, name: "Integer reconstruction", title: "From unity", description: "Complete the original order using only 1 as a raw resource. Constant Processors may embed only 1; Registers and Counters are not allowed.", rule: "only-ones", budget: 16 },
     { index: 42, name: "Egyptian exchange", title: "Single supply", description: "Deliver all three targets with at most one Source of each raw resource. No Constant Processor or Register; share the supply rather than duplicating it.", rule: "limited-sources", budget: 26 },
-    { index: 75, name: "Orthogonal signal pair", title: "Geometric construction", description: "Deliver both signals without Modulus, either as a standalone machine or inside a Program.", rule: "no-modulus", budget: 29 },
+    { index: 75, name: "Orthogonal signal pair", title: "Geometric construction", description: "Deliver both signals without Modulus, including equivalent operations inside other processors.", rule: "no-modulus", budget: 29 },
     { index: 100, name: "Hermite construction", title: "Quartic without Multiply", description: "Construct the quartic without Multiply or an equivalent product processor. Square and Cube are permitted.", rule: "no-multiply", budget: 11 },
     { index: 246, name: "Bit census", title: "No copies", description: "Complete independent validation without any Splitter. Other routing machines are allowed.", rule: "no-splitters", budget: 25 },
     { index: 133, name: "Conjugated nilpotent", title: "Elementary construction", description: "Construct the nilpotent matrix without Inverse, Divide, Row or Assemble, including equivalent operations inside other processors.", rule: "no-inverse-or-assembly", budget: 15 }
   ];
   var transport = ["belt", "cross", "split", "tunnelIn", "tunnelOut", "merger", "distributor", "priorityMerger", "overflow", "hub", "src"];
-  var programs = (c6) => c6.id === "program" ? c6.program ?? ["sq"] : [];
-  var multiply = (c6) => c6.id === "mul" || c6.id === "sum" && c6.mode === 1 || c6.id === "constant" && c6.mode === 2 || c6.id === "dual" && c6.mode === 2 || programs(c6).includes("mul");
-  var inverseOrAssembly = (c6) => ["inv", "div", "row", "mat"].includes(c6.id) || c6.id === "constant" && c6.mode === 5 || c6.id === "dual" && c6.mode === 2 || programs(c6).some((k) => ["inv", "div", "row", "mat"].includes(k));
   var masteryChallenge = (key2, name2) => masteryChallenges.find((c6) => activeOrderKey(c6.index) === key2 && c6.name === name2);
   function masterySatisfied(ch, cells) {
     if (ch.budget !== void 0 && costOf(cells) > ch.budget) return false;
+    const ops = cells.map(primitiveOperations);
+    if (ops.some((o) => !o?.length)) return false;
+    const uses = (...ids) => ops.some((o) => o.some((k) => ids.includes(k)));
     switch (ch.rule) {
       case "additive":
-        return cells.every((c6) => [...transport, "add", "sub"].includes(c6.id) || c6.id === "constant" && (c6.mode ?? 0) <= 1 || c6.id === "dual" && c6.mode === 1);
+        return ops.every((o) => o.every((k) => [...transport, "add", "sub"].includes(k)));
       case "only-ones":
         return cells.every((c6) => c6.id !== "src" || c6.res === "1") && !cells.some((c6) => c6.id === "register" || c6.id === "counter" || c6.id === "constant" && (c6.res ?? "1") !== "1");
       case "no-splitters":
@@ -6057,13 +6194,170 @@
         return new Set(sources2).size === sources2.length && !cells.some((c6) => c6.id === "constant" || c6.id === "register");
       }
       case "no-modulus":
-        return !cells.some((c6) => c6.id === "abs" || programs(c6).includes("abs"));
+        return !uses("abs");
       case "no-multiply":
-        return !cells.some(multiply);
+        return !uses("mul");
       case "no-inverse-or-assembly":
-        return !cells.some(inverseOrAssembly);
+        return !uses("inv", "div", "row", "mat");
     }
   }
+
+  // src/certification.ts
+  function rng(seed) {
+    return (max) => {
+      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+      return Math.floor(seed / 4294967296 * max);
+    };
+  }
+  function shuffle(values, roll) {
+    const list = [...values];
+    for (let i2 = list.length - 1; i2 > 0; i2--) {
+      const j = roll(i2 + 1);
+      [list[i2], list[j]] = [list[j], list[i2]];
+    }
+    return list;
+  }
+  var unique2 = (pairs4) => [...new Map(pairs4.map((p4) => [p4.join(","), p4])).values()];
+  function validationSuite(t3, seed) {
+    const roll = rng(seed);
+    let scenarios, description;
+    if (t3.history) {
+      const domain3 = t3.domain, n4 = batchLength(t3);
+      const min = domain3[0], max = domain3.at(-1);
+      const zero2 = domain3.find(([x2, y2]) => x2 === 0 && y2 === 0) ?? min;
+      const complete = shuffle(domain3, roll);
+      const blocks = [];
+      for (let i2 = 0; i2 < complete.length; i2 += n4)
+        blocks.push(Array.from({ length: n4 }, (_, j) => complete[(i2 + j) % complete.length]));
+      const all = (p4) => Array.from({ length: n4 }, () => p4);
+      scenarios = [
+        all(min),
+        all(max),
+        all(zero2),
+        Array.from({ length: n4 }, (_, i2) => i2 % 2 ? max : min),
+        Array.from({ length: n4 }, (_, i2) => i2 % 2 ? min : max),
+        Array.from({ length: n4 }, (_, i2) => domain3[i2 % domain3.length]),
+        Array.from({ length: n4 }, (_, i2) => domain3[domain3.length - 1 - i2 % domain3.length]),
+        ...blocks,
+        ...Array.from({ length: 8 }, () => Array.from({ length: n4 }, () => domain3[roll(domain3.length)]))
+      ];
+      if (t3.routing) {
+        const size2 = t3.routing.period, combinations = domain3.length ** size2;
+        const alphabet = combinations <= 1500 ? domain3 : [min, zero2, max];
+        const count = alphabet.length ** size2;
+        const allBlocks = Array.from({ length: count }, (_, code) => Array.from({ length: size2 }, (_2, j) => alphabet[Math.floor(code / alphabet.length ** j) % alphabet.length]));
+        const perm = shuffle(allBlocks, roll), blocksPerHistory = n4 / size2;
+        for (let i2 = 0; i2 < perm.length; i2 += blocksPerHistory) scenarios.push(Array.from({ length: blocksPerHistory }, (_, j) => perm[(i2 + j) % perm.length]).flat());
+      }
+      if (domain3.length === 2 && !t3.routing) for (let k = 0; k < 64; k++)
+        scenarios.push(Array.from({ length: n4 }, (_, j) => domain3[j < 6 ? k >> j & 1 : roll(2)]));
+      scenarios = [...new Map(scenarios.map((s2) => [s2.map((p4) => p4.join(",")).join(";"), s2])).values()];
+      description = scenarios.length + " independent histories";
+    } else if (t3.domain || t3.euclid || !t3.pair) {
+      let domain3;
+      if (t3.domain) domain3 = t3.domain;
+      else if (t3.euclid) domain3 = Array.from({ length: 12 }, (_, i2) => i2 + 1).flatMap((x2) => Array.from({ length: x2 }, (_, i2) => [x2, i2 + 1]));
+      else domain3 = Array.from({ length: 1e3 }, (_, x2) => [x2, 0]);
+      scenarios = [shuffle(domain3, roll)];
+      if (t3.dispatch && t3.outputs.length === 1) {
+        const matches = domain3.filter(([x2, y2]) => t3.dispatch(x2, y2) === 0), rejects = domain3.filter(([x2, y2]) => t3.dispatch(x2, y2) < 0);
+        if (matches.length && rejects.length) {
+          scenarios.push(
+            Array.from({ length: 10 }, (_, i2) => rejects[i2 % rejects.length]),
+            Array.from({ length: 10 }, (_, i2) => matches[Math.floor(i2 / 2) % matches.length]),
+            Array.from({ length: 12 }, (_, i2) => i2 % 2 ? matches[(i2 >> 1) % matches.length] : rejects[(i2 >> 1) % rejects.length])
+          );
+        }
+      }
+      description = domain3.length + " inputs \xB7 full domain" + (scenarios.length > 1 ? " + independent batches" : "");
+    } else {
+      const xs = [1, 2, 3, 7, 9, 10, 99, 100, 998, 999].flatMap((x2) => t3.signed ? [x2, -x2] : [x2]);
+      const pairs4 = xs.flatMap((x2) => [2, 3, 4, 10, 38, 39].map((y2) => [x2, y2]));
+      const seen = new Set(pairs4.map((p4) => p4.join(",")));
+      while (pairs4.length < 320) {
+        const x2 = (1 + roll(999)) * (t3.signed && roll(2) ? -1 : 1), y2 = 2 + roll(38);
+        const k = x2 + "," + y2;
+        if (!seen.has(k)) {
+          seen.add(k);
+          pairs4.push([x2, y2]);
+        }
+      }
+      scenarios = [shuffle(unique2(pairs4), roll)];
+      description = scenarios[0].length + " boundary and sampled inputs";
+    }
+    return { scenarios, description, total: scenarios.reduce((n4, r3) => n4 + r3.length, 0) };
+  }
+  var Certification = class {
+    constructor(cells, mission2, cadence, seed) {
+      this.mission = mission2;
+      this.cadence = cadence;
+      this.cells = cloneCells(cells);
+      this.suite = validationSuite(mission2.task, seed);
+      this.restart();
+    }
+    suite;
+    cells;
+    factory;
+    index = 0;
+    accepted = 0;
+    issue;
+    complete = false;
+    lastProgress = 0;
+    lastDelivered = 0;
+    drainTicks = 0;
+    get processed() {
+      return this.accepted + (this.complete ? 0 : this.factory.batch.processed);
+    }
+    restart() {
+      this.factory = new Factory(this.cells, this.mission, () => {
+      }, this.cadence, 1, this.suite.scenarios[this.index], true);
+      this.lastProgress = 0;
+      this.lastDelivered = 0;
+      this.drainTicks = 0;
+    }
+    fail(reason, lane2, row) {
+      const b2 = this.factory.batch;
+      const r3 = b2.rows[Math.min(row, b2.rows.length - 1)];
+      this.issue = {
+        test: this.index + 1,
+        row: row + 1,
+        lane: lane2 + 1,
+        reason,
+        input: r3.input,
+        ...b2.task.history ? { prefix: b2.rows.slice(0, row + 1).map((r4) => r4.input) } : {},
+        expected: reason.startsWith("Extra shipment") || !b2.active(Math.min(row, b2.rows.length - 1), lane2) ? "No shipment" : typeof r3.expected[lane2] === "number" ? r3.expected[lane2] : batchValue(r3.expected[lane2]),
+        ...r3.objects ? { objects: r3.objects.map(str) } : {},
+        actual: b2.failure?.actual ?? r3.actual[lane2]
+      };
+    }
+    step() {
+      if (this.complete || this.issue) return;
+      const f2 = this.factory, b2 = f2.batch;
+      f2.step(b2.complete);
+      if (b2.failure) {
+        this.fail(b2.failure.reason, b2.failure.lane, b2.failure.row);
+        return;
+      }
+      if (b2.complete) {
+        const drain = b2.task.dispatch ? Math.min(4e3, Math.max(96, this.cells.length * 4)) : Math.min(96, Math.max(12, this.cells.length));
+        if (++this.drainTicks < drain) return;
+        this.accepted += b2.rows.length;
+        this.index++;
+        if (this.index === this.suite.scenarios.length) this.complete = true;
+        else this.restart();
+        return;
+      }
+      const delivered = b2.shipments + (b2.task.dispatch ? b2.inputProgress : 0);
+      if (delivered !== this.lastDelivered) {
+        this.lastDelivered = delivered;
+        this.lastProgress = f2.time;
+      }
+      if (f2.time - this.lastProgress > Math.max(240, this.cells.length * 3) || f2.time > Math.max(600, this.cells.length * 4 + b2.rows.length * 120)) {
+        const lane2 = b2.next.indexOf(Math.min(...b2.next));
+        this.fail("Test timed out. Check for blocked inputs or long feedback loops.", lane2, b2.next[lane2]);
+      }
+    }
+  };
 
   // src/scoring.ts
   var scoreVersion = 42;
@@ -6398,6 +6692,35 @@
     const challenge = masteryChallenge(key2, m3.name);
     return challenge && masterySatisfied(challenge, cells) ? 64 : 0;
   };
+  function validMasteryEvidence(m3, key2, e, replay2 = false) {
+    try {
+      if (!e.plan.tiles?.length || ![1, 2, 3].includes(e.cadence) || m3.task && !e.plan.certified) return false;
+      const c6 = unpack(e.plan.tiles);
+      if (costOf(c6) !== e.plan.cost || !masteryAward(m3, key2, c6)) return false;
+      if (!replay2) return true;
+      if (m3.task) {
+        const cert = new Certification(c6, m3, e.cadence, 31337);
+        while (!cert.complete && !cert.issue) cert.step();
+        return cert.complete;
+      }
+      const counts = Array(m3.lanes?.length ?? 1).fill(0);
+      const f2 = new Factory(c6, m3, (ok, _, lane2) => {
+        if (ok) counts[lane2]++;
+      }, e.cadence, 1, void 0, true);
+      const limit = Math.max(500, c6.length * 4 + m3.count * 120);
+      for (let i2 = 0; i2 < limit && counts.some((n4) => n4 < m3.count); i2++) f2.step();
+      return counts.every((n4) => n4 >= m3.count);
+    } catch {
+      return false;
+    }
+  }
+  function archiveMastery(m3, s2, certified, key2, cadence) {
+    if (m3.task && !certified || !masteryAward(m3, key2, s2.cells)) return;
+    const e = { plan: { cost: costOf(s2.cells), tiles: pack(s2.cells), ...certified ? { certified: true } : {} }, cadence };
+    if (!m3.task && !validMasteryEvidence(m3, key2, e, true)) return;
+    if (!s2.masteryEvidence || !validMasteryEvidence(m3, key2, s2.masteryEvidence) || e.plan.cost < s2.masteryEvidence.plan.cost)
+      s2.masteryEvidence = e;
+  }
   function recordedAwards(m3, s2, key2 = "") {
     const best = currentRecordOf(s2, m3);
     if (best === void 0) return 0;
@@ -6405,23 +6728,35 @@
     try {
       if (s2.plan && (!m3.task || s2.plan.certified) && (!m3.industrial || qualified(s2.production, m3))) {
         const cells = savedLayout(s2);
-        if (cells?.length && costOf(cells) === s2.plan.cost) mask |= directAward(m3, cells) | masteryAward(m3, key2, cells);
+        if (cells?.length && costOf(cells) === s2.plan.cost) mask |= directAward(m3, cells);
+      }
+      if (s2.masteryEvidence && validMasteryEvidence(m3, key2, s2.masteryEvidence)) mask |= 64;
+      else if (masteryChallenge(key2, m3.name) && s2.plan && (!m3.task || s2.plan.certified)) {
+        const cells = savedLayout(s2);
+        if (cells?.length && masteryAward(m3, key2, cells)) {
+          const cadence = [3, 2, 1].find((cadence2) => validMasteryEvidence(m3, key2, { plan: { ...s2.plan, tiles: pack(cells) }, cadence: cadence2 }, true));
+          if (cadence) {
+            s2.masteryEvidence = { plan: { ...s2.plan, tiles: pack(cells) }, cadence };
+            mask |= 64;
+          }
+        }
       }
       mask |= industrialAwards(m3, s2.production, s2.engineering);
     } catch {
     }
     return mask;
   }
-  function completedAwards(m3, s2, certified, key2 = "") {
+  function completedAwards(m3, s2, certified, key2 = "", cadence = 3) {
     if (m3.task && !certified) return 0;
-    return recordedAwards(m3, s2, key2) | directAward(m3, s2.cells) | scoreAwards(m3, costOf(s2.cells)) | masteryAward(m3, key2, s2.cells);
+    archiveMastery(m3, s2, certified, key2, cadence);
+    return recordedAwards(m3, s2, key2) | directAward(m3, s2.cells) | scoreAwards(m3, costOf(s2.cells));
   }
   function addAwards(ledger2, key2, mask) {
     const before = ledger2[key2] ?? 0, added = mask & ~before & allBits;
     if (added) ledger2[key2] = before | added;
     return added;
   }
-  function migrateAchievements(store, prefix2, keys, prior, today = todayISO()) {
+  function migrateAchievements(store, prefix2, keys, prior, today = todayISO(), persist) {
     const result = {}, retained = prior && typeof prior === "object" && !Array.isArray(prior) ? prior : {}, catalogue = currentKeys();
     const oldMask = (key2) => {
       const n4 = retained[key2];
@@ -6437,7 +6772,9 @@
     for (const [key2, { mission: mission2 }] of catalogue) {
       const s2 = read2(key2);
       if (!s2 || recordOf(s2) === void 0) continue;
-      addAwards(result, key2, oldMask(key2) & (masteryChallenge(key2, mission2.name) ? allBits : 63) | recordedAwards(mission2, s2, key2));
+      const priorEvidence = s2.masteryEvidence;
+      addAwards(result, key2, oldMask(key2) & 63 | recordedAwards(mission2, s2, key2));
+      if (!priorEvidence && s2.masteryEvidence) persist?.(key2, s2);
     }
     for (const full of keys) {
       if (!full.startsWith(prefix2)) continue;
@@ -7112,6 +7449,16 @@
         return false;
       }
     }
+    if (v2.masteryEvidence !== void 0) {
+      const e = v2.masteryEvidence;
+      if (!m3 || !object(e) || !object(e.plan) || !int3(e.plan.cost, 0, constructionLimit) || !Array.isArray(e.plan.tiles) || e.plan.tiles.length > constructionLimit || e.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
+      try {
+        const c6 = unpack(e.plan.tiles);
+        if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, m3) || !validMasteryEvidence(m3, slot2, { plan: { cost: e.plan.cost, tiles: e.plan.tiles, certified: e.plan.certified }, cadence: e.cadence }, true)) return false;
+      } catch {
+        return false;
+      }
+    }
     if (m3?.industrial && (v2.done || v2.cleared || v2.best > 0) && (!v2.production || !v2.plan)) return false;
     if (v2.production !== void 0 && !validProduction(v2.production, slot2, expected, m3)) return false;
     if (v2.loadTrial !== void 0) {
@@ -7212,163 +7559,6 @@
       activeEdition: p4.activeEdition
     }, b2.entries);
   }
-
-  // src/certification.ts
-  function rng(seed) {
-    return (max) => {
-      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-      return Math.floor(seed / 4294967296 * max);
-    };
-  }
-  function shuffle(values, roll) {
-    const list = [...values];
-    for (let i2 = list.length - 1; i2 > 0; i2--) {
-      const j = roll(i2 + 1);
-      [list[i2], list[j]] = [list[j], list[i2]];
-    }
-    return list;
-  }
-  var unique2 = (pairs4) => [...new Map(pairs4.map((p4) => [p4.join(","), p4])).values()];
-  function validationSuite(t3, seed) {
-    const roll = rng(seed);
-    let scenarios, description;
-    if (t3.history) {
-      const domain3 = t3.domain, n4 = batchLength(t3);
-      const min = domain3[0], max = domain3.at(-1);
-      const zero2 = domain3.find(([x2, y2]) => x2 === 0 && y2 === 0) ?? min;
-      const complete = shuffle(domain3, roll);
-      const blocks = [];
-      for (let i2 = 0; i2 < complete.length; i2 += n4)
-        blocks.push(Array.from({ length: n4 }, (_, j) => complete[(i2 + j) % complete.length]));
-      const all = (p4) => Array.from({ length: n4 }, () => p4);
-      scenarios = [
-        all(min),
-        all(max),
-        all(zero2),
-        Array.from({ length: n4 }, (_, i2) => i2 % 2 ? max : min),
-        Array.from({ length: n4 }, (_, i2) => i2 % 2 ? min : max),
-        Array.from({ length: n4 }, (_, i2) => domain3[i2 % domain3.length]),
-        Array.from({ length: n4 }, (_, i2) => domain3[domain3.length - 1 - i2 % domain3.length]),
-        ...blocks,
-        ...Array.from({ length: 8 }, () => Array.from({ length: n4 }, () => domain3[roll(domain3.length)]))
-      ];
-      if (t3.routing) {
-        const size2 = t3.routing.period, combinations = domain3.length ** size2;
-        const alphabet = combinations <= 1500 ? domain3 : [min, zero2, max];
-        const count = alphabet.length ** size2;
-        const allBlocks = Array.from({ length: count }, (_, code) => Array.from({ length: size2 }, (_2, j) => alphabet[Math.floor(code / alphabet.length ** j) % alphabet.length]));
-        const perm = shuffle(allBlocks, roll), blocksPerHistory = n4 / size2;
-        for (let i2 = 0; i2 < perm.length; i2 += blocksPerHistory) scenarios.push(Array.from({ length: blocksPerHistory }, (_, j) => perm[(i2 + j) % perm.length]).flat());
-      }
-      if (domain3.length === 2 && !t3.routing) for (let k = 0; k < 64; k++)
-        scenarios.push(Array.from({ length: n4 }, (_, j) => domain3[j < 6 ? k >> j & 1 : roll(2)]));
-      scenarios = [...new Map(scenarios.map((s2) => [s2.map((p4) => p4.join(",")).join(";"), s2])).values()];
-      description = scenarios.length + " independent histories";
-    } else if (t3.domain || t3.euclid || !t3.pair) {
-      let domain3;
-      if (t3.domain) domain3 = t3.domain;
-      else if (t3.euclid) domain3 = Array.from({ length: 12 }, (_, i2) => i2 + 1).flatMap((x2) => Array.from({ length: x2 }, (_, i2) => [x2, i2 + 1]));
-      else domain3 = Array.from({ length: 1e3 }, (_, x2) => [x2, 0]);
-      scenarios = [shuffle(domain3, roll)];
-      if (t3.dispatch && t3.outputs.length === 1) {
-        const matches = domain3.filter(([x2, y2]) => t3.dispatch(x2, y2) === 0), rejects = domain3.filter(([x2, y2]) => t3.dispatch(x2, y2) < 0);
-        if (matches.length && rejects.length) {
-          scenarios.push(
-            Array.from({ length: 10 }, (_, i2) => rejects[i2 % rejects.length]),
-            Array.from({ length: 10 }, (_, i2) => matches[Math.floor(i2 / 2) % matches.length]),
-            Array.from({ length: 12 }, (_, i2) => i2 % 2 ? matches[(i2 >> 1) % matches.length] : rejects[(i2 >> 1) % rejects.length])
-          );
-        }
-      }
-      description = domain3.length + " inputs \xB7 full domain" + (scenarios.length > 1 ? " + independent batches" : "");
-    } else {
-      const xs = [1, 2, 3, 7, 9, 10, 99, 100, 998, 999].flatMap((x2) => t3.signed ? [x2, -x2] : [x2]);
-      const pairs4 = xs.flatMap((x2) => [2, 3, 4, 10, 38, 39].map((y2) => [x2, y2]));
-      const seen = new Set(pairs4.map((p4) => p4.join(",")));
-      while (pairs4.length < 320) {
-        const x2 = (1 + roll(999)) * (t3.signed && roll(2) ? -1 : 1), y2 = 2 + roll(38);
-        const k = x2 + "," + y2;
-        if (!seen.has(k)) {
-          seen.add(k);
-          pairs4.push([x2, y2]);
-        }
-      }
-      scenarios = [shuffle(unique2(pairs4), roll)];
-      description = scenarios[0].length + " boundary and sampled inputs";
-    }
-    return { scenarios, description, total: scenarios.reduce((n4, r3) => n4 + r3.length, 0) };
-  }
-  var Certification = class {
-    constructor(cells, mission2, cadence, seed) {
-      this.mission = mission2;
-      this.cadence = cadence;
-      this.cells = cloneCells(cells);
-      this.suite = validationSuite(mission2.task, seed);
-      this.restart();
-    }
-    suite;
-    cells;
-    factory;
-    index = 0;
-    accepted = 0;
-    issue;
-    complete = false;
-    lastProgress = 0;
-    lastDelivered = 0;
-    drainTicks = 0;
-    get processed() {
-      return this.accepted + (this.complete ? 0 : this.factory.batch.processed);
-    }
-    restart() {
-      this.factory = new Factory(this.cells, this.mission, () => {
-      }, this.cadence, 1, this.suite.scenarios[this.index]);
-      this.lastProgress = 0;
-      this.lastDelivered = 0;
-      this.drainTicks = 0;
-    }
-    fail(reason, lane2, row) {
-      const b2 = this.factory.batch;
-      const r3 = b2.rows[Math.min(row, b2.rows.length - 1)];
-      this.issue = {
-        test: this.index + 1,
-        row: row + 1,
-        lane: lane2 + 1,
-        reason,
-        input: r3.input,
-        ...b2.task.history ? { prefix: b2.rows.slice(0, row + 1).map((r4) => r4.input) } : {},
-        expected: reason.startsWith("Extra shipment") || !b2.active(Math.min(row, b2.rows.length - 1), lane2) ? "No shipment" : typeof r3.expected[lane2] === "number" ? r3.expected[lane2] : batchValue(r3.expected[lane2]),
-        ...r3.objects ? { objects: r3.objects.map(str) } : {},
-        actual: b2.failure?.actual ?? r3.actual[lane2]
-      };
-    }
-    step() {
-      if (this.complete || this.issue) return;
-      const f2 = this.factory, b2 = f2.batch;
-      f2.step(b2.complete);
-      if (b2.failure) {
-        this.fail(b2.failure.reason, b2.failure.lane, b2.failure.row);
-        return;
-      }
-      if (b2.complete) {
-        const drain = b2.task.dispatch ? Math.min(4e3, Math.max(96, this.cells.length * 4)) : Math.min(96, Math.max(12, this.cells.length));
-        if (++this.drainTicks < drain) return;
-        this.accepted += b2.rows.length;
-        this.index++;
-        if (this.index === this.suite.scenarios.length) this.complete = true;
-        else this.restart();
-        return;
-      }
-      const delivered = b2.shipments + (b2.task.dispatch ? b2.inputProgress : 0);
-      if (delivered !== this.lastDelivered) {
-        this.lastDelivered = delivered;
-        this.lastProgress = f2.time;
-      }
-      if (f2.time - this.lastProgress > Math.max(240, this.cells.length * 3) || f2.time > Math.max(600, this.cells.length * 4 + b2.rows.length * 120)) {
-        const lane2 = b2.next.indexOf(Math.min(...b2.next));
-        this.fail("Test timed out. Check for blocked inputs or long feedback loops.", lane2, b2.next[lane2]);
-      }
-    }
-  };
 
   // src/optimization-hints.ts
   var optimizedHints = { "rev5": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 3. T1 = Multiply(S1, S1); T2 = Multiply(S1, T1); T3 = Multiply(S1, T2); T4 = Add(T3, T1); T5 = Add(T3, T2). Deliver D1 \u2190 T4; D2 \u2190 T5. Use Splitters to supply each repeated named stream: S1, T1, T3, T2."], "rev6": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 3; S2 = 1. T1 = Multiply(S1, S1); T2 = Multiply(T1, S1); T3 = Subtract(T2, S2); T4 = Subtract(T1, S2); T5 = Multiply(T4, T3). Deliver D1 \u2190 T3; D2 \u2190 T4; D3 \u2190 T5. Use Splitters to supply each repeated named stream: S1, T1, S2, T4, T3."], "rev8": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Add(S1, S2); T2 = Multiply(S2, T1); T3 = Multiply(S2, T2); T4 = Add(T1, T3); T5 = Subtract(T2, S3); T6 = Multiply(T1, T5); T7 = Multiply(S1, T2); T8 = Add(T1, T7). Deliver D1 \u2190 T4; D2 \u2190 T6; D3 \u2190 T8. Use Splitters to supply each repeated named stream: S2, T1, T2, S1."], "rev34": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Inverse(S2); T3 = Add(T1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T3; D2 \u2190 T4. Use Splitters to supply each repeated named stream: T3."], "rev36": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T1, T2); T4 = Program [Square \u2192 Inverse](S2); T5 = Multiply(S2, S1); T6 = Program [Square \u2192 Inverse](T5); T7 = Add(T4, T6). Deliver D1 \u2190 T3; D2 \u2190 T7. Use Splitters to supply each repeated named stream: S1, S2."], "rev37": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T1, T2); T4 = Divide(T3, S1). Deliver D1 \u2190 T4; D2 \u2190 T1; D3 \u2190 T3. Use Splitters to supply each repeated named stream: S1, T1, T3."], "rev38": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Inverse](S1); T2 = Add(S1, T1); T3 = Divide(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "rev40": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Program [Square \u2192 Inverse](S2); T2 = Add(S2, T1); T3 = Divide(S1, T2); T4 = Subtract(T1, S3); T5 = Divide(S1, T4). Deliver D1 \u2190 T3; D2 \u2190 T5. Use Splitters to supply each repeated named stream: S2, S1, T1."], "rev43": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T1, T2); T4 = Multiply(S2, S1); T5 = Inverse(T4); T6 = Add(T2, T5); T7 = Add(S1, S2). Deliver D1 \u2190 T3; D2 \u2190 T6; D3 \u2190 T7. Use Splitters to supply each repeated named stream: S1, T2, S2."], "rev45": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S2); T2 = Subtract(S1, T1); T3 = Program [Square \u2192 Inverse](T2); T4 = Square(S2). Deliver D1 \u2190 T3; D2 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "base46": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(T1, S1); T3 = Inverse(T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "base49": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 1; S2 = 2. T1 = Program [Square \u2192 Square](S2); T2 = Subtract(S2, T1); T3 = Inverse(T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "base52": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(T1, S1); T3 = Divide(T2, S2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "rev73": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Cube](T1); T3 = Inverse(T2); T4 = Program [Square \u2192 Cube \u2192 Argument](T1). Deliver D1 \u2190 T2; D2 \u2190 T3; D3 \u2190 T4. Use Splitters to supply each repeated named stream: T2, T1."], "rev75": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = i; S2 = 3; S3 = 2. T1 = Inverse(S2); T2 = Add(S1, T1); T3 = Program [Square \u2192 Inverse \u2192 Real part \u2192 Modulus](T2); T4 = Add(S2, S3); T5 = Program [Square \u2192 Inverse](T4); T6 = Add(S2, S1); T7 = Program [Cube \u2192 Inverse](T6); T8 = Divide(T7, T5). Deliver D1 \u2190 T3; D2 \u2190 T5; D3 \u2190 T8. Use Splitters to supply each repeated named stream: S2, S1, T5."], "rev85": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 3; S2 = i. T1 = Subtract(S2, S1); T2 = Multiply(S1, T1); T3 = Inverse(T2). Deliver D1 \u2190 T2; D2 \u2190 T3. Use Splitters to supply each repeated named stream: S1, T2."], "rev99": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = X; S2 = 2; S3 = 3. T1 = Subtract(S1, S2); T2 = Add(S1, S3); T3 = Multiply(T1, T2); T4 = Cube(T1); T5 = Add(T1, T4). Deliver D1 \u2190 T3; D2 \u2190 T5. Use Splitters to supply each repeated named stream: S1, T1."], "base110": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = X; S2 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Program [Cube \u2192 Derivative](S1); T3 = Subtract(S2, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "base111": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = X; S2 = 1. T1 = Subtract(S1, S2); T2 = Cube(T1); T3 = Subtract(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "base112": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = X; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Derivative](S1); T2 = Multiply(S2, S1); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "base116": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = X; S2 = 2. T1 = Square(S1); T2 = Subtract(T1, S1); T3 = Divide(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "base119": ["For a compact construction, try finishing with Program [Cube \u2192 Derivative]. Work backward from the target.", "Sources: S1 = X; S2 = 1. T1 = Square(S1); T2 = Subtract(T1, S2); T3 = Program [Cube \u2192 Derivative](T2). Deliver D1 \u2190 T3. Use separate sources as named."], "rev131": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = E21; S2 = E22; S3 = 1; S4 = E12. T1 = Subtract(S1, S2); T2 = Add(S3, S4); T3 = Program [Square \u2192 Square \u2192 Transpose](T2); T4 = Add(T1, T3); T5 = Subtract(S3, T4). Deliver D1 \u2190 T4; D2 \u2190 T5. Use Splitters to supply each repeated named stream: S3, T4."], "rev139": ["Look for a common intermediate stream across the shipments. Split it before the distinct finishing operations.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Square(S1); T2 = Cube(T1); T3 = Subtract(T2, S2); T4 = Subtract(S1, T3); T5 = Cube(S2); T6 = Subtract(T5, S3); T7 = Square(T6); T8 = Quotient(T7, S1); T9 = Row(T4, T8); T10 = Multiply(T1, S2); T11 = Subtract(S3, T10); T12 = Subtract(T2, S3); T13 = Row(T11, T12); T14 = Assemble(T9, T13); T15 = Transpose(T14); T16 = Square(T14). Deliver D1 \u2190 T14; D2 \u2190 T15; D3 \u2190 T16. Use Splitters to supply each repeated named stream: S1, S2, S3, T1, T2, T14."], "base147": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = E11; S2 = E22. T1 = Subtract(S1, S2); T2 = Add(T1, T1). Deliver D1 \u2190 T2. Use Splitters to supply each repeated named stream: T1."], "day0:25": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Multiply(S1, S1); T2 = Subtract(S2, T1); T3 = Multiply(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1, T1."], "day0:38": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Multiply(S2, S2); T2 = Add(S1, T1); T3 = Subtract(T1, S3); T4 = Multiply(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2, T1."], "day0:59": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Multiply(S2, S2); T2 = Multiply(S2, T1); T3 = Multiply(S2, T2); T4 = Add(S1, T3); T5 = Subtract(S3, T2); T6 = Multiply(T4, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S2, T2."], "day0:73": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Multiply(S2, S2); T2 = Multiply(S2, T1); T3 = Multiply(S1, T2); T4 = Subtract(S3, T1); T5 = Multiply(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2, T1."], "day0:169": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Multiply(S2, S2); T2 = Multiply(S1, T1); T3 = Subtract(S3, T1); T4 = Multiply(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2, T1."], "day0:174": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = 1. T1 = Multiply(S1, S1); T2 = Multiply(S1, T1); T3 = Multiply(S1, T2); T4 = Subtract(T3, S2); T5 = Multiply(T2, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, T2."], "day0:177": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Multiply(S1, S1); T2 = Multiply(S1, T1); T3 = Subtract(T2, S2); T4 = Subtract(S2, T1); T5 = Multiply(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2, T1."], "day0:193": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Add(S2, S1); T2 = Multiply(S1, T1); T3 = Subtract(S2, T2); T4 = Multiply(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, S2, T2."], "day0:307": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Multiply(S1, S1); T2 = Multiply(S1, T1); T3 = Subtract(S2, T2); T4 = Multiply(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, T1."], "day0:313": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Multiply(S2, S2); T2 = Add(S1, T1); T3 = Subtract(S3, T1); T4 = Multiply(S2, T3); T5 = Multiply(T2, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2, T1."], "day0:327": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Multiply(S2, S2); T2 = Multiply(S2, T1); T3 = Add(S1, T2); T4 = Subtract(T1, S3); T5 = Multiply(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2, T1."], "day0:387": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Multiply(S1, S1); T2 = Multiply(S1, T1); T3 = Subtract(S2, T1); T4 = Multiply(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, T1."], "day0:417": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3. T1 = Multiply(S1, S1); T2 = Add(T1, S1). Deliver D1 \u2190 T2. Use Splitters to supply each repeated named stream: S1."], "day0:426": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2; S3 = 1. T1 = Multiply(S1, S1); T2 = Add(S2, T1); T3 = Multiply(S1, T2); T4 = Multiply(S1, T3); T5 = Multiply(S1, T4); T6 = Subtract(T5, S3). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day0:454": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 1; S2 = 3. T1 = Multiply(S2, S2); T2 = Multiply(S2, T1); T3 = Add(S1, T2); T4 = Multiply(S2, T2); T5 = Subtract(T4, S1); T6 = Multiply(T3, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S2, T2, S1."], "day0:473": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 1; S2 = 3; S3 = 2. T1 = Add(S1, S2); T2 = Multiply(S2, S2); T3 = Multiply(S2, T2); T4 = Subtract(S3, T3); T5 = Multiply(S2, T4); T6 = Multiply(T1, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S2."], "day1:2": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Program [Square \u2192 Cube](S2); T3 = Add(S2, T2); T4 = Divide(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:3": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Cube(S1); T3 = Cube(S2); T4 = Add(T2, T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:10": ["For a compact construction, try finishing with Inverse. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Cube(S1); T2 = Inverse(S2); T3 = Subtract(T1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:11": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Add(T1, T2); T4 = Subtract(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:15": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Add(S2, T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:16": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Square(S1); T3 = Program [Square \u2192 Square \u2192 Inverse](S2); T4 = Subtract(T2, T3); T5 = Divide(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:22": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Cube \u2192 Cube](S1); T2 = Program [Square \u2192 Square](S2); T3 = Divide(T2, S1); T4 = Subtract(T3, S2); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:23": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S1, T1); T3 = Divide(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:27": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square](S1); T2 = Subtract(S1, T1); T3 = Divide(S2, T2); T4 = Divide(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:28": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Inverse(S1); T3 = Add(S1, T2); T4 = Program [Square \u2192 Inverse](T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:35": ["For a compact construction, try finishing with Inverse. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:36": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Inverse](S2); T2 = Subtract(S2, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day1:39": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Multiply(S1, S2); T2 = Program [Cube \u2192 Inverse](S1); T3 = Subtract(T2, S2); T4 = Inverse(T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:41": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Program [Square \u2192 Cube \u2192 Inverse](S1); T3 = Subtract(T1, T2); T4 = Inverse(T3); T5 = Add(S1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:47": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(S2, T1); T3 = Divide(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:48": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(S1, T1); T3 = Add(S1, S2); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:51": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square](S2); T2 = Divide(T1, S1); T3 = Subtract(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:55": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Cube \u2192 Inverse](S2); T2 = Divide(T1, S1); T3 = Subtract(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:56": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:59": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Square(S2); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:66": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Cube(S1); T3 = Program [Square \u2192 Inverse](S2); T4 = Subtract(T2, T3); T5 = Divide(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:67": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = 2. T1 = Program [Square \u2192 Cube](S2); T2 = Subtract(S1, T1); T3 = Divide(T2, S2); T4 = Subtract(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:71": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S2, T1); T3 = Inverse(T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:75": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Square](S1); T3 = Subtract(T1, T2); T4 = Multiply(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:76": ["For a compact construction, try finishing with Square. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Inverse(S2); T3 = Add(T1, T2); T4 = Square(T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:77": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T1, T2); T4 = Square(T3); T5 = Divide(S1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:79": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S2, T1); T3 = Inverse(T2); T4 = Subtract(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:80": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2. T1 = Inverse(S1); T2 = Program [Cube \u2192 Inverse](S1); T3 = Subtract(S1, T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:87": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 1; S3 = 2. T1 = Program [Cube \u2192 Inverse](S3); T2 = Subtract(S2, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:88": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Subtract(S1, T1); T3 = Inverse(T2); T4 = Program [Square \u2192 Inverse](S1); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:89": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Inverse(S1); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:91": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Square(S2); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:93": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Square(S1); T2 = Program [Square \u2192 Square](S2); T3 = Program [Square \u2192 Inverse](S2); T4 = Add(T2, T3); T5 = Square(T4); T6 = Divide(T1, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S2."], "day1:99": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Multiply(S2, S1); T2 = Square(T1); T3 = Subtract(S1, T2); T4 = Inverse(S1); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:102": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Square(S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S1); T3 = Add(S1, T2); T4 = Divide(S2, T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:107": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 1; S2 = 3; S3 = 2. T1 = Program [Square \u2192 Inverse](S2); T2 = Program [Square \u2192 Inverse](S3); T3 = Subtract(T1, T2); T4 = Inverse(T3); T5 = Add(S1, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day1:110": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3. T1 = Cube(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T2, S1); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:113": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square](S1); T2 = Inverse(S1); T3 = Subtract(T1, T2); T4 = Divide(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:115": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S1, S2); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:121": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Cube(S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S2); T3 = Add(S2, T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:130": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Cube(S1); T2 = Program [Square \u2192 Square](S2); T3 = Program [Square \u2192 Inverse](S2); T4 = Add(T2, T3); T5 = Divide(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2."], "day1:131": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Cube(S1); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:132": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Add(S1, S2); T2 = Program [Square \u2192 Inverse](T1); T3 = Subtract(S1, T2); T4 = Square(S1); T5 = Divide(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:133": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Inverse(S1); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:134": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Inverse](S1); T2 = Program [Cube \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3); T5 = Cube(S1); T6 = Subtract(T4, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day1:135": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Inverse(S2); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:145": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Cube(S1); T2 = Divide(T1, S2); T3 = Subtract(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day1:147": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Subtract(T2, S2); T4 = Multiply(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, S2."], "day1:151": ["For a compact construction, try finishing with Inverse. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Program [Cube \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:154": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 1; S3 = 3. T1 = Program [Cube \u2192 Inverse](S1); T2 = Program [Square \u2192 Cube](S3); T3 = Subtract(S2, T2); T4 = Inverse(T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day1:159": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Subtract(S1, T1). Deliver D1 \u2190 T2. Use Splitters to supply each repeated named stream: S1."], "day1:160": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 1. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Square](S1); T3 = Subtract(S2, T2); T4 = Inverse(T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:162": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 1. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Square](S1); T3 = Add(S2, T2); T4 = Inverse(T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:164": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S2); T2 = Subtract(S1, T1); T3 = Program [Square \u2192 Inverse](T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:171": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Subtract(T1, S2). Deliver D1 \u2190 T2. Use Splitters to supply each repeated named stream: S2."], "day1:178": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Program [Square \u2192 Cube](S1); T3 = Divide(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:181": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Cube(S1); T2 = Inverse(S2); T3 = Add(T1, T2); T4 = Divide(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:183": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Inverse](T1); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day1:185": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 1; S3 = 3. T1 = Cube(S1); T2 = Program [Square \u2192 Inverse](S3); T3 = Add(S2, T2); T4 = Inverse(T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day1:187": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Square \u2192 Square](S2); T3 = Subtract(T1, T2); T4 = Multiply(S2, S1); T5 = Divide(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2, S1."], "day1:192": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Square(S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Divide(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:196": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Add(S1, S2); T2 = Program [Square \u2192 Inverse](T1); T3 = Subtract(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:199": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 1; S2 = 2. T1 = Program [Square \u2192 Square](S2); T2 = Subtract(S2, T1); T3 = Inverse(T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:203": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(T1, S1); T3 = Multiply(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:206": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S1, S2); T3 = Cube(T2); T4 = Multiply(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:207": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Program [Square \u2192 Cube \u2192 Inverse](S1); T3 = Program [Square \u2192 Inverse](S1); T4 = Subtract(T2, T3); T5 = Inverse(T4); T6 = Add(T1, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day1:209": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Cube(S1); T2 = Divide(T1, S2); T3 = Inverse(S1); T4 = Subtract(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:211": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = 2; S3 = 3. T1 = Program [Square \u2192 Inverse](S2); T2 = Add(S1, T1); T3 = Inverse(T2); T4 = Cube(S3); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day1:215": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Inverse(S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S1); T3 = Subtract(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:217": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Cube(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Divide(T2, S2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:222": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Program [Square \u2192 Cube](S1); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:223": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Square \u2192 Inverse](S2); T3 = Subtract(S2, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:228": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 1; S2 = 2. T1 = Program [Cube \u2192 Inverse](S2); T2 = Subtract(S1, T1); T3 = Program [Square \u2192 Inverse](T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:229": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Inverse(S1); T3 = Subtract(T1, T2); T4 = Program [Square \u2192 Inverse](T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:230": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Divide(T2, S2); T4 = Add(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:231": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 1. T1 = Program [Square \u2192 Square \u2192 Inverse](S1); T2 = Add(S2, T1); T3 = Divide(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:233": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S1); T3 = Add(T1, T2); T4 = Inverse(T3); T5 = Add(S1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:235": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Cube \u2192 Inverse](S2); T2 = Subtract(T1, S2); T3 = Divide(S1, T2); T4 = Subtract(T3, S1). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2, S1."], "day1:236": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Square(S1); T2 = Inverse(S2); T3 = Add(T1, T2); T4 = Program [Square \u2192 Inverse](T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:237": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Subtract(S1, T1); T3 = Program [Square \u2192 Inverse](T2); T4 = Program [Square \u2192 Inverse](S1); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:240": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Program [Cube \u2192 Inverse](S1); T3 = Subtract(T1, T2); T4 = Divide(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:241": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3. T1 = Inverse(S1); T2 = Add(S1, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:243": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Subtract(T1, S1); T3 = Multiply(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:248": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Square(S1); T2 = Program [Square \u2192 Square](S1); T3 = Divide(T2, S2); T4 = Subtract(T3, S2); T5 = Divide(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1, S2."], "day1:249": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Program [Square \u2192 Square](S1); T3 = Subtract(T2, S1); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:251": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 1; S3 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Cube(S3); T3 = Subtract(S2, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:252": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Cube(S1); T2 = Cube(S2); T3 = Program [Square \u2192 Inverse](S2); T4 = Subtract(T2, T3); T5 = Divide(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2."], "day1:258": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S1, S2); T3 = Program [Square \u2192 Inverse](T2); T4 = Add(S1, T3); T5 = Divide(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:259": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3. T1 = Inverse(S1); T2 = Subtract(T1, S1); T3 = Subtract(T2, S1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:261": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Cube(S1); T3 = Subtract(S1, T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:262": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Add(S2, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:263": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S2, T1); T3 = Divide(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:267": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = 2; S3 = 3. T1 = Program [Square \u2192 Square \u2192 Square](S2); T2 = Subtract(S1, T1); T3 = Square(S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:268": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Inverse(S2); T3 = Add(T1, T2); T4 = Program [Square \u2192 Inverse](T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:271": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Program [Cube \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3); T5 = Program [Square \u2192 Inverse](S2); T6 = Subtract(T4, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S2."], "day1:273": ["For a compact construction, try finishing with Inverse. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:275": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3. T1 = Inverse(S1); T2 = Cube(S1); T3 = Subtract(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:282": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Cube \u2192 Inverse](S1); T2 = Cube(S2); T3 = Program [Cube \u2192 Inverse](S2); T4 = Subtract(T2, T3); T5 = Inverse(T4); T6 = Add(T1, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S2."], "day1:283": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1. T1 = Program [Square \u2192 Inverse](S2); T2 = Subtract(T1, S3); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:291": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Subtract(T2, S2); T4 = Program [Square \u2192 Inverse](S2); T5 = Divide(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2."], "day1:299": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Cube(S2); T3 = Subtract(S2, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:302": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Square](S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Cube(S2); T4 = Add(T2, T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:303": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Multiply(S1, S2); T2 = Inverse(S1); T3 = Add(S1, T2); T4 = Program [Square \u2192 Inverse](T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:304": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = 2; S3 = 3. T1 = Program [Square \u2192 Inverse](S2); T2 = Add(S1, T1); T3 = Divide(T2, S3). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:307": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 1; S3 = 3. T1 = Inverse(S1); T2 = Square(S3); T3 = Add(S2, T2); T4 = Square(T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day1:315": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Cube(S1); T3 = Subtract(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:319": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S2); T2 = Add(S1, T1); T3 = Divide(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:321": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Cube(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Program [Square \u2192 Square \u2192 Inverse](S1); T4 = Add(T2, T3); T5 = Inverse(T4); T6 = Add(T1, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day1:323": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Square(S1); T2 = Inverse(S2); T3 = Subtract(T2, S1); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:324": ["For a compact construction, try finishing with Program [Square \u2192 Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Square \u2192 Inverse](T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day1:327": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S2); T2 = Subtract(S2, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day1:331": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Inverse(S1); T3 = Cube(S1); T4 = Subtract(T2, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:332": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2. T1 = Inverse(S1); T2 = Add(S1, T1); T3 = Program [Square \u2192 Inverse](T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:334": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Square(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(S1, T2); T4 = Divide(S2, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:335": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(S1, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:339": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Cube(S2); T3 = Subtract(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:343": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(S2, T1); T3 = Inverse(T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:347": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Subtract(T1, S2). Deliver D1 \u2190 T2. Use separate sources as named."], "day1:348": ["For a compact construction, try finishing with Square. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S2); T2 = Subtract(S1, T1); T3 = Square(T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:351": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S2); T2 = Subtract(S1, T1); T3 = Divide(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:353": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Cube \u2192 Inverse](S2); T2 = Program [Square \u2192 Cube \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3); T5 = Add(S1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2."], "day1:355": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Program [Cube \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Inverse(T3); T5 = Cube(S1); T6 = Subtract(T4, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day1:356": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S2); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:358": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Cube](S1); T2 = Program [Cube \u2192 Cube](S2); T3 = Subtract(T1, T2); T4 = Divide(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:360": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Inverse(S1); T2 = Square(S1); T3 = Program [Cube \u2192 Inverse](S1); T4 = Add(T2, T3); T5 = Inverse(T4); T6 = Subtract(T1, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day1:361": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Cube(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Add(S2, T2); T4 = Divide(S2, T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2, S1."], "day1:362": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S2); T2 = Subtract(S1, T1); T3 = Inverse(T2); T4 = Subtract(T3, T1). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: T1."], "day1:363": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Program [Square \u2192 Square](S1); T3 = Divide(T2, S2); T4 = Subtract(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:367": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S2); T2 = Add(S1, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:371": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Subtract(T1, S2); T3 = Inverse(T2); T4 = Subtract(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:372": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 1; S2 = 2. T1 = Program [Square \u2192 Inverse](S2); T2 = Add(S1, T1); T3 = Program [Square \u2192 Inverse](T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:376": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Program [Cube \u2192 Inverse](S2); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day1:377": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Square(S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Subtract(S1, T2); T4 = Divide(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:379": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Add(S2, S1); T2 = Inverse(T1); T3 = Subtract(S1, T2); T4 = Cube(S1); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:380": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Cube \u2192 Inverse](S1); T2 = Program [Cube \u2192 Inverse](S1); T3 = Subtract(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:383": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Square(S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S1); T3 = Add(S1, T2); T4 = Divide(S2, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:384": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(S1, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:386": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Inverse](S1); T2 = Add(S1, T1); T3 = Inverse(T2); T4 = Divide(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:387": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Cube](S1); T3 = Subtract(T1, T2); T4 = Divide(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:392": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Inverse](S2); T2 = Add(S2, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day1:396": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Inverse(S2); T3 = Add(T1, T2); T4 = Program [Square \u2192 Inverse](T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:403": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3. T1 = Cube(S1); T2 = Inverse(S1); T3 = Add(T1, T2); T4 = Subtract(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:406": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:411": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Inverse(S1); T2 = Program [Square \u2192 Inverse](S1); T3 = Subtract(T2, S1); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:412": ["For a compact construction, try finishing with Inverse. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Add(S1, S2); T2 = Program [Square \u2192 Inverse](T1); T3 = Subtract(S1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:415": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S1); T3 = Add(T1, T2); T4 = Program [Square \u2192 Inverse](T3); T5 = Square(S1); T6 = Subtract(T4, T5). Deliver D1 \u2190 T6. Use Splitters to supply each repeated named stream: S1."], "day1:416": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S2); T2 = Subtract(S1, T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:417": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S2); T3 = Subtract(T1, T2); T4 = Divide(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:418": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Cube \u2192 Cube](S1); T2 = Program [Cube \u2192 Cube](S2); T3 = Quotient(T1, T2); T4 = Divide(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:420": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 1; S3 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Square \u2192 Inverse](S3); T3 = Add(S2, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:422": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S1, S2); T2 = Program [Square \u2192 Square](S1); T3 = Add(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:423": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S1, T1); T3 = Divide(S2, T2); T4 = Subtract(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:427": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Cube(S1); T2 = Program [Square \u2192 Cube](S2); T3 = Subtract(T1, T2); T4 = Divide(T3, S2). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day1:428": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2. T1 = Inverse(S1); T2 = Program [Cube \u2192 Inverse](S1); T3 = Add(T1, T2); T4 = Program [Square \u2192 Inverse](T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:431": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Inverse(S1); T2 = Subtract(S2, T1); T3 = Inverse(T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: T1."], "day1:435": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Program [Square \u2192 Square \u2192 Square](S1); T3 = Quotient(T2, S2); T4 = Add(S1, T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:436": ["For a compact construction, try finishing with Program [Square \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 3; S2 = 2. T1 = Divide(S2, S1); T2 = Add(S1, T1); T3 = Program [Square \u2192 Inverse](T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:439": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Square \u2192 Inverse](S1); T2 = Subtract(S1, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day1:443": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Square(S1); T2 = Inverse(S2); T3 = Subtract(T2, S1); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:447": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Subtract(S1, T2); T4 = Multiply(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:451": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Cube(S1); T3 = Multiply(S2, T2); T4 = Subtract(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:459": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Square \u2192 Square](S1); T3 = Divide(T2, S2); T4 = Subtract(S1, T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:463": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2. T1 = Program [Square \u2192 Inverse](S1); T2 = Subtract(T1, S1); T3 = Inverse(T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day1:468": ["For a compact construction, try finishing with Inverse. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Square \u2192 Inverse](S1); T2 = Program [Square \u2192 Inverse](S2); T3 = Add(T1, T2); T4 = Inverse(T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day1:474": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Inverse(S1); T2 = Add(S1, T1); T3 = Inverse(T2); T4 = Program [Square \u2192 Inverse](S2); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day1:475": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3. T1 = Program [Square \u2192 Cube](S1); T2 = Divide(T1, S2); T3 = Subtract(S1, T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:4": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Divide(T2, S1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:5": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Cube(T1); T3 = Cube(S1); T4 = Subtract(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:11": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Subtract(S1, S2); T2 = Divide(S2, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1, S2."], "day2:13": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Multiply(S1, S2); T2 = Subtract(S3, S1); T3 = Multiply(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:18": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = i. T1 = Add(S1, S2); T2 = Modulus(T1); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:28": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 2. T1 = Subtract(S1, S2); T2 = Program [Square \u2192 Square](S3); T3 = Subtract(T2, S3); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S3."], "day2:31": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Add(S1, S2); T2 = Subtract(S3, S1); T3 = Divide(S1, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:37": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 2; S3 = 3. T1 = Square(S2); T2 = Multiply(S1, T1); T3 = Subtract(T2, S3). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:44": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Add(S1, S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:45": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Multiply(S1, S2); T2 = Subtract(T1, S3); T3 = Program [Square \u2192 Inverse](S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S3."], "day2:53": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Cube \u2192 Conjugate](T1); T3 = Subtract(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:54": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Square \u2192 Imaginary](T1); T3 = Subtract(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:58": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Subtract(S1, S2); T2 = Conjugate(T1); T3 = Divide(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:61": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 1; S3 = 3. T1 = Subtract(S1, S2); T2 = Cube(T1); T3 = Square(S3); T4 = Subtract(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:64": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Cube](T1); T3 = Divide(S2, S1); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2, S1."], "day2:77": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i; S4 = 1. T1 = Add(S1, S2); T2 = Subtract(S3, S4); T3 = Multiply(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:84": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 2; S3 = 3. T1 = Square(S2); T2 = Add(S1, T1); T3 = Inverse(T2); T4 = Add(S3, S1); T5 = Divide(T3, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day2:87": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:93": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 3. T1 = Add(S1, S2); T2 = Program [Square \u2192 Cube \u2192 Conjugate](T1); T3 = Subtract(T2, S3). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:95": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Add(S1, S2); T2 = Divide(T1, S3); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:101": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Subtract(S2, S1); T2 = Multiply(S1, T1). Deliver D1 \u2190 T2. Use Splitters to supply each repeated named stream: S1."], "day2:103": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Square(S1); T2 = Subtract(S2, T1); T3 = Program [Inverse \u2192 Conjugate](T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:109": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 2. T1 = Subtract(S2, S3); T2 = Cube(T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:110": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Square(S1); T3 = Add(S2, T2); T4 = Multiply(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2, S1."], "day2:115": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Subtract(S1, S2); T2 = Conjugate(T1); T3 = Divide(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:117": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = 3; S3 = i. T1 = Add(S2, S3); T2 = Program [Square \u2192 Conjugate](T1); T3 = Subtract(S1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:118": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Square(S1); T2 = Add(S2, S3); T3 = Square(T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:124": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Divide(S1, S2); T2 = Add(S2, S3); T3 = Square(T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:127": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Divide(S1, T1); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1, T1."], "day2:133": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 3; S3 = 2. T1 = Square(S2); T2 = Multiply(S1, T1); T3 = Add(S3, S2); T4 = Subtract(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:141": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 2; S3 = 3. T1 = Subtract(S1, S2); T2 = Subtract(S1, S3); T3 = Multiply(S3, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, S3."], "day2:143": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Subtract(S1, S2); T2 = Divide(S1, S3); T3 = Subtract(T2, S2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, S2."], "day2:149": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 1; S3 = 2. T1 = Subtract(S1, S2); T2 = Subtract(S1, S3); T3 = Cube(T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:157": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = i; S2 = 2; S3 = 1. T1 = Cube(S2); T2 = Add(S1, T1); T3 = Subtract(S1, S3); T4 = Multiply(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:158": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1; S4 = i. T1 = Add(S1, S2); T2 = Add(S3, S4); T3 = Program [Cube \u2192 Cube](T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:165": ["For a compact construction, try finishing with Cube. Work backward from the target.", "Sources: S1 = 1; S2 = i. T1 = Add(S1, S2); T2 = Cube(T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day2:172": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S1, S2); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:182": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Cube(T1); T3 = Subtract(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:188": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Cube \u2192 Inverse \u2192 Conjugate](T1); T3 = Divide(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:196": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Inverse](T1); T3 = Divide(T2, S1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:197": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Square(S1); T2 = Add(S2, T1); T3 = Program [Square \u2192 Conjugate](T2); T4 = Subtract(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: T1."], "day2:201": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Cube(T1); T3 = Program [Square \u2192 Cube \u2192 Inverse](S1); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:204": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 3. T1 = Subtract(S1, S2); T2 = Cube(S3); T3 = Subtract(T2, S2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:205": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Add(S2, S1); T2 = Program [Square \u2192 Inverse](T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:212": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2; S3 = i. T1 = Inverse(S1); T2 = Multiply(S2, S3); T3 = Add(S1, T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:216": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Add(S1, S2); T2 = Program [Square \u2192 Square](T1); T3 = Program [Square \u2192 Inverse](S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:217": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Cube \u2192 Cube \u2192 Conjugate](T1); T3 = Divide(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:218": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Modulus(T1); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:220": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Program [Square \u2192 Inverse](S1); T2 = Divide(T1, S2); T3 = Subtract(S3, S2); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:221": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Multiply(S1, S2); T2 = Subtract(T1, S3); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:223": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Subtract(S2, S1); T2 = Inverse(T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:225": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Cube \u2192 Conjugate](T1); T3 = Divide(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:228": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S2, S3); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:230": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Square(S2); T2 = Add(S1, T1); T3 = Program [Cube \u2192 Imaginary](T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:237": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 2. T1 = Add(S1, S2); T2 = Subtract(S2, S3); T3 = Program [Cube \u2192 Inverse](T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:245": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 3; S3 = 2. T1 = Subtract(S1, S3); T2 = Multiply(S2, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:247": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Divide(S2, T1); T3 = Add(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2, T1."], "day2:257": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Add(S1, S2); T2 = Cube(T1); T3 = Program [Square \u2192 Cube \u2192 Inverse](S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:261": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Multiply(S1, S2); T2 = Subtract(T1, S3); T3 = Subtract(S1, S2); T4 = Multiply(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, S2."], "day2:269": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Subtract(S2, S3); T2 = Subtract(T1, S1); T3 = Multiply(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:276": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Program [Square \u2192 Inverse](S1); T2 = Multiply(S2, S3); T3 = Add(S1, T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:277": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Subtract(S1, S2); T2 = Cube(T1); T3 = Subtract(T2, S1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:285": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Cube(S1); T2 = Add(S2, S1); T3 = Program [Square \u2192 Conjugate](T2); T4 = Subtract(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:291": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 2; S3 = 3. T1 = Subtract(S1, S3); T2 = Divide(S2, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:293": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 1. T1 = Add(S1, S2); T2 = Program [Cube \u2192 Conjugate \u2192 Imaginary](T1); T3 = Add(S3, S2); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:300": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Divide(T2, S3). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:301": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Add(S2, S1); T2 = Program [Square \u2192 Inverse](T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:309": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Square(S3); T2 = Subtract(S2, T1); T3 = Multiply(S1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:311": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Add(S1, S2); T2 = Inverse(S1); T3 = Subtract(S3, T2); T4 = Inverse(T3); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day2:317": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Subtract(S1, S2); T2 = Cube(T1); T3 = Subtract(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:320": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Multiply(S1, S2); T2 = Cube(S1); T3 = Add(S2, T2); T4 = Program [Square \u2192 Conjugate](T3); T5 = Multiply(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2, S1."], "day2:325": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = 3; S3 = i. T1 = Subtract(S1, S2); T2 = Add(S2, S3); T3 = Program [Square \u2192 Conjugate](T2); T4 = Subtract(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:329": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Add(S1, S2); T2 = Cube(T1); T3 = Program [Cube \u2192 Inverse](S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:332": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1; S4 = i. T1 = Program [Square \u2192 Inverse](S1); T2 = Divide(T1, S2); T3 = Add(S3, S4); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:333": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Multiply(S1, S2); T2 = Subtract(S2, S3); T3 = Cube(T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:341": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 3; S3 = 2. T1 = Square(S2); T2 = Multiply(S1, T1); T3 = Cube(S3); T4 = Subtract(T2, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:348": ["For a compact construction, try finishing with Program [Cube \u2192 Inverse]. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Cube \u2192 Inverse](T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day2:351": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = 2; S3 = i. T1 = Subtract(S2, S3); T2 = Divide(S2, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:357": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Add(S1, S2); T2 = Multiply(S3, S2); T3 = Multiply(S1, T2); T4 = Multiply(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1, S2."], "day2:365": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Subtract(S1, S2); T2 = Square(S3); T3 = Add(S2, T2); T4 = Program [Square \u2192 Conjugate](T3); T5 = Subtract(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S2."], "day2:373": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 3. T1 = Add(S1, S2); T2 = Cube(T1); T3 = Subtract(T2, S3). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:375": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Subtract(S1, S2); T2 = Program [Cube \u2192 Real part](T1); T3 = Divide(T2, T1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: T1."], "day2:377": ["For a compact construction, try finishing with Program [Cube \u2192 Cube]. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Cube \u2192 Cube](T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day2:381": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = 1; S4 = i. T1 = Add(S1, S2); T2 = Add(S3, S4); T3 = Program [Cube \u2192 Inverse](T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:382": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Add(S1, S2); T2 = Square(S1); T3 = Add(S3, T2); T4 = Multiply(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:383": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 1; S2 = 2; S3 = i. T1 = Add(S2, S3); T2 = Program [Inverse \u2192 Conjugate](T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:389": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 2. T1 = Add(S2, S1); T2 = Program [Square \u2192 Conjugate](T1); T3 = Subtract(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:391": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Program [Square \u2192 Inverse](S3); T2 = Add(S2, T1); T3 = Program [Inverse \u2192 Conjugate](T2); T4 = Add(S1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day2:396": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Subtract(S1, S2); T2 = Cube(S3); T3 = Subtract(T2, S2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:400": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Square(S2); T2 = Add(S1, T1); T3 = Program [Cube \u2192 Conjugate \u2192 Imaginary](T2); T4 = Divide(T3, S1). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day2:407": ["For a compact construction, try finishing with Cube. Work backward from the target.", "Sources: S1 = i; S2 = 1. T1 = Subtract(S1, S2); T2 = Cube(T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day2:413": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = 3; S3 = i. T1 = Subtract(S3, S2); T2 = Multiply(S2, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:420": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 1; S3 = i. T1 = Program [Square \u2192 Inverse](S1); T2 = Add(S2, S3); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day2:422": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Square \u2192 Inverse](S1); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:428": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Add(S1, S2); T2 = Inverse(T1); T3 = Divide(T2, S1). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:429": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Conjugate](T1); T3 = Subtract(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:445": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Square(S2); T2 = Multiply(S1, T1); T3 = Subtract(T2, S2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S2."], "day2:446": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = i. T1 = Add(S1, S2); T2 = Program [Square \u2192 Inverse](T1); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:452": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = i; S2 = 2; S3 = 3. T1 = Divide(S1, S2); T2 = Subtract(S1, S3); T3 = Divide(T1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:453": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = i; S2 = 3. T1 = Subtract(S1, S2); T2 = Multiply(S2, T1); T3 = Add(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1, S2."], "day2:463": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 3; S2 = 2; S3 = i. T1 = Divide(S1, S2); T2 = Subtract(T1, S3); T3 = Divide(S1, T2). Deliver D1 \u2190 T3. Use Splitters to supply each repeated named stream: S1."], "day2:468": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 3. T1 = Subtract(S1, S2); T2 = Square(S3); T3 = Subtract(T2, S2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:469": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = i; S3 = 2. T1 = Subtract(S1, S2); T2 = Add(S3, S2); T3 = Program [Square \u2192 Square \u2192 Real part \u2192 Inverse](T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:470": ["For a compact construction, try finishing with Multiply. Work backward from the target.", "Sources: S1 = 3; S2 = i; S3 = 2. T1 = Add(S1, S2); T2 = Cube(S3); T3 = Add(S2, T2); T4 = Multiply(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:476": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 2; S2 = i; S3 = 3. T1 = Divide(S1, S2); T2 = Add(S3, S2); T3 = Program [Cube \u2192 Conjugate](T2); T4 = Divide(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S2."], "day2:479": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = i. T1 = Square(S1); T2 = Add(S1, S2); T3 = Inverse(T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day3:54": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = X; S2 = 2. T1 = Program [Square \u2192 Derivative \u2192 Square](S1); T2 = Program [Derivative \u2192 Square \u2192 Derivative \u2192 Derivative](T1); T3 = Subtract(S2, S1); T4 = Program [Square \u2192 Derivative \u2192 Cube \u2192 Derivative](T3); T5 = Add(T2, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day3:61": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = X; S2 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Program [Square \u2192 Cube](S2); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day3:110": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = X; S2 = 2. T1 = Program [Cube \u2192 Derivative \u2192 Derivative \u2192 Square](S1); T2 = Cube(S1); T3 = Program [Derivative \u2192 Square \u2192 Derivative \u2192 Derivative](T2); T4 = Compose(T3, S2); T5 = Add(T1, T4). Deliver D1 \u2190 T5. Use Splitters to supply each repeated named stream: S1."], "day3:149": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = X; S2 = 2; S3 = 3. T1 = Program [Square \u2192 Square](S1); T2 = Cube(S3); T3 = Subtract(S2, T2); T4 = Add(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day3:229": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = X; S3 = 2. T1 = Square(S2); T2 = Subtract(S1, T1); T3 = Square(T2); T4 = Program [Square \u2192 Cube](S3); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day3:237": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = X; S2 = 2. T1 = Program [Square \u2192 Square](S1); T2 = Square(S2); T3 = Subtract(T1, T2). Deliver D1 \u2190 T3. Use separate sources as named."], "day3:453": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = X; S2 = 3; S3 = i. T1 = Program [Square \u2192 Square](S1); T2 = Add(S2, S3); T3 = Program [Square \u2192 Square \u2192 Modulus](T2); T4 = Subtract(T1, T3). Deliver D1 \u2190 T4. Use separate sources as named."], "day3:461": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = 1; S2 = X; S3 = 2. T1 = Square(S2); T2 = Add(S1, T1); T3 = Square(T2); T4 = Program [Square \u2192 Square](S3); T5 = Subtract(T3, T4). Deliver D1 \u2190 T5. Use separate sources as named."], "day4:33": ["For a compact construction, try finishing with Square. Work backward from the target.", "Sources: S1 = 1; S2 = E11. T1 = Add(S1, S2); T2 = Square(T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day4:55": ["For a compact construction, try finishing with Subtract. Work backward from the target.", "Sources: S1 = E21; S2 = E12. T1 = Subtract(S1, S2). Deliver D1 \u2190 T1. Use separate sources as named."], "day4:124": ["For a compact construction, try finishing with Cube. Work backward from the target.", "Sources: S1 = 1; S2 = E11. T1 = Add(S1, S2); T2 = Cube(T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day4:131": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = E12; S3 = E21. T1 = Add(S1, S2); T2 = Program [Square \u2192 Square](T1); T3 = Subtract(S1, S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day4:202": ["For a compact construction, try finishing with Square. Work backward from the target.", "Sources: S1 = 2; S2 = E11. T1 = Add(S1, S2); T2 = Square(T1). Deliver D1 \u2190 T2. Use separate sources as named."], "day4:222": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = E12; S3 = E21. T1 = Add(S1, S2); T2 = Program [Square \u2192 Square \u2192 Square](T1); T3 = Subtract(S1, S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day4:293": ["For a compact construction, try finishing with Add. Work backward from the target.", "Sources: S1 = 2; S2 = E11. T1 = Add(S1, S2). Deliver D1 \u2190 T1. Use separate sources as named."], "day4:313": ["For a compact construction, try finishing with Divide. Work backward from the target.", "Sources: S1 = 1; S2 = E12; S3 = E21. T1 = Add(S1, S2); T2 = Program [Square \u2192 Square \u2192 Cube](T1); T3 = Subtract(S1, S3); T4 = Divide(T2, T3). Deliver D1 \u2190 T4. Use Splitters to supply each repeated named stream: S1."], "day4:358": ["For a compact construction, try finishing with Square. Work backward from the target.", "Sources: S1 = 2; S2 = E12. T1 = Add(S1, S2); T2 = Square(T1). Deliver D1 \u2190 T2. Use separate sources as named."] };
@@ -8378,7 +8568,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.1";
+  var version = "6.2.2";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -8650,9 +8840,11 @@
     p4.stars = visibleGrades.reduce((a2, b2) => a2 + b2, 0);
     purchases = read("hints", {});
     const priorAchievements = read("achievements", {});
-    achievementLedger = migrateAchievements(dataStore, prefix, dataStore.keys(), priorAchievements);
+    const migratedMastery = [];
+    achievementLedger = migrateAchievements(dataStore, prefix, dataStore.keys(), priorAchievements, void 0, (key2, s2) => migratedMastery.push([prefix + key2, JSON.stringify(s2)]));
     achievementsDirty = false;
-    if (JSON.stringify(priorAchievements) !== JSON.stringify(achievementLedger)) write("achievements", achievementLedger);
+    if (JSON.stringify(priorAchievements) !== JSON.stringify(achievementLedger)) migratedMastery.push([prefix + "achievements", JSON.stringify(achievementLedger)]);
+    if (migratedMastery.length) dataStore.setMany(migratedMastery);
     growthCredits = read(growthSlot, void 0)?.growth?.records.length ?? 0;
     try {
       solvedDays = dailyWins(dataStore, prefix, dataStore.keys());
@@ -8947,7 +9139,7 @@
     let earned = 0;
     if (id >= 0 && visibleOrder(id) || id === -2 || id === growthId) {
       const key2 = id === growthId ? frontierKey(mission.growthStage) : slot;
-      earned = addAwards(achievementLedger, key2, completedAwards(mission, state, certified, key2));
+      earned = addAwards(achievementLedger, key2, completedAwards(mission, state, certified, key2, sim.cadence));
       if (earned) achievementsDirty = true;
     }
     save(extra);
@@ -9231,7 +9423,7 @@
     const sameResult = !!(test?.qualified && record && test.counts.every((n4, i2) => n4 === record.counts[i2]) && test.cells.length === record.footprint && costOf(test.cells) === record.plan.cost);
     show(
       "Production report",
-      '<div class="metric-cards"><div><small>Machines</small><b>' + machineCount() + "</b></div><div><small>Occupied tiles</small><b>" + state.cells.length + "</b></div></div>" + (continuous ? "<h3>Speed & reliability</h3>" + (record ? '<div class="production-result"><strong>Best benchmark \xB7 ' + tiers[speedTier(record.counts)] + "</strong><b>" + rate2(minCount(record.counts)) + "</b><small>Slowest depot \xB7 Reliable \u2713" + (speedTier(record.counts) >= goal ? " \xB7 Target reached" : "") + "</small><small>" + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + lineSummary(record.counts) + "</div>" : "<p>No qualified benchmark yet.</p>") + (legacyProduction ? '<p class="lab-note">The previous full-speed benchmark is not comparable. Its factory can still be restored until you set a new record.</p>' : "") + (test && !sameResult ? '<div class="output">Latest \xB7 ' + (test.qualified ? "Reliable \u2713 \xB7 " + tiers[speedTier(test.counts)] : "Not qualified") + " \xB7 " + test.rejected + " rejected<br>Slowest depot \xB7 " + rate2(minCount(test.counts)) + lineSummary(test.counts) + "</div>" : "") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + (state.production ? btn("restoreProductionAsk", "Restore fastest", "", "outline") : "") + "</div>" + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '<p class="lab-note">Order speed target \xB7 ' + tiers[goal] + " \xB7 " + rate2(goal * 60) + ' per depot</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>Each source emits once every three ticks, independent of campaign upgrades. After warm-up, an independent simulation measures 180 ticks. Parallel lines and Mergers can raise throughput. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot. Only the slowest depot determines the award.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>") + btn("optimize", "Optimization report", "", "outline") + (mission.count ? '<h3>Compact</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, fixed2) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, fixed2) ? " \xB7 \u2713 Earned" : "") + '</div><p class="lab-note">Includes conveyors, tunnels and fixed stations. Separate from machine-count stars.</p>' : "")
+      '<div class="metric-cards"><div><small>Machines</small><b>' + machineCount() + "</b></div><div><small>Occupied tiles</small><b>" + state.cells.length + "</b></div></div>" + (continuous ? "<h3>Speed & reliability</h3>" + (record ? '<div class="production-result"><strong>Best benchmark \xB7 ' + tiers[speedTier(record.counts)] + "</strong><b>" + rate2(minCount(record.counts)) + "</b><small>Slowest depot \xB7 Benchmark passed \u2713" + (speedTier(record.counts) >= goal ? " \xB7 Target reached" : "") + "</small><small>" + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + lineSummary(record.counts) + "</div>" : "<p>No qualified benchmark yet.</p>") + (legacyProduction ? '<p class="lab-note">The previous full-speed benchmark is not comparable. Its factory can still be restored until you set a new record.</p>' : "") + (test && !sameResult ? '<div class="output">Latest \xB7 ' + (test.qualified ? "Benchmark passed \u2713 \xB7 " + tiers[speedTier(test.counts)] : "Not qualified") + " \xB7 " + test.rejected + " rejected<br>Slowest depot \xB7 " + rate2(minCount(test.counts)) + lineSummary(test.counts) + "</div>" : "") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + (state.production ? btn("restoreProductionAsk", "Restore fastest", "", "outline") : "") + "</div>" + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '<p class="lab-note">Order speed target \xB7 ' + tiers[goal] + " \xB7 " + rate2(goal * 60) + ' per depot</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>Each source emits once every three ticks, independent of campaign upgrades. After warm-up, an independent simulation measures 180 ticks. Parallel lines and Mergers can raise throughput. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot. Only the slowest depot determines the award.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>") + btn("optimize", "Optimization report", "", "outline") + (mission.count ? '<h3>Compact</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, fixed2) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, fixed2) ? " \xB7 \u2713 Earned" : "") + '</div><p class="lab-note">Includes conveyors, tunnels and fixed stations. Separate from machine-count stars.</p>' : "")
     );
   }
   function optimizationReport() {
@@ -9253,7 +9445,7 @@
     show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy. " + (mission.industrial ? "Every depot must meet its required rate throughout " + test.measurementTicks / windowTicks + " consecutive measurement windows." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
     const work = () => {
       if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("benchProgress")) return;
-      const stop = performance.now() + 9;
+      const stop = performance.now() + 14;
       do {
         test.step();
       } while (!test.done && performance.now() < stop);
@@ -9261,7 +9453,7 @@
       const active = test.currentTest;
       $("benchText").textContent = (test.regimeTests.length ? test.phaseName + " \xB7 " : "") + (active.factory.time <= active.warmup ? "Warming up \xB7 " + active.factory.time + " / " + active.warmup : "Measuring \xB7 " + Math.min(active.measurementTicks, active.factory.time - active.warmup) + " / " + active.measurementTicks);
       if (!test.done) {
-        requestAnimationFrame(work);
+        setTimeout(work, 0);
         return;
       }
       latestProduction = { slot: key2, test };
@@ -9298,7 +9490,7 @@
       }
       productionReport(test);
     };
-    requestAnimationFrame(work);
+    setTimeout(work, 0);
   }
   function setSpeed(n4) {
     speed = n4;
@@ -9434,7 +9626,7 @@
   function validationPanel() {
     const c6 = certification, task3 = mission.task;
     if (!task3) return "";
-    if (state.done) return state.plan?.certified ? '<p class="lab-note">\u2713 Independent validation passed.</p>' : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
+    if (state.done) return state.plan?.certified ? '<p class="lab-note">\u2713 Independent validation passed. ' + (task3.history ? "Finite independent histories; not an exhaustive proof of all histories." : task3.pair && !task3.domain && !task3.euclid ? "Boundary and sampled inputs; not an exhaustive proof of all pairs." : "Full input domain tested in the prescribed batches.") + "</p>" : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
     if (c6?.issue) {
       const e = c6.issue;
       return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test + " \xB7 row " + e.row + " \xB7 D" + e.lane + "<br>" + esc(e.reason) + "<br>Input: " + esc(e.objects?.join(" \xB7 ") ?? e.input.join(", ")) + (e.actual !== void 0 ? " \xB7 Got: " + esc(e.actual) : "") + (task3.box ? "" : " \xB7 Need: " + esc(String(e.expected))) + (e.prefix ? "<br>History: " + esc(e.prefix.map((r3) => r3.join(",")).join(" / ")) : "") + "</div><p>Edit the factory or retry. This attempt earns no new stars.</p>";
@@ -9781,6 +9973,9 @@
   function loadTrialRecord() {
     return state.loadTrial?.version === loadTrialVersion ? state.loadTrial : void 0;
   }
+  function observationLabel(t3) {
+    return t3.periodicWindows ? "Exact repeating state \xB7 period " + t3.periodicWindows * windowTicks + " ticks. Continuous operation proven for this unchanged floor and schedule." : "Finite observation \xB7 continued operation is not proven.";
+  }
   function loadTrialReport(trial) {
     if (!supportsLoadTrial(mission)) return;
     const record = loadTrialRecord(), scenarios = loadScenarios(mission), quota = mission.industrial.quotas;
@@ -9790,7 +9985,7 @@
       const affected = [...d.metrics.values()].filter((m3) => !["belt", "cross", "hub", "tunnelIn", "tunnelOut"].includes(m3.id) && m3.blocked >= d.ticks / 4).sort((a2, b2) => b2.blocked - a2.blocked).slice(0, 6);
       return affected.length ? '<details class="benchmark-info"><summary>Most blocked machines</summary><p>Output held during measurement. Some waiting may be intentional.</p>' + affected.map((m3) => btn("loadAt" + m3.x + "," + m3.y, img(m3.id, m3.id === "src" ? sim.at(m3.x, m3.y)?.res ?? "2" : "2", sim.at(m3.x, m3.y)?.dir ?? 0) + "<span>" + esc(catalog[m3.id][0]) + "<small>" + m3.x + ", " + m3.y + "</small></span><em>" + Math.round(m3.blocked / d.ticks * 100) + "%</em>", "", "level flow-row")).join("") + "</details>" : "";
     };
-    const results = trial?.tests.map((t3, r3) => '<section class="engineering-card"><div class="row"><b>' + loadTrialNames[r3] + '</b><strong class="' + (t3.qualified ? "good" : "bad") + '">' + (t3.qualified ? "Passed" : "Failed") + "</strong></div><small>" + t3.allWindows.length + " windows \xB7 " + t3.rejected + " rejected shipments</small>" + quota.map((q5, i2) => {
+    const results = trial?.tests.map((t3, r3) => '<section class="engineering-card"><div class="row"><b>' + loadTrialNames[r3] + '</b><strong class="' + (t3.qualified ? "good" : "bad") + '">' + (t3.qualified ? "Passed" : "Failed") + "</strong></div><small>" + t3.allWindows.length + " windows \xB7 " + t3.rejected + ' rejected shipments</small><p class="lab-note">' + esc(observationLabel(t3)) + "</p>" + quota.map((q5, i2) => {
       const worst = Math.min(...t3.allWindows.map((w2) => w2[i2]));
       return '<div class="reading"><span>D' + (i2 + 1) + '</span><b class="' + (worst >= q5 ? "good" : "bad") + '">' + worst + " / " + q5 + "</b></div>";
     }).join("") + congestion(t3) + "</section>").join("") ?? "";
@@ -9808,7 +10003,7 @@
     };
     show(
       "Load resilience",
-      '<p>Customers collect in batches. During closed periods their depot accepts nothing, so shipments queue on the floor. Meet the original mathematical and rate contracts in every measurement window, under both independent collection schedules.</p><p class="lab-note">Optional. No effect on stars, unlocks or standard commissioning. The same unchanged factory is tested for 12 consecutive windows per schedule after warm-up.</p>' + (record ? '<div class="output"><b>\u2713 Certified load resilience</b><br>' + record.plan.cost + " machines \xB7 " + record.plan.tiles.length + " tiles</div>" : "") + (record ? '<div class="actions">' + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</div>" : "") + '<div class="actions">' + btn("loadTrialRun", "Run load trial", "", "primary") + btn("industrialReport", "Production lines", "", "outline") + '</div><details class="benchmark-info"><summary>Collection schedules \xB7 ticks 1\u201360</summary>' + scenarios.map((m3, r3) => "<h3>" + loadTrialNames[r3] + "</h3>" + m3.depotService.map((p4, i2) => '<div class="reading"><span>D' + (i2 + 1) + " \xB7 " + quota[i2] + " required</span><b>" + ranges(p4) + "</b></div>").join("")).join("") + "<p>Schedules repeat every 60 ticks. The displayed intervals are inclusive.</p></details>" + results + (record && !trial ? '<details class="benchmark-info"><summary>Archived results \xB7 lowest per window</summary>' + record.windows.map((w2, r3) => "<h3>" + loadTrialNames[r3] + "</h3>" + quota.map((q5, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i2])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" : "")
+      '<p>Customers collect in batches. During closed periods their depot accepts nothing, so shipments queue on the floor. Meet the original mathematical and rate contracts in every measurement window, under both independent collection schedules.</p><p class="lab-note">Optional. No effect on stars, unlocks or standard commissioning. The same unchanged factory is validated for 12 consecutive windows per schedule after warm-up. Exact repetitions may be validated without replaying identical cycles; an archived pass is a finite-window record.</p>' + (record ? '<div class="output"><b>\u2713 Load trial passed</b><br>' + record.plan.cost + " machines \xB7 " + record.plan.tiles.length + " tiles</div>" : "") + (record ? '<div class="actions">' + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</div>" : "") + '<div class="actions">' + btn("loadTrialRun", "Run load trial", "", "primary") + btn("industrialReport", "Production lines", "", "outline") + '</div><details class="benchmark-info"><summary>Collection schedules \xB7 ticks 1\u201360</summary>' + scenarios.map((m3, r3) => "<h3>" + loadTrialNames[r3] + "</h3>" + m3.depotService.map((p4, i2) => '<div class="reading"><span>D' + (i2 + 1) + " \xB7 " + quota[i2] + " required</span><b>" + ranges(p4) + "</b></div>").join("")).join("") + "<p>Schedules repeat every 60 ticks. The displayed intervals are inclusive.</p></details>" + results + (record && !trial ? '<details class="benchmark-info"><summary>Archived results \xB7 lowest per window</summary>' + record.windows.map((w2, r3) => "<h3>" + loadTrialNames[r3] + "</h3>" + quota.map((q5, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i2])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" : "")
     );
   }
   function runLoadTrial() {
@@ -9817,7 +10012,7 @@
     show("Load trial running", '<p>Testing an independent copy of the factory. The working layout and its commissioning records will not change.</p><progress id="loadProgress" max="1" value="0"></progress><p id="loadText" role="status">Warming up\u2026</p><div class="actions">' + btn("loadTrial", "Cancel", "", "outline") + "</div>");
     const work = () => {
       if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("loadProgress")) return;
-      const stop = performance.now() + 9;
+      const stop = performance.now() + 14;
       do {
         trial.step();
       } while (!trial.done && performance.now() < stop);
@@ -9825,7 +10020,7 @@
       const t3 = trial.active;
       $("loadText").textContent = loadTrialNames[trial.phase] + " \xB7 " + (t3.factory.time <= t3.warmup ? "Warming up \xB7 " + t3.factory.time + " / " + t3.warmup : "Measuring \xB7 " + Math.min(t3.measurementTicks, t3.factory.time - t3.warmup) + " / " + t3.measurementTicks);
       if (!trial.done) {
-        requestAnimationFrame(work);
+        setTimeout(work, 0);
         return;
       }
       const r3 = trial.record();
@@ -9835,7 +10030,7 @@
       }
       loadTrialReport(trial);
     };
-    requestAnimationFrame(work);
+    setTimeout(work, 0);
   }
   function handleLoadTrial(a2) {
     if (a2 === "loadTrial") {
@@ -10083,6 +10278,7 @@
     return "<h3>Operating conditions</h3>" + variants.map(({ name: name2, spec: spec2 }) => '<details class="benchmark-info" ' + (variants.length === 1 ? "open" : "") + "><summary>" + esc(name2) + "</summary>" + (spec2.cycle ? "<p>Every arithmetic processor can process one item per " + spec2.cycle + " ticks.</p>" : "") + spec2.sources.map((v2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + v2.pattern + "</span><b>" + rate60(v2.pattern) + "/60 ticks</b></div>" + (v2.values ? "<p>Repeating values: " + esc(v2.values.join(", ")) + "</p>" : "")).join("") + spec2.customers.map((v2, i2) => "<p>D" + (i2 + 1) + " \xB7 " + esc(customerText(v2)) + "</p>").join("") + "</details>").join("") + (variants.length > 1 ? "<p>All regimes are tested independently using the same unchanged factory.</p>" : "");
   }
   function industrialReport(test) {
+    test ??= latestProduction?.slot === slot ? latestProduction.test : void 0;
     const quota = mission.industrial.quotas, live2 = industrialLiveCounts(), record = timingCurrent(state.production, mission) ? state.production : void 0;
     const stale = !!state.production && !record;
     const windows = test?.allWindows ?? (record?.windows ? testedWindows(record) : void 0);
@@ -10090,10 +10286,10 @@
     const ready2 = live2.filter((n4, i2) => n4 >= quota[i2]).length;
     const passed = test?.qualified ?? !!record?.windows;
     const totalRate = mission.logistics?.minTotal ?? quota.reduce((a2, b2) => a2 + b2, 0);
-    const testResult = windows ? '<div class="output ' + (passed ? "" : "industry-fail") + '"><b>' + (passed ? "Commissioning passed" : "Commissioning failed") + "</b><br>" + (test ? "Latest test \xB7 " + test.allWindows.length + " windows \xB7 " + (test.rejected + test.regimeTests.reduce((n4, t3) => n4 + t3.rejected, 0)) + " rejected shipments" + (test.logisticsIssue ? "<br>" + esc(test.logisticsIssue) : "") : "Archived certified factory \xB7 " + record.plan.cost + " machines") + "</div>" : "";
+    const testResult = windows ? '<div class="output ' + (passed ? "" : "industry-fail") + '"><b>' + (passed ? "Commissioning passed" : "Commissioning failed") + "</b><br>" + (test ? "Latest test \xB7 " + test.allWindows.length + " windows \xB7 " + (test.rejected + test.regimeTests.reduce((n4, t3) => n4 + t3.rejected, 0)) + " rejected shipments<br>" + esc(observationLabel(test)) + (test.logisticsIssue ? "<br>" + esc(test.logisticsIssue) : "") : "Archived factory \xB7 " + record.plan.cost + " machines \xB7 " + windows.length + " validated windows<br>Continuous operation not established by this archived record.") + "</div>" : "";
     show(
       mission.logistics ? mission.name + " \xB7 contract rules" : id === growthId ? "Frontier \xB7 production lines" : mission.foundry ? mission.name + " \xB7 production lines" : "Production lines",
-      (id === growthId ? '<div class="row growth-current"><b>' + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</b>" + btn("growthMenu", "Roadmap", "", "outline") + "</div>" : "") + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + mission.logistics.minTotal + (mission.logistics.workshop !== void 0 ? " finished items" : " original shipments") + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? '<p class="lab-note">Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>' : "") + '<div class="metric-cards"><div><small>Live depots at target</small><b>' + ready2 + " / " + quota.length + "</b></div><div><small>Required total output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn("benchmark", "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (id === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + '<div class="actions industry-secondary">' + btn("scores", "Technology", "", "outline") + btn("optimize", "Optimization report", "", "outline") + (!mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + (supportsLoadTrial(mission) ? btn("loadTrial", "Load resilience" + (loadTrialRecord() ? " \xB7 \u2713" : ""), "", "outline") : "") + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '</div><details class="benchmark-info"><summary>Commissioning rules</summary><p>' + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. Changes require a new test.</p></details>" + (mission.processing ? '<div class="output">' + processingName(mission) + " \xB7 " + (mission.processing === 1 ? "1\u20132" : "1\u20134") + " ticks per operation \xB7 Sources 3 ticks</div>" : "") + (record && record.commissionVersion !== commissionVersion ? '<p class="lab-note">Archived under the previous test. Your record is retained; run updated commissioning to check the current floor.</p>' : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (stale ? '<p class="lab-note">Previous factory retained. The industrial demand or machining regime has changed; commission again to establish a current machine record.</p>' : "") + testResult + (test?.regimeTests.length ? test.regimeTests.map((r3, i2) => '<div class="output ' + (r3.qualified ? "" : "industry-fail") + '"><b>' + esc(mission.logistics.regimes[i2].name) + " \xB7 " + (r3.qualified ? "Passed" : "Failed") + "</b><br>" + r3.windows.map((w2) => w2.join(" / ")).join(" \xB7 ") + "</div>").join("") : "") + '<div class="industry-lanes">' + mission.lanes.map((m3, i2) => {
+      (id === growthId ? '<div class="row growth-current"><b>' + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</b>" + btn("growthMenu", "Roadmap", "", "outline") + "</div>" : "") + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + mission.logistics.minTotal + (mission.logistics.workshop !== void 0 ? " finished items" : " original shipments") + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? '<p class="lab-note">Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>' : "") + '<div class="metric-cards"><div><small>Live depots at target</small><b>' + ready2 + " / " + quota.length + "</b></div><div><small>Required total output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn("benchmark", "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (id === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + '<div class="actions industry-secondary">' + btn("scores", "Technology", "", "outline") + btn("optimize", "Optimization report", "", "outline") + (!mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + (supportsLoadTrial(mission) ? btn("loadTrial", "Load resilience" + (loadTrialRecord() ? " \xB7 \u2713" : ""), "", "outline") : "") + (test?.diagnostics ? btn("flowReport", "Inspect measured flow", "", "outline") : "") + '</div><details class="benchmark-info"><summary>Commissioning rules</summary><p>' + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p></details>" + (mission.processing ? '<div class="output">' + processingName(mission) + " \xB7 " + (mission.processing === 1 ? "1\u20132" : "1\u20134") + " ticks per operation \xB7 Sources 3 ticks</div>" : "") + (record && record.commissionVersion !== commissionVersion ? '<p class="lab-note">Archived under the previous test. Your record is retained; run updated commissioning to check the current floor.</p>' : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (stale ? '<p class="lab-note">Previous factory retained. The industrial demand or machining regime has changed; commission again to establish a current machine record.</p>' : "") + testResult + (test?.regimeTests.length ? test.regimeTests.map((r3, i2) => '<div class="output ' + (r3.qualified ? "" : "industry-fail") + '"><b>' + esc(mission.logistics.regimes[i2].name) + " \xB7 " + (r3.qualified ? "Passed" : "Failed") + "</b><br>" + r3.windows.map((w2) => w2.join(" / ")).join(" \xB7 ") + "</div>").join("") : "") + '<div class="industry-lanes">' + mission.lanes.map((m3, i2) => {
         const good = live2[i2] >= quota[i2], worst = windows ? Math.min(...windows.map((w2) => w2[i2])) : void 0;
         const pass = worst !== void 0 && worst >= quota[i2];
         const change = mission.foundry && mission.foundry.stage > 0 ? i2 >= mission.foundry.previous ? " \xB7 New" : quota[i2] > activeMission(id - 1, levels[id - 1]).industrial.quotas[i2] ? " \xB7 Higher quota" : "" : "";
@@ -11433,7 +11629,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily retains its original roster; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction without hiding the placement preview; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. The ordinary campaign, pilot plants, daily challenges and Input Lab retain their original speed. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily retains its original roster; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction without hiding the placement preview; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. The ordinary campaign, pilot plants, daily challenges and Input Lab retain their original speed. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function rememberView() {
