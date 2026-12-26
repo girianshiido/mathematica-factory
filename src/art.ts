@@ -1,4 +1,4 @@
-import {dualModes,constantModes,constantDefault} from './processors';
+import {dualModes,constantModes,constantDefault,pipelineModes} from './processors';
 import { SpatialIndex } from './spatial';
 import { type Cell, type Node, Factory, beltInlet, catalog, dx, dy } from './game';
 import { type V, str } from './math';
@@ -92,7 +92,7 @@ function block(n: Cell, hot = false, error = false) {
       ? ['#5cc3ff', '#306694', '#bbeaff']
       : src
         ? ['#59c9ad', '#26857c', '#aeefd4']
-        : id==='constant'||id==='dual'||id==='multiplexer'?['#bf9ce2','#72509e','#f2dcff']
+        : id==='constant'||id==='dual'||id==='multiplexer'||id==='pipeline'?['#bf9ce2','#72509e','#f2dcff']
         : ['distributor','priorityMerger','overflow','tunnelIn','tunnelOut'].includes(id)
           ? ['#a8b8dc','#556c9d','#e3eaff']
         : logic
@@ -167,6 +167,10 @@ function block(n: Cell, hot = false, error = false) {
         path([-17,-7,4,-7,15,-7],ink,3);path([4,-7,4,13],ink,3);
         label(marks[0],14,-16,16,'#72509e',19);label(marks[1],-7,12,16,'#72509e',19);
         c.restore();
+      } else if(id==='pipeline'){
+        const mark=pipelineModes[n.mode??0]?.mark??'²';
+        rect(-24,-22,22,32,4,'#e4d7f4',2);rect(2,-22,22,32,4,'#e4d7f4',2);
+        label(mark,-13,-6,19,ink,20);label(mark,13,-6,19,ink,20);
       } else if(id==='constant'){
         const mark=constantModes[n.mode??0]?.mark??'+',value=(n.res??constantDefault).replace(/^E([12])([12])$/,(_,a,b)=>'E'+(a==='1'?'₁':'₂')+(b==='1'?'₁':'₂'));
         label(n.flip?value+mark+'x':'x'+mark+value,0,-6,26,ink,49,'Mono');

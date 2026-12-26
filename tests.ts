@@ -274,8 +274,8 @@ console.log('Matrix and row rendering passed.');
 
 import { grade, progressOf, orderKey, legacyIndex } from './src/contracts';
 import { resources } from './src/game';
-assert.equal(levels.length, 404);
-assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 404);
+assert.equal(levels.length, 405);
+assert.equal(new Set(levels.map((_, i) => orderKey(i))).size, 405);
 for (let d = 0; d < 7; d++) {
   const scores = Array(224).fill(undefined);
   scores.fill(3, d * 32, d * 32 + 7);
@@ -807,3 +807,6 @@ runQualityTests();
 
 import {runLateFoundryTests} from './late-foundry-tests';
 runLateFoundryTests();
+
+import {runIndustrialTechTests} from './industrial-tech-tests';
+runIndustrialTechTests();

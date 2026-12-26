@@ -476,3 +476,15 @@ The Sequence clockworks require indefinitely repeated indexed streams instead of
 All sixteen phases have physically verified ordinary-machine references for their machine, compactness and source targets, as well as independently checked reserve plans. These are constructive upper bounds, not proofs of optimality. Historic scores, research and credits are retained, but the replaced orders now require their own current certifications. Previous objectives are no longer selectable. Imported periodic industrial certificates are replayed against the actual archived plan.
 
 Regenerate the test-only reference floors and targets with `build-late-foundries.ts`. 
+
+## 6.1.0 — Industrial research that pays off
+
+Research remains optional. Existing orders, quotas, stars and machine-count targets are unchanged. No current contract reveals which technology can optimize it.
+
+- **Dual Processor:** the original binary pairs keep their saved configuration indices. New one-input configurations provide square/cube, square/inverse, real/imaginary, conjugate/modulus, transpose/inverse, trace/determinant, and derivative/integral. Feed unary modes from behind. Both outputs are atomic and both need a physical outlet.
+- **Pipelined machining:** research after 24 campaign wins for 4 RP, after Dual processing. The Pipeline Processor has exactly two overlapping machining slots, one input transaction per tick, FIFO output, and unchanged latency per mathematical operation. A completed result awaiting transport occupies its slot. Configure expensive binary or unary operations in the inspector. On a continuous industrial line the ideal capacity is 60, 40 or 30 items per 60 ticks for operations taking 2, 3 or 4 ticks respectively, subject to supply and backpressure. In an untimed puzzle it provides no mathematical shortcut.
+- **Synchronous signal exchange:** a new optional industrial contract, unlocked by the eight Sequences foundations (no research requirement). Six customers demand two independent periodic clocks, their telemetry products, an asymmetric 2:1 scheduled export and its checksum. Exact order is certified across twelve windows, including reserve quotas.
+
+The test-only engineering suite contains 24 lower-cost certified constructions across 11 existing foundries, including independent constant, dual and pipeline examples. Ten pipeline layouts fail commissioning if their overlapping processors are replaced by ordinary processors on the exact same floor: the throughput benefit is therefore causal, rather than a difference in routing alone. The new signal contract has an independently certified ordinary-machine solution and a smaller multiplexed solution under identical quotas. No listed comparison is a claim of global optimality.
+
+Research and saved processor configurations retain backwards-compatible IDs. The new contract is appended after the existing storage slots. The standard daily roster is unchanged. Regenerate the test-only engineering comparisons with `build-industrial-tech.ts` and `build-signal-exchange.ts`.

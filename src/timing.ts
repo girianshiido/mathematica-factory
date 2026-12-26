@@ -1,6 +1,6 @@
 import type {Cell,Mission} from './game';
 import type {V} from './math';
-import {constantModes,dualModes} from './processors';
+import {constantModes,dualModes,pipelineModes} from './processors';
 
 // Timed sites have a progressively more demanding manufacturing regime.
 // All ordinary puzzles and the separately specified Logistics Lab keep their
@@ -23,6 +23,7 @@ export function processingTicks(c:Pick<Cell,'id'|'mode'|'program'>,m:Pick<Missio
   const tier=m.processing;if(!tier)return 1;
   const matrix=args?.length?args[0].k==='m':m.d>=4;
   const ticks=(id:string)=>operationTicks(id,tier,matrix);
+  if(c.id==='pipeline')return ticks(pipelineModes[c.mode??0]?.op??'sq');
   if(c.id==='constant')return ticks(constantModes[c.mode??0]?.op??'add');
   if(c.id==='dual')return Math.max(...(dualModes[c.mode??0]?.ops??['add']).map(ticks));
   if(c.id==='program'){

@@ -2,7 +2,8 @@
 // A fixed station is either X/Y (Input Lab) or one of the supplied depots.
 import assert from 'node:assert/strict';
 import { type Cell, catalog } from './src/game';
-export type Wire = { id: string; args: Wire[]; res?: string; program?: string[]; mode?: number };
+import {pipelineArity} from './src/processors';
+export type Wire = { id: string; args: Wire[]; res?: string; program?: string[]; mode?: number; flip?:boolean };
 export const node = (id: string, ...args: Wire[]): Wire => ({ id, args });
 export const raw = (res: string): Wire => ({ id: 'src', res, args: [] });
 export function usage(outputs: Wire[]) {
@@ -29,7 +30,7 @@ export function merge(outputs: Wire[], leaves = true) {
   function visit(w: Wire): Wire {
     if (done.has(w)) return done.get(w)!;
     const args = w.args.map(visit);
-    const key = [w.id, w.res, w.program, w.mode, ...args.map((a) => ids.get(a))].join('/');
+    const key = [w.id, w.res, w.program, w.mode, w.flip, ...args.map((a) => ids.get(a))].join('/');
     let out = cache.get(key);
     if (!out) {
       out = { ...w, args };
@@ -100,7 +101,7 @@ export function wire(outputs: Wire[], terminals: Cell[], three = true, compact =
   let pos = 7;
   const remaining = usage(outputs),
     second = new Set<Wire>();
-  function machine(id: string, res?: string, program?: string[], mode?: number) {
+  function machine(id: string, res?: string, program?: string[], mode?: number,flip?:boolean) {
     const cell: Cell = {
       id: id === 'prod' ? 'sum' : id,
       x: pos,
@@ -109,6 +110,7 @@ export function wire(outputs: Wire[], terminals: Cell[], three = true, compact =
       res,
       program,
       mode: id === 'prod' ? 1 : mode??0,
+      ...(flip===undefined?{}:{flip}),
     };
     pos += 3;
     cells.push(cell);
@@ -120,10 +122,10 @@ export function wire(outputs: Wire[], terminals: Cell[], three = true, compact =
       else {
         const args = w.args.map(fetch);
         if(w.id==='merger'){assert(links&&args.length>=2&&args.length<=3);}
-        else assert.equal(args.length, catalog[w.id === 'prod' ? 'sum' : w.id][2]);
-        const cell = machine(w.id, w.res, w.program, w.mode);
+        else assert.equal(args.length,w.id==='pipeline'?pipelineArity(w):catalog[w.id === 'prod' ? 'sum' : w.id][2]);
+        const cell = machine(w.id, w.res, w.program, w.mode,w.flip);
         sites.set(w, cell);
-        args.forEach(([a, side], j) => route(a, cell, args.length === 2 && j === 0, side, 0, w.id==='merger'?[3,2,1][j]:undefined));
+        args.forEach(([a, side], j) => route(a, cell, args.length === 2 && j === (w.flip?1:0), side, 0, ['merger','selector','multiplexer'].includes(w.id)?[3,2,1][j]:undefined));
       }
     }
     const left = remaining.get(w)!;

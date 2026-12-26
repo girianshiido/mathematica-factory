@@ -17,8 +17,13 @@ export function runResearchTests(){
   let research:Research=[...legacy];
   const enhanced={...p,industrial:6};
   for(const t of ['constantProcessing','dualProcessing','multiplexing'])research=unlockResearch(t,enhanced,research)!;
-  assert(validResearch(research));assert.equal(research.length,technologies.length+logisticsLicences.length);
+  assert(validResearch(research));assert.equal(research.length,technologies.length+logisticsLicences.length-1);
   assert.equal(researchBalance(enhanced,research),8);assert.equal(researchRefund(research),10);
+  assert(researchProblem('pipelinedMachining',enhanced,research));
+  const late={...enhanced,campaign:24};
+  assert(researchProblem('pipelinedMachining',late,[]));
+  research=unlockResearch('pipelinedMachining',late,research)!;
+  assert(validResearch(research));assert.equal(researchBalance(late,research),6);
   assert.equal(unlockResearch('distribution',p,research),undefined);
   assert(researchProblem('multiplexing',{...p,campaign:15},empty));
   assert(researchProblem('multiplexing',{campaign:16,lab:0,daily:0,industrial:0,frontier:0},['dualProcessing']));

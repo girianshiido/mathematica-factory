@@ -322,6 +322,7 @@ export function hintsFor(m: Mission): [string, string] {
     'Protected surface tiles cannot carry belts; consider an aligned underground path.',
   ][Math.floor(m.logistics.index/(m.logistics.revision?3:8))],m.hint];
   if(m.optimizationKey&&optimizedHints[m.optimizationKey])return optimizedHints[m.optimizationKey];
+  if(m.cycle&&m.lead&&!m.recipe)return [m.lead,m.hint];
   if (m.lead && m.recipe) {
     const route = m.otherRecipe
       ? 'Feed two sides of the depot. A = ' +

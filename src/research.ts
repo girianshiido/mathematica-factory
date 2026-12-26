@@ -16,9 +16,11 @@ export const technologies = [
   {id:'constantProcessing',title:'Constant processing',branch:'Mathematics',cost:2,wins:8,requires:[],machines:['constant'],
     description:'Embed one raw resource in a binary operation. Process a variable input without producing and transporting the constant separately.'},
   {id:'dualProcessing',title:'Dual processing',branch:'Mathematics',cost:2,wins:12,requires:[],machines:['dual'],
-    description:'Compute two different results from a single pair of inputs. Both physical outputs must be connected; a blocked branch eventually stalls the machine.'},
+    description:'Compute two distinct results from one object or one pair of inputs. Both outlets must be connected. Share an intermediate without rebuilding its supply.'},
   {id:'multiplexing',title:'Conditional multiplexing',branch:'Mathematics',cost:3,wins:16,requires:[],machines:['multiplexer'],
     description:'Select one of two independent input streams with a Boolean command. Consume only the selected object and its command; the other stream retains its place.'},
+  {id:'pipelinedMachining',title:'Pipelined machining',branch:'Mathematics',cost:4,wins:24,requires:['dualProcessing'],machines:['pipeline'],
+    description:'Two internal machining slots overlap expensive mathematical operations while preserving output order. Same latency per item; higher sustained throughput on timed industrial sites.'},
 ] as const;
 const allTechnologies=[...logisticsLicences,...technologies] as const;
 export type TechId=typeof allTechnologies[number]['id'];

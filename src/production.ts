@@ -70,7 +70,7 @@ function legacyWarmupFor(factory:Factory){
 // A crossing has TWO independent channels. Follow only physical transfers,
 // including tunnel portals and locked belt inlets. Include branches that can
 // exert back-pressure, so every connected customer component is self-contained.
-const memoryDevices=new Set(['counter','sum','lag','delta','rec','register','buffer','delay','multiplexer','distributor','priorityMerger','overflow']);
+const memoryDevices=new Set(['counter','sum','lag','delta','rec','register','buffer','delay','multiplexer','distributor','priorityMerger','overflow','pipeline']);
 export function commissioningTopology(factory:Factory){
   type Vertex={id:string;weight:number;next:Vertex[];prev:Vertex[];degree:number;depth:number};
   const vertices=new Map<string,Vertex>();

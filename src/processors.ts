@@ -3,9 +3,16 @@
 import type {Cell} from './game';
 import {op,source,type V} from './math';
 export const dualModes=[
-  {name:'Quotient & remainder',ops:['quo','mod'],marks:['q','r'],domain:0},
-  {name:'Sum & difference',ops:['add','sub'],marks:['+','−'],domain:0},
-  {name:'Product & quotient',ops:['mul','div'],marks:['×','÷'],domain:1},
+  {name:'Quotient & remainder',ops:['quo','mod'],marks:['q','r'],domain:0,arity:2},
+  {name:'Sum & difference',ops:['add','sub'],marks:['+','−'],domain:0,arity:2},
+  {name:'Product & quotient',ops:['mul','div'],marks:['×','÷'],domain:1,arity:2},
+  {name:'Square & cube',ops:['sq','cube'],marks:['²','³'],domain:1,arity:1},
+  {name:'Square & inverse',ops:['sq','inv'],marks:['²','1/a'],domain:1,arity:1},
+  {name:'Real & imaginary',ops:['re','im'],marks:['Re','Im'],domain:2,arity:1},
+  {name:'Conjugate & modulus',ops:['conj','abs'],marks:['z̄','|z|'],domain:2,arity:1},
+  {name:'Transpose & inverse',ops:['trans','inv'],marks:['T','−1'],domain:4,arity:1},
+  {name:'Trace & determinant',ops:['tr','det'],marks:['tr','det'],domain:4,arity:1},
+  {name:'Derivative & integral',ops:['diff','integrate'],marks:['D','∫'],domain:6,arity:1},
 ] as const;
 export const constantModes=[
   {name:'Add',op:'add',mark:'+',domain:0},
@@ -15,8 +22,27 @@ export const constantModes=[
   {name:'Remainder',op:'mod',mark:'%',domain:0},
   {name:'Divide',op:'div',mark:'÷',domain:1},
 ] as const;
-export const isProcessor=(id:string)=>id==='dual'||id==='constant';
-export const processorModes=(id:string)=>id==='dual'?dualModes:constantModes;
+// The pipeline is deliberately limited to expensive, stateless mathematical operations.
+export const pipelineModes=[
+  {name:'Multiply',op:'mul',mark:'×',domain:0,arity:2},
+  {name:'Euclidean quotient',op:'quo',mark:'q',domain:0,arity:2},
+  {name:'Remainder',op:'mod',mark:'%',domain:0,arity:2},
+  {name:'Divide',op:'div',mark:'÷',domain:1,arity:2},
+  {name:'Square',op:'sq',mark:'²',domain:1,arity:1},
+  {name:'Cube',op:'cube',mark:'³',domain:1,arity:1},
+  {name:'Inverse',op:'inv',mark:'1/a',domain:1,arity:1},
+  {name:'Modulus',op:'abs',mark:'|z|',domain:2,arity:1},
+  {name:'Argument',op:'arg',mark:'arg',domain:2,arity:1},
+  {name:'Derivative',op:'diff',mark:'D',domain:3,arity:1},
+  {name:'Compose',op:'comp',mark:'∘',domain:3,arity:2},
+  {name:'Determinant',op:'det',mark:'det',domain:4,arity:1},
+  {name:'Exponential',op:'exp',mark:'exp',domain:6,arity:1},
+  {name:'Integral',op:'integrate',mark:'∫',domain:6,arity:1},
+] as const;
+export const pipelineArity=(c:Pick<Cell,'mode'>)=>pipelineModes[c.mode??0]?.arity??2;
+export const dualArity=(c:Pick<Cell,'mode'>)=>dualModes[c.mode??0]?.arity??2;
+export const isProcessor=(id:string)=>id==='dual'||id==='constant'||id==='pipeline';
+export const processorModes=(id:string)=>id==='dual'?dualModes:id==='pipeline'?pipelineModes:constantModes;
 export const processorConstants=(d:number)=>['1','2','3',...(d>=2?['i']:[]),...(d>=3?['X']:[]),...(d>=4?['I','E11','E12','E21','E22']:[])];
 export const constantDefault='1';
 export function processorProblem(c:Pick<Cell,'id'|'mode'|'res'>,d:number):string|undefined{
@@ -38,6 +64,8 @@ export function calculateConstant(c:Cell,v:V):V{
   const k=source(c.res??constantDefault);
   return op(constantModes[c.mode??0].op,c.flip?k:v,c.flip?v:k);
 }
-export function calculateDual(c:Cell,a:V,b:V):[V,V]{
+export function calculateDual(c:Cell,a:V,b?:V):[V,V]{
   const m=dualModes[c.mode??0];return [op(m.ops[0],a,b),op(m.ops[1],a,b)];
 }
+
+export const calculatePipeline=(c:Cell,a:V,b?:V)=>op(pipelineModes[c.mode??0].op,a,b);

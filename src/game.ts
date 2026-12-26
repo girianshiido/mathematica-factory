@@ -1,5 +1,6 @@
+import {signalExchange} from './signal-exchange';
 import {processingTicks,type ProcessingTier} from './timing';
-import {calculateConstant,calculateDual,processorProblem} from './processors';
+import {calculateConstant,calculateDual,calculatePipeline,pipelineArity,dualArity,processorProblem} from './processors';
 import {logisticsRevisionOrders, logisticsOrders, workshopOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
@@ -54,7 +55,8 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   tunnelIn: ['Tunnel entrance', 'IN', 1, 0, 'Send cargo to the first aligned Tunnel exit 1–12 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free.'],
   tunnelOut: ['Tunnel exit', 'OUT', 1, 0, 'Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front. Free.'],
   constant: ['Constant Processor', 'x⋆c', 1, 0, 'One variable input; one built-in raw resource. Choose the operation, constant and operand order in the inspector. No free extra source.'],
-  dual: ['Dual Processor', 'q/r', 2, 0, 'Two inputs, two distinct outputs. Facing right, A enters top, B left; the first result exits right, the second bottom. Connect both outlets. Configure the operation pair in the inspector.'],
+  dual: ['Dual Processor', 'q/r', 2, 0, 'One or two inputs, two distinct outputs. Unary modes feed from behind. Binary modes: A enters top, B behind. First result exits forward, second clockwise. Connect both outlets.'],
+  pipeline: ['Pipeline Processor', 'P²', 2, 0, 'Two machining slots execute the selected operation concurrently. Same processing latency, FIFO output, one item per tick maximum. Unary or binary configuration. Requires sustained supply to beat a standard machine.'],
   compare: ['Comparator', '≤', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars.'],
   multiplexer: ['Multiplexer', 'MUX', 3, 0, 'Facing right: A enters top, B left, C bottom. C=1 consumes A; C=0 consumes B. Only the selected object and C are consumed. Waits for the selected stream.'],
   selector: ['Selector', '?', 3, 0, 'Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0.'],
@@ -142,6 +144,7 @@ export type Mission = {
   task?: Batch['task'];
   recipe?: string;
   stream?: V[];
+  signalExchange?:boolean;
   cycle?: V[]; // Perpetual ordered stream, indexed independently at each depot.
   lanes?: Mission[];
   industrial?: {index:number; quotas:number[]; reserve?:number[]; previousQuotas?:number[]; balanceVersion?:number};
@@ -308,7 +311,8 @@ export const routingStart=industrialEnd;
 export const logisticsStart=routingStart+routingOrders.length+congruenceOrders.length;
 export const logisticsRevisionStart=logisticsStart+logisticsOrders.length;
 export const workshopStart=logisticsRevisionStart+logisticsRevisionOrders.length;
-export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders,...logisticsRevisionOrders,...workshopOrders];
+export const signalStart=workshopStart+workshopOrders.length;
+export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders,...logisticsRevisionOrders,...workshopOrders,signalExchange];
 export const labSlotIndex=(slot:number)=>slot<=inputOrders.length?baseOrders.length+slot-1:routingStart+slot-inputOrders.length-1;
 export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.length+index-routingStart+1:index-baseOrders.length+1;
 
@@ -501,11 +505,12 @@ export class Factory {
     }
     if(n.id==='switch') return [(n.dir+2)%4,(n.dir+3)%4].filter(d=>ds.includes(d));
     if(['distributor','overflow','tunnelIn'].includes(n.id))return ds.filter(d=>d===(n.dir+2)%4);
+    if(n.id==='pipeline'&&pipelineArity(n)===1||n.id==='dual'&&dualArity(n)===1)return ds.filter(d=>d===(n.dir+2)%4);
     if(n.id==='selector'||n.id==='multiplexer') return ds;
     return n.flip ? ds.reverse() : ds;
   }
   arity(n: Cell) {
-    return n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];
+    return n.id==='dual'?dualArity(n):n.id==='pipeline'?pipelineArity(n):n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];
   }
   private connected(n:Cell,d:number,t=this.outlet(n,d)){
     return !!t && t.inlets.includes((d+2)%4) &&
@@ -531,6 +536,34 @@ export class Factory {
           n.input.delete(back);
           n.out.set(d, item);
           n.tick = this.time;
+        }
+        continue;
+      }
+      if(n.id==='pipeline'){
+        const problem=processorProblem(n,this.mission.d);
+        if(problem){n.err=problem;continue;}
+        const queue=n.queue??=[];
+        // A completed item waiting for transport still occupies a machining
+        // slot. Release at most one result per tick, never overtake a job.
+        const release=()=>{
+          if(!n.out.size&&queue[0]?.ready<=this.time){
+            const {v}=queue.shift()!;n.out.set(n.dir,v);n.last=v;
+          }
+        };
+        release();
+        const ports=n.inlets,l=n.arityCount!;
+        if(ports.length>l){n.err='Too many inputs';continue;}
+        const siteCycle=this.freight?.spec.cycle;
+        if(ports.length===l&&ports.every(d=>n.input.has(d))&&queue.length+n.out.size<2&&(!siteCycle||n.tick===undefined||this.time-n.tick>=siteCycle)){
+          const args=ports.map(d=>n.input.get(d)!);
+          n.receivedPorts=new Map(n.input);n.input.clear();n.tick=this.time;n.err=undefined;
+          try{
+            let v=calculatePipeline(n,args[0],args[1]);
+            if(batch)v=batch.trace(v,args);
+            if(this.freight?.spec.revision)v=this.freight.trace(v,args);
+            queue.push({v,ready:this.time+processingTicks(n,this.mission,args)-1});
+          }catch(e){n.err=(e as Error).message;}
+          release();
         }
         continue;
       }

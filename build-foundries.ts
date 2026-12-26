@@ -1,3 +1,4 @@
+import {technologyRoots,dualLayout,type TechVariant} from './industrial-tech-graph';
 import {legacyIndustry} from './src/industrial-balance';
 import {quotaUnit} from './src/timing';
 import assert from 'node:assert/strict';
@@ -53,11 +54,11 @@ function hashGraph(roots:Wire[]){
   const visit=(w:Wire):number=>{
     if(ids.has(w))return ids.get(w)!;
     const args=w.args.map(visit),i=parts.length;
-    parts.push([w.id,w.res,w.program,w.mode,...args].join('/'));ids.set(w,i);return i;
+    parts.push([w.id,w.res,w.program,w.mode,w.flip,...args].join('/'));ids.set(w,i);return i;
   };
   return roots.map(visit).join(',')+'|'+parts.join(';');
 }
-function candidates(m:Mission,large=true){
+function candidates(m:Mission,large=true,tech?:TechVariant){
   const factors=m.industrial!.quotas.map(n=>Math.ceil(n/quotaUnit(m)));
   const variants=foundryRoots(m,large),out:Candidate[]=[],seen=new Set<string>();
   if(process.argv.includes('--search48')&&m.lanes!.every(l=>l.target)){
@@ -65,8 +66,9 @@ function candidates(m:Mission,large=true){
     const alternatives=m.lanes!.map((_,i)=>variants.map(g=>g[i]));
     variants.push(...sharedSearch(targets,alternatives,m.d,Math.min(m.par,60)).slice(0,8));
   }
-  for(const roots of variants)for(const share of [true,false]){
-    for(const route of [...(m.d>=5?[cloneRoots(roots,share)]:[]),accelerated(cloneRoots(roots,share),Math.max(...factors)),accelerated(distinctSources(cloneRoots(roots,share)),Math.max(...factors)),tiered(roots,factors,share)]){
+  for(const variant of variants)for(const share of [true,false]){
+    const roots=technologyRoots(variant,m.d,tech);
+    for(const route of [...(m.d>=5||tech?[cloneRoots(roots,share)]:[]),accelerated(cloneRoots(roots,share),Math.max(...factors)),accelerated(distinctSources(cloneRoots(roots,share)),Math.max(...factors)),tiered(roots,factors,share)]){
       const key=hashGraph(route);if(seen.has(key))continue;seen.add(key);out.push({roots:route,price:cost(route)});
     }
   }
@@ -128,21 +130,21 @@ function parallelLine(unit:Cell[],factor:number):Cell[]{
   assert.equal(new Set(cells.map(c=>c.x+','+c.y)).size,cells.length);
   return cells;
 }
-function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
-  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.d,m.processing??0,from,to,legacy?1:0,...local.industrial!.quotas].join('/');
+function group(m:Mission,from:number,to:number,legacy=false,tech?:TechVariant):Cell[]{
+  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.d,m.processing??0,from,to,legacy?1:0,tech??'',...local.industrial!.quotas].join('/');
   if(legacy)local.lanes=local.lanes!.map(l=>({...l,recipe:foundryLegacyRecipe(l.name)??l.recipe}));
   const old=cache.get(key);if(old)return old;
   const hubs=local.lanes!.map((_,lane):Cell=>({id:'hub',dir:0,x:5,y:lane*9,lane}));
-  const plans=candidates(local,!legacy);
-  for(const candidate of plans.slice(0,to-from===1?10:7)){
-    let c:Cell[]|undefined;try{c=compact(candidate.roots,hubs);}catch{continue;}
+  const plans=candidates(local,!legacy,tech);
+  for(const candidate of plans.slice(0,tech?20:to-from===1?10:7)){
+    let c:Cell[]|undefined;try{c=tech==='dual'||tech==='combined'?dualLayout(candidate.roots,hubs,local.d):compact(candidate.roots,hubs);}catch{continue;}
     if(!c||c.length>constructionLimit)continue;
     const t=qualify(c,local);
     if(t.qualified){cache.set(key,c);return c;}
   }
   // An over-constrained shared graph must not make a contract impossible.
   if(to-from>1){
-    const center=Math.floor((from+to)/2),a=group(m,from,center,legacy),b=group(m,center,to,legacy);
+    const center=Math.floor((from+to)/2),a=group(m,from,center,legacy,tech),b=group(m,center,to,legacy,tech);
     const shift=Math.max(...a.map(c=>c.x))+5-Math.min(...b.map(c=>c.x));
     const cells=[...a,...b.map(c=>({...c,x:c.x+shift,...(c.id==='hub'?{lane:c.lane!+center-from}:{})}))];
     assert(qualify(cells,local).qualified,'Split group '+key);cache.set(key,cells);return cells;
@@ -152,7 +154,7 @@ function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
     // If a dense accelerated DAG cannot be routed, combine independently
     // verified 20-rate lines physically. This also supplies a hard upper bound.
     const slow={...m,industrial:{index:-1,quotas:m.industrial!.quotas.map((q,i)=>i===from?unitRate:q)}};
-    const unit=group(slow,from,to,legacy),cells=parallelLine(unit,Math.ceil(rate/unitRate));
+    const unit=group(slow,from,to,legacy,tech),cells=parallelLine(unit,Math.ceil(rate/unitRate));
     const t=qualify(cells,local);
     if(t.qualified){cache.set(key,cells);return cells;}
   }else{
@@ -166,10 +168,10 @@ function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
   }
   throw Error('No qualifying layout '+key+' '+local.lanes![0].goal);
 }
-function assemble(m:Mission,ends:number[],legacy=false){
+function assemble(m:Mission,ends:number[],legacy=false,tech?:TechVariant){
   const cells:Cell[]=[];let right=0,top=0,rowHeight=0,from=0;
   ends.forEach((end,j)=>{
-    const g=group(m,from,end,legacy),left=Math.min(...g.map(c=>c.x)),minY=Math.min(...g.map(c=>c.y));
+    const g=group(m,from,end,legacy,tech),left=Math.min(...g.map(c=>c.x)),minY=Math.min(...g.map(c=>c.y));
     const width=Math.max(...g.map(c=>c.x))-left+1,height=Math.max(...g.map(c=>c.y))-minY+1;
     if(j&&j%2===0){right=0;top+=rowHeight+5;rowHeight=0;}
     for(const c of g)cells.push({...c,x:c.x-left+right,y:c.y-minY+top,...(c.id==='hub'?{lane:c.lane!+from}:{})});
@@ -221,13 +223,13 @@ export function foundryPlant(d:number,stage:number,reserve=false){
   assert(best,'No calibrated foundry '+d+'/'+stage+' reserve '+reserve);return best;
 }
 // The same physical commissioning search is used for the smaller pilot sites.
-export function pilotPlant(m:Mission){
+export function pilotPlant(m:Mission,tech?:TechVariant){
   const n=m.lanes!.length;
   let best:{cells:Cell[];test:ProductionTest;cost:number}|undefined;
   for(const size of [4,3]){
     const ends=Array.from({length:Math.ceil(n/size)},(_,j)=>Math.min(n,(j+1)*size));
     try{
-      const cells=assemble(m,ends),price=machineCount(cells);
+      const cells=assemble(m,ends,false,tech),price=machineCount(cells);
       if(cells.length>constructionLimit||best&&price>=best.cost&&cells.length>=best.cells.length)continue;
       const test=qualify(cells,m);
       if(test.qualified&&(!best||price<best.cost||price===best.cost&&cells.length<best.cells.length))best={cells,test,cost:price};
