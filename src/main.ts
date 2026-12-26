@@ -1,3 +1,5 @@
+import {masteryChallenge} from './mastery';
+import {achievements,achievementTotals,achievementLabel,awardCount,frontierKey,migrateAchievements,addAwards,completedAwards,type AchievementLedger} from './achievements';
 import {dualModes,constantModes,constantFormula,constantDefault,processorConstants,processorModes,processorProblem,isProcessor} from './processors';
 import {repriceWorkshop} from './plans';
 import {logisticsOrders, logisticsRevisionOrders, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
@@ -65,6 +67,10 @@ const world = $('world') as HTMLCanvasElement,
   ctx = world.getContext('2d')!,
   modal = $('modal') as HTMLDialogElement;
 const paths: Record<string, string> = {
+  trophy: 'M8 3h8v7a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 14v4M8 21h8M9 18h6v3',
+  star: 'm12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1z',
+  target: 'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l8-8M17 4h3v3',
+  link: 'M10 7l2-2a5 5 0 0 1 7 7l-4 4a5 5 0 0 1-7 0M14 17l-2 2a5 5 0 0 1-7-7l4-4a5 5 0 0 1 7 0',
   campaign: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16m6-14v16',
   down: 'M6 9l6 6 6-6',
   install: 'M12 3v12M7 10l5 5 5-5M4 15v5h16v-5',
@@ -143,7 +149,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '5.4.0';
+const version = '5.5.0';
 let prefix = 'mf:1:';
 type Save = Result & {
   seed?: number;
@@ -223,6 +229,7 @@ const indexKey = profileIndex;
 let profiles: Profile[] = [],
   profile: Profile | undefined,
   home = true;
+let achievementLedger:AchievementLedger={},achievementsDirty=false;
 let visibleRecords:(number|undefined)[]=[],visibleGrades:number[]=[];
 let records: (number | undefined)[] = [], grades:number[] = [],
   tree = progressOf([]);
@@ -399,7 +406,7 @@ function hintPanel() {
     caption,
     objective +
       (mission.logistics?'<p>'+esc(mission.logistics.brief)+'</p>'+btn('industrialReport','Contract rules','','outline'):'')+
-      target +
+      target + masteryPanel() +
       (state.plan ? btn('bestFactory','Best factory · ' + state.plan.cost,'','outline') : '') +
       (mission.task?.brief
         ? '<p>' + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range!) + '</p>'
@@ -503,6 +510,10 @@ function selectProfile(p: Profile) {
   ({records:visibleRecords,grades:visibleGrades}=currentScores(dataStore,prefix));
   p.completed=visibleRecords.filter(n=>n!==undefined).length;p.stars=visibleGrades.reduce((a,b)=>a+b,0);
   purchases = read<Purchases>('hints', {});
+  const priorAchievements=read<unknown>('achievements',{});
+  achievementLedger=migrateAchievements(dataStore,prefix,dataStore.keys(),priorAchievements);
+  achievementsDirty=false;
+  if(JSON.stringify(priorAchievements)!==JSON.stringify(achievementLedger))write('achievements',achievementLedger);
   growthCredits=read<Save|undefined>(growthSlot,undefined)?.growth?.records.length??0;
   try {
     solvedDays = dailyWins(dataStore,prefix,dataStore.keys());
@@ -715,7 +726,9 @@ function save() {
   if (id !== -3) {profile.active=id;profile.activeClassic=false;profile.activeEdition='current';profile.campaign5=true;}
   if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
-  dataStore.setMany([[prefix+slot,JSON.stringify(compactSave(state))],[indexKey,JSON.stringify(profiles)]]);
+  const entries:Entry[]=[[prefix+slot,JSON.stringify(compactSave(state))],[indexKey,JSON.stringify(profiles)]];
+  if(achievementsDirty){entries.push([prefix+'achievements',JSON.stringify(achievementLedger)]);achievementsDirty=false;}
+  dataStore.setMany(entries);
 }
 function deliver(ok: boolean, values: V[], lane: number) {
   lastOutput = values;
@@ -782,10 +795,16 @@ function finishOrder(certified: boolean) {
   state.best = Math.min(state.best ?? Infinity, state.finishedCost);
   state.compactBest=Math.min(state.compactBest??(savedLayout(state)?.length??Infinity),state.cells.length);
   archivePlan(state, certified);
+  let earned=0;
+  if(id>=0&&visibleOrder(id)||id===-2||id===growthId){
+    const key=id===growthId?frontierKey(state.growth!.stage):slot;
+    earned=addAwards(achievementLedger,key,completedAwards(mission,state,certified,key));
+    if(earned)achievementsDirty=true;
+  }
   save();
   updateBadge();
   progress();
-  win(grant().total - before);
+  win(grant().total - before,earned);
 }
 function rebuild() {
   floorIndexCells=undefined;floorCost=costOf(state.cells);
@@ -1203,8 +1222,8 @@ function choose(t: string) {
 }
 function medals(n:number){return n?'★'.repeat(n)+'☆'.repeat(3-n):'';}
 function stars(i:number){return medals(visibleGrades[i]??0);}
-function win(reward = 0) {
-  if(id===growthId){growthWin(reward);return;}
+function win(reward = 0,earned=0) {
+  if(id===growthId){growthWin(reward,earned);return;}
   const total = state.finishedCost ?? state.best,
     d = mission.d;
   const next =
@@ -1236,6 +1255,7 @@ function win(reward = 0) {
           credits() +
           ' available</div>'
         : '') +
+      newAchievementPanel(earned)+
       (mission.industrial?'<p>All '+mission.lanes!.length+' depots met their quotas in three consecutive windows. Zero rejected shipments. ':'<p>' +
       mission.count +
       (mission.task
@@ -1263,7 +1283,7 @@ function win(reward = 0) {
       (state.best!==undefined ? ' · Best ' + state.best : '') +
       '<br>' +
       thresholds(mission) +
-      '</div>' +
+      '</div>' + masteryPanel() +
       (id === -2
         ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
         : mission.foundry?'<p>'+esc(domains[d])+' · '+(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.logistics?'<p>Logistics Lab · '+completedLogistics()+' / '+logisticsRevisionOrders.length+' certified.</p>': mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+industrialOrders.length+' certified.</p>'
@@ -1795,11 +1815,12 @@ function growthMenu(){
         (record?'<div class="row"><span class="growth-stars">'+('★'.repeat(rating(record.plan.cost,growthOrders[i])))+('☆'.repeat(3-rating(record.plan.cost,growthOrders[i])))+'</span><span class="growth-record">'+record.plan.cost+' machines · '+badges+'/3 badges</span>'+btn('growthCheckpoint'+i,'Checkpoint','','outline')+'</div>':'')+'</section>';
     }).join(''));
 }
-function growthWin(reward=0){
+function growthWin(reward=0,earned=0){
   const g=state.growth!,stage=g.stage,rec=g.records[stage],last=stage===growthStages.length-1,grade=rating(rec?.plan.cost,mission);
   show(last?'Frontier complete':'Phase certified',
     '<div class="tag">'+svg('flag')+esc(mission.name)+'</div><div class="medals">'+('★'.repeat(grade))+('☆'.repeat(3-grade))+'</div>'+
     (reward?'<div class="hint-earned">'+svg('bulb')+'+'+reward+' hint credit'+(reward===1?'':'s')+' · '+credits()+' available</div>':'')+
+    newAchievementPanel(earned)+
     '<p>All '+mission.lanes!.length+' depots passed commissioning. Zero rejections.</p>'+
     '<div class="output">Best '+(rec?.plan.cost??machineCount())+' machines · '+thresholds(mission)+'</div>'+
     '<p>'+g.records.length+' / '+growthStages.length+' phases certified · '+growthStars(g)+' Frontier stars</p>'+
@@ -2071,6 +2092,36 @@ function industrialReport(test?:ProductionTest){
       (record?btn('restoreProductionAsk','Restore best benchmark','','outline'):'')+
       (mission.foundry&&mission.foundry.stage>0&&read<Save|undefined>(activeOrderKey(id-1),undefined)?.plan?btn('foundryRestore','Previous checkpoint','','outline'):'')+btn('hint','Current hint','','outline')+'</div>');
 }
+function masteryPanel(){
+  if(id<0||recordOf(state)===undefined)return '';
+  const c=masteryChallenge(slot,mission.name);if(!c)return '';
+  const achieved=!!((achievementLedger[slot]??0)&64);
+  return '<section class="mastery-challenge '+(achieved?'earned':'')+'"><div class="mastery-title">'+svg('trophy')+'<b>Mastery challenge'+(achieved?' · ✓ Earned':'')+'</b></div>'+
+    '<h3>'+esc(c.title)+'</h3><p>'+esc(c.description)+(c.budget!==undefined?' Maximum '+c.budget+' machines.':'')+'</p>'+
+    (!achieved?'<small>Optional · Complete the same order again under these rules.</small>':'')+'</section>';
+}
+function newAchievementPanel(mask:number){
+  if(!mask)return '';
+  return '<section class="achievement-earned"><div class="row"><b>'+svg('trophy')+' '+(awardCount(mask)===1?'Achievement unlocked':'Achievements unlocked')+'</b>'+
+    btn('achievements','View all','','outline')+'</div><div class="achievement-names">'+achievements.filter(a=>!!(mask&a.bit)).map(a=>esc(a.title)).join(' · ')+'</div></section>';
+}
+function achievementMenu(){
+  const stats=achievementTotals(achievementLedger);
+  show('Achievements','<div class="metric-cards achievement-metrics"><div><small>Distinctions earned</small><b>'+stats.total+'</b></div><div><small>Distinct contracts</small><b>'+stats.contracts+'</b></div></div>'+
+    '<p>Earn each distinction once per contract, daily date or Frontier phase. Different successful layouts can unlock different distinctions.</p>'+
+    '<div class="achievement-list">'+achievements.map((a,i)=>'<section class="achievement-card '+(stats.counts[i]?'earned':'')+'"><div class="achievement-card-top"><div class="achievement-icon">'+svg(a.icon)+'</div><div><h3>'+esc(a.title)+'</h3><span>'+esc(a.description)+'</span></div><strong>×'+stats.counts[i]+'</strong></div>'+
+      (stats.counts[i]?btn('achievementDetail'+i+'-0','Earned contracts','','outline'):'')+'</section>').join('')+'</div>'+
+    '<p class="lab-note">Achievements do not change stars, research points or hint credits. Sandbox and custom orders are excluded.</p>'+
+    '<div class="actions">'+btn('menu','Factory map','','outline')+btn('close','Back to floor','','dark')+'</div>');
+}
+function achievementDetail(i:number,page=0){
+  const a=achievements[i];if(!a)return;
+  const entries=Object.entries(achievementLedger).filter(([,mask])=>mask&a.bit).flatMap(([key])=>{const label=achievementLabel(key);return label?[{...label,kind:a.id==='mastery'?(masteryChallenge(key,label.title)?.title??label.kind):label.kind}]:[]});
+  const size=40,pages=Math.max(1,Math.ceil(entries.length/size));page=Math.max(0,Math.min(pages-1,page));
+  show(a.title,'<p>'+esc(a.description)+'</p><div class="row"><b>'+entries.length+' distinct contract'+(entries.length===1?'':'s')+'</b>'+btn('achievements','All achievements','','outline')+'</div>'+
+    entries.slice(page*size,(page+1)*size).map(e=>'<div class="achievement-record"><span>'+esc(e.title)+'<small>'+esc(e.kind)+'</small></span><b>✓</b></div>').join('')+
+    (pages>1?'<div class="actions">'+(page?btn('achievementDetail'+i+'-'+(page-1),'Previous','','outline'):'')+'<span>Page '+(page+1)+' / '+pages+'</span>'+(page+1<pages?btn('achievementDetail'+i+'-'+(page+1),'Next','','outline'):'')+'</div>':''));
+}
 function menu() {
   show(
     'Factory map',
@@ -2095,6 +2146,7 @@ function menu() {
       btn('editor', svg('edit') + 'Order editor') +
       btn('scores', svg('speed') + 'Technology · '+researchPoints()+' RP') +
       btn('blueprints',svg('duplicate')+'Blueprints')+
+      btn('achievements',svg('trophy')+'Achievements · '+achievementTotals(achievementLedger).total)+
       '</div>' +
       btn(
         'calendar',
@@ -3516,7 +3568,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics and mathematical processors permanently in each saved game. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from A and B in one tile, releasing them forward and clockwise. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines appear together at the top of the Machine library. Daily retains its original roster; Input Lab grants Distributor and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map → Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics and mathematical processors permanently in each saved game. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from A and B in one tile, releasing them forward and clockwise. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines appear together at the top of the Machine library. Daily retains its original roster; Input Lab grants Distributor and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map → Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>',
   );
 }
 function rememberView(){previousView=cameraView(cam,innerWidth,innerHeight);}
@@ -3595,6 +3647,9 @@ function settings() {
   );
 }
 function dispatch(a: string) {
+  if(a==='achievements'){achievementMenu();return;}
+  const awardPage=/^achievementDetail(\d+)-(\d+)$/.exec(a);
+  if(awardPage){achievementDetail(Number(awardPage[1]),Number(awardPage[2]));return;}
   if(handleNavigator(a))return;
   if(a==='toggleHUD'){compactHUD=!compactHUD;write('compactHUD',compactHUD);order();scaleUI();return;}
   if(/^graphics-(auto|full|economy)$/.test(a)){graphics=a.slice(9) as Graphics;write('graphics',graphics);settings();return;}

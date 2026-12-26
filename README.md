@@ -343,3 +343,32 @@ scores are recomputed from current objectives. Older save data remains
 readable for prior unlocks and earned credits, without transferring old
 scores to different challenges. Best verified factories and ongoing
 industrial phase checkpoints for current orders remain available.
+
+## Achievements and mastery challenges (5.5.0)
+
+The Factory map has an **Achievements** collection for each saved game.
+Three-star engineering and Beyond the reference track verified machine
+records; Direct assembly requires a contract with a reference of at least
+four machines, a three-star result, and no belts, crossings or tunnel
+endpoints. Compact industry, Lean supply and Reserve power track qualified
+industrial layouts against their corresponding engineering goals. Fixed
+freight supply does not award Lean supply or Reserve power automatically.
+
+Each distinction is awarded once per distinct current contract, daily date
+or Frontier phase. Different successful layouts may earn different
+distinctions. The count survives replay, clearing a floor and reload, and
+is included in backups. Old current scores and genuine archived layouts
+are reconciled on load; a historical numerical score alone cannot prove
+the geometry of a factory. Retired editions, the Sandbox and custom orders
+do not contribute. No achievement grants hint credits, research points
+or extra stars.
+
+Seven selected existing orders have optional contract-specific mastery
+challenges: alternative mathematical constructions with restricted
+operations, source resources or routing. The game reveals their rules
+only after the player first completes the respective order; there is no
+list of unearned special contracts. Each has a bounded machine budget and
+a physically verified witness. Hidden Input Lab validation still applies.
+A first solution that already satisfies its extra constraint earns the
+mastery distinction immediately. See `mastery-tests.ts` for offline
+verification, not player-facing solutions.

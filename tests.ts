@@ -773,3 +773,8 @@ runLogisticsRevisionTests();
 
 import {runProcessorTests} from './processor-tests';
 runProcessorTests();
+
+import {runAchievementTests} from './achievement-tests';
+runAchievementTests();
+import {runMasteryTests} from './mastery-tests';
+runMasteryTests();

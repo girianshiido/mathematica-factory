@@ -1,3 +1,4 @@
+import {validAchievementLedger} from './achievements';
 import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
 import { validResearch } from './research';
@@ -160,6 +161,7 @@ export function parseBackup(text:string):Backup{
     try{value=JSON.parse(raw);}catch{throw Error('Unreadable entry: '+key.slice(0,40));}
     let valid=false;
     if(workshopSlot(key)){value=repriceWorkshop(value);valid=validWorkshop(value,key);if(valid)row[1]=JSON.stringify(value);}
+    else if(key==='achievements')valid=validAchievementLedger(value);
     else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels'||key==='compactHUD')valid=typeof value==='boolean';
     else if(key==='graphics')valid=['auto','full','economy'].includes(value);
