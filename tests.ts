@@ -804,3 +804,6 @@ for(const m of [...frontierOrders.flatMap(order=>order.lanes!),...freightOrders]
 
 import {runQualityTests} from './quality-tests';
 runQualityTests();
+
+import {runLateFoundryTests} from './late-foundry-tests';
+runLateFoundryTests();

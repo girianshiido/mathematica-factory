@@ -1,3 +1,4 @@
+import {lateFoundrySlots} from './late-foundries';
 import {qualityCampaign} from './quality-contracts';
 import {timingVersion,timingCurrent} from './timing';
 import {validAchievementLedger} from './achievements';
@@ -103,6 +104,11 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
       // The revised Lab adds identity, mathematical transformations, deadlines
       // and independently commissioned regimes. Re-run the archived plan, rather
       // than trusting numeric counts which cannot establish those constraints.
+      if(m?.lanes?.some(l=>l.cycle)){
+        const test=new ProductionTest(c,m);while(!test.done)test.step();
+        const actual=test.record();
+        if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows)||JSON.stringify(actual.stabilityWindows)!==JSON.stringify(r.stabilityWindows))return false;
+      }
       if(logistics?.revision){
         const m=mission??ordersBySlot.get(slot)!;
         const test=new ProductionTest(c,m,false,0,r.commissionVersion===undefined);while(!test.done)test.step();
@@ -185,7 +191,7 @@ export function parseBackup(text:string):Backup{
       // Exact former slots of the 5.9 objectives are retired, but an export made
       // before this update must still be importable. Their scores stay historical.
       if(object(value)){
-        const oldSlots=new Set([...qualityCampaign.keys()].map(orderKey));
+        const oldSlots=new Set([...qualityCampaign.keys(),...lateFoundrySlots].map(orderKey));
         value=Object.fromEntries(Object.entries(value).filter(([k,mask])=>!oldSlots.has(k)||!int(mask,1,63)));
       }
       valid=validAchievementLedger(value);if(valid)row[1]=JSON.stringify(value);

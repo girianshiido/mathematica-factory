@@ -142,6 +142,7 @@ export type Mission = {
   task?: Batch['task'];
   recipe?: string;
   stream?: V[];
+  cycle?: V[]; // Perpetual ordered stream, indexed independently at each depot.
   lanes?: Mission[];
   industrial?: {index:number; quotas:number[]; reserve?:number[]; previousQuotas?:number[]; balanceVersion?:number};
   logistics?: LogisticsSpec;
@@ -662,8 +663,8 @@ export class Factory {
           }
           const index = n.sent ?? 0;
           if (order.stream && index >= order.stream.length) continue;
-          const ok = order.stream ? eq(a, order.stream[index]) : order.test(a, b);
-          if (!ok) n.err = order.stream ? 'Wrong term. Edit or restart the line.' : 'Rejected';
+          const ok = order.stream ? eq(a, order.stream[index]) : order.cycle ? eq(a, order.cycle[index % order.cycle.length]) : order.test(a, b);
+          if (!ok) n.err = order.stream || order.cycle ? 'Wrong term. Edit or restart the line.' : 'Rejected';
           if (order.stream && !ok) n.sent = order.stream.length;
           else if (ok) n.sent = index + 1;
           this.deliver(ok, args, lane);

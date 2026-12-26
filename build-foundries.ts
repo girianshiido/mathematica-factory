@@ -58,7 +58,7 @@ function hashGraph(roots:Wire[]){
   return roots.map(visit).join(',')+'|'+parts.join(';');
 }
 function candidates(m:Mission,large=true){
-  const factors=m.industrial!.quotas.map(n=>n/quotaUnit(m));
+  const factors=m.industrial!.quotas.map(n=>Math.ceil(n/quotaUnit(m)));
   const variants=foundryRoots(m,large),out:Candidate[]=[],seen=new Set<string>();
   if(process.argv.includes('--search48')&&m.lanes!.every(l=>l.target)){
     const targets=m.lanes!.map(l=>l.target!);
@@ -66,7 +66,7 @@ function candidates(m:Mission,large=true){
     variants.push(...sharedSearch(targets,alternatives,m.d,Math.min(m.par,60)).slice(0,8));
   }
   for(const roots of variants)for(const share of [true,false]){
-    for(const route of [accelerated(cloneRoots(roots,share),Math.max(...factors)),accelerated(distinctSources(cloneRoots(roots,share)),Math.max(...factors)),tiered(roots,factors,share)]){
+    for(const route of [...(m.d>=5?[cloneRoots(roots,share)]:[]),accelerated(cloneRoots(roots,share),Math.max(...factors)),accelerated(distinctSources(cloneRoots(roots,share)),Math.max(...factors)),tiered(roots,factors,share)]){
       const key=hashGraph(route);if(seen.has(key))continue;seen.add(key);out.push({roots:route,price:cost(route)});
     }
   }
@@ -152,7 +152,7 @@ function group(m:Mission,from:number,to:number,legacy=false):Cell[]{
     // If a dense accelerated DAG cannot be routed, combine independently
     // verified 20-rate lines physically. This also supplies a hard upper bound.
     const slow={...m,industrial:{index:-1,quotas:m.industrial!.quotas.map((q,i)=>i===from?unitRate:q)}};
-    const unit=group(slow,from,to,legacy),cells=parallelLine(unit,rate/unitRate);
+    const unit=group(slow,from,to,legacy),cells=parallelLine(unit,Math.ceil(rate/unitRate));
     const t=qualify(cells,local);
     if(t.qualified){cache.set(key,cells);return cells;}
   }else{

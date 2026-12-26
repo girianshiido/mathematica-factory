@@ -1,3 +1,4 @@
+import {lateFoundryPars} from './late-foundry-pars';
 import {quotaUnit,quotaCeiling,timingCurrent} from './timing';
 import { type Mission } from './game';
 import { type ProductionRecord, benchmarkCadence, windowTicks, testedWindows, commissionVersion } from './production';
@@ -41,7 +42,7 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
 }
 export function engineeringGoals(m:Mission){
   if(m.logistics)return {machines:m.par,compact:m.logistics.footprint,sources:0};
-  return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.foundry?foundryPars[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
+  return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.foundry?(m.d>=5?lateFoundryPars:foundryPars)[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
   const goals=engineeringGoals(m);

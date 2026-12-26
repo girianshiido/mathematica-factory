@@ -92,7 +92,7 @@ export function commissioningTopology(factory:Factory){
     from.next.push(to);to.prev.push(from);
   }
   const seen=new Set<Vertex>();
-  let warmup=120,longTest=false;
+  let warmup=120,longTest=!!factory.mission.cycle||!!factory.mission.lanes?.some(l=>l.cycle);
   for(const depot of depots){
     if(seen.has(depot))continue;
     const component=[depot];seen.add(depot);

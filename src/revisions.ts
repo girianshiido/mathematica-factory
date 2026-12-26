@@ -1,3 +1,4 @@
+import {lateFoundries} from './late-foundries';
 import { reference } from './contracts';
 import { eq, str } from './math';
 import type { Mission, Cell } from './game';
@@ -115,6 +116,7 @@ for (const [d,world] of plans.entries()) for (const [order,name,lead,...recipes]
   revised.set(index,calibrated(lanes.length===1?first:{...first,name,goal:lanes.length+' simultaneous shipments',target:undefined,recipe:undefined,lanes},'rev'+index));
 }
 for(const [d,world] of foundries.entries()) for(const [stage,m] of world.entries()) revised.set(foundryIndex(d,stage),m);
+for(const [d,world] of lateFoundries.entries()) for(const [stage,m] of world.entries()) revised.set(foundryIndex(d+5,stage),m);
 export function revisionFloor(m:Mission):Cell[]{
   if(m.foundry)return foundryFloor(m);
   return Array.from({length:m.lanes?.length??1},(_,lane)=>({id:'hub',dir:0,x:5,y:lane*7,lane}));

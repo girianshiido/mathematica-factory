@@ -466,3 +466,13 @@ The calendar contains 56 new authored mathematical orders across the seven mathe
 All 88 new mathematical contracts have a physically routed factory verified at three source cadences. Their three-star thresholds are witnessed costs, not claims of mathematical optimality. Reference factories use ordinary machines rather than requiring research. Existing progression, research and previously granted hint credits remain; replaced objectives have new current slots and must be solved anew for their own stars. Earlier saved layouts are not offered as obsolete selectable levels. Old exported saves containing achievement records for the retired objectives are importable; the current achievement catalogue does not award those records to the new objectives.
 
 Regenerate the test-only reference floors and machine targets with `build-quality.ts --generate` (shards `c5`, `c6`, `d0`–`d6`). The original calendar generation and optimization regression suites explicitly retain their historical deck for comparisons.
+
+## 6.0.0 — Sequence clockworks and calculus refineries
+
+Orders 25–32 of both Sequences and Functions are now evolving industrial foundries, unlocked after the eight foundations and four commissions among orders 9–24. Each site starts with two customers and expands to twelve over eight phases. The preceding certified plan is carried forward, and customers and quotas are never removed or reduced. Later phases move from industrial machining to precision machining.
+
+The Sequence clockworks require indefinitely repeated indexed streams instead of finite batches or constant targets: residue clocks, mixed-radix encoding, rotating complex signals, and matrix products. Each customer independently expects the exact next term starting at n = 1. Wrong, skipped or duplicate terms fail commissioning, including warm-up. Periodic customers are always tested for twelve consecutive rate windows; their inspector displays the next expected term. The Calculus refinery builds a shared network of exponential-polynomial responses, derivatives, zero-based primitives, reflected signals and a Wronskian.
+
+All sixteen phases have physically verified ordinary-machine references for their machine, compactness and source targets, as well as independently checked reserve plans. These are constructive upper bounds, not proofs of optimality. Historic scores, research and credits are retained, but the replaced orders now require their own current certifications. Previous objectives are no longer selectable. Imported periodic industrial certificates are replayed against the actual archived plan.
+
+Regenerate the test-only reference floors and targets with `build-late-foundries.ts`. 
