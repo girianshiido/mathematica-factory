@@ -1,6 +1,6 @@
 import {dualModes,constantModes,constantDefault} from './processors';
 import { SpatialIndex } from './spatial';
-import { type Cell, type Node, Factory, catalog, dx, dy } from './game';
+import { type Cell, type Node, Factory, beltInlet, catalog, dx, dy } from './game';
 import { type V, str } from './math';
 import { controlIds, comparisons } from './control';
 type C = CanvasRenderingContext2D;
@@ -196,7 +196,8 @@ function block(n: Cell, hot = false, error = false) {
   c.restore();
 }
 function belt(n: Cell, ports: number[], phase: number) {
-  const sides = [n.dir, ...(ports.length ? ports : [(n.dir + 2) % 4])];
+  const inlet=beltInlet(n);
+  const sides=[n.dir,...(inlet!==undefined?[inlet]:ports.length?ports:[(n.dir+2)%4])];
   c.save();
   rect(-33, -29, 66, 68, 14, '#27353e33');
   for (const [w, col] of [
@@ -228,7 +229,7 @@ function belt(n: Cell, ports: number[], phase: number) {
   }
   c.rotate((n.dir * Math.PI) / 2);
   path([-5, -12, 6, 0, -5, 12], '#2d383d', 9);
-  path([-5, -12, 6, 0, -5, 12], '#c4ceca', 5);
+  path([-5, -12, 6, 0, -5, 12], inlet===undefined?'#c4ceca':'#79f5d2', 5);
   c.restore();
 }
 export function icon(id: string, res = '2', dir = 0) {
@@ -466,7 +467,7 @@ export function paint(
   const raster=s<=100&&quality!=='full';
   const frame=Math.floor(((t*6.25)%1)*8);
   for (const n of nodes) if (n.id === 'belt') here(n, () => {
-    if(raster)sprite('belt/'+n.dir+'/'+n.inlets.join(',')+'/'+frame,()=>belt(n,n.inlets,frame/8));
+    if(raster)sprite('belt/'+n.dir+'/'+(n.mode??0)+'/'+n.inlets.join(',')+'/'+frame,()=>belt(n,n.inlets,frame/8));
     else belt(n,n.inlets,(t*6.25)%1);
   });
   for (const m of visibleMoves(f,x0-1,x1+1,y0-1,y1+1))

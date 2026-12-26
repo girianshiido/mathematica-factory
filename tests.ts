@@ -1,3 +1,5 @@
+import {runBeltTests} from "./belt-tests";
+runBeltTests();
 import {runTimingTests} from "./timing-tests";
 runTimingTests();
 import {runLogisticsRevisionTests} from './logistics-revision-tests';
@@ -783,3 +785,12 @@ runMasteryTests();
 
 import {runMultiplexerTests} from './multiplexer-tests';
 runMultiplexerTests();
+
+import {hintsFor as checkHints} from './src/hints';
+import {growthOrders as frontierOrders} from './src/growth';
+import {logisticsRevisionOrders as freightOrders} from './src/logistics';
+for(const m of [...frontierOrders.flatMap(order=>order.lanes!),...freightOrders]){
+  const [lead,route]=checkHints(m);
+  if(!lead?.trim()||!route?.trim()||lead===route||lead===m.logistics?.brief)
+    throw Error('Missing or duplicated hint for '+m.name);
+}

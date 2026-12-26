@@ -29,7 +29,7 @@ export const resources = (d: number) => [
 // Display, mark, number of inputs, domain, instructions
 export const catalog: Record<string, [string, string, number, number, string]> = {
   feed: ['Input', 'X', 0, 0, 'Input station. Sends one value per row.'],
-  belt: ['Belt', '»', 1, 0, 'Drag a path. Corners follow your finger.'],
+  belt: ['Belt', '»', 1, 0, 'Drag a path. Tap a belt to choose which side can feed it.'],
   cross: ['Crossing', '⇢', 2, 0, 'Two independent straight belts. Rotate to align both arrows. Free.'],
   src: ['Source', '2', 0, 0, 'Produces one raw item every three ticks.'],
   add: ['Add', '+', 2, 0, 'A + B. Scalars added to matrices multiply I.'],
@@ -351,6 +351,10 @@ export type Cell = {
   program?: string[];
   lane?: number;
 };
+// Store the inlet relative to the travel direction so rotated blocks keep their shape.
+export function beltInlet(n: Pick<Cell,'dir'|'mode'>) {
+  return n.mode===1 ? (n.dir+2)%4 : n.mode===2 ? (n.dir+3)%4 : n.mode===3 ? (n.dir+1)%4 : undefined;
+}
 export type Node = Cell & {
   inlets: number[];
   exits: number[];
@@ -457,10 +461,8 @@ export class Factory {
     for (const n of this.nodes.values()) n.neighbors=dx.map((x,d)=>this.at(n.x+x,n.y+dy[d]));
     for (const n of this.nodes.values()) {n.inlets = this.ports(n);n.arityCount=this.arity(n);}
     for (const n of this.nodes.values()) {
-      if(n.id==='split')n.activeExits=n.exits.filter(d=>{
-        const other=this.near(n,d);return other&&!other.exits.includes((d+2)%4);
-      });
-      else if(n.id==='distributor'||n.id==='overflow'||n.id==='dual')n.activeExits=n.exits.filter(d=>this.near(n,d)?.inlets.includes((d+2)%4));
+      if(['split','distributor','overflow','dual'].includes(n.id))
+        n.activeExits=n.exits.filter(d=>this.connected(n,d));
       else n.activeExits=n.exits;
       if(n.id==='priorityMerger')n.priorityPorts=[(n.dir+2)%4,(n.dir+3)%4,(n.dir+1)%4].filter(d=>n.inlets.includes(d));
     }
@@ -483,6 +485,7 @@ export class Factory {
     return n.id === 'hub' ? [] : ['split','distributor'].includes(n.id) ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
   }
   ports(n: Cell) {
+    if(n.id==='src'||n.id==='feed')return [];
     if(n.id==='tunnelOut')return this.tunnelOrigins.has(key(n.x,n.y))?[(n.dir+2)%4]:[];
     const ds = [3, 2, 1, 0]
       .map((t) => (t + n.dir) % 4)
@@ -490,6 +493,10 @@ export class Factory {
         const other = this.near(n, d);
         return other && !this.outputs(n).includes(d) && this.outputs(other).includes((d + 2) % 4) && other.id!=='tunnelIn';
       });
+    if(n.id==='belt'){
+      const side=beltInlet(n);
+      return side===undefined ? ds : ds.filter(d=>d===side);
+    }
     if(n.id==='switch') return [(n.dir+2)%4,(n.dir+3)%4].filter(d=>ds.includes(d));
     if(['distributor','overflow','tunnelIn'].includes(n.id))return ds.filter(d=>d===(n.dir+2)%4);
     if(n.id==='selector'||n.id==='multiplexer') return ds;
@@ -498,10 +505,12 @@ export class Factory {
   arity(n: Cell) {
     return n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];
   }
-  private canTransfer(n:Cell,d:number){
-    const t=this.outlet(n,d),back=(d+2)%4;
-    return !!t&&t.id!=='src'&&t.id!=='feed'&&!t.input.has(back)&&!t.exits.includes(back)&&t.inlets.includes(back)&&
+  private connected(n:Cell,d:number,t=this.outlet(n,d)){
+    return !!t && t.inlets.includes((d+2)%4) &&
       (t.id!=='tunnelOut'||this.tunnelOrigins.get(key(t.x,t.y))===n);
+  }
+  private canTransfer(n:Cell,d:number,t=this.outlet(n,d)){
+    return !!t && !t.input.has((d+2)%4) && this.connected(n,d,t);
   }
   step(drain = false) {
     this.moves = [];
@@ -722,11 +731,7 @@ export class Factory {
         if(n.readyAt!==undefined&&this.time<n.readyAt)continue;
         const d=n.id==='overflow'?(this.canTransfer(n,n.dir)?n.dir:(n.dir+1)%4):pending;
         const t=this.outlet(n,d),back=(d+2)%4;
-        // Existing machines retain their exact transfer semantics. New
-        // directed devices admit data only through their actual input ports.
-        if(!t||t.id==='src'||t.id==='feed'||t.input.has(back)||t.exits.includes(back))continue;
-        if(['switch','distributor','overflow','tunnelIn','tunnelOut','dual','constant','multiplexer'].includes(t.id)&&!t.inlets.includes(back))continue;
-        if(t.id==='tunnelOut'&&this.tunnelOrigins.get(key(t.x,t.y))!==n)continue;
+        if(!t||!this.canTransfer(n,d,t))continue;
         t.input.set(back,v);
         n.out.delete(pending);
         this.moves.push({x:n.x,y:n.y,d,v});

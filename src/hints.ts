@@ -297,8 +297,22 @@ function construction(recipe: string) {
   const route = stack[0];
   return route.startsWith('(') ? route.slice(1, -1) : route;
 }
+const freightLeads = [
+  'Each shipment has a unique ID. Two copies of the same ID cannot satisfy two customers.',
+  'A press can finish only 30 pieces per window. Compare that capacity with the total demand.',
+  'Write out the first six shipment indices. What repeats every two arrivals?',
+  'There are only 15 free slots per window after premium cargo. An equal split would waste premium slots.',
+  'A fixed split of the reserve will be wrong as soon as the two premium rates swap.',
+  'The scarce resource is a free processing slot. Decide who deserves it before starting the work.',
+  'The primary customer sets the pace. Its ability to accept the next shipment is a useful signal.',
+  'Calculate the freight left after each customer in each regime. The remaining fraction changes.',
+  'The press can accept 20 items per window before the upgrade and 30 afterwards. No single fixed ratio fits both.',
+  'Look for two free tiles on the same row or column on opposite sides of the protected strip.',
+  'Trace one crate from its source. Count transfers along the shortest surface path before considering throughput.',
+  'Identify which decisions depend on cargo origin, which depend on capacity and which always use equal shares.',
+];
 export function hintsFor(m: Mission): [string, string] {
-  if(m.logistics?.revision)return [m.logistics.brief,m.hint];
+  if(m.logistics?.revision)return [freightLeads[m.logistics.index]??m.logistics.brief,m.hint];
   if(m.logistics)return [[
     'Original crates must be divided, not copied. Work backward from each customer’s quota.',
     'The preferred cargo must win arbitration when both inputs are ready.',

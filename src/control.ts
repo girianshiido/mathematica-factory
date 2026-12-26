@@ -12,7 +12,7 @@ export const statefulIds = ['sum','lag','delta','rec','register','buffer','delay
 export const comparisons = ['=', '≠', '<', '≤', '>', '≥'];
 export const capacities = [4, 8, 16, 32];
 export const delays = [1, 2, 4, 8];
-export const modeCount = (id: string) => id==='dual'?dualModes.length:id==='constant'?constantModes.length:id === 'compare' ? comparisons.length : id === 'buffer' ? capacities.length : id === 'delay' ? delays.length : undefined;
+export const modeCount = (id: string) => id==='belt'?4: id==='dual'?dualModes.length:id==='constant'?constantModes.length:id === 'compare' ? comparisons.length : id === 'buffer' ? capacities.length : id === 'delay' ? delays.length : undefined;
 export const controlSetting = (id: string, mode = 0) => id === 'compare' ? 'A ' + comparisons[mode] + ' B' : id === 'buffer' ? capacities[mode] + ' slots' : id === 'delay' ? delays[mode] + ' extra ticks' : '';
 export function compare(a: V, b: V, mode = 0): V {
   if (mode < 2) return num(Number(mode === 0 ? eq(a,b) : !eq(a,b)));

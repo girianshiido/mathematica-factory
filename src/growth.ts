@@ -49,7 +49,7 @@ export const growthOrders:Mission[]=growthStages.map((s,stage)=>{
     for(const [pair,n] of g.raised)quotas[pair*2]=quotas[pair*2+1]=n;
     for(let j=0;j<2;j++){
       const recipe=growthRecipes[i][j],target=reference(recipe)[0];
-      lanes.push({name:g.titles[j],d:g.domain,recipe,target,goal:str(target),test:(v:V)=>eq(v,target),par:0,count:20,hint:g.hint});
+      lanes.push({name:g.titles[j],d:g.domain,recipe,target,goal:str(target),test:(v:V)=>eq(v,target),par:0,count:20,lead:g.hint,hint:g.hint});
     }
   }
   return {name:s.name,d:s.domain,goal:lanes.length+' continuous production lines',lanes,count:20,par:growthPars[stage]?.machines??0,
