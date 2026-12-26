@@ -2419,3 +2419,151 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 .engineering-card .row strong.good,.engineering-card .reading .good{color:#147865}
 .engineering-card .row strong.bad,.engineering-card .reading .bad{color:#a73524}
 .engineering-card .benchmark-info{min-width:0}
+
+/* 6.2.1: campaign and frequent construction tools take precedence over side modes.
+   Keep the same visual language, but make the main routes fit on a small phone. */
+dialog:has(.map-campaign),dialog:has(.branch-tabs),dialog:has(.machine-library) {
+  width:min(680px,96vw);
+  padding:16px;
+}
+dialog:has(.map-campaign) .sectiontop,
+dialog:has(.branch-tabs) .sectiontop,
+dialog:has(.machine-library) .sectiontop {margin-bottom:8px;}
+.map-section-heading {
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  margin:12px 0 6px;min-width:0;
+}
+.map-section-heading h3 {margin:0;font-size:1rem;}
+.map-section-heading>span {font:600 .72rem Mono,monospace;color:var(--muted);text-align:right;overflow-wrap:anywhere;min-width:0;}
+.map-campaign .map-section-heading:first-child {margin-top:0;}
+.map-resume {display:flex;gap:7px;align-items:stretch;margin-bottom:9px;}
+.map-resume>button:first-child {flex:1;justify-content:space-between;text-align:left;min-width:0;white-space:normal;min-height:54px;padding:7px 10px;}
+.map-resume>button:first-child>span {min-width:0;}
+.map-resume small {display:block;font:600 .7rem Mono,monospace;margin-bottom:3px;overflow-wrap:anywhere;}
+.map-resume strong {display:block;font-size:.95rem;overflow-wrap:anywhere;line-height:1.13;}
+.map-resume .resume-arrow {font-size:1.15rem;flex:none;}
+.map-resume>button:last-child:not(:first-child) {font-size:.77rem;white-space:normal;padding:5px 8px;max-width:90px;min-width:0;}
+.campaign-worlds {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.campaign-world {
+  position:relative;display:grid;grid-template-columns:31px minmax(0,1fr) auto;gap:7px;
+  min-height:53px;padding:6px 8px;min-width:0;text-align:left;white-space:normal;
+  border:1px solid var(--line);background:#fff;align-items:center;
+}
+.campaign-world.chosen {border-color:#d68246;background:#ffedda;box-shadow:inset 3px 0 #e46b23;}
+.campaign-world:disabled {opacity:.72;background:#eef0e9;}
+.world-symbol {display:grid;place-items:center;min-height:33px;border-radius:6px;background:#e8ede7;color:#49685c;font:700 1rem Mono,monospace;}
+.campaign-world>span{min-width:0;}
+.campaign-world strong {display:block;font-size:.92rem;line-height:1.08;overflow-wrap:anywhere;}
+.campaign-world small {display:block;font:400 .72rem/1.15 Arial,sans-serif;color:var(--muted);margin-top:3px;overflow-wrap:anywhere;}
+.campaign-world em{font:600 .72rem Mono,monospace;color:var(--green);font-style:normal;text-align:right;white-space:nowrap;}
+.campaign-world:disabled em{color:var(--muted);}
+.optional-heading {margin-top:8px;}
+.optional-heading h3 {font-size:.85rem;}
+.map-challenges {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.map-challenges>button {min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
+.map-secondary {justify-content:flex-start;border:1px solid var(--line);background:#fff;text-align:left;padding:7px;gap:7px;}
+.map-secondary svg {width:23px;height:23px;color:#527168;flex:none;}
+.map-secondary span {min-width:0;font-size:.84rem;line-height:1.14;}
+.map-secondary small {display:block;font:600 .7rem Mono,monospace;color:var(--muted);margin-top:3px;}
+.map-footer {font-size:.72rem;margin:10px 0 0;color:var(--muted);}
+.branch-toolbar {display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:7px;}
+.branch-toolbar>b {font:600 .78rem Mono,monospace;color:var(--muted);}
+.branch-tabs,.library-tabs {display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr));}
+.branch-tabs button,.library-tabs button {display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;white-space:normal;text-align:center;padding:6px 3px;font-size:.82rem;min-height:44px;gap:2px;line-height:1.12;}
+.branch-tabs small {font:600 .67rem Mono,monospace;color:var(--muted);}
+.branch-tabs .chosen,.library-tabs .chosen{background:#ffead3;border-color:#ce7935;box-shadow:inset 0 -2px #e99e59;}
+.branch-order {min-height:48px;padding:8px;gap:8px;}
+.map-details {margin-top:8px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 10px;}
+.map-details>summary {cursor:pointer;min-height:42px;padding:11px 0;font-size:.9rem;}
+.map-details>summary small {float:right;margin-left:8px;color:var(--muted);font:600 .73rem Mono,monospace;}
+.map-details[open]>summary {border-bottom:1px solid var(--line);margin-bottom:8px;}
+.map-details .grid,.map-details .calendar-link,.map-details .lab-link {margin-bottom:8px;}
+.library-tabs {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;}
+.library-tabs button {font-size:.83rem;}
+.common-machines {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;}
+.common-machine {
+  flex-direction:column;justify-content:center;align-items:center;gap:2px;
+  min-width:0;min-height:72px;padding:5px 2px;background:#fff;border:1px solid var(--line);
+  overflow-wrap:anywhere;white-space:normal;text-align:center;
+}
+.common-machine img {width:34px;height:34px;object-fit:contain;flex:none;}
+.common-machine span {font-size:.8rem;line-height:1.1;min-width:0;}
+.common-machine small {display:block;font:600 .67rem Mono,monospace;color:var(--muted);margin-top:2px;}
+.common-machine:hover {background:#fff0dd;border-color:#d68246;}
+.library-context {margin:8px 0;font-size:.76rem;color:var(--muted);}
+dialog .library-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.library-grid button {min-width:0;padding:7px;gap:7px;flex-direction:row;align-items:flex-start;}
+.library-grid button img {width:34px;height:34px;flex:none;}
+.library-grid button span {min-width:0;overflow-wrap:anywhere;font-size:.87rem;}
+.library-grid button small {font-size:.76rem;line-height:1.28;}
+.library-footer {display:flex;gap:6px;margin-top:12px;}
+.library-footer button {flex:1;min-width:0;white-space:normal;}
+@media(max-width:540px){
+  dialog:has(.map-campaign),dialog:has(.branch-tabs),dialog:has(.machine-library){padding:12px;}
+  .campaign-world {grid-template-columns:25px minmax(0,1fr);padding:6px 6px;gap:4px 5px;min-height:54px;}
+  .world-symbol {grid-row:1/3;min-height:30px;font-size:.91rem;}
+  .campaign-world strong {font-size:.8rem;}
+  .campaign-world small {font-size:.67rem;}
+  .campaign-world em {grid-column:2;font-size:.67rem;text-align:left;line-height:1;}
+  .common-machines {grid-template-columns:repeat(4,minmax(0,1fr));}
+  .common-machine {min-height:66px;gap:0;}
+  .common-machine img{width:31px;height:31px;}
+  .common-machine span {font-size:.72rem;}
+  .common-machine small {font-size:.64rem;}
+  .library-grid button {flex-direction:column;gap:3px;}
+  .library-grid button img {width:33px;height:33px;}
+  .branch-tabs button,.library-tabs button {font-size:.72rem;}
+  .map-secondary svg {width:20px;height:20px;}
+}
+@media(max-width:350px){
+  .map-resume strong {font-size:.85rem;}
+  .map-resume small {font-size:.65rem;}
+  .world-symbol {font-size:.82rem;}
+  .campaign-world strong {font-size:.76rem;}
+  .common-machine small {font-size:.60rem;}
+  .common-machine span {font-size:.69rem;}
+}
+/* Preserve a useful order card when defaulting to a collapsed phone-landscape HUD.
+   Quotas, commission and depot navigation are still available without expansion. */
+@media(max-height:480px) and (orientation:landscape){
+  #order.compact-hud {width:300px;max-width:calc(100vw - 120px);min-width:0;padding:6px 8px;gap:4px 6px;}
+  #order.compact-hud h1 .order-title {min-height:27px;}
+  #order.compact-hud #extra {display:flex;grid-column:1/-1;gap:4px;margin:0;}
+  #order.compact-hud #extra:empty {display:none;}
+  #order.compact-hud #extra>* {display:none;}
+  #order.compact-hud #extra button:is([data-a="depots"],[data-a="industrialReport"],[data-a="batch"],[data-a="rerun"],[data-a="retryStream"],[data-a="hint"]) {display:inline-flex;font-size:.73rem;min-height:30px;min-width:0;padding:3px 7px;white-space:normal;}
+  #order.compact-hud #extra:not(:has(button:is([data-a="depots"],[data-a="industrialReport"],[data-a="batch"],[data-a="rerun"],[data-a="retryStream"],[data-a="hint"]))) {display:none;}
+  #order.compact-hud #done:has(button) {display:block;grid-column:1/-1;margin:0;}
+  #order.compact-hud #done button {min-height:29px;font-size:.72rem;padding:3px 7px;}
+  #order.compact-hud #done:has(.industry-status) {display:block;grid-column:1/-1;margin:0;}
+  #order.compact-hud .industry-status {display:block;font-size:.64rem;line-height:1.1;}
+  dialog:has(.map-campaign),dialog:has(.branch-tabs),dialog:has(.machine-library){padding:10px;max-height:94dvh;}
+  .campaign-worlds {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .campaign-world {min-height:48px;}
+  .common-machines {grid-template-columns:repeat(6,minmax(0,1fr));}
+  .common-machine {min-height:62px;}
+  .common-machine img{width:29px;height:29px;}
+}
+@media(min-width:640px) and (max-width:1110px) and (max-height:480px) and (orientation:landscape) {
+  :root{--top:46px;--edge:7px;--dock:49px;}
+  #buttons {bottom:var(--edge);}
+  #tools {padding:3px;gap:1px;max-width:50vw;}
+  #tools button {width:38px;min-width:38px;min-height:42px;padding:1px;}
+  #tools img,#tools svg {width:32px;height:32px;}
+  #tools .sep {display:none;}
+  #edits,#zoom {gap:1px;padding:3px;}
+  #edits button,#zoom button {min-width:30px;min-height:42px;padding:2px;}
+  #edits button svg,#zoom button svg {width:19px;height:19px;}
+  #zoom #percent {min-width:36px;font-size:.72rem;}
+}
+/* The close button remains reachable after scrolling into lower categories. */
+dialog:has(.map-campaign)>.sectiontop,
+dialog:has(.branch-tabs)>.sectiontop,
+dialog:has(.machine-library)>.sectiontop {
+  position:sticky;top:0;z-index:5;background:var(--paper);
+  box-shadow:0 6px 6px -6px #2231392b;
+}
+@media(min-width:1024px) and (max-width:1110px) and (min-height:481px) {
+  #buttons {bottom:var(--edge);}
+  #tools {gap:3px;padding-inline:5px;}
+}

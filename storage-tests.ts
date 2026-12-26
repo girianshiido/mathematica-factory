@@ -37,8 +37,10 @@ export async function runStorageTests(){
   local.setItem('mf:storage:v1','1');
   const blocked=new FactoryStorage();await blocked.open(undefined,local);assert.equal(blocked.mode,'blocked');
   const profile={name:'Test',last:1,completed:0,active:0,legacy:0,stars:0};
-  const backup=makeBackup(profile,[['map0',JSON.stringify({...JSON.parse(value),viewpoints:[{name:'Assembly',view:{x:-800,y:6,s:38}}]})],['hints','{}'],['labels','false'],['graphics','"economy"'],['compactHUD','true']]);
+  const backup=makeBackup(profile,[['map0',JSON.stringify({...JSON.parse(value),viewpoints:[{name:'Assembly',view:{x:-800,y:6,s:38}}]})],['hints','{}'],['labels','false'],['graphics','"economy"'],['compactHUD','true'],['landscapeHUD','false'],['lastCampaign','90']]);
   assert.deepEqual(parseBackup(JSON.stringify(backup)).entries,backup.entries);
+  assert.throws(()=>parseBackup(JSON.stringify({...backup,entries:[['lastCampaign','224']]})));
+  assert.throws(()=>parseBackup(JSON.stringify({...backup,entries:[['landscapeHUD','1']]})));
   assert.throws(()=>parseBackup(JSON.stringify({...backup,entries:[...backup.entries,backup.entries[0]]})));
   assert.throws(()=>parseBackup(JSON.stringify({...backup,entries:[['map0',JSON.stringify({cells:[...cells,cells[0]],done:false,count:0})]]})));
   assert.throws(()=>parseBackup(JSON.stringify({...backup,entries:[['contract24',value]]})));

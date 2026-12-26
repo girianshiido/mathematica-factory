@@ -210,11 +210,12 @@ export function parseBackup(text:string):Backup{
       valid=validAchievementLedger(value);if(valid)row[1]=JSON.stringify(value);
     }
     else if(key==='blueprints')valid=validBlueprints(value);
-    else if(key==='labels'||key==='compactHUD')valid=typeof value==='boolean';
+    else if(key==='labels'||key==='compactHUD'||key==='landscapeHUD')valid=typeof value==='boolean';
     else if(key==='graphics')valid=['auto','full','economy'].includes(value);
     else if(key==='minimap')valid=['auto','always','off','hidden'].includes(value);
     else if(key==='research')valid=validResearch(value);
     else if(key==='active')valid=int(value,growthId,levels.length-1);
+    else if(key==='lastCampaign')valid=int(value,0,223);
     else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k)||(/^growth-phase-\d+$/.test(k)&&validGrowthStage(Number(k.slice(13)))))&&int(n,0,3));
     if(!valid)throw Error('Invalid save entry: '+key.slice(0,40));
   }

@@ -522,3 +522,11 @@ machine cost of resilient factories. A smaller layout that wins conventional
 commissioning can nevertheless fail a load trial: the reduced machine count
 and resilience records intentionally remain independent. No contract
 advertises which research could improve its solution.
+
+## 6.2.1 — Construction and campaign usability
+
+- Factory Map starts with the current campaign contract and seven compact world cards. Side challenges, research, blueprints and save management follow. Each world displays one eight-order stage at a time; all existing availability rules and scores are unchanged.
+- The Machine library places ordinary arithmetic and frequent routing tools first, then the current family's operators. Other mathematical families expand independently. Mathematical research and logistics/control have dedicated, directly accessible tabs; freight-only trials open on logistics. Existing technology permissions are unchanged.
+- Press R while placing a machine to rotate its direction in place without losing the cursor preview. Keyboard tool changes preserve a valid hovered tile as well.
+- Short landscape screens start with a compact order card; expand it via the title. Depots, commissioning, batch and review actions remain accessible. Independent portrait and landscape preferences and the last campaign contract are saved and included in validated backups. The bottom editing, construction and camera controls share a single dock on suitably wide short landscapes.
+- No changes to order specifications, quotas, technology prices, machine counting, progression gates, simulation or star thresholds.
