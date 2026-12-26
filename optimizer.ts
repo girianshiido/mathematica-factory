@@ -14,6 +14,7 @@ import {
   daily,
 } from './src/game';
 import { type V, type Q, source, op, str } from './src/math';
+import {legacyDaily} from './src/daily';
 import { type Wire, cost, machineCount, wire, node, raw, merge } from './wiring';
 import { wired } from './lab-tests';
 import {optimizedWitnesses} from './optimization-witnesses';
@@ -467,7 +468,7 @@ export function benchmarks() {
     const old = classicDaily(date),
       a = Number(date.replaceAll('-', '')) % 7;
     if (!classic[old.d][a]) classic[old.d][a] = prove(old, solution(old));
-    const m = daily(date);
+    const m = legacyDaily(date);
     if (m.task) continue;
     const target = prove(m, solution(m));
     days[m.d][Math.floor(k / 8)] = target;

@@ -1,3 +1,4 @@
+import {qualityDays} from './quality-contracts';
 import { budgets } from './budgets';
 import type { Mission } from './game';
 import { reference } from './contracts';
@@ -556,7 +557,7 @@ export function position(date: string) {
     round = Math.floor(day / 8);
   return { domain: ((day % 8) + 3 * round + 3) % 8, index: round % 480 };
 }
-export function daily(date: string): DailyMission {
+export function legacyDaily(date: string): DailyMission {
   if (!validDate(date) || date < firstDay) throw Error('Invalid calendar date');
   const { domain: d, index: i } = position(date);
   if (d === 7) {
@@ -571,4 +572,15 @@ export function daily(date: string): DailyMission {
   }
   const order=calibrated({ ...candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]), par: budgets.days[d][i] },'day'+d+':'+i);
   return {...order,difficulty:size(order.par)};
+}
+
+// The commissioned winter calendar begins at a full domain cycle. Past dates
+// keep their exact objectives and certificates; the next release can extend it.
+export const qualityDayStart='2026-12-27';
+export function daily(date:string):DailyMission{
+  if(!validDate(date)||date<firstDay)throw Error('Invalid calendar date');
+  const {domain}=position(date);
+  const round=Math.floor((dayOffset(date)-dayOffset(qualityDayStart))/8);
+  const selected=domain<7&&round>=0?qualityDays[domain]?.[round]:undefined;
+  return selected?{...selected,difficulty:size(selected.par)}:legacyDaily(date);
 }

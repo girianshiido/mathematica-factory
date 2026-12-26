@@ -539,8 +539,9 @@ for (const [i, m] of levels.entries()) {
   }
 }
 for (let j = 1; j <= 31; j++) {
-  const [basic, advanced] = hintsFor(daily('2026-12-' + String(j).padStart(2, '0')));
-  assert(basic && advanced && basic !== advanced && !/undefined/.test(basic + advanced));
+  const m=daily('2026-12-' + String(j).padStart(2, '0'));
+  for(const lane of m.lanes??[m]){const [basic, advanced]=hintsFor(lane);
+    assert(basic && advanced && basic !== advanced && !/undefined/.test(basic + advanced));}
 }
 console.log('Hint coverage, retroactive grants, daily wins, stage costs, replay and balance checks passed.');
 
@@ -610,7 +611,7 @@ assert.deepEqual(query(historyBox, [1, 1]), [1, 2]);
 assert(probeError(historyBox, [], [1, 2, 3, 4, 5, 6, 7]));
 console.log('96 Lab orders, archive IDs, independent probes and full hidden domains passed.');
 
-import { firstDay, dayOffset, monthGrid, position, shiftMonth, validDate } from './src/daily';
+import { firstDay, dayOffset, monthGrid, position, shiftMonth, validDate, legacyDaily } from './src/daily';
 assert.equal(dayOffset(firstDay), 0);
 assert.deepEqual(monthGrid('2028-02-29'), { start: 1, days: 29 });
 assert.equal(shiftMonth('2027-01-31', -1), '2026-12-01');
@@ -649,7 +650,7 @@ const targets = new Map<string, number>(),
   families = new Set();
 for (let i = 0; i < 3840; i++) {
   const date = new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
-    m = daily(date);
+    m = legacyDaily(date);
   const old = classicDaily(date);
   if (!historical.has(old.goal)) {
     assert.equal(prove(old, solution(old)), old.par, date + ' classic');
@@ -800,3 +801,6 @@ for(const m of [...frontierOrders.flatMap(order=>order.lanes!),...freightOrders]
   if(!lead?.trim()||!route?.trim()||lead===route||lead===m.logistics?.brief)
     throw Error('Missing or duplicated hint for '+m.name);
 }
+
+import {runQualityTests} from './quality-tests';
+runQualityTests();

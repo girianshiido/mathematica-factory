@@ -349,6 +349,8 @@ const unary = new Set([
   'conj',
   'diff',
   'trans',
+  'det',
+  'tr',
   'delta',
   'sum',
   'prod',

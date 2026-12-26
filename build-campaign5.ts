@@ -41,6 +41,7 @@ function generate(){
   const suffix=world===undefined?mode:mode+'-'+world;
   const pars:Record<number,{machines:number;compact:number;sources:number}>={},witnesses:Record<number,ReturnType<typeof pack>>={};
   for(const [i,m] of campaign5){
+    if(i>=160)continue;
     if(mode==='math'&&m.industrial||mode==='pilot'&&!m.industrial||world!==undefined&&m.d!==world)continue;
     const c=m.industrial?pilotPlant(m).cells:mathPlant(m);
     const cost=m.industrial?costOf(c):verifyMath(m,c);

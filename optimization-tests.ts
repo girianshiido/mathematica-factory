@@ -2,7 +2,7 @@ import {legacyIndustry} from './src/industrial-balance';
 import assert from 'node:assert/strict';
 import {baseOrders,Factory,type Cell,type Mission,exact} from './src/game';
 import {revised} from './src/revisions';
-import {candidate,daily,position} from './src/daily';
+import {candidate,legacyDaily,position} from './src/daily';
 import {deck} from './src/daily-index';
 import {budgets} from './src/budgets';
 import {optimizedPars} from './src/optimization-pars';
@@ -47,7 +47,7 @@ export function runOptimizationTests(){
     else{const [d,j]=key.slice(3).split(':').map(Number);old=budgets.days[d][j];
       const m0=candidate(d,j%(d===4?13:8),deck[d][j]);
       const date=Array.from({length:8},(_,offset)=>new Date(Date.UTC(2026,0,j*8+offset+1)).toISOString().slice(0,10)).find(date=>position(date).domain===d)!;
-      m=daily(date);
+      m=legacyDaily(date);
       assert.equal(m.goal,m0.goal);assert.equal(m.recipe,m0.recipe);days++;
     }
     assert.equal(m.optimizationKey,key);assert.equal(m.par,par);assert(par<old);

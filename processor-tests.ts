@@ -96,7 +96,7 @@ export function runProcessorTests(){
   // the actual revised mission is simulated at all three cadences.
   const witnesses={...w0,...w1,...w2,...w3,...w4};
   for(const [index,m] of campaign5){
-    if(m.industrial)continue;
+    if(m.industrial||!witnesses[index])continue;
     try{
       const f=new Factory(unpack(witnesses[index]),m,()=>{}),cache=new Map<string,Wire>();
       const visit=(n:NonNullable<ReturnType<Factory['at']>>,dir:number):Wire=>{

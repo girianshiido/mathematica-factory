@@ -1,3 +1,4 @@
+import {qualityCampaign} from './quality-contracts';
 import {timingVersion,timingCurrent} from './timing';
 import {validAchievementLedger} from './achievements';
 import {processorProblem,isProcessor} from './processors';
@@ -180,7 +181,15 @@ export function parseBackup(text:string):Backup{
     try{value=JSON.parse(raw);}catch{throw Error('Unreadable entry: '+key.slice(0,40));}
     let valid=false;
     if(workshopSlot(key)){value=repriceWorkshop(value);valid=validWorkshop(value,key);if(valid)row[1]=JSON.stringify(value);}
-    else if(key==='achievements')valid=validAchievementLedger(value);
+    else if(key==='achievements'){
+      // Exact former slots of the 5.9 objectives are retired, but an export made
+      // before this update must still be importable. Their scores stay historical.
+      if(object(value)){
+        const oldSlots=new Set([...qualityCampaign.keys()].map(orderKey));
+        value=Object.fromEntries(Object.entries(value).filter(([k,mask])=>!oldSlots.has(k)||!int(mask,1,63)));
+      }
+      valid=validAchievementLedger(value);if(valid)row[1]=JSON.stringify(value);
+    }
     else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels'||key==='compactHUD')valid=typeof value==='boolean';
     else if(key==='graphics')valid=['auto','full','economy'].includes(value);

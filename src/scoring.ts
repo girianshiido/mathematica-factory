@@ -9,7 +9,7 @@ import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campai
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 40;
+export const scoreVersion = 41;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.

@@ -1,3 +1,4 @@
+import {qualityCampaign} from './quality-contracts';
 import type { Mission, Cell } from './game';
 import { reference, orderKey } from './contracts';
 import { type V, num, make, eq, op, add, mul, str, zero, I } from './math';
@@ -283,6 +284,7 @@ export const pilots:Mission[][]=plants.map((plant,d)=>{
     campaign5.set(i,m);return m;
   });
 });
+for(const [i,m] of qualityCampaign)campaign5.set(i,m);
 export function campaign5Floor(m:Mission):Cell[]{
   if(m.foundry)return revisionFloor(m);
   const c=revisionFloor(m);

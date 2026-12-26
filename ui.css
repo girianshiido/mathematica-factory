@@ -2408,3 +2408,10 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
   #inspect:has(.belt-shape) .row {display:flex;gap:4px}
   #inspect:has(.belt-shape) .row button {font-size:.8rem}
 }
+
+/* 5.9 multi-depot calendar cards: keep each mathematical output with its label. */
+.date-goal:has(.daily-shipment) { max-height: min(230px, 42vh); }
+.daily-shipment { display: grid; gap: 2px; padding: 6px 0; min-width: 0; }
+.daily-shipment + .daily-shipment { border-top: 1px solid #bcc9bc; }
+.daily-shipment b { font: 700 .78rem/1.3 "Space", sans-serif; color: var(--ink); }
+.daily-shipment small { font: inherit; overflow-wrap: anywhere; min-width: 0; }

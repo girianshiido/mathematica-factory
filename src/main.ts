@@ -150,7 +150,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '5.8.0';
+const version = '5.9.0';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -180,7 +180,7 @@ function refreshStorageStatus(){
   if(label)label.textContent=dataStore.status;
 }
 dataStore.onChange=refreshStorageStatus;
-const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
+const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
 const isV5=()=>id>=0&&campaign5.has(id)&&slot===campaign5Key(id);
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
@@ -926,7 +926,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
     }
   }
   if (mission.task) state.seed = i === -2 ? dayOffset(key.slice(-10)) + 1 : (state.seed ?? randomSeed());
-  focusLane = mission.foundry&&!prior&&mission.foundry.stage>0?(mission.foundry.previous<mission.lanes!.length?mission.foundry.previous:Math.max(0,mission.industrial!.quotas.findIndex((q,j)=>q>activeMission(i-1,levels[i-1]).industrial!.quotas[j]))):isRevised() || i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
+  focusLane = mission.foundry&&!prior&&mission.foundry.stage>0?(mission.foundry.previous<mission.lanes!.length?mission.foundry.previous:Math.max(0,mission.industrial!.quotas.findIndex((q,j)=>q>activeMission(i-1,levels[i-1]).industrial!.quotas[j]))):isRevised() || i === -2 || i === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
   if(!prior&&mission.foundry&&mission.foundry.stage>0){
     const previous=read<Save|undefined>(activeOrderKey(i-1),undefined);
     const carried=previous?.production&&previous.plan?(previous.done?previous.cells:savedLayout(previous)):undefined;
@@ -958,7 +958,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   tools();
   setSpeed(1);
   fit();
-  if (mission.lanes && !mission.industrial && i !== 24 && !isRevised()) jump(focusLane);
+  if (mission.lanes && !mission.industrial && i !== 24 && i!==-2 && !isRevised()) jump(focusLane);
   if(mission.foundry&&!prior&&mission.foundry.stage>0)jump(focusLane);
   if(validView(state.view))Object.assign(cam,cameraFromView(state.view,innerWidth,innerHeight));
   scaleUI();
@@ -1761,7 +1761,7 @@ function calendar(date = id === -2 ? slot.slice(-10) : todayISO()) {
     '<h3>' +
     esc(m.name) +
     '</h3><div class="date-goal">' +
-    goalHTML(m) +
+    (m.lanes?m.lanes.map((l,i)=>'<div class="daily-shipment"><b>D'+(i+1)+' · '+esc(l.name)+'</b><small>'+goalHTML(l)+'</small></div>').join(''):goalHTML(m)) +
     '</div>' +
     '<div class="date-record"><span>' +
     thresholds(m) +
