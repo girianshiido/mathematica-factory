@@ -442,3 +442,17 @@ Warm-up follows the actual connected production departments, including back-pres
 Historic records and progression remain accessible; an already completed industrial working floor needs updated commissioning before it can expand. Earlier Frontier phases offer **Review phase** from the roadmap. This opens a separately saved construction floor with that phase's original customers and current rules. Recommission it to update its checkpoint and medals, then return to the main factory. Later contracts and their working layout are unaffected. A review does not grant another completion credit. Reviews are included in profile exports.
 
 Daily size ratings use the final calibrated machine target. Completion counters show the currently available orders; prior wins retain their unlocking and reward value. Flow reports can page through every result, and failed production tests initially focus on the first depot below quota. Backup exports use compact JSON and check the same 64 MiB limit as imports.
+
+## 5.8.0 — Evolving tooling workshop and industrial balance
+
+After integer orders 1–2, open **Tooling workshop** from the completion screen or the Integers map. The workshop is optional and has three successive contracts on the same expandable floor:
+
+- ordinary reproducible stock (two simultaneous customers);
+- a numbered production run, combining the existing stock orders with individually tracked freight at a rate that exceeds one square press;
+- a priority order at two independent supply schedules, maintaining the existing fleet and increasing ordinary-stock demand.
+
+Numbered freight must retain its identity and may be delivered only once. Ordinary manufactured values remain freely reproducible. The workshop permits relocated terminals and always keeps earlier certified phases separately available. Free logistics machines are available there immediately; paid mathematical technologies still require research.
+
+The 40 foundries, 11 standalone industrial projects and 10 Frontier phases now use individually measured customer quotas and explicit reserve quotas. Quotas are nondecreasing through successive stages; they may reach 60 shipments per 60 simulated ticks when supported by a physical reference. Two machine-count targets use cheaper previously verified layouts, while compactness and source-efficiency records remain separate. Existing saves, earned credits, achievements and unlocked content remain available. Records from earlier demand regimes retain their historical completion; recommission the factory to establish its machine record under current quotas. Earlier backup certificates are validated against their original quotas.
+
+Calibration references demonstrate attainable targets, not globally minimal machine counts. The additional reserve targets require a different throughput allocation from the normal references. Extended checks sample four successive 180-tick epochs. Ordinary industrial sites retain normal commissioning and longer stability checks for memory/feedback circuits.

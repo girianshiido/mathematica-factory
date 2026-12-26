@@ -1,3 +1,4 @@
+import {legacyIndustry} from './src/industrial-balance';
 import {quotaUnit} from './src/timing';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -68,7 +69,7 @@ function department(i:number,rate:number,stage:number){
   cache.set(key,best);return best;
 }
 export function growthPlant(stage:number,reserve=false){
-  const base=growthOrders[stage],quotas=(reserve?reserveQuotas(base):base.industrial!.quotas),m={...base,industrial:{index:-1,quotas}};
+  const base=growthOrders[stage],seed=legacyIndustry(base),quotas=reserve?reserveQuotas(seed):seed.industrial!.quotas,m={...base,industrial:{...base.industrial!,quotas:reserve?reserveQuotas(base):base.industrial!.quotas}};
   const cells:Cell[]=[];let right=0,top=0,rowHeight=0;
   for(let i=0;i<=stage;i++){
     const c=department(i,quotas[i*2],stage),xs=c.map(t=>t.x),ys=c.map(t=>t.y),left=Math.min(...xs),localTop=Math.min(...ys);

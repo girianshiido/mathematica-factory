@@ -15,6 +15,7 @@ export const benchmarkCadence = 3;
 export const speedRate = (count:number) => Math.round(count*60000/(350*sampleTicks));
 export type ProductionRecord = {
   timingVersion?:number;
+  balanceVersion?:number;
   commissionVersion?:number;
   stabilityWindows?:number[][];
   cadence?: number; // absent in the short-lived 4.0.0 full-speed benchmark
@@ -194,6 +195,6 @@ export class ProductionTest {
     minCount(this.counts)>=this.mission.count);}
   record():ProductionRecord|undefined{
     if(!this.qualified)return;
-    return {cadence:benchmarkCadence,...(this.mission.industrial&&!this.legacyProtocol?{commissionVersion}:{}),...(this.stabilityWindows.length?{stabilityWindows:this.stabilityWindows.map(w=>[...w])}:{}),...(this.mission.processing?{timingVersion}:{}),counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
+    return {cadence:benchmarkCadence,...(this.mission.industrial&&!this.legacyProtocol?{commissionVersion}:{}),...(this.stabilityWindows.length?{stabilityWindows:this.stabilityWindows.map(w=>[...w])}:{}),...(this.mission.processing?{timingVersion}:{}),...(this.mission.industrial?.balanceVersion?{balanceVersion:this.mission.industrial.balanceVersion}:{}),counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
   }
 }

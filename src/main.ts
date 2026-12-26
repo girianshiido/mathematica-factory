@@ -3,7 +3,7 @@ import {masteryChallenge} from './mastery';
 import {achievements,achievementTotals,achievementLabel,awardCount,frontierKey,migrateAchievements,addAwards,completedAwards,type AchievementLedger} from './achievements';
 import {dualModes,constantModes,constantFormula,constantDefault,processorConstants,processorModes,processorProblem,isProcessor} from './processors';
 import {repriceWorkshop} from './plans';
-import {logisticsOrders, logisticsRevisionOrders, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
+import {logisticsOrders, logisticsRevisionOrders, workshopOrders, extendWorkshop, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
 import {analyzeOptimization} from './optimization-report';
 import { technologies, logisticsLicences, licenceAllowed, researchRefund, validResearch, researchEarned, researchSpent, researchBalance, researchProblem, unlockResearch, technologyAllowed, machineTechnology, arrayAllowed, type TechnologyMode, type Research } from './research';
 import { growthId, growthSlot, growthOrders, growthStages, validGrowthStage, growthFloor, growSite, recordMilestone, reviewMilestone, reviewSlot, type GrowthProgress } from './growth';
@@ -45,7 +45,7 @@ import {
   levels,
   baseOrders,
   industrialStart,
-  logisticsStart, logisticsRevisionStart,
+  logisticsStart, logisticsRevisionStart, workshopStart,
   industrialEnd,
   labSlotIndex,
   labSlotNumber,
@@ -150,7 +150,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '5.7.2';
+const version = '5.8.0';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -856,6 +856,7 @@ function lockReason(i:number):string|undefined{
 }
 function available(i: number) {
   if(i>=0&&!visibleOrder(i))return false;
+  if(i>=workshopStart&&i<levels.length)return !!read(activeOrderKey(i),null)||records[i]!==undefined||(i===workshopStart?tree.foundations[0]>=2:visibleRecords[i-1]!==undefined);
   if(levels[i]?.logistics){const l=levels[i].logistics!;return l.index%groupSize(l)===0||records[i]!==undefined||records[i-1]!==undefined||!!read(orderKey(i),null);}
   if(levels[i]?.industrial)return industrialUnlocked(i-industrialStart,tree.foundations,j=>records[industrialStart+j]!==undefined)||!!read(orderKey(i),null);
   if(i<0)return true;if(!levels[i])return false;
@@ -867,6 +868,13 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   const site=i===growthId&&review!==undefined?growthProgress():undefined;
   if(review!==undefined&&(!site||!validGrowthStage(review)||review>=site.stage||!site.records[review]?.plan.tiles))return;
   if (!home) save();
+  let inheritedWorkshop:Cell[]|undefined;
+  if(i>workshopStart&&levels[i]?.logistics?.workshop!==undefined&&!read(activeOrderKey(i),null)){
+    const priorStage=read<Save|undefined>(activeOrderKey(i-1),undefined);
+    const previous=priorStage?.done?priorStage.cells:savedLayout(priorStage);
+    inheritedWorkshop=previous?extendWorkshop(previous,levels[i].logistics!):undefined;
+    if(!inheritedWorkshop){toast('Free room in the previous workshop before expanding.');return;}
+  }
   reviewingGrowth=i===growthId?review:undefined;
   cancelCopy();
   cancelRelocation();
@@ -891,6 +899,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
           ? daily(key.slice(-10))
           : custom;
   state = materialize(prior ?? (review!==undefined?{cells:unpack(site!.records[review].plan.tiles!),count:0,done:false}:fresh(i)));
+  if(inheritedWorkshop)state.cells=inheritedWorkshop;
   if(mission.logistics&&floorProblem(mission.logistics,state.cells))state.cells=floor(i);
   previousView=undefined;
   if(i===growthId&&review===undefined&&!state.growth)state.growth={stage:0,records:[],archives:[]};
@@ -940,7 +949,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   $('menu').innerHTML =
     svg(i === growthId ? 'machine' : i >= 0 ? 'campaign' : i === -1 ? 'box' : i === -2 ? 'daily' : 'edit') +
     '<span>' +
-    (i===growthId?(review!==undefined?'Phase review':'Frontier'):mission.foundry?'Campaign':mission.logistics?'Logistics':mission.industrial?'Industry':i >= 0 ? 'Campaign' : i === -1 ? 'Sandbox' : i === -2 ? 'Daily' : 'Custom') +
+    (i===growthId?(review!==undefined?'Phase review':'Frontier'):mission.foundry?'Campaign':mission.logistics?.workshop!==undefined?'Workshop':mission.logistics?'Logistics':mission.industrial?'Industry':i >= 0 ? 'Campaign' : i === -1 ? 'Sandbox' : i === -2 ? 'Daily' : 'Custom') +
     '</span>' +
     svg('down');
   $('menu').title = 'Game modes and missions';
@@ -956,7 +965,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   if (state.cells.length === 1) toast('Choose Source to start a new line');
   if (i === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
   save();
-  if(needsCommission)toast('New machining rules · Recommission this factory');
+  if(needsCommission)toast('Updated industrial demand · Recommission this factory');
   else if(needsUpdatedTest)toast('Updated test · Earlier records retained. Recommission this floor.');
   else if(review!==undefined)toast('Independent phase review · Main factory unchanged');
   if (mission.task?.box && !prior) mysteryPanel();
@@ -979,6 +988,7 @@ function order() {
       ? dayLabel(slot.slice(-10), 'short')
       : id===growthId?(reviewingGrowth!==undefined?'Review ':'Phase ')+(mission.growthStage!+1)+'/'+growthStages.length
       : mission.foundry?(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+'/8'
+      : mission.logistics?.workshop!==undefined?'Workshop '+(mission.logistics.workshop+1)+'/3'
       : mission.logistics?'Logistics '+String(mission.logistics.index+1).padStart(2,'0')
       : mission.industrial?'Contract '+String(mission.industrial.index+1).padStart(2,'0')
       : mission.task
@@ -998,7 +1008,7 @@ function order() {
     '<b>' +
     header +
     '</b> · ' +
-    (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : mission.logistics?logisticsFamilies[Math.floor(mission.logistics.index/groupSize(mission.logistics))]:domains[mission.d]) +
+    (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : mission.logistics?.workshop!==undefined?'Integers':mission.logistics?logisticsFamilies[Math.floor(mission.logistics.index/groupSize(mission.logistics))]:domains[mission.d]) +
     '</div>' +
     hintBadge() +
     '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="'+!compactHUD+'" title="'+(compactHUD?'Expand order':'Collapse order')+'"><span>' +
@@ -1318,7 +1328,7 @@ function win(reward = 0,earned=0) {
       '</div>' + masteryPanel() +
       (id === -2
         ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
-        : mission.foundry?'<p>'+esc(domains[d])+' · '+(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.logistics?'<p>Logistics Lab · '+completedLogistics()+' / '+logisticsRevisionOrders.length+' certified.</p>': mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+industrialOrders.length+' certified.</p>'
+        : mission.foundry?'<p>'+esc(domains[d])+' · '+(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.logistics?.workshop!==undefined?'<p>Tooling workshop · '+completedWorkshop()+' / 3 phases certified.</p>': mission.logistics?'<p>Logistics Lab · '+completedLogistics()+' / '+logisticsRevisionOrders.length+' certified.</p>': mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+industrialOrders.length+' certified.</p>'
         : mission.task
           ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
           : id >= 0
@@ -1338,14 +1348,15 @@ function win(reward = 0,earned=0) {
       (id>=0&&!mission.task&&!mission.industrial&&[4,8,16,24,32].includes(engineeringWins())?
         '<p>Engineering milestone · '+({4:'Comparator and Merger',8:'Selector and Switch',16:'Buffer, Delay and Counter',24:'16-slot Buffer',32:'32-slot Buffer'}[engineeringWins()]??'')+'</p>':'')+
       '<div class="actions">' + btn('scores','Technology · '+researchPoints()+' RP','','outline') + btn('production','Production report','','outline') + (mission.industrial&&!mission.logistics?btn('engineering','Engineering records','','outline'):'')+'</div>' +
+      (id===1&&available(workshopStart)&&!completedWorkshop()?'<div class="actions">'+btn('workshopMenu','Open tooling workshop','','primary')+'</div>':'')+
       (state.plan ? '<div class="actions">' + btn('bestFactory', 'Best factory · ' + state.plan.cost + ' machines', '', 'outline') + '</div>' : '') +
       '<div class="actions order-actions">' +
       btn('close', 'Keep building', '', 'outline') +
       btn('optimize', 'Optimize', '', 'outline') +
       (unlock ? btn('branch' + (d + 1), domains[d + 1], '', 'dark') : '') +
       btn(
-        id === -2 ? 'calendar' : mission.foundry?(next?(mission.foundry.stage<7?'foundryExpand':'next'):'branch'+d):mission.logistics?(next?'next':'logistics'):mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu',
-        id === -2 ? 'Calendar' : mission.foundry?(next?(mission.foundry.stage<7?'Accept next phase':'Start foundry'):'World map'):mission.logistics?(next?'Next contract':'Logistics Lab'):mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
+        id === -2 ? 'calendar' : mission.foundry?(next?(mission.foundry.stage<7?'foundryExpand':'next'):'branch'+d):mission.logistics?.workshop!==undefined?(next?'workshopExpand':'workshopMenu'):mission.logistics?(next?'next':'logistics'):mission.industrial?'industry':next ? 'next' : mission.task ? 'lab' : 'menu',
+        id === -2 ? 'Calendar' : mission.foundry?(next?(mission.foundry.stage<7?'Accept next phase':'Start foundry'):'World map'):mission.logistics?.workshop!==undefined?(next?'Expand workshop':'Workshop roadmap'):mission.logistics?(next?'Next contract':'Logistics Lab'):mission.industrial?'Contracts':next ? 'Next order' : mission.task ? 'Input Lab' : 'Factory map',
         '',
         'primary',
       ) +
@@ -1367,14 +1378,29 @@ const completedIndustrial=()=>visibleRecords.slice(industrialStart,industrialEnd
 const completedLogistics=()=>visibleRecords.slice(logisticsRevisionStart,logisticsRevisionStart+logisticsRevisionOrders.length).filter(n=>n!==undefined).length;
 const completedClassicLogistics=()=>records.slice(logisticsStart,logisticsRevisionStart).filter(n=>n!==undefined).length;
 const completedAllLogistics=()=>records.slice(logisticsRevisionStart,logisticsRevisionStart+logisticsRevisionOrders.length).filter(n=>n!==undefined).length+completedClassicLogistics();
-const totalOrders = baseOrders.length + labIds.length + industrialOrders.length+logisticsRevisionOrders.length;
+const completedWorkshop=()=>visibleRecords.slice(workshopStart,workshopStart+workshopOrders.length).filter(n=>n!==undefined).length;
+const totalOrders = baseOrders.length + labIds.length + industrialOrders.length+logisticsRevisionOrders.length+workshopOrders.length;
+function workshopLink(){
+  return btn('workshopMenu',svg('machine')+'<span>Tooling workshop<small>'+(available(workshopStart)?'Three evolving contracts':'Complete integer orders 1–2')+'</small></span><em>'+completedWorkshop()+' / 3</em>','','calendar-link');
+}
+function workshopMenu(){
+  show('Tooling workshop','<div class="row">'+btn('branch0','Integers','','outline')+'<b>'+completedWorkshop()+' / 3 certified</b></div>'+
+    '<p>Build one factory, then keep it working as contracts expand. Earlier phases remain available as independent checkpoints. Free logistics equipment is provided; mathematical research remains optional.</p>'+
+    workshopOrders.map((m,j)=>{const index=workshopStart+j,open=available(index);return btn('load'+index,'<b>'+String(j+1).padStart(2,'0')+'</b><span>'+esc(m.name)+'<small>'+esc(open?m.logistics!.brief:j?'Certify the preceding phase':'Complete integer orders 1–2')+'</small></span><em>'+(open?stars(index):'Locked')+'</em>','','level '+(id===index?'chosen':'')).replace('<button',open?'<button':'<button disabled');}).join(''));
+}
+function workshopExpansion(){
+  if(mission.logistics?.workshop===undefined||!state.done||!available(id+1)||mission.logistics.workshop>=2)return;
+  const m=levels[id+1],s=m.logistics!;
+  show('Expand tooling workshop','<h3>'+esc(m.name)+'</h3><p>'+esc(s.brief)+'</p><p>Your equipment and existing terminal positions carry forward. The earlier factory remains saved as a separate checkpoint.</p>'+
+    '<div class="actions">'+btn('win','Not yet','','outline')+btn('load'+(id+1),read(activeOrderKey(id+1),null)?'Resume next phase':'Accept contracts','','primary')+'</div>');
+}
 let logisticsTab=0;
 function logisticsLink(){
   return btn('logistics',svg('machine')+'<span>Logistics Lab<small>Adaptive factories · processing · express freight</small></span><em>'+completedLogistics()+' / '+logisticsRevisionOrders.length+'</em>','','calendar-link '+(mission.logistics?'chosen':''));
 }
 function logisticsMenu(tab?:number){
   const n=3,orders=logisticsRevisionOrders,start=logisticsRevisionStart;
-  logisticsTab=tab??(mission.logistics?Math.floor(mission.logistics.index/n):0);
+  logisticsTab=tab??(mission.logistics&&mission.logistics.workshop===undefined?Math.floor(mission.logistics.index/n):0);
   const items=orders.slice(logisticsTab*n,logisticsTab*n+n);
   show('Logistics Lab','<div class="row">'+btn('menu','Factory map','','outline')+'<b>'+completedLogistics()+' / '+orders.length+'</b></div>'+
     '<p>One introductory order per technology, then machining capacity, routing by shipment position, shared reserves, changing demand and delivery deadlines. All researched equipment is provided.</p>'+
@@ -1905,7 +1931,7 @@ function growthCheckpoint(i:number){
   const restore=(kind:string,label:string)=>id===growthId&&reviewingGrowth===undefined?btn('growthRestore'+i+'-'+kind,label,'','outline'):'';
   show('Phase '+(i+1)+' checkpoint',
     '<h3>'+esc(growthStages[i].name)+'</h3><div class="metric-cards"><div><small>Machines</small><b>'+record.plan.cost+'</b></div><div><small>Occupied tiles</small><b>'+record.footprint+'</b></div></div>'+
-    '<p>'+(timingCurrent(record,growthOrders[i])?(record.commissionVersion===commissionVersion?'Verified layout from this phase.':'Checkpoint from the previous commissioning test.'):'Saved checkpoint under the previous machining rules. Recommission under the current regime.')+' All '+growthOrders[i].lanes!.length+' then-active depots passed commissioning.</p>'+
+    '<p>'+(timingCurrent(record,growthOrders[i])?(record.commissionVersion===commissionVersion?'Verified layout from this phase.':'Checkpoint from the previous commissioning test.'):'Saved checkpoint under previous industrial rules. Recommission with the current quotas.')+' All '+growthOrders[i].lanes!.length+' then-active depots passed commissioning.</p>'+
     (id===growthId&&reviewingGrowth===undefined?'<p>Restore this factory as a construction base for the current phase. Any later mandatory depots will be added to the archived floor; newer production equipment will be replaced. Progress and records stay intact. Undo restores the current floor.</p>':'')+
     (i<g.stage?'<p>Review this phase independently with its original depots and current rules. Changes and newly certified records never replace the main factory.</p>':'')+
     '<div class="actions">'+btn('growthMenu','Roadmap','','outline')+(i<g.stage?btn('growthReview'+i,'Review phase','','primary'):'')+restore('best','Restore best machines')+'</div>'+
@@ -1967,7 +1993,7 @@ function engineeringPanel(){
     '<p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>'+
     card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c?'restoreEngineeringCompact':'','Reduce the footprint, including belts, crossings and depots.')+
     card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s?'restoreEngineeringSupply':'','Share intermediate streams instead of duplicating raw supply.')+
-    card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · one extra tier at rebalanced depots':(id===growthId||mission.foundry)?'Target · one extra tier at the newest depots':'Target · one extra tier at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach the next tier while all other customers retain their quotas.':(id===growthId||mission.foundry)?'The newest depots must reach the next tier; all older customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
+    card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
     '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>'+reserveQuotas(mission).map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+quotaRate(mission.industrial!.quotas[i])+' → '+quotaRate(n)+'/min</b></div>').join('')+'</details>');
 }
 function handleEngineering(a:string){
@@ -2112,17 +2138,18 @@ function industrialReport(test?:ProductionTest){
     (test?'Latest test · '+test.allWindows.length+' windows · '+(test.rejected+test.regimeTests.reduce((n,t)=>n+t.rejected,0))+' rejected shipments'+(test.logisticsIssue?'<br>'+esc(test.logisticsIssue):''):'Archived certified factory · '+record!.plan.cost+' machines')+'</div>':'';
   show(mission.logistics?mission.name+' · contract rules':id===growthId?'Frontier · production lines':mission.foundry?mission.name+' · production lines':'Production lines',
     (id===growthId?'<div class="row growth-current"><b>'+(reviewingGrowth!==undefined?'Review ':'Phase ')+(mission.growthStage!+1)+' / '+growthStages.length+'</b>'+btn('growthMenu','Roadmap','','outline')+'</div>':'')+
-    (mission.logistics?'<p>'+esc(mission.logistics.brief)+'</p><div class="output">Total target: '+mission.logistics.minTotal+' original shipments / 60 ticks. '+(mission.logistics.bounds?'Protected areas and site borders are fixed.':'')+'</div><details class="benchmark-info"><summary>Supply schedules</summary>'+mission.logistics.sources.map((s,i)=>'<div class="reading"><span>S'+(i+1)+' · '+s.pattern+'</span><b>'+rate60(s.pattern)+'/60 ticks</b></div>').join('')+'<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>'+freightRegimeRules():mission.foundry?'<p>'+esc(mission.foundry.brief)+'</p>':'')+
+    (mission.logistics?'<p>'+esc(mission.logistics.brief)+'</p><div class="output">Total target: '+mission.logistics.minTotal+(mission.logistics.workshop!==undefined?' finished items':' original shipments')+' / 60 ticks. '+(mission.logistics.bounds?'Protected areas and site borders are fixed.':'')+'</div>'+(mission.logistics.sources.length?'<details class="benchmark-info"><summary>Supply schedules</summary>'+mission.logistics.sources.map((s,i)=>'<div class="reading"><span>S'+(i+1)+' · '+s.pattern+'</span><b>'+rate60(s.pattern)+'/60 ticks</b></div>').join('')+'<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>':'')+freightRegimeRules():mission.foundry?'<p>'+esc(mission.foundry.brief)+'</p>':'')+
     '<div class="metric-cards"><div><small>Live depots at target</small><b>'+ready+' / '+quota.length+'</b></div><div><small>Required total output</small><b>'+quotaRate(totalRate)+'/min</b></div></div>'+
     '<div class="actions benchmark-actions">'+btn('benchmark','Commission factory','','primary')+btn('seeAll','Show all depots','','outline')+'</div>'+
     (id===growthId&&reviewingGrowth===undefined&&state.done&&mission.growthStage!+1<growthStages.length?'<div class="actions">'+btn('growthExpand','Expand factory','','primary')+'</div>':'')+
+    (mission.logistics?.workshop!==undefined&&state.done&&mission.logistics.workshop<2?'<div class="actions">'+btn('workshopExpand','Expand workshop','','primary')+'</div>':'')+
     (mission.foundry&&state.done&&mission.foundry.stage<7?'<div class="actions">'+btn('foundryExpand',mission.foundry?.pilot?'Expand pilot':'Expand foundry','','primary')+'</div>':'')+
     '<div class="actions industry-secondary">'+btn('scores','Technology','','outline')+btn('optimize','Optimization report','','outline')+(!mission.logistics?btn('engineering','Engineering records','','outline'):'')+(test?.diagnostics?btn('flowReport','Inspect measured flow','','outline'):'')+'</div>'+
     '<details class="benchmark-info"><summary>Commissioning rules</summary><p>'+ (mission.logistics?'Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. ':'Standard source speed: 1 item / 3 ticks. ')+(mission.processing?processingName(mission)+' · Machine cycles depend on the operation. See the machine library and inspector. ':'')+'Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. Changes require a new test.</p></details>'+
     (mission.processing?'<div class="output">'+processingName(mission)+' · '+(mission.processing===1?'1–2':'1–4')+' ticks per operation · Sources 3 ticks</div>':'')+
     (record&&record.commissionVersion!==commissionVersion?'<p class="lab-note">Archived under the previous test. Your record is retained; run updated commissioning to check the current floor.</p>':'')+
     (reviewingGrowth!==undefined?'<div class="actions">'+btn('load'+growthId,'Return to main factory','','outline')+'</div>':'')+
-    (stale?'<p class="lab-note">Previous factory retained. The machining regime has changed; commission again to validate a current machine record.</p>':'')+testResult+
+    (stale?'<p class="lab-note">Previous factory retained. The industrial demand or machining regime has changed; commission again to establish a current machine record.</p>':'')+testResult+
     (test?.regimeTests.length?test.regimeTests.map((r,i)=>'<div class="output '+(r.qualified?'':'industry-fail')+'"><b>'+esc(mission.logistics!.regimes![i].name)+' · '+(r.qualified?'Passed':'Failed')+'</b><br>'+r.windows.map(w=>w.join(' / ')).join(' · ')+'</div>').join(''):'')+
     '<div class="industry-lanes">'+mission.lanes!.map((m,i)=>{
       const good=live[i]>=quota[i],worst=windows?Math.min(...windows.map(w=>w[i])):undefined;
@@ -2208,7 +2235,7 @@ function menu() {
         '',
         'calendar-link',
       ) +
-      growthLink()+industrialLink()+logisticsLink()+labLink() +
+      workshopLink()+growthLink()+industrialLink()+logisticsLink()+labLink() +
       '<h3>Campaign</h3>' +
       domains
         .map((name, d) => {
@@ -2261,7 +2288,7 @@ function branch(d: number) {
           '.'
         : (d<5?'Choose any mastery order from 9–16. Complete four to open the pilot plant (17–24). Commission all stages in sequence, then develop the large foundry (25–32).':'Choose orders 9–24, then expand your plant in order from 25 to 32.')) +
       '</p>' +
-      (d===0?labLink():d>=1&&d<=4?btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>visibleRecords[labIndex(s)]!==undefined).length+' / 8</em>','','lab-link'):'') +
+      (d===0?workshopLink()+labLink():d>=1&&d<=4?btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>visibleRecords[labIndex(s)]!==undefined).length+' / 8</em>','','lab-link'):'') +
       (d<5?industrialLink(d):'')+
       levels
         .slice(d * 32, d * 32 + 32)
@@ -2454,11 +2481,11 @@ function streamDetails(m: Mission) {
 }
 
 const engineeringWins = () => tree.total - tree.extra;
-const researchProgress=()=>({campaign:engineeringWins(),lab:labIds.filter(i=>records[labIndex(i)]!==undefined).length+completedAllLogistics(),industrial:records.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length,frontier:growthCredits,daily:solvedDays.size});
+const researchProgress=()=>({campaign:engineeringWins(),lab:labIds.filter(i=>records[labIndex(i)]!==undefined).length+completedAllLogistics(),industrial:records.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+records.slice(workshopStart).filter(n=>n!==undefined).length,frontier:growthCredits,daily:solvedDays.size});
 function currentResearch():Research{
   const saved=read<unknown>('research',[]);return validResearch(saved)?saved:[];
 }
-const technologyMode=():TechnologyMode=>id===-1||id===-3||mission.logistics?'open':id===-2?'standard':mission.task?'lab':'research';
+const technologyMode=():TechnologyMode=>mission.logistics?.workshop!==undefined?'lab':id===-1||id===-3||mission.logistics?'open':id===-2?'standard':mission.task?'lab':'research';
 const researchPoints=()=>researchBalance(researchProgress(),currentResearch());
 const canArray=()=>arrayAllowed(currentResearch(),technologyMode(),engineeringWins());
 
@@ -2663,7 +2690,7 @@ function inspect(c: Cell) {
       ? 'Feed from the ' +
         ['left', 'top', 'right', 'bottom'][c.dir] +
         '. Each connected output receives a copy.'
-      : k==='feed'&&mission.logistics?'Fixed freight station · '+rate60(mission.logistics.sources[c.lane!].pattern)+' crates / 60 ticks · availability '+mission.logistics.sources[c.lane!].pattern+' (1 = active).': k==='hub'&&mission.industrial?'Meet this depot’s continuous rate quota, then commission the whole factory.':k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
+      : k==='feed'&&mission.logistics?(mission.logistics.workshop!==undefined?'Freight station · ':'Fixed freight station · ')+rate60(mission.logistics.sources[c.lane!].pattern)+' crates / 60 ticks · availability '+mission.logistics.sources[c.lane!].pattern+' (1 = active).': k==='hub'&&mission.industrial?'Meet this depot’s continuous rate quota, then commission the whole factory.':k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
       : k==='selector'?'Select A if C=1, B if C=0. Each operation consumes A, B and C.'
       : catalog[k][4]) +
     '</p><div class="output" id="current"></div>'+ 
@@ -2689,8 +2716,8 @@ function inspect(c: Cell) {
                   ? act(mission.logistics?'industrialReport':'batch', mission.logistics?'Contract rules':'Batch log')
                   : act('replace', 'Replace')) +
     (['tunnelIn','tunnelOut'].includes(k)&&sim.tunnelPartner(c)?act('tunnelPartner','Go to partner'):'')+
-    (!mission.logistics||!isFixed(c)?act('relocate', 'Move'):'') +
-    (k !== 'hub' && (!mission.logistics||!isFixed(c)) ? act('turn', 'Rotate') : '') +
+    (!mission.logistics||mission.logistics.workshop!==undefined||!isFixed(c)?act('relocate', 'Move'):'') +
+    (k !== 'hub' && (!mission.logistics||mission.logistics.workshop!==undefined||!isFixed(c)) ? act('turn', 'Rotate') : '') +
     (!isFixed(c) ? act('remove', 'Remove') : '') +
     (!['cross','switch'].includes(k) && sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
     '</div>';
@@ -2786,7 +2813,7 @@ function replay(from: Cell[][], to: Cell[][]) {
   changed();
 }
 function edit(c: Cell, props?: Partial<Cell>, again = false) {
-  if(mission.logistics&&isFixed(c)){toast('Fixed freight terminal');return;}
+  if(mission.logistics&&mission.logistics.workshop===undefined&&isFixed(c)){toast('Fixed freight terminal');return;}
   if (isFixed(c) && (!props || Object.keys(props).some((k) => k !== 'dir' && k !== 'flip'))) return;
   const before = snapshot();
   if (props) Object.assign(c, props);
@@ -3024,7 +3051,7 @@ function cancelRelocation() {
   tools();
 }
 function beginRelocation(c: Cell, held = false) {
-  if(mission.logistics&&isFixed(c)){toast('Fixed freight terminal');return;}
+  if(mission.logistics&&mission.logistics.workshop===undefined&&isFixed(c)){toast('Fixed freight terminal');return;}
   if (!c || relocating) return;
   cancelCopy();
   closeInspect();
@@ -3256,7 +3283,7 @@ function copyAction(p: Point) {
   }
   const x = Math.min(p.x,corner.x),y=Math.min(p.y,corner.y);
   blockOrigin = {x,y};
-  blockSelection = blockCells(state.cells,corner,p,movingBlock&&!mission.logistics);
+  blockSelection = blockCells(state.cells,corner,p,movingBlock&&(!mission.logistics||mission.logistics.workshop!==undefined));
   clipboard = cloneCells(blockSelection).map(c=>({...c,x:c.x-x,y:c.y-y}));
   corner = undefined;
   copyPrompt(clipboard.length?(movingBlock?'Tap new top-left · ':'Tap to paste · ')+clipboard.length+' tiles':'Empty area · Choose a new corner',!!clipboard.length);
@@ -3975,6 +4002,8 @@ function dispatch(a: string) {
       order();
       save();
       break;
+    case 'workshopMenu':workshopMenu();return;
+    case 'workshopExpand':workshopExpansion();return;
     case 'next':
       start(mission.task ? labIndex(labIds[labNumber()]) : id + 1);
       break;
@@ -4136,7 +4165,7 @@ function dispatch(a: string) {
       break;
     case 'rotate':
       if(copyMode&&clipboard.length&&!movingBlock){rotateClipboard();return;}
-      if (c && c.id !== 'hub'&&(!mission.logistics||!isFixed(c))) dispatch('turn');
+      if (c && c.id !== 'hub'&&(!mission.logistics||mission.logistics.workshop!==undefined||!isFixed(c))) dispatch('turn');
       else {
         dir = (dir + 1) % 4;
         if (!catalog[tool]) tool = 'belt';

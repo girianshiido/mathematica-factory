@@ -74,20 +74,22 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     const industry=(mission??ordersBySlot.get(slot))?.industrial;
+    if(r.balanceVersion!==undefined&&r.balanceVersion!==industry?.balanceVersion)return false;
+    const validQuotas=industry&&(r.balanceVersion===undefined?industry.previousQuotas??industry.quotas:industry.quotas);
     if(industry){
       if(r.cadence!==benchmarkCadence||!Array.isArray(r.windows)||r.windows.length!==windowCount||
-        r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
+        r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,validQuotas![i],windowTicks)))||
         r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
     }
     if(r.stabilityWindows!==undefined&&(!industry||r.commissionVersion!==commissionVersion||!Array.isArray(r.stabilityWindows)||
-      r.stabilityWindows.length!==stabilityWindowCount||r.stabilityWindows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))))return false;
+      r.stabilityWindows.length!==stabilityWindowCount||r.stabilityWindows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,validQuotas![i],windowTicks)))))return false;
     const logistics=(mission??ordersBySlot.get(slot))?.logistics;
     if(logistics&&r.stabilityWindows!==undefined)return false;
     if(logistics){
       const o=r.freightOrigins;
       if(!Array.isArray(o)||o.length!==windowCount||o.some((w,j)=>!Array.isArray(w)||w.length!==logistics.customers.length||
         w.some((a,i)=>!Array.isArray(a)||a.length!==logistics.sources.length||a.some((n,k)=>!int(n,0,windowTicks)||(!logistics.customers[i].allowed.includes(k)&&n!==0))||
-          a.reduce((s,n)=>s+n,0)!==r.windows[j][i]||Object.entries(logistics.customers[i].minimum??{}).some(([k,n])=>a[+k]<n)))||
+          a.reduce((s,n)=>s+n,0)!==(logistics.customers[i].product!==undefined?0:r.windows[j][i])||Object.entries(logistics.customers[i].minimum??{}).some(([k,n])=>a[+k]<n)))||
         r.windows.some((w:number[])=>w.reduce((a,b)=>a+b,0)<logistics.minTotal))return false;
     }
     try{

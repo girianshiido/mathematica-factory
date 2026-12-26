@@ -312,6 +312,8 @@ const freightLeads = [
   'Identify which decisions depend on cargo origin, which depend on capacity and which always use equal shares.',
 ];
 export function hintsFor(m: Mission): [string, string] {
+  if(m.logistics?.workshop!==undefined)return [
+    ['Look for a common factor of both ordered values.','Compare the arrival cadence of S1 with one square processor’s maximum throughput.','Premium freight must never wait behind reserve freight; compare the two arrival schedules.'][m.logistics.workshop],m.hint];
   if(m.logistics?.revision)return [freightLeads[m.logistics.index]??m.logistics.brief,m.hint];
   if(m.logistics)return [[
     'Original crates must be divided, not copied. Work backward from each customer’s quota.',

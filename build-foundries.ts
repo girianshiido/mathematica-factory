@@ -1,3 +1,4 @@
+import {legacyIndustry} from './src/industrial-balance';
 import {quotaUnit} from './src/timing';
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
@@ -176,8 +177,8 @@ function assemble(m:Mission,ends:number[],legacy=false){
   });
   return cells;
 }
-export function foundryPlant(d:number,stage:number,reserve=false){
-  const base=foundries[d][stage];
+function seedFoundryPlant(d:number,stage:number,reserve=false){
+  const base=legacyIndustry(foundries[d][stage]);
   const recorded=foundryOptimizationWitnesses[foundryIndex(d,stage)];
   const m=reserve?{...base,industrial:{index:-1,quotas:reserveQuotas(base)}}:base,n=m.lanes!.length;
   // Compare natural districts to staggered districts on the same real simulator.
@@ -190,7 +191,7 @@ export function foundryPlant(d:number,stage:number,reserve=false){
   const mixes=[m];
   // A higher-rate shared layout can be cheaper than independent slower lines.
   // Compare the next-stage rate mix for the particularly large integer workshop.
-  if(!reserve&&d===0&&stage===5)mixes.push({...m,industrial:{index:-1,quotas:foundries[d][stage+1].industrial!.quotas.slice(0,n)}});
+  if(!reserve&&d===0&&stage===5)mixes.push({...m,industrial:{index:-1,quotas:legacyIndustry(foundries[d][stage+1]).industrial!.quotas.slice(0,n)}});
   const modes=d===0&&(stage===5||stage===6)?[false,true]:[false];
   for(const legacy of modes)for(const mix of mixes)for(const partition of alternatives){
     let cells:Cell[];try{cells=assemble(mix,partition,legacy);}catch(e){if(legacy===modes.at(-1)&&mix===mixes.at(-1)&&partition===alternatives.at(-1)&&!best)throw e;continue;}
@@ -201,6 +202,23 @@ export function foundryPlant(d:number,stage:number,reserve=false){
   }
   assert(best,'No reference foundry '+d+'/'+stage+' reserve '+reserve);
   return best;
+}
+export function foundryPlant(d:number,stage:number,reserve=false){
+  const current=foundries[d][stage],m=reserve?{...current,industrial:{...current.industrial!,quotas:reserveQuotas(current)}}:current;
+  const alternate=d===1&&stage===5||d===3&&stage===7;
+  const seed=seedFoundryPlant(d,stage,alternate?!reserve:reserve);
+  const t=qualify(seed.cells,m);
+  if(t.qualified)return {...seed,test:t};
+  const planning={...legacyIndustry(current),industrial:{index:-1,quotas:m.industrial!.quotas.map(n=>Math.ceil(n/15)*15)}};
+  let best:{cells:Cell[];test:ProductionTest;cost:number}|undefined;
+  const n=m.lanes!.length;
+  for(const size of [4,3,1])try{
+    const cells=assemble(planning,Array.from({length:Math.ceil(n/size)},(_,j)=>Math.min(n,(j+1)*size)));
+    if(cells.length>constructionLimit)continue;
+    const test=qualify(cells,m),cost=machineCount(cells);
+    if(test.qualified&&(!best||cost<best.cost))best={cells,test,cost};
+  }catch{}
+  assert(best,'No calibrated foundry '+d+'/'+stage+' reserve '+reserve);return best;
 }
 // The same physical commissioning search is used for the smaller pilot sites.
 export function pilotPlant(m:Mission){

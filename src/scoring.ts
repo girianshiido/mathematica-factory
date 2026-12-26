@@ -9,7 +9,7 @@ import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campai
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 39;
+export const scoreVersion = 40;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -24,7 +24,7 @@ export function recordOf(s?: Result | null) {
 
 // Old industrial completions still count towards access and credits, but a
 // machine record earned before the processing regime needs recommissioning.
-export function currentRecordOf(s:(Result&{production?:{timingVersion?:number}})|null|undefined,m:Mission){
+export function currentRecordOf(s:(Result&{production?:{timingVersion?:number;balanceVersion?:number}})|null|undefined,m:Mission){
   const best=recordOf(s);
   return best!==undefined&&!timingCurrent(s?.production,m)?Infinity:best;
 }

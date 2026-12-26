@@ -1,3 +1,4 @@
+import {calibrateIndustry} from './industrial-balance';
 import {timedQuota} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
@@ -65,8 +66,8 @@ export const industrialOrders:Mission[]=industrialProjects.map((p,i)=>{
     const hint='Look for a shared intermediate in '+g.name+'. Feed its downstream operations from a common stream.';
     return {name:g.name+' · '+String.fromCharCode(65+j),d:g.domain,recipe,lead:hint,hint,target,goal:str(target),test:(v:V)=>eq(v,target),par:0,count:timedQuota(g.rate)};
   }));
-  return {name:p.name,d:p.d,goal:lanes.length+' continuous production lines',lanes,processing:p.stage===0?1:2,industrial:{index:i,quotas},count:20,
-    par:industrialPars[i]??200,hint:'All depots must meet their rate quotas in the same three consecutive measurement windows.',test:()=>false};
+  return calibrateIndustry({name:p.name,d:p.d,goal:lanes.length+' continuous production lines',lanes,processing:p.stage===0?1:2,industrial:{index:i,quotas},count:20,
+    par:industrialPars[i]??200,hint:'All depots must meet their rate quotas in the same three consecutive measurement windows.',test:()=>false},40+i);
 });
 export function industrialFloor(m:Mission):Cell[]{
   // Compact depot clusters, separated by open construction space.

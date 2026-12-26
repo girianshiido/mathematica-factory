@@ -9,7 +9,7 @@ export type ProcessingTier=1|2;
 export const timingVersion=1;
 export const timedQuota=(n:number)=>n*3/4;
 export const quotaUnit=(m:Mission)=>m.processing?15:20;
-export const quotaCeiling=(m:Mission)=>m.processing?45:60;
+export const quotaCeiling=(m:Mission)=>m.industrial?.reserve?60:m.processing?45:60;
 export const processingName=(m:Mission)=>m.processing===2?'Precision machining':m.processing===1?'Industrial machining':'Standard';
 
 const moderate=new Set(['mul','quo','mod','sq','cube','det','abs','arg','diff','div','inv','comp','integrate','exp']);
@@ -32,6 +32,6 @@ export function processingTicks(c:Pick<Cell,'id'|'mode'|'program'>,m:Pick<Missio
   }
   return ticks(c.id);
 }
-export function timingCurrent(record:{timingVersion?:number}|undefined,m:Pick<Mission,'processing'>){
-  return !m.processing||record?.timingVersion===timingVersion;
+export function timingCurrent(record:{timingVersion?:number;balanceVersion?:number}|undefined,m:Pick<Mission,'processing'|'industrial'>){
+  return (!m.processing||record?.timingVersion===timingVersion)&&(!m.industrial?.balanceVersion||record?.balanceVersion===m.industrial.balanceVersion);
 }

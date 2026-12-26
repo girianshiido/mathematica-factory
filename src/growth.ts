@@ -1,3 +1,4 @@
+import {calibrateIndustry} from './industrial-balance';
 import {timedQuota,timingCurrent} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
@@ -53,8 +54,8 @@ export const growthOrders:Mission[]=growthStages.map((s,stage)=>{
       lanes.push({name:g.titles[j],d:g.domain,recipe,target,goal:str(target),test:(v:V)=>eq(v,target),par:0,count:20,lead:g.hint,hint:g.hint});
     }
   }
-  return {name:s.name,d:s.domain,goal:lanes.length+' continuous production lines',lanes,count:20,par:growthPars[stage]?.machines??0,
-    growthStage:stage,processing:stage<3?1:2,industrial:{index:-1,quotas:quotas.map(timedQuota)},hint:s.hint,test:()=>false};
+  return calibrateIndustry({name:s.name,d:s.domain,goal:lanes.length+' continuous production lines',lanes,count:20,par:growthPars[stage]?.machines??0,
+    growthStage:stage,processing:stage<3?1:2,industrial:{index:-1,quotas:quotas.map(timedQuota)},hint:s.hint,test:()=>false},51+stage);
 });
 export const growthMaxDepots=growthOrders.at(-1)!.lanes!.length;
 export type GrowthArchive={production:ProductionRecord;engineering:EngineeringArchive};

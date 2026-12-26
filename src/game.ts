@@ -1,6 +1,6 @@
 import {processingTicks,type ProcessingTier} from './timing';
 import {calculateConstant,calculateDual,processorProblem} from './processors';
-import {logisticsRevisionOrders, logisticsOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
+import {logisticsRevisionOrders, logisticsOrders, workshopOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
@@ -143,7 +143,7 @@ export type Mission = {
   recipe?: string;
   stream?: V[];
   lanes?: Mission[];
-  industrial?: {index:number; quotas:number[]};
+  industrial?: {index:number; quotas:number[]; reserve?:number[]; previousQuotas?:number[]; balanceVersion?:number};
   logistics?: LogisticsSpec;
   processing?:ProcessingTier;
   growthStage?:number;
@@ -306,7 +306,8 @@ export const industrialEnd=industrialStart+industrialOrders.length;
 export const routingStart=industrialEnd;
 export const logisticsStart=routingStart+routingOrders.length+congruenceOrders.length;
 export const logisticsRevisionStart=logisticsStart+logisticsOrders.length;
-export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders,...logisticsRevisionOrders];
+export const workshopStart=logisticsRevisionStart+logisticsRevisionOrders.length;
+export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders,...logisticsRevisionOrders,...workshopOrders];
 export const labSlotIndex=(slot:number)=>slot<=inputOrders.length?baseOrders.length+slot-1:routingStart+slot-inputOrders.length-1;
 export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.length+index-routingStart+1:index-baseOrders.length+1;
 

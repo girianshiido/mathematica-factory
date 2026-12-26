@@ -1,3 +1,4 @@
+import {calibrateIndustry} from './industrial-balance';
 import {timedQuota} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
@@ -173,8 +174,8 @@ export const foundries:Mission[][]=designs.map((design,d)=>{
     while(quotas.length<n)quotas.push(20);
     for(const [lane,rate] of raisesByWorld[d][stage])quotas[lane]=rate;
     const par=foundryPars[foundryIndex(d,stage)]?.machines??1;
-    return {name:design.name+' '+(stage+1),d,goal:n+' continuous depots',lanes:products.slice(0,n),count:20,par,
-      processing:stage<3?1:2,industrial:{index:-1,quotas:quotas.map(timedQuota)},foundry:{stage,previous,brief:design.briefs[stage]},hint:design.briefs[stage],test:()=>false};
+    return calibrateIndustry({name:design.name+' '+(stage+1),d,goal:n+' continuous depots',lanes:products.slice(0,n),count:20,par,
+      processing:stage<3?1:2,industrial:{index:-1,quotas:quotas.map(timedQuota)},foundry:{stage,previous,brief:design.briefs[stage]},hint:design.briefs[stage],test:()=>false},d*8+stage);
   });
 });
 export function foundryFloor(m:Mission):Cell[]{

@@ -10,7 +10,7 @@ import { campaign5Pars } from './campaign5-pars';
 
 export type EngineeringArchive={compact?:ProductionRecord;supply?:ProductionRecord};
 export const sourceCount=(r:ProductionRecord)=>r.plan.tiles?.filter(t=>t[2]==='src').length??Infinity;
-export const reserveQuotas=(m:Mission)=>m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(quotaCeiling(m),n+quotaUnit(m)));
+export const reserveQuotas=(m:Mission)=>m.industrial!.reserve??(m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(quotaCeiling(m),n+quotaUnit(m))));
 export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   if(!timingCurrent(record,m)||!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
@@ -19,7 +19,7 @@ export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   return Math.min(...ratios);
 }
 export function hasReserve(record:ProductionRecord|undefined,m:Mission){
-  return timingCurrent(record,m)&&!!record?.windows&&record.cadence===benchmarkCadence&&testedWindows(record).every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
+  return reserveQuotas(m).some((n,i)=>n>m.industrial!.quotas[i])&&timingCurrent(record,m)&&!!record?.windows&&record.cadence===benchmarkCadence&&testedWindows(record).every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
 }
 const throughput=(r:ProductionRecord)=>r.counts.reduce((sum,n)=>sum+n,0);
 export function betterIndustrialRate(candidate:ProductionRecord,prior:ProductionRecord|undefined,m:Mission){
@@ -33,9 +33,9 @@ export function betterIndustrialRate(candidate:ProductionRecord,prior:Production
 export function archiveEngineering(archive:EngineeringArchive|undefined,record:ProductionRecord):EngineeringArchive{
   const result={...archive};
   const c=result.compact,s=result.supply;
-  if(!c||record.commissionVersion===commissionVersion&&c.commissionVersion!==commissionVersion||record.footprint<c.footprint||(record.footprint===c.footprint&&
+  if(!c||!!record.balanceVersion&&record.balanceVersion!==c.balanceVersion||record.commissionVersion===commissionVersion&&c.commissionVersion!==commissionVersion||record.footprint<c.footprint||(record.footprint===c.footprint&&
     (record.plan.cost<c.plan.cost||(record.plan.cost===c.plan.cost&&sourceCount(record)<sourceCount(c)))))result.compact=record;
-  if(!s||record.commissionVersion===commissionVersion&&s.commissionVersion!==commissionVersion||sourceCount(record)<sourceCount(s)||(sourceCount(record)===sourceCount(s)&&
+  if(!s||!!record.balanceVersion&&record.balanceVersion!==s.balanceVersion||record.commissionVersion===commissionVersion&&s.commissionVersion!==commissionVersion||sourceCount(record)<sourceCount(s)||(sourceCount(record)===sourceCount(s)&&
     (record.plan.cost<s.plan.cost||(record.plan.cost===s.plan.cost&&record.footprint<s.footprint))))result.supply=record;
   return result;
 }
