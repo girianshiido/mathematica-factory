@@ -3,9 +3,9 @@ import {validAchievementLedger} from './achievements';
 import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
 import { validResearch } from './research';
-import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage } from './growth';
+import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage, reviewSlot } from './growth';
 import { validBlueprints } from './blueprints';
-import { catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
+import { Factory, catalog, levels, resources, filters, daily, classicDaily, type Mission } from './game';
 import { orderKey } from './contracts';
 import { revised, revisionKey } from './revisions';
 import { campaign5, campaign5Key } from './campaign5';
@@ -14,7 +14,7 @@ import { constructionLimit } from './floor';
 import { costOf, unpack, repriceWorkshop } from './plans';
 import { validView } from './minimap';
 import { controlIds, modeCount } from './control';
-import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest } from './production';
+import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest, commissionVersion, stabilityWindowCount, commissioningTopology } from './production';
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
@@ -28,7 +28,8 @@ for(const [i,m] of revised)ordersBySlot.set(revisionKey(i),m);
 for(const [i,m] of campaign5)ordersBySlot.set(campaign5Key(i),m);
 const orderSlots=new Set(ordersBySlot.keys());
 const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
-const workshopSlot=(s:string)=>s===growthSlot||orderSlots.has(s)||/^map-[123]$/.test(s)||dateSlot(s)||(s.startsWith('build[')&&s.length<=1805);
+const reviewStage=(s:string)=>{const n=Number(s.slice(14));return validGrowthStage(n)&&s===reviewSlot(n)?n:undefined;};
+const workshopSlot=(s:string)=>s===growthSlot||reviewStage(s)!==undefined||orderSlots.has(s)||/^map-[123]$/.test(s)||dateSlot(s)||(s.startsWith('build[')&&s.length<=1805);
 const object=(a:unknown):a is Record<string,any>=>typeof a==='object'&&a!==null&&!Array.isArray(a);
 const int=(n:unknown,min:number,max:number)=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max;
 const numberField=(o:Record<string,any>,k:string,min:number,max:number)=>o[k]===undefined||int(o[k],min,max);
@@ -69,7 +70,7 @@ function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
 }
 function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:number},mission?:Mission){
-    if(!object(r)||(r.timingVersion!==undefined&&r.timingVersion!==timingVersion)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
+    if(!object(r)||(r.commissionVersion!==undefined&&r.commissionVersion!==commissionVersion)||(r.timingVersion!==undefined&&r.timingVersion!==timingVersion)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     const industry=(mission??ordersBySlot.get(slot))?.industrial;
@@ -78,7 +79,10 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
         r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))||
         r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
     }
+    if(r.stabilityWindows!==undefined&&(!industry||r.commissionVersion!==commissionVersion||!Array.isArray(r.stabilityWindows)||
+      r.stabilityWindows.length!==stabilityWindowCount||r.stabilityWindows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,industry.quotas[i],windowTicks)))))return false;
     const logistics=(mission??ordersBySlot.get(slot))?.logistics;
+    if(logistics&&r.stabilityWindows!==undefined)return false;
     if(logistics){
       const o=r.freightOrigins;
       if(!Array.isArray(o)||o.length!==windowCount||o.some((w,j)=>!Array.isArray(w)||w.length!==logistics.customers.length||
@@ -88,12 +92,17 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
     }
     try{
       const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||!processorFloor(c,slot,mission)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;
+      const m=mission??ordersBySlot.get(slot);
+      if(industry&&!logistics&&r.commissionVersion===commissionVersion&&m){
+        const requires=commissioningTopology(new Factory(c,m,()=>{})).longTest;
+        if(requires!==!!r.stabilityWindows)return false;
+      }
       // The revised Lab adds identity, mathematical transformations, deadlines
       // and independently commissioned regimes. Re-run the archived plan, rather
       // than trusting numeric counts which cannot establish those constraints.
       if(logistics?.revision){
         const m=mission??ordersBySlot.get(slot)!;
-        const test=new ProductionTest(c,m);while(!test.done)test.step();
+        const test=new ProductionTest(c,m,false,0,r.commissionVersion===undefined);while(!test.done)test.step();
         const actual=test.record();
         if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows)||JSON.stringify(actual.freightOrigins)!==JSON.stringify(r.freightOrigins)||
           JSON.stringify(actual.freightRegimes)!==JSON.stringify(r.freightRegimes))return false;
@@ -102,7 +111,7 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
   return true;
 }
 function validWorkshop(v:unknown,slot:string){
-  if(!object(v)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
+  if(!object(v)||(v.commissionVersion!==undefined&&v.commissionVersion!==commissionVersion)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
     (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
     !numberField(v,'best',0,constructionLimit)||!numberField(v,'finishedCost',0,constructionLimit)||!numberField(v,'seed',0,4294967295)||!numberField(v,'compactBest',1,constructionLimit)||
     (v.view!==undefined&&!validView(v.view))||
@@ -122,8 +131,9 @@ function validWorkshop(v:unknown,slot:string){
     if((v.done||v.cleared||v.best>0||v.plan||v.production||v.engineering)&&!current)return false;
     if(current&&(!v.production||!v.plan||(timingCurrent(current,growthOrders[growth.stage])?v.best!==current.plan.cost:v.best!==undefined&&v.best!==current.plan.cost)))return false;
   }else if(v.growth!==undefined)return false;
-  const m=slot===growthSlot?growthOrders[growth.stage]:ordersBySlot.get(slot);
-  const expected=slot===growthSlot?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);
+  const review=reviewStage(slot);
+  const m=slot===growthSlot?growthOrders[growth.stage]:review!==undefined?growthOrders[review]:ordersBySlot.get(slot);
+  const expected=slot===growthSlot||review!==undefined?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);
   if(!topology(v.cells,expected)||!processorFloor(v.cells,slot,m)||(m?.logistics&&floorProblem(m.logistics,v.cells)))return false;
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
@@ -145,8 +155,14 @@ export function makeBackup(profile:ProfileData,entries:[string,string][]):Backup
   return {format:'mathematica-factory-save',schema:1,created:new Date().toISOString(),
     profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition},entries};
 }
+export const backupLimit=64*1024*1024;
+export function serializeBackup(backup:Backup){
+  const text=JSON.stringify(backup);
+  if(new TextEncoder().encode(text).byteLength>backupLimit)throw Error('This game exceeds the 64 MB backup limit. The saved game has not changed.');
+  return text;
+}
 export function parseBackup(text:string):Backup{
-  if(text.length>64*1024*1024)throw Error('Backup exceeds the 64 MB import limit.');
+  if(text.length>backupLimit||new TextEncoder().encode(text).byteLength>backupLimit)throw Error('Backup exceeds the 64 MB import limit.');
   const b=JSON.parse(text);
   if(!object(b)||b.format!=='mathematica-factory-save'||b.schema!==1||!object(b.profile)||!Array.isArray(b.entries)||b.entries.length>20000)throw Error('Not a supported Mathematica Factory backup.');
   const p=b.profile;
@@ -171,6 +187,13 @@ export function parseBackup(text:string):Backup{
     else if(key==='active')valid=int(value,growthId,levels.length-1);
     else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k)||(/^growth-phase-\d+$/.test(k)&&validGrowthStage(Number(k.slice(13)))))&&int(n,0,3));
     if(!valid)throw Error('Invalid save entry: '+key.slice(0,40));
+  }
+  for(const [key] of b.entries){
+    const stage=reviewStage(key);
+    if(stage!==undefined){
+      const site=b.entries.find(([k]:[string,string])=>k===growthSlot);
+      if(!site||JSON.parse(site[1]).growth?.stage<=stage||!JSON.parse(site[1]).growth?.records?.[stage])throw Error('Review has no matching Frontier checkpoint.');
+    }
   }
   // Normalize only metadata. All validated workshop records are retained verbatim.
   return makeBackup({name:p.name.trim(),last:Date.now(),completed:int(p.completed,0,10000)?p.completed:0,

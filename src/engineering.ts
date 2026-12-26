@@ -1,6 +1,6 @@
 import {quotaUnit,quotaCeiling,timingCurrent} from './timing';
 import { type Mission } from './game';
-import { type ProductionRecord, benchmarkCadence, windowTicks } from './production';
+import { type ProductionRecord, benchmarkCadence, windowTicks, testedWindows, commissionVersion } from './production';
 import { engineeringPars } from './engineering-pars';
 import { foundryPars } from './foundry-pars';
 import { foundryIndex } from './foundries';
@@ -15,15 +15,15 @@ export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   if(!timingCurrent(record,m)||!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
   const ratios=quota.map((n,i)=>targets[i]===n?1:
-    Math.max(0,Math.min(1,(Math.min(...record.windows!.map(w=>w[i]))-n)/(targets[i]-n))));
+    Math.max(0,Math.min(1,(Math.min(...testedWindows(record).map(w=>w[i]))-n)/(targets[i]-n))));
   return Math.min(...ratios);
 }
 export function hasReserve(record:ProductionRecord|undefined,m:Mission){
-  return timingCurrent(record,m)&&!!record?.windows&&record.cadence===benchmarkCadence&&record.windows.every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
+  return timingCurrent(record,m)&&!!record?.windows&&record.cadence===benchmarkCadence&&testedWindows(record).every(w=>w.every((n,i)=>n>=reserveQuotas(m)[i]));
 }
 const throughput=(r:ProductionRecord)=>r.counts.reduce((sum,n)=>sum+n,0);
 export function betterIndustrialRate(candidate:ProductionRecord,prior:ProductionRecord|undefined,m:Mission){
-  if(!timingCurrent(prior,m)||!prior?.windows||prior.cadence!==benchmarkCadence)return true;
+  if(!timingCurrent(prior,m)||!prior?.windows||prior.cadence!==benchmarkCadence||candidate.commissionVersion===commissionVersion&&prior.commissionVersion!==commissionVersion)return true;
   const reserve=reserveScore(candidate,m)-reserveScore(prior,m);
   if(reserve)return reserve>0;
   const sum=throughput(candidate)-throughput(prior);
@@ -33,9 +33,9 @@ export function betterIndustrialRate(candidate:ProductionRecord,prior:Production
 export function archiveEngineering(archive:EngineeringArchive|undefined,record:ProductionRecord):EngineeringArchive{
   const result={...archive};
   const c=result.compact,s=result.supply;
-  if(!c||record.footprint<c.footprint||(record.footprint===c.footprint&&
+  if(!c||record.commissionVersion===commissionVersion&&c.commissionVersion!==commissionVersion||record.footprint<c.footprint||(record.footprint===c.footprint&&
     (record.plan.cost<c.plan.cost||(record.plan.cost===c.plan.cost&&sourceCount(record)<sourceCount(c)))))result.compact=record;
-  if(!s||sourceCount(record)<sourceCount(s)||(sourceCount(record)===sourceCount(s)&&
+  if(!s||record.commissionVersion===commissionVersion&&s.commissionVersion!==commissionVersion||sourceCount(record)<sourceCount(s)||(sourceCount(record)===sourceCount(s)&&
     (record.plan.cost<s.plan.cost||(record.plan.cost===s.plan.cost&&record.footprint<s.footprint))))result.supply=record;
   return result;
 }

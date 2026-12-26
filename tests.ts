@@ -1,3 +1,5 @@
+import {runCommissionTests} from "./commission-tests";
+runCommissionTests();
 import {runBeltTests} from "./belt-tests";
 runBeltTests();
 import {runTimingTests} from "./timing-tests";

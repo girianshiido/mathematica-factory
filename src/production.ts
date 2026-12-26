@@ -7,11 +7,16 @@ import { costOf, pack, type SavedPlan } from './plans';
 export const windowTicks=60;
 export const windowCount=3;
 export const sampleTicks = windowTicks*windowCount;
+export const commissionVersion=1;
+export const stabilityWindowCount=9; // nine extra consecutive windows for circuits with memory or feedback
+export const testedWindows=(r:Pick<ProductionRecord,'windows'|'stabilityWindows'>)=>[...(r.windows??[]),...(r.stabilityWindows??[])];
 export const quotaRate=(n:number)=>Math.round(n*60000/(350*windowTicks));
 export const benchmarkCadence = 3;
 export const speedRate = (count:number) => Math.round(count*60000/(350*sampleTicks));
 export type ProductionRecord = {
   timingVersion?:number;
+  commissionVersion?:number;
+  stabilityWindows?:number[][];
   cadence?: number; // absent in the short-lived 4.0.0 full-speed benchmark
   counts: number[];
   freightOrigins?:number[][][];
@@ -36,7 +41,7 @@ export function isBetterProduction(a:ProductionRecord,b?:ProductionRecord){
 // A large floor often contains many independent departments. Acyclic plants
 // warm up according to their longest connected path, not their aggregate size.
 // For feedback loops retain the conservative original bound.
-function warmupFor(factory:Factory){
+function legacyWarmupFor(factory:Factory){
   const vertices=new Map<string,{weight:number;next:string[];degree:number;depth:number}>();
   const channel=(n:Cell,d:number)=>n.x+','+n.y+(n.id==='cross'?':'+d:'');
   for(const n of factory.nodes.values()){
@@ -61,11 +66,64 @@ function warmupFor(factory:Factory){
   }
   return queue.length===vertices.size?Math.max(120,2*longest+60):Math.max(60,factory.cells.length*2+30);
 }
+// A crossing has TWO independent channels. Follow only physical transfers,
+// including tunnel portals and locked belt inlets. Include branches that can
+// exert back-pressure, so every connected customer component is self-contained.
+const memoryDevices=new Set(['counter','sum','lag','delta','rec','register','buffer','delay','multiplexer','distributor','priorityMerger','overflow']);
+export function commissioningTopology(factory:Factory){
+  type Vertex={id:string;weight:number;next:Vertex[];prev:Vertex[];degree:number;depth:number};
+  const vertices=new Map<string,Vertex>();
+  const channel=(n:Cell,d:number)=>n.x+','+n.y+(n.id==='cross'?':'+d:'');
+  const depots:Vertex[]=[];
+  for(const n of factory.nodes.values()){
+    const weight=n.id==='delay'?1+2**(n.mode??0):processingTicks(n,factory.mission);
+    for(const d of n.id==='cross'?n.exits:[n.dir]){
+      const v:Vertex={id:n.id,weight,next:[],prev:[],degree:0,depth:weight};
+      vertices.set(channel(n,d),v);
+      if(n.id==='hub')depots.push(v);
+    }
+  }
+  for(const n of factory.nodes.values())for(const d of n.activeExits??n.exits){
+    const t=factory.outlet(n,d);
+    if(!t?.inlets.includes((d+2)%4)||(t.id==='tunnelOut'&&factory.tunnelPartner(t)!==n))continue;
+    const from=vertices.get(channel(n,d)),to=vertices.get(channel(t,d));
+    if(!from||!to)continue;
+    from.next.push(to);to.prev.push(from);
+  }
+  const seen=new Set<Vertex>();
+  let warmup=120,longTest=false;
+  for(const depot of depots){
+    if(seen.has(depot))continue;
+    const component=[depot];seen.add(depot);
+    for(let i=0;i<component.length;i++){
+      const v=component[i];
+      for(const other of [...v.prev,...v.next])if(!seen.has(other)){seen.add(other);component.push(other);}
+      if(memoryDevices.has(v.id))longTest=true;
+      v.degree=v.prev.length;
+    }
+    const queue=component.filter(v=>!v.degree);
+    let longest=0;
+    for(let i=0;i<queue.length;i++){
+      const v=queue[i];longest=Math.max(longest,v.depth);
+      for(const t of v.next){t.depth=Math.max(t.depth,v.depth+t.weight);if(--t.degree===0)queue.push(t);}
+    }
+    if(queue.length!==component.length){
+      longTest=true;
+      // Only the affected department contributes to this fallback bound.
+      longest=component.reduce((sum,v)=>sum+v.weight,0);
+    }
+    warmup=Math.max(warmup,2*longest+60);
+  }
+  return {warmup,longTest};
+}
 export class ProductionTest {
   readonly factory: Factory;
   readonly counts: number[];
   readonly warmup: number;
   readonly windows:number[][];
+  readonly stabilityWindows:number[][];
+  get allWindows(){return [...this.windows,...this.stabilityWindows];}
+  get measurementTicks(){return windowTicks*(windowCount+this.stabilityWindows.length);}
   readonly diagnostics?:FlowDiagnostics;
   readonly origins:number[][][];
   readonly layoutError?:string;
@@ -76,30 +134,37 @@ export class ProductionTest {
   private phase=0;
   get phaseName(){return this.phase===0?'Normal operation':this.mission.logistics?.regimes?.[this.phase-1]?.name??'Complete';}
   get currentTest():ProductionTest{return this.phase===0?this:this.regimeTests[this.phase-1]??this;}
-  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false,warmupOffset=0){
+  constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false,warmupOffset=0,readonly legacyProtocol=false){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
     this.windows=Array.from({length:windowCount},()=>this.counts.map(()=>0));
     this.origins=this.windows.map(w=>w.map(()=>Array(mission.logistics?.sources.length??0).fill(0)));
     this.layoutError=mission.logistics?floorProblem(mission.logistics,cells):undefined;
-    // Warm up even very long conveyor networks, then count exactly 180 ticks.
+    // Count a comparable 180-tick sample, then optional stability windows.
     this.factory=new Factory(cells,mission,(ok,_v,lane)=>{
       if(!ok){this.rejected++;if(this.factory.freight)this.freightError=this.factory.freight.lastIssue;}
       else if(this.factory.time>this.warmup){
-        this.counts[lane]++;
         const w=Math.floor((this.factory.time-this.warmup-1)/windowTicks);
-        this.windows[w][lane]++;
-        const origin=this.factory.freight?.lastOrigin;if(origin!==undefined&&origin>=0)this.origins[w][lane][origin]++;
+        if(w<windowCount){
+          this.counts[lane]++;
+          this.windows[w][lane]++;
+          const origin=this.factory.freight?.lastOrigin;if(origin!==undefined&&origin>=0)this.origins[w][lane][origin]++;
+        }else this.stabilityWindows[w-windowCount][lane]++;
       }
     },benchmarkCadence);
     if(measureFlow)this.diagnostics=new FlowDiagnostics(this.factory);
-    this.warmup=(mission.industrial?warmupFor(this.factory):Math.max(60,cells.length*2+30))+warmupOffset;
+    const topology=commissioningTopology(this.factory);
+    this.warmup=(legacyProtocol?(mission.industrial?legacyWarmupFor(this.factory):Math.max(60,cells.length*2+30)):topology.warmup)+warmupOffset;
+    // Logistics has independent fixed emission/service schedules, validated
+    // crate by crate in every regime. For ordinary industrial sites, observe
+    // longer whenever memory or feedback could mask a delayed shutdown.
+    this.stabilityWindows=Array.from({length:!legacyProtocol&&mission.industrial&&!mission.logistics&&topology.longTest?stabilityWindowCount:0},()=>this.counts.map(()=>0));
     this.regimeTests=(mission.logistics?.regimes??[]).map(r=>{
       const s=regimeSpec(mission.logistics!,r);
-      return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}});
+      return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}},false,0,legacyProtocol);
     });
   }
-  get progress(){return this.done?1:(this.phase+this.currentTest.factory.time/(this.currentTest.warmup+sampleTicks))/(1+this.regimeTests.length);}
+  get progress(){return this.done?1:(this.phase+this.currentTest.factory.time/(this.currentTest.warmup+this.currentTest.measurementTicks))/(1+this.regimeTests.length);}
   step(){
     if(this.done)return;
     if(this.layoutError){this.done=true;return;}
@@ -110,7 +175,7 @@ export class ProductionTest {
     }
     this.factory.step();
     if(this.factory.time>this.warmup)this.diagnostics?.sample();
-    if(this.factory.time>=this.warmup+sampleTicks){if(this.regimeTests.length)this.phase=1;else this.done=true;}
+    if(this.factory.time>=this.warmup+this.measurementTicks){if(this.regimeTests.length)this.phase=1;else this.done=true;}
   }
   get logisticsIssue():string|undefined{
     if(this.layoutError)return this.layoutError;
@@ -125,10 +190,10 @@ export class ProductionTest {
     return undefined;
   }
   get qualified(){return this.done&&!this.logisticsIssue&&this.rejected===0&&(this.mission.industrial?
-    this.windows.every(w=>w.every((n,i)=>n>=this.mission.industrial!.quotas[i])):
+    this.allWindows.every(w=>w.every((n,i)=>n>=this.mission.industrial!.quotas[i])):
     minCount(this.counts)>=this.mission.count);}
   record():ProductionRecord|undefined{
     if(!this.qualified)return;
-    return {cadence:benchmarkCadence,...(this.mission.processing?{timingVersion}:{}),counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
+    return {cadence:benchmarkCadence,...(this.mission.industrial&&!this.legacyProtocol?{commissionVersion}:{}),...(this.stabilityWindows.length?{stabilityWindows:this.stabilityWindows.map(w=>[...w])}:{}),...(this.mission.processing?{timingVersion}:{}),counts:[...this.counts],...(this.mission.logistics?{freightOrigins:this.origins}:{}),...(this.regimeTests.length?{freightRegimes:this.regimeTests.map((t,i)=>({name:this.mission.logistics!.regimes![i].name,windows:t.windows,origins:t.origins}))}:{}),...(this.mission.industrial?{windows:this.windows.map(w=>[...w])}:{}),footprint:this.cells.length,plan:{cost:costOf(this.cells),tiles:pack(this.cells)}};
   }
 }

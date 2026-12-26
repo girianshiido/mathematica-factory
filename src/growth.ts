@@ -2,13 +2,14 @@ import {timedQuota,timingCurrent} from './timing';
 import type { Cell, Mission } from './game';
 import { reference } from './contracts';
 import { eq, str, type V } from './math';
-import { type ProductionRecord } from './production';
-import type { EngineeringArchive } from './engineering';
+import { commissionVersion, type ProductionRecord } from './production';
+import { archiveEngineering, betterIndustrialRate, type EngineeringArchive } from './engineering';
 import { cloneCells } from './plans';
 import { constructionLimit, extendPlant } from './floor';
 import { growthPars } from './growth-pars';
 
 export const growthId=-4, growthSlot='growth';
+export const reviewSlot=(stage:number)=>'growth-review-'+stage;
 // An expanding plant with stable customer IDs. Recipes deliberately share
 // intermediates across phases and mathematical domains.
 const A='3 2 mul 1 add 3 mul', B='A 2 2 mul mul';
@@ -75,7 +76,19 @@ export function growSite(cells:Cell[],stage:number):Cell[]|undefined{
 }
 export function recordMilestone(g:GrowthProgress,record:ProductionRecord,production:ProductionRecord,engineering:EngineeringArchive):GrowthProgress{
   const records=[...g.records],archives=[...g.archives],prior=records[g.stage];
-  if(!prior||!timingCurrent(prior,growthOrders[g.stage])||record.plan.cost<prior.plan.cost||(record.plan.cost===prior.plan.cost&&record.footprint<prior.footprint))records[g.stage]=record;
+  if(!prior||!timingCurrent(prior,growthOrders[g.stage])||record.plan.cost<prior.plan.cost||(record.plan.cost===prior.plan.cost&&record.footprint<prior.footprint)||(record.plan.cost===prior.plan.cost&&record.footprint===prior.footprint&&prior.commissionVersion!==commissionVersion&&record.commissionVersion===commissionVersion))records[g.stage]=record;
   archives[g.stage]={production,engineering};
   return {stage:g.stage,records,archives};
+}
+
+// Reviews change only the selected phase's certified evidence. The active
+// stage, later checkpoints and current working floor are never restored here.
+export function reviewMilestone(g:GrowthProgress,stage:number,record:ProductionRecord):GrowthProgress{
+  if(!validGrowthStage(stage)||stage>=g.stage||!g.records[stage])return g;
+  const mission=growthOrders[stage],previous=g.archives[stage];
+  const current=timingCurrent(previous?.production,mission);
+  const production=current&&!betterIndustrialRate(record,previous.production,mission)?previous.production:record;
+  const engineering=archiveEngineering(current?previous.engineering:undefined,record);
+  const revised=recordMilestone({...g,stage},record,production,engineering);
+  return {...revised,stage:g.stage};
 }

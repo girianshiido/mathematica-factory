@@ -569,5 +569,6 @@ export function daily(date: string): DailyMission {
       difficulty: order.par <= 10 ? 1 : order.par <= 20 ? 2 : order.par <= 35 ? 3 : order.par <= 50 ? 4 : 5,
     };
   }
-  return calibrated({ ...candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]), par: budgets.days[d][i] },'day'+d+':'+i);
+  const order=calibrated({ ...candidate(d, i % (d === 4 ? 13 : 8), deck[d][i]), par: budgets.days[d][i] },'day'+d+':'+i);
+  return {...order,difficulty:size(order.par)};
 }

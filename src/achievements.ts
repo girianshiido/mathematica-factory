@@ -7,7 +7,7 @@ import {costOf,savedLayout,unpack,type SavedPlan} from './plans';
 import {firstDay,todayISO,validDate} from './daily';
 import {growthOrders,growthSlot,validGrowthStage,type GrowthProgress} from './growth';
 import {engineeringGoals,reserveQuotas,sourceCount,type EngineeringArchive} from './engineering';
-import {benchmarkCadence,windowCount,windowTicks,type ProductionRecord} from './production';
+import {benchmarkCadence,windowCount,windowTicks,testedWindows,type ProductionRecord} from './production';
 
 // Permanent distinctions, evaluated only on successful orders. Neither a
 // blueprint nor an untested floor earns an award. IDs and bit positions are
@@ -48,7 +48,7 @@ export function directAward(m:Mission,cells:Cell[]){
 }
 function qualified(r:ProductionRecord|undefined,m:Mission):r is ProductionRecord{
   if(!m.industrial||!r||!timingCurrent(r,m)||r.cadence!==benchmarkCadence||!r.plan?.tiles?.length||r.footprint!==r.plan.tiles.length||
-     !r.windows||r.windows.length!==windowCount||!r.windows.every(w=>w.length===m.industrial!.quotas.length&&
+     !r.windows||r.windows.length!==windowCount||!testedWindows(r).every(w=>w.length===m.industrial!.quotas.length&&
        w.every((n,i)=>Number.isInteger(n)&&n>=m.industrial!.quotas[i]&&n<=windowTicks)))return false;
   if(r.plan.cost!==costOf(unpack(r.plan.tiles)))return false;
   return true;
@@ -62,7 +62,7 @@ export function industrialAwards(m:Mission,production?:ProductionRecord,engineer
   if(goal&&records.some(r=>r.footprint<=goal.compact))mask|=8;
   if(!m.logistics&&goal&&records.some(r=>sourceCount(r)<=goal.sources))mask|=16;
   const reserve=reserveQuotas(m);
-  if(!m.logistics&&reserve.some((n,i)=>n>m.industrial!.quotas[i])&&records.some(r=>r.windows!.every(w=>w.every((n,i)=>n>=reserve[i]))))mask|=32;
+  if(!m.logistics&&reserve.some((n,i)=>n>m.industrial!.quotas[i])&&records.some(r=>testedWindows(r).every(w=>w.every((n,i)=>n>=reserve[i]))))mask|=32;
   // Any separately commissioned layout can also prove direct assembly.
   if(records.some(r=>directAward(m,unpack(r.plan.tiles!))))mask|=4;
   return mask;
