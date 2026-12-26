@@ -1,3 +1,4 @@
+import {dualModes,constantModes,constantDefault} from './processors';
 import { SpatialIndex } from './spatial';
 import { type Cell, type Node, Factory, catalog, dx, dy } from './game';
 import { type V, str } from './math';
@@ -91,6 +92,7 @@ function block(n: Cell, hot = false, error = false) {
       ? ['#5cc3ff', '#306694', '#bbeaff']
       : src
         ? ['#59c9ad', '#26857c', '#aeefd4']
+        : id==='constant'||id==='dual'?['#bf9ce2','#72509e','#f2dcff']
         : ['distributor','priorityMerger','overflow','tunnelIn','tunnelOut'].includes(id)
           ? ['#a8b8dc','#556c9d','#e3eaff']
         : logic
@@ -148,6 +150,16 @@ function block(n: Cell, hot = false, error = false) {
         if(id==='priorityMerger'||id==='overflow')path([-10,0,13,0],'#4168a1',5);
 
         c.restore();
+      } else if(id==='dual'){
+        const marks=dualModes[n.mode??0]?.marks??dualModes[0].marks;
+        c.save();c.translate(0,-7);c.rotate(dir*Math.PI/2);
+        // Keep the result labels next to the corresponding ports.
+        path([-17,-7,4,-7,15,-7],ink,3);path([4,-7,4,13],ink,3);
+        label(marks[0],14,-16,16,'#72509e',19);label(marks[1],-7,12,16,'#72509e',19);
+        c.restore();
+      } else if(id==='constant'){
+        const mark=constantModes[n.mode??0]?.mark??'+',value=(n.res??constantDefault).replace(/^E([12])([12])$/,(_,a,b)=>'E'+(a==='1'?'₁':'₂')+(b==='1'?'₁':'₂'));
+        label(n.flip?value+mark+'x':'x'+mark+value,0,-6,26,ink,49,'Mono');
       } else if (['add', 'mul', 'sub'].includes(id)) {
         c.save();
         c.translate(0, -7);
@@ -165,7 +177,7 @@ function block(n: Cell, hot = false, error = false) {
     c.rotate((dir * Math.PI) / 2);
     rect(37, -16, 13, 32, 3, '#697980', 2.8);
     path([40, -9, 48, 0, 40, 9], white);
-    if(id==='switch'||id==='overflow'){
+    if(id==='switch'||id==='overflow'||id==='dual'){
       c.rotate(Math.PI/2);
       rect(37,-16,13,32,3,'#697980',2.8);
       path([40,-9,48,0,40,9],white);
@@ -454,7 +466,7 @@ export function paint(
     if (n.id !== 'belt')
       here(n, () => {
         const hot = n.tick !== undefined && f.time - n.tick < 1;
-        if(raster)sprite(JSON.stringify([n.id,n.dir,n.res,n.lane,n.mode,hot,!!n.err]),()=>block(n,hot,!!n.err));
+        if(raster)sprite(JSON.stringify([n.id,n.dir,n.res,n.lane,n.mode,n.flip,hot,!!n.err]),()=>block(n,hot,!!n.err));
         else block(n,hot,!!n.err);
         if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
           const name = n.id === 'feed' ? 'INPUT ' + n.res : catalog[n.id][0].toUpperCase();

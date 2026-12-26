@@ -1,12 +1,13 @@
 import {repriceWorkshop} from './plans';
 import { orderKey, rating } from './contracts';
-import { levels } from './game';
+import { levels,labSlotNumber,logisticsRevisionStart,logisticsStart } from './game';
+import { labIds } from './laboratory';
 import { revised, revisionKey } from './revisions';
-import { campaign5, campaign5Key } from './campaign5';
+import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campaign5';
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 37;
+export const scoreVersion = 38;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -58,4 +59,16 @@ export function regrade(p: ScoreSummary, records: (number | undefined)[], grades
   // A milestone already paid under an earlier scale cannot pay a second time.
   p.starCredits = Math.max(p.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p.stars / 10));
   p.scoreVersion = scoreVersion;
+}
+
+// Earlier editions remain readable for imports and earned unlocks, never as
+// active orders or as a completed result for a different mathematical goal.
+export const visibleOrder=(i:number)=>!!levels[i]&&(!(i>=logisticsStart&&i<logisticsRevisionStart))&&(!levels[i].task||labIds.includes(labSlotNumber(i)));
+export function currentScores(store:Pick<Storage,'getItem'>,key:string){
+  const records=levels.map((_,i)=>{
+    if(!visibleOrder(i))return undefined;
+    try{return recordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'));}catch{return undefined;}
+  });
+  const grades:number[]=records.map((best,i)=>rating(best,activeMission(i,levels[i])));
+  return {records,grades};
 }

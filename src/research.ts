@@ -11,6 +11,10 @@ export const technologies = [
     description:'Cross dense factory districts underneath obstacles using paired endpoints up to 12 tiles apart.'},
   {id:'arrays',title:'Modular construction',branch:'Infrastructure',cost:2,wins:8,requires:['distribution'],machines:[],
     description:'Stamp a rectangular array of a saved blueprint in one atomic, undoable construction action.'},
+  {id:'constantProcessing',title:'Constant processing',branch:'Mathematics',cost:2,wins:8,requires:[],machines:['constant'],
+    description:'Embed one raw resource in a binary operation. Process a variable input without producing and transporting the constant separately.'},
+  {id:'dualProcessing',title:'Dual processing',branch:'Mathematics',cost:2,wins:12,requires:[],machines:['dual'],
+    description:'Compute two different results from a single pair of inputs. Both physical outputs must be connected; a blocked branch eventually stalls the machine.'},
 ] as const;
 export type TechId=typeof technologies[number]['id'];
 export type Research=TechId[];

@@ -16,13 +16,13 @@ Open **Load Game** from the title, or **Saved games** in Factory map or Settings
 
 Autosave does not synchronize devices or protect against deliberate browser-data deletion. Keep exported backups somewhere safe, especially before clearing site data or changing devices. IndexedDB is normally much larger than localStorage, but remains subject to browser quotas and eviction. Browsers without IndexedDB use limited local storage if available. If a previously migrated database cannot open, the game prevents editing the stale legacy copy and asks you to retry. Update waits for pending saves to commit; if that fails, export a backup before reloading. The 64 MB import limit protects mobile devices from oversized files.
 
-The campaign includes 224 orders in seven branches plus 104 Input Lab challenges and 11 Industrial Contracts (339 active orders). Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. In the five core worlds, these are now continuous foundries (see Foundries 4.6 below). Previously started orders remain playable. Opening a new expansion copies the preceding archived best successful layout where space permits. You can also import previously completed lines. Legacy layouts without archived successful plans are explicitly marked unverified. Each finite-batch campaign depot needs its full batch on the same layout; the revised foundries require certified continuous rates. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch, as does loading an unfinished factory containing stateful machines such as a register or accumulator.
+The campaign includes 224 orders in seven branches, the current Input Lab, 11 Industrial Contracts and 12 Logistics Lab contracts. Finish the first eight orders of a branch in sequence to unlock the next branch, free choice of orders 9–24 and the first expansion. Orders 25–32 expand a plant from two depots to twelve in sequence. In the five core worlds, these are now continuous foundries (see Foundries 4.6 below). Previously started current orders remain playable. Opening a new expansion copies the preceding archived best successful layout where space permits. You can also import previously completed lines. Legacy layouts without archived successful plans are explicitly marked unverified. Each finite-batch campaign depot needs its full batch on the same layout; the revised foundries require certified continuous rates. Changing the layout flushes the conveyors and restarts unfinished batches. Loading an industrial or sequence order also restarts its batch, as does loading an unfinished factory containing stateful machines such as a register or accumulator.
 
 In the original **Foundry 1**, the goal was twelve 16s to D1 and twelve 36s to D2. Revised foundries instead carry forward a sustained production network. The two lines can run at different speeds. The depot selector opens **Production lines**. Select a depot to zoom in or choose **Show all depots**. The eight expansions have 2, 3, 4, 5, 6, 8, 10 and 12 depots respectively. New expansion depots are placed every 12 tiles in every domain. Existing builds keep their original positions. You may move depots and input stations, without changing their identity or machine cost. New expansions preserve existing depot locations and place the next depot near the last one if space permits.
 
 One star rewards completion. Three stars require matching or beating the machine count of a tested factory. Two stars allow 125% of that count, rounded up. Industrial orders also accept the sum of optimized independent lines for two stars if that allowance is higher. For example, Foundry 8 accepts 135 machines for two stars and 76 for three across all twelve depots. Belts, crossings and fixed stations are free. Every source you place, splitter and processor counts once.
 
-Version 3.1 reevaluates all local profiles at startup using the best recorded machine counts, even during an unfinished replay. An early save with a win and no recorded cost keeps one star until the next successful run. Earned hint credits remain available and star milestones pay only once. Layouts, purchased hints and level access stay intact. The calendar scores both editions independently from each saved day's best cost.
+Version 3.1 reevaluates all local profiles at startup using the best recorded machine counts, even during an unfinished replay. An early save with a win and no recorded cost keeps one star until the next successful run. Earned hint credits remain available and star milestones pay only once. Layouts, purchased hints and level access stay intact. The calendar scores the current challenge for each date.
 
 Sandbox, Daily challenge and the order editor remain available from the factory map.
 
@@ -43,7 +43,7 @@ Sandbox, Daily challenge and the order editor remain available from the factory 
 
 Each eight-day block visits all seven campaign domains and Input Lab. Everyone playing the same civil date gets the same goal and Lab inputs, including offline. The calendar contains 480 orders per campaign domain plus the 60 non-tutorial Lab challenges. Campaign goals repeat after 3,840 days. Lab rules rotate after 60 Lab appearances, at least 473 days apart. Each sequence asks for ten consecutive terms. Difficulty estimates build complexity from a tested machine budget. You may find a cheaper construction.
 
-For dates up to 24 December 2026, **Classic** opens the original challenge. The old layout, purchased hints and record remain separate from the new edition. The first victory on each date earns one hint credit across both editions. Calendar results are local to the current save and do not advance the campaign.
+Only the current challenge for each date is playable. The first victory on each date earns one hint credit; earlier awarded credits are retained. Calendar results are local to the current save and do not advance the campaign.
 
 ## Hint credits
 
@@ -55,7 +55,7 @@ Open the credit counter to see the breakdown. Existing saves automatically recei
 
 ## Input Lab
 
-Open **Factory map → Input Lab** or use the shortcut in Integers. Choose **Integer Lab** (64 challenges), **Object Lab** (32 challenges) or **Routing Lab** (8 challenges). Choose any section immediately, even before unlocking its campaign world. Each challenge has two optional hints, a saved record and a three-star machine target. Eight retired warm-ups remain available under **Basics → Earlier exercises**. Their layouts, records and hint credits are preserved separately from the 104-order completion count.
+Open **Factory map → Input Lab** or use the shortcut in Integers. Choose **Integer Lab** (64 challenges), **Object Lab** (32 challenges) or **Routing Lab** (8 challenges). Choose any section immediately, even before unlocking its campaign world. Each challenge has two optional hints, a saved record and a three-star machine target. Eight retired warm-ups are excluded from the available orders and completion count.
 
 | Lab | Section | Challenges |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ Run the bundled `build-growth.ts --generate` to regenerate the constructive stag
 
 75 contracts in the five core worlds have new mathematical objectives, while short discovery orders teach new machines. Most new contracts require simultaneous related shipments on a single factory floor; sharing intermediates is often more efficient than independent lines. Complex order 7 retains the reciprocal discovery; order 9 now asks for 3/10 + 11i/10. Each new three-star target is compiled from a physically wired, simulated reference factory (`build-revised.ts`), not asserted to be a proven minimum.
 
-Revised orders use separate `revN` workshop keys. Existing saved layouts, archived best factories, stars, hints and unlocks remain intact in **Original saved orders**, available within the relevant world. Original and revised medals are scored under their respective objectives; the better medal count contributes to progression exactly once. A previously active original factory resumes unchanged. In 4.5, the laboratories, daily challenges, foundry expansions and industrial projects kept their existing objectives. Version 4.6 revises the core foundries separately. Exports include both editions.
+Revised orders use separate `revN` workshop keys. Only the latest objective appears in the world. Earlier records remain readable for earned unlocks, not for current medals. In 4.5, the laboratories, daily challenges, foundry expansions and industrial projects kept their existing objectives. Version 4.6 revises the core foundries separately. Exports include both editions.
 
 ## Foundries (4.6)
 
@@ -199,7 +199,7 @@ The eight campaign expansions (orders 25–32) in each of the five core worlds a
 
 Open **Production lines → Commission factory**. Every depot must independently meet its quota in each of three consecutive 60-tick windows, with zero rejections anywhere in the test. Sources emit once per three ticks, independently of campaign speed upgrades. All control/logistics machines are available. Faster streams require real production capacity rather than using the speed toggle. A passing test earns the regular campaign completion and machine-count stars, plus optional independent compact, supply-efficiency and reserve records. Reserve raises the newest customers by one rate tier while preserving every older quota. Targets are constructive physical simulation benchmarks, not proven optima.
 
-After a successful commissioning, **Expand foundry** previews new products and increased quotas. **Accept contracts** opens the next campaign stage, copying the currently certified floor and keeping its machines, routes, settings and depot coordinates. Additional depots are placed in free space. Existing saved stages are resumed without overwriting them. You can also restore the previous certified checkpoint as an undoable construction base. Prior stages remain independently saved; campaign unlocks, stars and hint credits continue to count once per order. The original finite-batch foundries remain under **Original saved orders**, including previously unfinished layouts, best factories and medals. Their archives are never used as a certificate for a revised contract. Sequences, functions, daily challenges, Industrial Contracts and Industrial Frontier are unchanged.
+After a successful commissioning, **Expand foundry** previews new products and increased quotas. **Accept contracts** opens the next campaign stage, copying the currently certified floor and keeping its machines, routes, settings and depot coordinates. Additional depots are placed in free space. Existing saved stages are resumed without overwriting them. You can also restore the previous certified checkpoint as an undoable construction base. Prior stages remain independently saved; campaign unlocks, stars and hint credits continue to count once per order. The original finite-batch foundries are no longer playable; their old certificates do not count for a revised contract. Sequences, functions, daily challenges, Industrial Contracts and Industrial Frontier are unchanged.
 
 Run `build-foundries.ts --generate` (bundled for Node with esbuild) to regenerate all 40 machine, compact and supply targets from real base/reserve commissioning plants; temporary fixture layouts are stored in `/tmp`. The generator compares multiple shared-subexpression designs and throughput strategies. Run the bundled `foundry-tests.ts --foundries --full` for the complete reference-plan regression suite, or `--foundries --fixtures` to validate all previously generated fixtures directly. Standard `npm test` checks the invariants of all contracts, two actual complex foundries, archive migration and the commissioning rules.
 
@@ -260,7 +260,7 @@ The five core worlds now have four eight-order sections. Foundations (1–8) unl
 
 **Pilot plants (17–24)** provide 40 new continuous-production stages in five distinct factories. Each expansion inherits the previous certified floor, including moved depots and routes. Some stages add customers, others increase quotas without adding any depot. Certification requires all customers to meet their quotas independently in three consecutive 60-tick windows, with zero rejections. The five schedules differ in their customers, dependencies and rate increases. The final pilot phase opens the large foundries (25–32), with earlier foundry access preserved for pre-5.0 profiles. The existing foundries, daily calendar, Input Lab, Frontier and other industrial modes are unchanged. Sequences and functions remain available as optional advanced mathematics.
 
-Every replaced order has a new save key; its earlier editions, unfinished layouts, best plans and purchased hints remain accessible under **Earlier saved orders**. Earlier progress counts once; a newly completed edition can improve but cannot duplicate the order's campaign stars and research credit. All new machine thresholds are backed by physical simulations; they are constructive targets, not proofs of global optimality. The offline references are not included in the running PWA.
+Every replaced order has a new save key. Only the current edition is visible. Retired editions count solely toward previously earned unlocks and rewards; current stars depend on current objectives. All new machine thresholds are backed by physical simulations; they are constructive targets, not proofs of global optimality. The offline references are not included in the running PWA.
 
 Generate the mathematical and industrial reference layouts with the bundled `build-campaign5.ts --generate50 --math` and `--generate50 --pilot`, then tighten them with `optimize-campaign5.ts --optimize50` (all bundled for Node using esbuild). The offline witness tables and generated target table are committed; `npm test` revalidates the 58 mathematical layouts at all three cadences and commissions all 40 pilot layouts, alongside prior regression tests and save compatibility checks.
 
@@ -296,8 +296,7 @@ Run `python build-logistics.py` to generate fixed contract definitions and separ
 
 The active lab is a curated set of twelve contracts, three per technology,
 rather than eight increasingly repetitive configurations. The former 32
-contracts remain accessible in the **Classic archive**, with the same IDs,
-saved factories, scores, stars and rewards. Revised contracts append at
+contracts are no longer playable. Revised contracts append at
 389–400; old scores never transfer to a different contract.
 
 Each technology has one introductory task. The advanced tasks test parallel
@@ -317,3 +316,30 @@ optimality. For all twelve contracts the direct substitution of the intended
 technology with its standard counterpart fails commissioning. Generate the
 data and separate reference layouts with `python build-logistics-revision.py`;
 the full test suite checks both the archive and revised lab.
+
+## Mathematical processors (5.4.0)
+
+Two independent Mathematics technologies are available in the Technology tree:
+**Constant processing** (8 campaign wins, 2 RP) and **Dual processing**
+(12 campaign wins, 2 RP). The Constant Processor embeds one available raw
+resource, not an arbitrary number; select the operation and operand order
+in the inspector. The Dual Processor consumes A and B together, produces
+quotient/remainder, sum/difference, or product/quotient, and requires both
+physical result outlets. Backpressure on either branch eventually stalls
+the machine. An invalid operation releases neither result. Both count as
+one machine, and all calculations preserve exact arithmetic and row identity.
+
+Both are available once researched in campaign, industrial and Input Lab
+orders, and automatically in Sandbox and Logistics Lab. Daily challenges
+retain a fixed machine roster. The regression suite checks 73 existing
+contracts with cheaper real factories, including independent Input Lab
+validation. Those references are engineering tests only: the game does
+not disclose which contracts can benefit, and standard star thresholds are
+unchanged.
+
+The game exposes only the current level catalogue. Earlier daily, campaign,
+Input Lab and Logistics Lab editions are no longer selectable. Current
+scores are recomputed from current objectives. Older save data remains
+readable for prior unlocks and earned credits, without transferring old
+scores to different challenges. Best verified factories and ongoing
+industrial phase checkpoints for current orders remain available.

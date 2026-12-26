@@ -16,8 +16,11 @@ export function runResearchTests(){
   let research=unlockResearch('distribution',p,empty)!;
   assert.deepEqual(research,['distribution']);assert.deepEqual(empty,[]);
   for(const t of ['arrays','priority','overflow','underground'])research=unlockResearch(t,p,research)!;
-  assert(validResearch(research));assert.equal(research.length,technologies.length);
+  assert(validResearch(research));assert.equal(research.length,5);
   assert.equal(researchBalance(p,research),1);
+  const enhanced={...p,industrial:6};
+  for(const t of ['constantProcessing','dualProcessing'])research=unlockResearch(t,enhanced,research)!;
+  assert(validResearch(research));assert.equal(research.length,technologies.length);
   assert.equal(unlockResearch('distribution',p,research),undefined);
   assert(!validResearch(['overflow','distribution']));assert(!validResearch(['distribution','distribution']));
   assert(!validResearch(['unknown']));assert(!technologyAllowed('tunnelIn',empty,'research'));

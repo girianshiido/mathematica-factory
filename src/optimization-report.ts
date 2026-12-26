@@ -1,3 +1,4 @@
+import {calculateConstant} from './processors';
 import {Factory,catalog,key,type Cell,type Mission,type Node} from './game';
 import {op,source,str,eq,type V} from './math';
 import {costOf} from './plans';
@@ -47,13 +48,14 @@ export function analyzeOptimization(cells:Cell[],mission:Mission){
         else if(args.length&&args.every(a=>a)){
           if(transport.has(n.id)&&args.length===1)v=args[0];
           else if(['merger','priorityMerger'].includes(n.id)&&args.every(a=>eq(a!,args[0]!)))v=args[0];
+          else if(n.id==='constant'&&args.length===1)v=calculateConstant(n,args[0]!);
           else if(n.id==='program'&&args.length===1&&n.program?.length&&n.program.every(p=>pure.has(p)))v=n.program.reduce((x,p)=>op(p,x),args[0]!);
           else if(pure.has(n.id)&&args.length===catalog[n.id][2])v=op(n.id,args[0]!,args[1]);
         }
       }catch{}
       if(v){
         values.set(k,v);
-        if(connected.has(k)&&(n.id==='src'||pure.has(n.id)||n.id==='program')){
+        if(connected.has(k)&&(n.id==='src'||pure.has(n.id)||n.id==='program'||n.id==='constant')){
           const h=v.k+':'+v.v.map(([a,b])=>a+'/'+b).join(',');
           const group=groups.get(h)??{value:v,cells:[]};group.cells.push(n);groups.set(h,group);
         }
@@ -62,6 +64,6 @@ export function analyzeOptimization(cells:Cell[],mission:Mission){
     }
     repetitions.push(...[...groups.values()].filter(g=>g.cells.length>1).sort((a,b)=>b.cells.length-a.cells.length||str(a.value).localeCompare(str(b.value))));
   }
-  return {machines:costOf(cells),sources:cells.filter(c=>c.id==='src').length,logistics:cells.filter(c=>!free.has(c.id)&&!pure.has(c.id)&&!['src','program'].includes(c.id)).length,
+  return {machines:costOf(cells),sources:cells.filter(c=>c.id==='src').length,logistics:cells.filter(c=>!free.has(c.id)&&!pure.has(c.id)&&!['src','program','dual','constant'].includes(c.id)).length,
     belts:cells.filter(c=>['belt','cross','tunnelIn','tunnelOut'].includes(c.id)).length,disconnected,repetitions,constant};
 }

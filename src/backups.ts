@@ -1,3 +1,4 @@
+import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
 import { validResearch } from './research';
 import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage } from './growth';
@@ -38,6 +39,7 @@ function validCells(cells:unknown):cells is Cell[]{
       (c.flip!==undefined&&typeof c.flip!=='boolean'))return false;
     if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(6).includes(c.res)&&!/^[-+]?\d{1,9}$/.test(String(c.res)))return false;
     if(c.id==='src'&&typeof c.res!=='string')return false;
+    if(processorProblem(c as Cell,6))return false;
     if(c.id==='feed'){
       if(!int(c.lane,0,31)||(c.res!=='S'+(c.lane+1)&&(c.lane>1||c.res!==(c.lane?'Y':'X')))||feeds.has(c.lane))return false;
       feeds.add(c.lane);
@@ -56,6 +58,10 @@ function expectedTerminals(slot:string):{hubs:number;feeds:number}|undefined{
   }
   if(mission)return {hubs:mission.task?.outputs.length??mission.lanes?.length??1,feeds:mission.logistics?.sources.length??(mission.task?(mission.task.pair?2:1):0)};
   if(slot==='map-1'||slot.startsWith('build['))return {hubs:1,feeds:0};
+}
+function processorFloor(cells:Cell[],slot:string,mission?:Mission){
+  const d=mission?.d??ordersBySlot.get(slot)?.d??6;
+  return !cells.some(c=>isProcessor(c.id)&&(dateSlot(slot)||!!processorProblem(c,d)));
 }
 function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
@@ -79,7 +85,7 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
         r.windows.some((w:number[])=>w.reduce((a,b)=>a+b,0)<logistics.minTotal))return false;
     }
     try{
-      const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;
+      const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||!processorFloor(c,slot,mission)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;
       // The revised Lab adds identity, mathematical transformations, deadlines
       // and independently commissioned regimes. Re-run the archived plan, rather
       // than trusting numeric counts which cannot establish those constraints.
@@ -116,13 +122,13 @@ function validWorkshop(v:unknown,slot:string){
   }else if(v.growth!==undefined)return false;
   const m=slot===growthSlot?growthOrders[growth.stage]:ordersBySlot.get(slot);
   const expected=slot===growthSlot?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);
-  if(!topology(v.cells,expected)||(m?.logistics&&floorProblem(m.logistics,v.cells)))return false;
+  if(!topology(v.cells,expected)||!processorFloor(v.cells,slot,m)||(m?.logistics&&floorProblem(m.logistics,v.cells)))return false;
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
   if(v.plan!==undefined){
     if(!object(v.plan)||!int(v.plan.cost,0,constructionLimit)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
     if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
-    try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||costOf(cells)!==v.plan.cost||(m?.logistics&&floorProblem(m.logistics,cells)))return false;}catch{return false;}
+    try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||!processorFloor(cells,slot,m)||costOf(cells)!==v.plan.cost||(m?.logistics&&floorProblem(m.logistics,cells)))return false;}catch{return false;}
   }
   if(m?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
   if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;

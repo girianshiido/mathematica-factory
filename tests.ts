@@ -770,3 +770,6 @@ import {runLogisticsTests} from "./logistics-tests";
 runLogisticsTests();
 
 runLogisticsRevisionTests();
+
+import {runProcessorTests} from './processor-tests';
+runProcessorTests();

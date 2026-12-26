@@ -5,7 +5,7 @@ import { Batch, inputOrders, isFixed } from './src/inputs';
 // Reference circuits use the same integer machines, constants and fixed stations as a player.
 // A shared expression needs real splitters. No free copies or arithmetic on belts.
 import { wire, merge, machineCount, type Wire } from './wiring';
-function circuit(index: number) {
+export function circuit(index: number) {
   const node = (id: string, ...args: Wire[]): Wire => ({ id, args });
   const x = node('X'),
     y = node('Y');

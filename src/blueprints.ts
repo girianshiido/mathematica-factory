@@ -1,3 +1,4 @@
+import {processorProblem} from './processors';
 import { technologyAllowed, machineTechnology, type Research, type TechnologyMode } from './research';
 import { catalog, resources, filters, type Cell } from './game';
 import { constructionLimit, type Point } from './floor';
@@ -50,6 +51,7 @@ export function validBlueprint(b:unknown):b is Blueprint{
       (c.id==='src'&&!c.res)||
       ((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(6).includes(c.res)&&!/^[-+]?\d{1,9}$/.test(c.res))||
       (c.program!==undefined&&(!Array.isArray(c.program)||c.program.length>4||c.program.some(k=>typeof k!=='string'||!unaryProgram(k)))))return false;
+    if(processorProblem(c,6))return false;
     const k=c.x+','+c.y;if(keys.has(k))return false;keys.add(k);
   }
   return Math.min(...cells.map(c=>c.x))===0&&Math.min(...cells.map(c=>c.y))===0;
@@ -65,6 +67,7 @@ export function blueprintRestriction(cells:Cell[],p:BuildPermissions):string|und
     if(machineTechnology(c.id)){
       if(!technologyAllowed(c.id,p.research??[],p.technologyMode??'research'))return catalog[c.id][0]+' needs '+machineTechnology(c.id)!.title+' research (or is unavailable in this challenge).';
     }else if(!controlUnlocked(c.id,p.wins,p.allControl))return catalog[c.id][0]+' needs an engineering licence.';
+    const config=processorProblem(c,p.domain);if(config)return config;
     if(c.id==='lag'&&!p.history)return 'Lag is unavailable for this order.';
     if((c.id==='src'||c.id==='register')&&c.res!==undefined&&!resources(p.domain).includes(c.res))return 'Source '+c.res+' is unavailable in this domain.';
     if(c.id==='buffer'&&!p.allControl&&(c.mode??0)>(p.wins>=32?3:p.wins>=24?2:1))return 'This Buffer capacity is not unlocked yet.';

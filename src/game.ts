@@ -1,3 +1,4 @@
+import {calculateConstant,calculateDual,processorProblem} from './processors';
 import {logisticsRevisionOrders, logisticsOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
@@ -51,6 +52,8 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   overflow: ['Overflow valve', '↳', 1, 0, 'Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait.'],
   tunnelIn: ['Tunnel entrance', 'IN', 1, 0, 'Send cargo to the first aligned Tunnel exit 1–12 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free.'],
   tunnelOut: ['Tunnel exit', 'OUT', 1, 0, 'Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front. Free.'],
+  constant: ['Constant Processor', 'x⋆c', 1, 0, 'One variable input; one built-in raw resource. Choose the operation, constant and operand order in the inspector. No free extra source.'],
+  dual: ['Dual Processor', 'q/r', 2, 0, 'Two inputs, two distinct outputs. Facing right, A enters top, B left; the first result exits right, the second bottom. Connect both outlets. Configure the operation pair in the inspector.'],
   compare: ['Comparator', '≤', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars.'],
   selector: ['Selector', '?', 3, 0, 'Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0.'],
   switch: ['Switch', '↳', 2, 0, 'Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block.'],
@@ -351,6 +354,7 @@ export type Node = Cell & {
   input: Map<number, V>;
   out: Map<number, V>;
   last?: V;
+  lastOutputs?:Map<number,V>;
   err?: string;
   acc?: V;
   received?: V[];
@@ -452,7 +456,7 @@ export class Factory {
       if(n.id==='split')n.activeExits=n.exits.filter(d=>{
         const other=this.near(n,d);return other&&!other.exits.includes((d+2)%4);
       });
-      else if(n.id==='distributor'||n.id==='overflow')n.activeExits=n.exits.filter(d=>this.near(n,d)?.inlets.includes((d+2)%4));
+      else if(n.id==='distributor'||n.id==='overflow'||n.id==='dual')n.activeExits=n.exits.filter(d=>this.near(n,d)?.inlets.includes((d+2)%4));
       else n.activeExits=n.exits;
       if(n.id==='priorityMerger')n.priorityPorts=[(n.dir+2)%4,(n.dir+3)%4,(n.dir+1)%4].filter(d=>n.inlets.includes(d));
     }
@@ -471,7 +475,7 @@ export class Factory {
   }
   tunnelPartner(n:Cell){return n.id==='tunnelIn'?this.tunnelPairs.get(key(n.x,n.y)):this.tunnelOrigins.get(key(n.x,n.y));}
   outputs(n: Cell) {
-    if (n.id === 'cross' || n.id === 'switch' || n.id==='overflow') return [n.dir, (n.dir + 1) % 4];
+    if (n.id === 'cross' || n.id === 'switch' || n.id==='overflow'||n.id==='dual') return [n.dir, (n.dir + 1) % 4];
     return n.id === 'hub' ? [] : ['split','distributor'].includes(n.id) ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
   }
   ports(n: Cell) {
@@ -589,6 +593,8 @@ export class Factory {
         n.err = 'Too many inputs';
         continue;
       }
+      if(n.id==='dual'&&n.activeExits!.length!==2){n.err='Connect both result outlets';continue;}
+      if(n.id==='dual'||n.id==='constant'){const error=processorProblem(n,this.mission.d);if(error){n.err=error;continue;}}
       if (l && (ports.length < l || ports.some((d) => !n.input.has(d)))) continue;
       if(n.id==='hub'&&this.freight&&!pulse(this.freight.spec.customers[n.lane??0].pattern,this.time))continue;
       if (!l && !(this.freight&&n.id==='feed'?pulse(this.freight.spec.sources[n.lane!].pattern,this.time):sourceTick)) continue;
@@ -627,6 +633,14 @@ export class Factory {
           this.deliver(ok, args, lane);
           continue;
         }
+        if(n.id==='dual'){
+          // Compute both before committing either result. A failed operation
+          // cannot leave half a pair heading toward a depot.
+          const pair=calculateDual(n,a,b).map(v=>batch?batch.trace(v,args):this.freight?.spec.revision?this.freight.trace(v,args):v);
+          n.last=pair[0];n.lastOutputs=new Map([[n.dir,pair[0]],[(n.dir+1)%4,pair[1]]]);
+          for(const [d,v] of n.lastOutputs)n.out.set(d,v);
+          continue;
+        }
         let v = a;
         if (n.id === 'feed') {
           const row = n.sent ?? 0;
@@ -656,6 +670,7 @@ export class Factory {
           n.last=v;n.out.set(side,v);
           continue;
         }
+        else if(n.id==='constant')v=calculateConstant(n,a);
         else if(n.id==='counter')v=counterValue(n.sent=(n.sent??0)+1);
         else if (n.id === 'program') {
           if(!batch&&n.memoA===a&&n.memoValue)v=n.memoValue;
@@ -683,7 +698,7 @@ export class Factory {
         // Existing machines retain their exact transfer semantics. New
         // directed devices admit data only through their actual input ports.
         if(!t||t.id==='src'||t.id==='feed'||t.input.has(back)||t.exits.includes(back))continue;
-        if(['switch','distributor','overflow','tunnelIn','tunnelOut'].includes(t.id)&&!t.inlets.includes(back))continue;
+        if(['switch','distributor','overflow','tunnelIn','tunnelOut','dual','constant'].includes(t.id)&&!t.inlets.includes(back))continue;
         if(t.id==='tunnelOut'&&this.tunnelOrigins.get(key(t.x,t.y))!==n)continue;
         t.input.set(back,v);
         n.out.delete(pending);

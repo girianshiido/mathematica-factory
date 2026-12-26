@@ -1,86 +1,5 @@
 "use strict";
 (() => {
-  // src/plans.ts
-  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
-  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
-  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
-  function repriceWorkshop(value) {
-    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
-    const s = value;
-    const reprice = (plan, cells) => {
-      if (!plan || typeof plan.cost !== "number") return;
-      try {
-        const floor3 = Array.isArray(plan.tiles) ? unpack(plan.tiles) : cells;
-        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
-      } catch {
-      }
-    };
-    if (s.plan) {
-      const old = s.plan.cost;
-      reprice(s.plan, s.cells);
-      if (s.plan.cost < old) {
-        if (typeof s.best === "number") s.best = Math.min(s.best, s.plan.cost);
-        else s.best = s.plan.cost;
-        if (s.finishedCost === old && s.done) s.finishedCost = s.plan.cost;
-      }
-    }
-    const record = (r2) => reprice(r2?.plan);
-    const archives = (a2) => {
-      record(a2?.compact);
-      record(a2?.supply);
-    };
-    record(s.production);
-    archives(s.engineering);
-    if (Array.isArray(s.growth?.records)) s.growth.records.forEach(record);
-    if (Array.isArray(s.growth?.archives)) for (const a2 of s.growth.archives) {
-      record(a2?.production);
-      archives(a2?.engineering);
-    }
-    return value;
-  }
-  function pack(cells) {
-    return cells.map((c6) => {
-      const tile = [c6.x, c6.y, c6.id, c6.dir];
-      if (c6.res !== void 0) tile[4] = c6.res;
-      if (c6.lane !== void 0) tile[5] = c6.lane;
-      if (c6.flip !== void 0) tile[6] = c6.flip;
-      if (c6.mode !== void 0) tile[7] = c6.mode;
-      if (c6.program) tile[8] = [...c6.program];
-      return tile;
-    });
-  }
-  function unpack(tiles) {
-    return tiles.map(([x2, y2, id2, dir2, res2, lane, flip, mode, program2]) => ({
-      x: x2,
-      y: y2,
-      id: id2,
-      dir: dir2,
-      ...res2 != null ? { res: res2 } : {},
-      ...lane != null ? { lane } : {},
-      ...flip != null ? { flip } : {},
-      ...mode != null ? { mode } : {},
-      ...program2 ? { program: [...program2] } : {}
-    }));
-  }
-  function savedLayout(s) {
-    return s?.plan ? s.plan.tiles ? unpack(s.plan.tiles) : cloneCells(s.cells) : void 0;
-  }
-  function materialize(s) {
-    if (s.plan && !s.plan.tiles) s.plan = { ...s.plan, tiles: pack(s.cells) };
-    return s;
-  }
-  function archivePlan(s, certified = false) {
-    const cost2 = costOf(s.cells), prior = s.plan;
-    const length = prior?.tiles?.length ?? s.cells.length;
-    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s.cells.length)) return false;
-    s.plan = { cost: cost2, tiles: pack(s.cells), ...certified ? { certified: true } : {} };
-    return true;
-  }
-  function compactSave(s) {
-    if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
-    return { ...s, plan: { ...s.plan, tiles: void 0 } };
-  }
-
   // src/math.ts
   function fail(s) {
     throw new Error(s);
@@ -175,7 +94,7 @@
     return r2 ? make("n", r2) : { k: "sqrt", v: [f2] };
   }
   var radical = (a2) => a2.k === "sqrt" || a2.k === "rad";
-  function unpack2(a2) {
+  function unpack(a2) {
     if (a2.k === "sqrt") return [num(1), inv(a2.v[0])];
     if (a2.k === "rad") return [make("c", a2.v[0], a2.v[1]), a2.v[2]];
     if (a2.k === "n" || a2.k === "c") return [a2, U];
@@ -255,7 +174,7 @@
   function add(a2, b2) {
     if (a2.k === "f" || b2.k === "f") return canonical([...terms(a2), ...terms(b2)]);
     if (radical(a2) || radical(b2)) {
-      const [u2, d] = unpack2(a2), [v, e] = unpack2(b2);
+      const [u2, d] = unpack(a2), [v, e] = unpack(b2);
       if (zero(u2)) return b2;
       if (zero(v)) return a2;
       const ratio = rationalRoot(times(d, inv(e)));
@@ -279,7 +198,7 @@
       );
     }
     if (radical(a2) || radical(b2)) {
-      const [u3, d] = unpack2(a2), [v2, e] = unpack2(b2);
+      const [u3, d] = unpack(a2), [v2, e] = unpack(b2);
       return normalized(mul(u3, v2), times(d, e));
     }
     check(a2);
@@ -312,7 +231,7 @@
       if (a2.k !== "c" && a2.k !== "n") fail("Needs a complex number");
     };
     if (radical(a2)) {
-      const [u2, d] = unpack2(a2);
+      const [u2, d] = unpack(a2);
       switch (id2) {
         case "inv":
           return normalized(op("inv", u2), inv(d));
@@ -429,6 +348,129 @@
       const x2 = 2 * i2 / steps - 1;
       return values.reduce((y2, [k, j, c6]) => y2 + c6 * x2 ** j * Math.exp(k * x2), 0);
     });
+  }
+
+  // src/processors.ts
+  var dualModes = [
+    { name: "Quotient & remainder", ops: ["quo", "mod"], marks: ["q", "r"], domain: 0 },
+    { name: "Sum & difference", ops: ["add", "sub"], marks: ["+", "\u2212"], domain: 0 },
+    { name: "Product & quotient", ops: ["mul", "div"], marks: ["\xD7", "\xF7"], domain: 1 }
+  ];
+  var constantModes = [
+    { name: "Add", op: "add", mark: "+", domain: 0 },
+    { name: "Subtract", op: "sub", mark: "\u2212", domain: 0 },
+    { name: "Multiply", op: "mul", mark: "\xD7", domain: 0 },
+    { name: "Quotient", op: "quo", mark: "q", domain: 0 },
+    { name: "Remainder", op: "mod", mark: "%", domain: 0 },
+    { name: "Divide", op: "div", mark: "\xF7", domain: 1 }
+  ];
+  var isProcessor = (id2) => id2 === "dual" || id2 === "constant";
+  var processorModes = (id2) => id2 === "dual" ? dualModes : constantModes;
+  var processorConstants = (d) => ["1", "2", "3", ...d >= 2 ? ["i"] : [], ...d >= 3 ? ["X"] : [], ...d >= 4 ? ["I", "E11", "E12", "E21", "E22"] : []];
+  var constantDefault = "1";
+  function processorProblem(c6, d) {
+    if (!isProcessor(c6.id)) return;
+    const mode = c6.mode ?? 0, m3 = processorModes(c6.id)[mode];
+    if (!Number.isInteger(mode) || !m3 || m3.domain > d) return "Processor operation is locked in this domain.";
+    if (c6.id === "constant") {
+      const r2 = c6.res ?? constantDefault;
+      if (!processorConstants(d).includes(r2)) return "Constant must be a raw resource available in this domain.";
+      if ((mode === 3 || mode === 4) && !["1", "2", "3"].includes(r2)) return "Euclidean operations require an integer constant.";
+    }
+  }
+  function constantFormula(c6) {
+    const m3 = constantModes[c6.mode ?? 0] ?? constantModes[0], k = c6.res ?? constantDefault;
+    const [a2, b2] = c6.flip ? [k, "x"] : ["x", k];
+    return m3.op === "quo" ? "quo(" + a2 + ", " + b2 + ")" : m3.op === "mod" ? a2 + " mod " + b2 : a2 + " " + m3.mark + " " + b2;
+  }
+  function calculateConstant(c6, v) {
+    const k = source(c6.res ?? constantDefault);
+    return op(constantModes[c6.mode ?? 0].op, c6.flip ? k : v, c6.flip ? v : k);
+  }
+  function calculateDual(c6, a2, b2) {
+    const m3 = dualModes[c6.mode ?? 0];
+    return [op(m3.ops[0], a2, b2), op(m3.ops[1], a2, b2)];
+  }
+
+  // src/plans.ts
+  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
+  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
+  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
+  function repriceWorkshop(value) {
+    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
+    const s = value;
+    const reprice = (plan, cells) => {
+      if (!plan || typeof plan.cost !== "number") return;
+      try {
+        const floor3 = Array.isArray(plan.tiles) ? unpack2(plan.tiles) : cells;
+        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
+      } catch {
+      }
+    };
+    if (s.plan) {
+      const old = s.plan.cost;
+      reprice(s.plan, s.cells);
+      if (s.plan.cost < old) {
+        if (typeof s.best === "number") s.best = Math.min(s.best, s.plan.cost);
+        else s.best = s.plan.cost;
+        if (s.finishedCost === old && s.done) s.finishedCost = s.plan.cost;
+      }
+    }
+    const record = (r2) => reprice(r2?.plan);
+    const archives = (a2) => {
+      record(a2?.compact);
+      record(a2?.supply);
+    };
+    record(s.production);
+    archives(s.engineering);
+    if (Array.isArray(s.growth?.records)) s.growth.records.forEach(record);
+    if (Array.isArray(s.growth?.archives)) for (const a2 of s.growth.archives) {
+      record(a2?.production);
+      archives(a2?.engineering);
+    }
+    return value;
+  }
+  function pack(cells) {
+    return cells.map((c6) => {
+      const tile = [c6.x, c6.y, c6.id, c6.dir];
+      if (c6.res !== void 0) tile[4] = c6.res;
+      if (c6.lane !== void 0) tile[5] = c6.lane;
+      if (c6.flip !== void 0) tile[6] = c6.flip;
+      if (c6.mode !== void 0) tile[7] = c6.mode;
+      if (c6.program) tile[8] = [...c6.program];
+      return tile;
+    });
+  }
+  function unpack2(tiles) {
+    return tiles.map(([x2, y2, id2, dir2, res2, lane, flip, mode, program2]) => ({
+      x: x2,
+      y: y2,
+      id: id2,
+      dir: dir2,
+      ...res2 != null ? { res: res2 } : {},
+      ...lane != null ? { lane } : {},
+      ...flip != null ? { flip } : {},
+      ...mode != null ? { mode } : {},
+      ...program2 ? { program: [...program2] } : {}
+    }));
+  }
+  function savedLayout(s) {
+    return s?.plan ? s.plan.tiles ? unpack2(s.plan.tiles) : cloneCells(s.cells) : void 0;
+  }
+  function materialize(s) {
+    if (s.plan && !s.plan.tiles) s.plan = { ...s.plan, tiles: pack(s.cells) };
+    return s;
+  }
+  function archivePlan(s, certified = false) {
+    const cost2 = costOf(s.cells), prior = s.plan;
+    const length = prior?.tiles?.length ?? s.cells.length;
+    if (prior && (prior.cost < cost2 || prior.cost === cost2 && length < s.cells.length)) return false;
+    s.plan = { cost: cost2, tiles: pack(s.cells), ...certified ? { certified: true } : {} };
+    return true;
+  }
+  function compactSave(s) {
+    if (!s.plan?.tiles || JSON.stringify(s.plan.tiles) !== JSON.stringify(pack(s.cells))) return s;
+    return { ...s, plan: { ...s.plan, tiles: void 0 } };
   }
 
   // src/logistics-data.ts
@@ -1160,6 +1202,26 @@
       requires: ["distribution"],
       machines: [],
       description: "Stamp a rectangular array of a saved blueprint in one atomic, undoable construction action."
+    },
+    {
+      id: "constantProcessing",
+      title: "Constant processing",
+      branch: "Mathematics",
+      cost: 2,
+      wins: 8,
+      requires: [],
+      machines: ["constant"],
+      description: "Embed one raw resource in a binary operation. Process a variable input without producing and transporting the constant separately."
+    },
+    {
+      id: "dualProcessing",
+      title: "Dual processing",
+      branch: "Mathematics",
+      cost: 2,
+      wins: 12,
+      requires: [],
+      machines: ["dual"],
+      description: "Compute two different results from a single pair of inputs. Both physical outputs must be connected; a blocked branch eventually stalls the machine."
     }
   ];
   var technologyMachines = technologies.flatMap((t3) => [...t3.machines]);
@@ -1211,7 +1273,7 @@
   var comparisons = ["=", "\u2260", "<", "\u2264", ">", "\u2265"];
   var capacities = [4, 8, 16, 32];
   var delays = [1, 2, 4, 8];
-  var modeCount = (id2) => id2 === "compare" ? comparisons.length : id2 === "buffer" ? capacities.length : id2 === "delay" ? delays.length : void 0;
+  var modeCount = (id2) => id2 === "dual" ? dualModes.length : id2 === "constant" ? constantModes.length : id2 === "compare" ? comparisons.length : id2 === "buffer" ? capacities.length : id2 === "delay" ? delays.length : void 0;
   var controlSetting = (id2, mode = 0) => id2 === "compare" ? "A " + comparisons[mode] + " B" : id2 === "buffer" ? capacities[mode] + " slots" : id2 === "delay" ? delays[mode] + " extra ticks" : "";
   function compare(a2, b2, mode = 0) {
     if (mode < 2) return num(Number(mode === 0 ? eq(a2, b2) : !eq(a2, b2)));
@@ -2147,7 +2209,6 @@
   var congruenceSection = sections.length;
   sections.push({ name: "Congruences", ids: congruenceSlots, intro: "Check simultaneous congruences, route or sieve variable inputs, and reconstruct residues using the Chinese remainder theorem. Every admissible input is independently validated." });
   var labIds = sections.flatMap((s) => s.ids);
-  var archive = [2, 3, 4, 5, 6, 7, 9, 10];
 
   // src/advanced.ts
   function range(start2, end) {
@@ -3086,7 +3147,6 @@
 
   // src/daily.ts
   var firstDay = "2026-01-01";
-  var lastClassic = "2026-12-24";
   var todayISO = () => (/* @__PURE__ */ new Date()).toLocaleDateString("sv-SE");
   var validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
   var dayOffset = (date) => Math.round((Date.parse(date) - Date.parse(firstDay)) / 864e5);
@@ -3628,6 +3688,8 @@
     overflow: ["Overflow valve", "\u21B3", 1, 0, "Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait."],
     tunnelIn: ["Tunnel entrance", "IN", 1, 0, "Send cargo to the first aligned Tunnel exit 1\u201312 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free."],
     tunnelOut: ["Tunnel exit", "OUT", 1, 0, "Receive only from the aligned paired Tunnel entrance behind. Output to the tile in front. Free."],
+    constant: ["Constant Processor", "x\u22C6c", 1, 0, "One variable input; one built-in raw resource. Choose the operation, constant and operand order in the inspector. No free extra source."],
+    dual: ["Dual Processor", "q/r", 2, 0, "Two inputs, two distinct outputs. Facing right, A enters top, B left; the first result exits right, the second bottom. Connect both outlets. Configure the operation pair in the inspector."],
     compare: ["Comparator", "\u2264", 2, 0, "Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars."],
     selector: ["Selector", "?", 3, 0, "Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0."],
     switch: ["Switch", "\u21B3", 2, 0, "Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block."],
@@ -3940,7 +4002,7 @@
           const other = this.near(n3, d);
           return other && !other.exits.includes((d + 2) % 4);
         });
-        else if (n3.id === "distributor" || n3.id === "overflow") n3.activeExits = n3.exits.filter((d) => this.near(n3, d)?.inlets.includes((d + 2) % 4));
+        else if (n3.id === "distributor" || n3.id === "overflow" || n3.id === "dual") n3.activeExits = n3.exits.filter((d) => this.near(n3, d)?.inlets.includes((d + 2) % 4));
         else n3.activeExits = n3.exits;
         if (n3.id === "priorityMerger") n3.priorityPorts = [(n3.dir + 2) % 4, (n3.dir + 3) % 4, (n3.dir + 1) % 4].filter((d) => n3.inlets.includes(d));
       }
@@ -3969,7 +4031,7 @@
       return n3.id === "tunnelIn" ? this.tunnelPairs.get(key(n3.x, n3.y)) : this.tunnelOrigins.get(key(n3.x, n3.y));
     }
     outputs(n3) {
-      if (n3.id === "cross" || n3.id === "switch" || n3.id === "overflow") return [n3.dir, (n3.dir + 1) % 4];
+      if (n3.id === "cross" || n3.id === "switch" || n3.id === "overflow" || n3.id === "dual") return [n3.dir, (n3.dir + 1) % 4];
       return n3.id === "hub" ? [] : ["split", "distributor"].includes(n3.id) ? [n3.dir, (n3.dir + 1) % 4, (n3.dir + 3) % 4] : [n3.dir];
     }
     ports(n3) {
@@ -4104,6 +4166,17 @@
           n3.err = "Too many inputs";
           continue;
         }
+        if (n3.id === "dual" && n3.activeExits.length !== 2) {
+          n3.err = "Connect both result outlets";
+          continue;
+        }
+        if (n3.id === "dual" || n3.id === "constant") {
+          const error = processorProblem(n3, this.mission.d);
+          if (error) {
+            n3.err = error;
+            continue;
+          }
+        }
         if (l && (ports.length < l || ports.some((d) => !n3.input.has(d)))) continue;
         if (n3.id === "hub" && this.freight && !pulse(this.freight.spec.customers[n3.lane ?? 0].pattern, this.time)) continue;
         if (!l && !(this.freight && n3.id === "feed" ? pulse(this.freight.spec.sources[n3.lane].pattern, this.time) : sourceTick)) continue;
@@ -4141,6 +4214,13 @@
             this.deliver(ok, args, lane);
             continue;
           }
+          if (n3.id === "dual") {
+            const pair2 = calculateDual(n3, a2, b2).map((v2) => batch ? batch.trace(v2, args) : this.freight?.spec.revision ? this.freight.trace(v2, args) : v2);
+            n3.last = pair2[0];
+            n3.lastOutputs = /* @__PURE__ */ new Map([[n3.dir, pair2[0]], [(n3.dir + 1) % 4, pair2[1]]]);
+            for (const [d, v2] of n3.lastOutputs) n3.out.set(d, v2);
+            continue;
+          }
           let v = a2;
           if (n3.id === "feed") {
             const row = n3.sent ?? 0;
@@ -4173,7 +4253,8 @@
             n3.last = v;
             n3.out.set(side, v);
             continue;
-          } else if (n3.id === "counter") v = counterValue(n3.sent = (n3.sent ?? 0) + 1);
+          } else if (n3.id === "constant") v = calculateConstant(n3, a2);
+          else if (n3.id === "counter") v = counterValue(n3.sent = (n3.sent ?? 0) + 1);
           else if (n3.id === "program") {
             if (!batch && n3.memoA === a2 && n3.memoValue) v = n3.memoValue;
             else {
@@ -4210,7 +4291,7 @@
           const d = n3.id === "overflow" ? this.canTransfer(n3, n3.dir) ? n3.dir : (n3.dir + 1) % 4 : pending;
           const t3 = this.outlet(n3, d), back = (d + 2) % 4;
           if (!t3 || t3.id === "src" || t3.id === "feed" || t3.input.has(back) || t3.exits.includes(back)) continue;
-          if (["switch", "distributor", "overflow", "tunnelIn", "tunnelOut"].includes(t3.id) && !t3.inlets.includes(back)) continue;
+          if (["switch", "distributor", "overflow", "tunnelIn", "tunnelOut", "dual", "constant"].includes(t3.id) && !t3.inlets.includes(back)) continue;
           if (t3.id === "tunnelOut" && this.tunnelOrigins.get(key(t3.x, t3.y)) !== n3) continue;
           t3.input.set(back, v);
           n3.out.delete(pending);
@@ -4264,6 +4345,7 @@
           else if (args.length && args.every((a2) => a2)) {
             if (transport.has(n3.id) && args.length === 1) v = args[0];
             else if (["merger", "priorityMerger"].includes(n3.id) && args.every((a2) => eq(a2, args[0]))) v = args[0];
+            else if (n3.id === "constant" && args.length === 1) v = calculateConstant(n3, args[0]);
             else if (n3.id === "program" && args.length === 1 && n3.program?.length && n3.program.every((p4) => pure.has(p4))) v = n3.program.reduce((x2, p4) => op(p4, x2), args[0]);
             else if (pure.has(n3.id) && args.length === catalog[n3.id][2]) v = op(n3.id, args[0], args[1]);
           }
@@ -4271,7 +4353,7 @@
         }
         if (v) {
           values.set(k, v);
-          if (connected.has(k) && (n3.id === "src" || pure.has(n3.id) || n3.id === "program")) {
+          if (connected.has(k) && (n3.id === "src" || pure.has(n3.id) || n3.id === "program" || n3.id === "constant")) {
             const h2 = v.k + ":" + v.v.map(([a2, b2]) => a2 + "/" + b2).join(",");
             const group = groups.get(h2) ?? { value: v, cells: [] };
             group.cells.push(n3);
@@ -4289,7 +4371,7 @@
     return {
       machines: costOf(cells),
       sources: cells.filter((c6) => c6.id === "src").length,
-      logistics: cells.filter((c6) => !free.has(c6.id) && !pure.has(c6.id) && !["src", "program"].includes(c6.id)).length,
+      logistics: cells.filter((c6) => !free.has(c6.id) && !pure.has(c6.id) && !["src", "program", "dual", "constant"].includes(c6.id)).length,
       belts: cells.filter((c6) => ["belt", "cross", "tunnelIn", "tunnelOut"].includes(c6.id)).length,
       disconnected,
       repetitions,
@@ -4454,7 +4536,7 @@
   // src/blueprints.ts
   var blueprintLimit = 100;
   var fixed = (c6) => c6.id === "hub" || c6.id === "feed";
-  var blueprintCells = (b2) => unpack(b2.tiles);
+  var blueprintCells = (b2) => unpack2(b2.tiles);
   function dimensions(cells) {
     return { width: Math.max(...cells.map((c6) => c6.x)) + 1, height: Math.max(...cells.map((c6) => c6.y)) + 1 };
   }
@@ -4483,13 +4565,14 @@
     if (tiles.some((t3) => !Array.isArray(t3) || t3.length < 4 || t3.length > 9 || t3[8] !== void 0 && t3[8] !== null && !Array.isArray(t3[8]))) return false;
     let cells;
     try {
-      cells = unpack(tiles);
+      cells = unpack2(tiles);
     } catch {
       return false;
     }
     const keys = /* @__PURE__ */ new Set();
     for (const c6 of cells) {
       if (!integer2(c6.x, 0, 1e9) || !integer2(c6.y, 0, 1e9) || typeof c6.id !== "string" || !Object.hasOwn(catalog, c6.id) || fixed(c6) || !integer2(c6.dir, 0, 3) || c6.lane !== void 0 || c6.mode !== void 0 && !integer2(c6.mode, 0, (modeCount(c6.id) ?? (c6.id === "sum" ? 2 : filters.length)) - 1) || c6.flip !== void 0 && typeof c6.flip !== "boolean" || c6.res !== void 0 && typeof c6.res !== "string" || c6.id === "src" && !c6.res || (c6.id === "src" || c6.id === "register") && c6.res !== void 0 && !resources(6).includes(c6.res) && !/^[-+]?\d{1,9}$/.test(c6.res) || c6.program !== void 0 && (!Array.isArray(c6.program) || c6.program.length > 4 || c6.program.some((k2) => typeof k2 !== "string" || !unaryProgram(k2)))) return false;
+      if (processorProblem(c6, 6)) return false;
       const k = c6.x + "," + c6.y;
       if (keys.has(k)) return false;
       keys.add(k);
@@ -4506,6 +4589,8 @@
       if (machineTechnology(c6.id)) {
         if (!technologyAllowed(c6.id, p4.research ?? [], p4.technologyMode ?? "research")) return catalog[c6.id][0] + " needs " + machineTechnology(c6.id).title + " research (or is unavailable in this challenge).";
       } else if (!controlUnlocked(c6.id, p4.wins, p4.allControl)) return catalog[c6.id][0] + " needs an engineering licence.";
+      const config = processorProblem(c6, p4.domain);
+      if (config) return config;
       if (c6.id === "lag" && !p4.history) return "Lag is unavailable for this order.";
       if ((c6.id === "src" || c6.id === "register") && c6.res !== void 0 && !resources(p4.domain).includes(c6.res)) return "Source " + c6.res + " is unavailable in this domain.";
       if (c6.id === "buffer" && !p4.allControl && (c6.mode ?? 0) > (p4.wins >= 32 ? 3 : p4.wins >= 24 ? 2 : 1)) return "This Buffer capacity is not unlocked yet.";
@@ -5464,8 +5549,8 @@
     const sum2 = throughput(candidate2) - throughput(prior);
     return sum2 ? sum2 > 0 : candidate2.plan.cost < prior.plan.cost || candidate2.plan.cost === prior.plan.cost && candidate2.footprint < prior.footprint;
   }
-  function archiveEngineering(archive2, record) {
-    const result = { ...archive2 };
+  function archiveEngineering(archive, record) {
+    const result = { ...archive };
     const c6 = result.compact, s = result.supply;
     if (!c6 || record.footprint < c6.footprint || record.footprint === c6.footprint && (record.plan.cost < c6.plan.cost || record.plan.cost === c6.plan.cost && sourceCount(record) < sourceCount(c6))) result.compact = record;
     if (!s || sourceCount(record) < sourceCount(s) || sourceCount(record) === sourceCount(s) && (record.plan.cost < s.plan.cost || record.plan.cost === s.plan.cost && record.footprint < s.footprint)) result.supply = record;
@@ -5475,10 +5560,10 @@
     if (m3.logistics) return { machines: m3.par, compact: m3.logistics.footprint, sources: 0 };
     return m3.foundry?.pilot ? campaign5Pars[pilotIndex(m3.d, m3.foundry.stage)] : m3.foundry ? foundryPars[foundryIndex(m3.d, m3.foundry.stage)] : m3.growthStage !== void 0 ? growthPars[m3.growthStage] : engineeringPars[m3.industrial.index];
   }
-  function distinctions(archive2, record, m3) {
+  function distinctions(archive, record, m3) {
     const goals = engineeringGoals(m3);
-    const compact2 = Math.min(archive2?.compact?.footprint ?? Infinity, record?.footprint ?? Infinity);
-    const sources2 = Math.min(archive2?.supply ? sourceCount(archive2.supply) : Infinity, record ? sourceCount(record) : Infinity);
+    const compact2 = Math.min(archive?.compact?.footprint ?? Infinity, record?.footprint ?? Infinity);
+    const sources2 = Math.min(archive?.supply ? sourceCount(archive.supply) : Infinity, record ? sourceCount(record) : Infinity);
     return { compact: !!goals && compact2 <= goals.compact, supply: !!goals && sources2 <= goals.sources, reserve: hasReserve(record, m3) };
   }
 
@@ -5846,6 +5931,7 @@
       if (!object(c6) || !int2(c6.x, -1e9, 1e9) || !int2(c6.y, -1e9, 1e9) || typeof c6.id !== "string" || !Object.hasOwn(catalog, c6.id) || !int2(c6.dir, 0, 3) || !numberField(c6, "lane", 0, Math.max(31, growthMaxDepots - 1)) || !numberField(c6, "mode", 0, (modeCount(c6.id) ?? filters.length) - 1) || c6.flip !== void 0 && typeof c6.flip !== "boolean") return false;
       if ((c6.id === "src" || c6.id === "register") && c6.res !== void 0 && !resources(6).includes(c6.res) && !/^[-+]?\d{1,9}$/.test(String(c6.res))) return false;
       if (c6.id === "src" && typeof c6.res !== "string") return false;
+      if (processorProblem(c6, 6)) return false;
       if (c6.id === "feed") {
         if (!int2(c6.lane, 0, 31) || c6.res !== "S" + (c6.lane + 1) && (c6.lane > 1 || c6.res !== (c6.lane ? "Y" : "X")) || feeds.has(c6.lane)) return false;
         feeds.add(c6.lane);
@@ -5874,6 +5960,10 @@
     if (mission2) return { hubs: mission2.task?.outputs.length ?? mission2.lanes?.length ?? 1, feeds: mission2.logistics?.sources.length ?? (mission2.task ? mission2.task.pair ? 2 : 1 : 0) };
     if (slot2 === "map-1" || slot2.startsWith("build[")) return { hubs: 1, feeds: 0 };
   }
+  function processorFloor(cells, slot2, mission2) {
+    const d = mission2?.d ?? ordersBySlot.get(slot2)?.d ?? 6;
+    return !cells.some((c6) => isProcessor(c6.id) && (dateSlot(slot2) || !!processorProblem(c6, d)));
+  }
   function topology(cells, expected) {
     return !expected || cells.filter((c6) => c6.id === "hub").length === expected.hubs && cells.filter((c6) => c6.id === "feed").length === expected.feeds;
   }
@@ -5889,8 +5979,8 @@
       if (!Array.isArray(o) || o.length !== windowCount || o.some((w2, j) => !Array.isArray(w2) || w2.length !== logistics.customers.length || w2.some((a2, i2) => !Array.isArray(a2) || a2.length !== logistics.sources.length || a2.some((n3, k) => !int2(n3, 0, windowTicks) || !logistics.customers[i2].allowed.includes(k) && n3 !== 0) || a2.reduce((s, n3) => s + n3, 0) !== r2.windows[j][i2] || Object.entries(logistics.customers[i2].minimum ?? {}).some(([k, n3]) => a2[+k] < n3))) || r2.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < logistics.minTotal)) return false;
     }
     try {
-      const c6 = unpack(r2.plan.tiles);
-      if (!validCells(c6) || !topology(c6, expected) || costOf(c6) !== r2.plan.cost || logistics && floorProblem(logistics, c6)) return false;
+      const c6 = unpack2(r2.plan.tiles);
+      if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, mission2) || costOf(c6) !== r2.plan.cost || logistics && floorProblem(logistics, c6)) return false;
       if (logistics?.revision) {
         const m3 = mission2 ?? ordersBySlot.get(slot2);
         const test = new ProductionTest(c6, m3);
@@ -5909,8 +5999,8 @@
     if (slot2 === growthSlot) {
       if (!object(growth) || !validGrowthStage(growth.stage) || !Array.isArray(growth.records) || !Array.isArray(growth.archives) || growth.records.length < growth.stage || growth.records.length > growth.stage + 1 || growth.archives.length !== growth.records.length) return false;
       for (let i2 = 0; i2 < growth.records.length; i2++) {
-        const m4 = growthOrders[i2], term = { hubs: m4.lanes.length, feeds: 0 }, archive2 = growth.archives[i2];
-        if (!validProduction(growth.records[i2], slot2, term, m4) || !object(archive2) || !validProduction(archive2.production, slot2, term, m4) || !object(archive2.engineering) || Object.keys(archive2.engineering).some((k) => !["compact", "supply"].includes(k)) || !archive2.engineering.compact || !archive2.engineering.supply || !Object.values(archive2.engineering).every((r2) => validProduction(r2, slot2, term, m4))) return false;
+        const m4 = growthOrders[i2], term = { hubs: m4.lanes.length, feeds: 0 }, archive = growth.archives[i2];
+        if (!validProduction(growth.records[i2], slot2, term, m4) || !object(archive) || !validProduction(archive.production, slot2, term, m4) || !object(archive.engineering) || Object.keys(archive.engineering).some((k) => !["compact", "supply"].includes(k)) || !archive.engineering.compact || !archive.engineering.supply || !Object.values(archive.engineering).every((r2) => validProduction(r2, slot2, term, m4))) return false;
       }
       const current = growth.records[growth.stage];
       if ((v.done || v.cleared || v.best > 0 || v.plan || v.production || v.engineering) && !current) return false;
@@ -5918,14 +6008,14 @@
     } else if (v.growth !== void 0) return false;
     const m3 = slot2 === growthSlot ? growthOrders[growth.stage] : ordersBySlot.get(slot2);
     const expected = slot2 === growthSlot ? { hubs: m3.lanes.length, feeds: 0 } : expectedTerminals(slot2);
-    if (!topology(v.cells, expected) || m3?.logistics && floorProblem(m3.logistics, v.cells)) return false;
+    if (!topology(v.cells, expected) || !processorFloor(v.cells, slot2, m3) || m3?.logistics && floorProblem(m3.logistics, v.cells)) return false;
     if (v.probes !== void 0 && (!Array.isArray(v.probes) || v.probes.length > 5 || v.probes.some((a2) => !Array.isArray(a2) || a2.length < 1 || a2.length > 6 || a2.some((n3) => !int2(n3, -1e9, 1e9))))) return false;
     if (v.plan !== void 0) {
       if (!object(v.plan) || !int2(v.plan.cost, 0, constructionLimit) || v.plan.certified !== void 0 && typeof v.plan.certified !== "boolean") return false;
       if (v.plan.tiles !== void 0 && (!Array.isArray(v.plan.tiles) || v.plan.tiles.length > constructionLimit || v.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9))) return false;
       try {
-        const cells = v.plan.tiles ? unpack(v.plan.tiles) : v.cells;
-        if (!validCells(cells) || !topology(cells, expected) || costOf(cells) !== v.plan.cost || m3?.logistics && floorProblem(m3.logistics, cells)) return false;
+        const cells = v.plan.tiles ? unpack2(v.plan.tiles) : v.cells;
+        if (!validCells(cells) || !topology(cells, expected) || !processorFloor(cells, slot2, m3) || costOf(cells) !== v.plan.cost || m3?.logistics && floorProblem(m3.logistics, cells)) return false;
       } catch {
         return false;
       }
@@ -6501,7 +6591,7 @@
   }
 
   // src/scoring.ts
-  var scoreVersion = 37;
+  var scoreVersion = 38;
   function recordOf(s) {
     if (!s) return void 0;
     s = repriceWorkshop(s);
@@ -6550,6 +6640,19 @@
     p4.stars = grades2 ? grades2.reduce((a2, b2) => a2 + b2, 0) : records2.reduce((sum2, best, i2) => sum2 + rating(best, levels[i2]), 0);
     p4.starCredits = Math.max(p4.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p4.stars / 10));
     p4.scoreVersion = scoreVersion;
+  }
+  var visibleOrder = (i2) => !!levels[i2] && !(i2 >= logisticsStart && i2 < logisticsRevisionStart) && (!levels[i2].task || labIds.includes(labSlotNumber(i2)));
+  function currentScores(store, key2) {
+    const records2 = levels.map((_, i2) => {
+      if (!visibleOrder(i2)) return void 0;
+      try {
+        return recordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i2)) ?? "null"));
+      } catch {
+        return void 0;
+      }
+    });
+    const grades2 = records2.map((best, i2) => rating(best, activeMission(i2, levels[i2])));
+    return { records: records2, grades: grades2 };
   }
 
   // src/notation.ts
@@ -6691,7 +6794,7 @@
       return;
     }
     const hub = id2 === "hub", src = id2 === "src" || id2 === "feed", logic = ["filter", "sum", "split", ...controlIds].includes(id2);
-    const [base2, dark, hi] = hub ? ["#ffc63d", "#d28228", "#ffea84"] : id2 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : ["distributor", "priorityMerger", "overflow", "tunnelIn", "tunnelOut"].includes(id2) ? ["#a8b8dc", "#556c9d", "#e3eaff"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
+    const [base2, dark, hi] = hub ? ["#ffc63d", "#d28228", "#ffea84"] : id2 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : id2 === "constant" || id2 === "dual" ? ["#bf9ce2", "#72509e", "#f2dcff"] : ["distributor", "priorityMerger", "overflow", "tunnelIn", "tunnelOut"].includes(id2) ? ["#a8b8dc", "#556c9d", "#e3eaff"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
     c5.save();
     if (hub) c5.scale(1.13, 1.13);
     rect(-42, -33, 90, 84, 12, "#23303436");
@@ -6746,6 +6849,19 @@
           }
           if (id2 === "priorityMerger" || id2 === "overflow") path([-10, 0, 13, 0], "#4168a1", 5);
           c5.restore();
+        } else if (id2 === "dual") {
+          const marks = dualModes[n3.mode ?? 0]?.marks ?? dualModes[0].marks;
+          c5.save();
+          c5.translate(0, -7);
+          c5.rotate(dir2 * Math.PI / 2);
+          path([-17, -7, 4, -7, 15, -7], ink, 3);
+          path([4, -7, 4, 13], ink, 3);
+          label(marks[0], 14, -16, 16, "#72509e", 19);
+          label(marks[1], -7, 12, 16, "#72509e", 19);
+          c5.restore();
+        } else if (id2 === "constant") {
+          const mark = constantModes[n3.mode ?? 0]?.mark ?? "+", value = (n3.res ?? constantDefault).replace(/^E([12])([12])$/, (_, a2, b2) => "E" + (a2 === "1" ? "\u2081" : "\u2082") + (b2 === "1" ? "\u2081" : "\u2082"));
+          label(n3.flip ? value + mark + "x" : "x" + mark + value, 0, -6, 26, ink, 49, "Mono");
         } else if (["add", "mul", "sub"].includes(id2)) {
           c5.save();
           c5.translate(0, -7);
@@ -6763,7 +6879,7 @@
       c5.rotate(dir2 * Math.PI / 2);
       rect(37, -16, 13, 32, 3, "#697980", 2.8);
       path([40, -9, 48, 0, 40, 9], white);
-      if (id2 === "switch" || id2 === "overflow") {
+      if (id2 === "switch" || id2 === "overflow" || id2 === "dual") {
         c5.rotate(Math.PI / 2);
         rect(37, -16, 13, 32, 3, "#697980", 2.8);
         path([40, -9, 48, 0, 40, 9], white);
@@ -7054,7 +7170,7 @@
       if (n3.id !== "belt")
         here(n3, () => {
           const hot = n3.tick !== void 0 && f2.time - n3.tick < 1;
-          if (raster) sprite(JSON.stringify([n3.id, n3.dir, n3.res, n3.lane, n3.mode, hot, !!n3.err]), () => block(n3, hot, !!n3.err));
+          if (raster) sprite(JSON.stringify([n3.id, n3.dir, n3.res, n3.lane, n3.mode, n3.flip, hot, !!n3.err]), () => block(n3, hot, !!n3.err));
           else block(n3, hot, !!n3.err);
           if (s > 35 && showLabels && !f2.at(n3.x, n3.y + 1) && n3.dir !== 1) {
             const name2 = n3.id === "feed" ? "INPUT " + n3.res : catalog[n3.id][0].toUpperCase();
@@ -7159,7 +7275,7 @@
   function hide() {
     modal.close();
   }
-  var version = "5.3.0";
+  var version = "5.4.0";
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
   function read(id2, def) {
@@ -7184,7 +7300,6 @@
   var fresh = (i2) => ({ cells: floor2(i2), count: 0, done: false });
   var isV5 = () => id >= 0 && campaign5.has(id) && slot === campaign5Key(id);
   var isRevised = () => isV5() || id >= 0 && revised.has(id) && slot === revisionKey(id);
-  var editionLabel = () => id >= 0 && campaign5.has(id) && !isV5() ? isRevised() ? "4.x archive" : "Original archive" : id >= 0 && revised.has(id) && !isRevised() ? "Original" : "";
   var id = 0;
   var mission = levels[0];
   var slot = "";
@@ -7222,6 +7337,8 @@
   var profiles = [];
   var profile;
   var home = true;
+  var visibleRecords = [];
+  var visibleGrades = [];
   var records = [];
   var grades = [];
   var tree = progressOf([]);
@@ -7248,7 +7365,9 @@
           if (p4.scoreVersion === scoreVersion) continue;
           const { records: scores, grades: grades2 } = campaignScores(dataStore, p4.key);
           regrade(p4, scores, grades2);
-          p4.completed = scores.slice(0, baseOrders.length).filter((n3) => n3 !== void 0).length + labIds.filter((i2) => scores[labIndex(i2)] !== void 0).length + scores.slice(industrialStart, industrialEnd).filter((n3) => n3 !== void 0).length + scores.slice(logisticsStart).filter((n3) => n3 !== void 0).length;
+          const current = currentScores(dataStore, p4.key);
+          p4.completed = current.records.filter((n3) => n3 !== void 0).length;
+          p4.stars = current.grades.reduce((a2, b2) => a2 + b2, 0);
           p4.lab64 = true;
           migrated = true;
         }
@@ -7274,6 +7393,9 @@
         ];
         const scores = campaignScores(dataStore, prefix);
         regrade(profiles[0], scores.records, scores.grades);
+        const visible = currentScores(dataStore, prefix);
+        profiles[0].completed = visible.records.filter((n3) => n3 !== void 0).length;
+        profiles[0].stars = visible.grades.reduce((a2, b2) => a2 + b2, 0);
         writeIndex();
       }
     } catch {
@@ -7413,6 +7535,9 @@
     p4.guided = true;
     tree = progressOf(records, p4.legacy);
     regrade(p4, records, grades);
+    ({ records: visibleRecords, grades: visibleGrades } = currentScores(dataStore, prefix));
+    p4.completed = visibleRecords.filter((n3) => n3 !== void 0).length;
+    p4.stars = visibleGrades.reduce((a2, b2) => a2 + b2, 0);
     purchases = read("hints", {});
     growthCredits = read(growthSlot, void 0)?.growth?.records.length ?? 0;
     try {
@@ -7504,7 +7629,9 @@
     const data = new Map(backup.entries.map(([k, v]) => [key2 + k, v]));
     const { records: scores, grades: grades2 } = campaignScores({ getItem: (k) => data.get(k) ?? null }, key2);
     regrade(p4, scores, grades2);
-    p4.completed = scores.slice(0, baseOrders.length).filter((n3) => n3 !== void 0).length + labIds.filter((i2) => scores[labIndex(i2)] !== void 0).length + scores.slice(industrialStart, industrialEnd).filter((n3) => n3 !== void 0).length + scores.slice(logisticsStart).filter((n3) => n3 !== void 0).length;
+    const current = currentScores({ getItem: (k) => data.get(k) ?? null }, key2);
+    p4.completed = current.records.filter((n3) => n3 !== void 0).length;
+    p4.stars = current.grades.reduce((a2, b2) => a2 + b2, 0);
     profiles.unshift(p4);
     entries.push([indexKey, JSON.stringify(profiles)]);
     dataStore.setMany(entries);
@@ -7558,11 +7685,11 @@
       if (action === "resume") {
         if (!home) title();
         selectProfile(p4);
-        const oldSlot = "day" + new Date(p4.last).toLocaleDateString("sv-SE");
-        const i2 = p4.active, hasOriginal = i2 >= 0 && !!read(orderKey(i2), null), hasRevision = i2 >= 0 && revised.has(i2) && !!read(revisionKey(i2), null);
-        const legacy4 = campaign5.has(i2) && (p4.activeEdition === "revision4" || !p4.activeEdition && !p4.activeClassic && hasRevision);
-        const original = p4.activeEdition === "original" || !p4.activeEdition && !legacy4 && (p4.activeClassic === true || (revised.has(i2) || campaign5.has(i2)) && hasOriginal && !hasRevision && !read(campaign5Key(i2), null));
-        start(available(i2) || legacy4 || original ? i2 : 0, p4.dailySlot ?? (i2 === -2 && read(oldSlot, null) ? oldSlot : void 0), false, original, legacy4);
+        let i2 = p4.active;
+        if (i2 >= logisticsStart && i2 < logisticsRevisionStart) i2 = logisticsRevisionStart + 3 * Math.floor((i2 - logisticsStart) / 8);
+        else if (i2 >= 0 && !visibleOrder(i2)) i2 = labSlotIndex(labIds[0]);
+        const date = (p4.dailySlot ?? "daily" + new Date(p4.last).toLocaleDateString("sv-SE")).slice(-10);
+        start(available(i2) ? i2 : 0, i2 === -2 ? "daily" + date : void 0);
       }
       if (action === "manage") manageProfile(p4);
       if (action === "exportProfile") downloadProfile(p4);
@@ -7599,14 +7726,20 @@
       records[id] = records[id] ?? state.best;
       grades[id] = Math.max(grades[id] ?? 0, rating(state.best, mission));
       tree = progressOf(records, profile.legacy);
+      if (visibleOrder(id)) {
+        visibleRecords[id] = state.best;
+        visibleGrades[id] = rating(state.best, mission);
+      }
     }
     profile.lab64 = true;
-    profile.completed = tree.total - tree.extra + completedLab() + completedIndustrial() + completedAllLogistics();
+    profile.completed = visibleRecords.filter((n3) => n3 !== void 0).length;
     regrade(profile, records, grades);
+    profile.stars = visibleGrades.reduce((a2, b2) => a2 + b2, 0);
     if (id !== -3) {
       profile.active = id;
-      profile.activeClassic = id >= 0 && (revised.has(id) || campaign5.has(id)) && !isRevised();
-      profile.activeEdition = id >= 0 && campaign5.has(id) && !isV5() ? isRevised() ? "revision4" : "original" : profile.activeClassic ? "original" : "current";
+      profile.activeClassic = false;
+      profile.activeEdition = "current";
+      profile.campaign5 = true;
     }
     if (id === -2) profile.dailySlot = slot;
     profile.last = Date.now();
@@ -7737,13 +7870,14 @@
       if (m3.foundry.stage > 0 && !pilotCertified(i2 - 1)) return "Certify pilot phase " + m3.foundry.stage;
       return;
     }
-    if (j === 24 && profile?.campaign5 && !pilotCertified(i2 - 1)) return "Finish the pilot plant (order 24)";
+    if (j === 24 && !pilotCertified(i2 - 1)) return "Finish the pilot plant (order 24)";
     if (!tree.allowed(i2)) return j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138";
   }
   function available(i2) {
+    if (i2 >= 0 && !visibleOrder(i2)) return false;
     if (levels[i2]?.logistics) {
       const l = levels[i2].logistics;
-      return !l.revision || l.index % groupSize(l) === 0 || records[i2] !== void 0 || records[i2 - 1] !== void 0 || !!read(orderKey(i2), null);
+      return l.index % groupSize(l) === 0 || records[i2] !== void 0 || records[i2 - 1] !== void 0 || !!read(orderKey(i2), null);
     }
     if (levels[i2]?.industrial) return industrialUnlocked(i2 - industrialStart, tree.foundations, (j) => records[industrialStart + j] !== void 0) || !!read(orderKey(i2), null);
     if (i2 < 0) return true;
@@ -7751,9 +7885,8 @@
     if (i2 < 160) return !lockReason(i2);
     return tree.allowed(i2) || !!read(orderKey(i2), null);
   }
-  function start(i2, dailySlot, replaySolved = false, original = false, legacy4 = false) {
-    const archived = original && i2 >= 0 && !!read(orderKey(i2), null) || legacy4 && i2 >= 0 && revised.has(i2) && !!read(revisionKey(i2), null);
-    if (!available(i2) && !archived) return;
+  function start(i2, dailySlot, replaySolved = false) {
+    if (!available(i2)) return;
     if (!home) save();
     cancelCopy();
     cancelRelocation();
@@ -7765,9 +7898,9 @@
       history.replaceState(null, "", location.pathname + location.search);
     if (i2 === -3) history.replaceState(null, "", "#order=" + encodeURIComponent(customCode));
     const key2 = dailySlot && savedDate(dailySlot) ? dailySlot : "daily" + todayISO();
-    slot = i2 === growthId ? growthSlot : i2 === -2 ? key2 : i2 === -3 ? "build" + customCode : original ? orderKey(i2) : legacy4 ? revisionKey(i2) : activeOrderKey(i2);
+    slot = i2 === growthId ? growthSlot : i2 === -2 ? key2 : i2 === -3 ? "build" + customCode : activeOrderKey(i2);
     const prior = read(slot, void 0);
-    mission = i2 === growthId ? growthOrders[validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0] : i2 >= 0 ? isV5() ? campaign5.get(i2) : isRevised() ? revised.get(i2) : levels[i2] : i2 === -1 ? sandbox : i2 === -2 ? (isClassic(key2) ? classicDaily : daily)(key2.slice(-10)) : custom;
+    mission = i2 === growthId ? growthOrders[validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0] : i2 >= 0 ? isV5() ? campaign5.get(i2) : isRevised() ? revised.get(i2) : levels[i2] : i2 === -1 ? sandbox : i2 === -2 ? daily(key2.slice(-10)) : custom;
     state = materialize(prior ?? fresh(i2));
     if (mission.logistics && floorProblem(mission.logistics, state.cells)) state.cells = floor2(i2);
     previousView = void 0;
@@ -7797,8 +7930,8 @@
         if (combined) state.cells = combined;
       }
     }
-    if (!prior && !isRevised() && mission.lanes && !mission.industrial && levels[i2 - 1]?.lanes) {
-      const prev = read(orderKey(i2 - 1), void 0);
+    if (!prior && !isRevised() && mission.lanes && !mission.industrial && visibleOrder(i2 - 1) && activeMission(i2 - 1, levels[i2 - 1]).lanes) {
+      const prev = read(activeOrderKey(i2 - 1), void 0);
       if (prev?.best !== void 0) {
         state.cells = extendPlant(savedLayout(prev) ?? prev.cells, state.cells) ?? state.cells;
       }
@@ -7831,10 +7964,10 @@
   }
   function order2() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const header = id === -2 ? dayLabel(slot.slice(-10), "short") : id === growthId ? "Phase " + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.logistics ? (mission.logistics.revision ? "Logistics " : "Classic logistics ") + String(mission.logistics.index + 1).padStart(2, "0") : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Archive" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
+    const header = id === -2 ? dayLabel(slot.slice(-10), "short") : id === growthId ? "Phase " + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.logistics ? "Logistics " + String(mission.logistics.index + 1).padStart(2, "0") : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Lab" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
     $("order").classList.toggle("compact-hud", compactHUD);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (editionLabel() ? editionLabel() + " \xB7 " : "") + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / groupSize(mission.logistics))] : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !compactHUD + '" title="' + (compactHUD ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (compactHUD ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / groupSize(mission.logistics))] : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !compactHUD + '" title="' + (compactHUD ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (compactHUD ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.industrial) {
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " / " + mission.lanes.length + " \u25BE", "", "outline") + btn("industrialReport", "Commission", "", "primary");
@@ -8013,9 +8146,8 @@
   function medals(n3) {
     return n3 ? "\u2605".repeat(n3) + "\u2606".repeat(3 - n3) : "";
   }
-  function stars(i2, original = false, legacy4 = false) {
-    const m3 = original ? levels[i2] : legacy4 ? revised.get(i2) : activeMission(i2, levels[i2]);
-    return medals(rating(recordOf(read(original ? orderKey(i2) : legacy4 ? revisionKey(i2) : activeOrderKey(i2), null)), m3));
+  function stars(i2) {
+    return medals(visibleGrades[i2] ?? 0);
   }
   function win(reward = 0) {
     if (id === growthId) {
@@ -8027,7 +8159,7 @@
     const unlock = !mission.task && !mission.industrial && id >= 0 && tree.open[d + 1] && d < domains.length - 1;
     show(
       mission.foundry ? mission.foundry.pilot ? "Pilot phase certified" : "Foundry certified" : mission.industrial ? "Contract certified" : "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission))) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in three consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics ? "<p>" + (mission.logistics.revision ? "Logistics Lab \xB7 " + completedLogistics() + " / " + logisticsRevisionOrders.length : "Classic logistics \xB7 " + completedClassicLogistics() + " / 32") + " certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + industrialOrders.length + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + tree.totals[d] + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Production report", "", "outline") + (mission.industrial && !mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + "</div>" + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission))) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in three consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics ? "<p>Logistics Lab \xB7 " + completedLogistics() + " / " + logisticsRevisionOrders.length + " certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + industrialOrders.length + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + visibleRecords.slice(d * 32, d * 32 + 32).filter((n3) => n3 !== void 0).length + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? 8 - tree.foundations[d] + " foundations to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Production report", "", "outline") + (mission.industrial && !mission.logistics ? btn("engineering", "Engineering records", "", "outline") : "") + "</div>" + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (unlock ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
         id === -2 ? "calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "foundryExpand" : "next" : "branch" + d : mission.logistics ? next ? "next" : "logistics" : mission.industrial ? "industry" : next ? "next" : mission.task ? "lab" : "menu",
         id === -2 ? "Calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "Accept next phase" : "Start foundry" : "World map" : mission.logistics ? next ? "Next contract" : "Logistics Lab" : mission.industrial ? "Contracts" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map",
         "",
@@ -8050,19 +8182,16 @@
   var completedLogistics = () => records.slice(logisticsRevisionStart, logisticsRevisionStart + logisticsRevisionOrders.length).filter((n3) => n3 !== void 0).length;
   var completedClassicLogistics = () => records.slice(logisticsStart, logisticsRevisionStart).filter((n3) => n3 !== void 0).length;
   var completedAllLogistics = () => completedLogistics() + completedClassicLogistics();
-  var totalOrders = baseOrders.length + labIds.length + industrialOrders.length + logisticsOrders.length + logisticsRevisionOrders.length;
+  var totalOrders = baseOrders.length + labIds.length + industrialOrders.length + logisticsRevisionOrders.length;
   var logisticsTab = 0;
-  var classicLogistics = false;
   function logisticsLink() {
     return btn("logistics", svg("machine") + "<span>Logistics Lab<small>Adaptive factories \xB7 processing \xB7 express freight</small></span><em>" + completedLogistics() + " / " + logisticsRevisionOrders.length + "</em>", "", "calendar-link " + (mission.logistics ? "chosen" : ""));
   }
-  function logisticsMenu(tab, classic2) {
-    if (classic2 !== void 0) classicLogistics = classic2;
-    else if (tab === void 0) classicLogistics = !!mission.logistics && !mission.logistics.revision;
-    const n3 = classicLogistics ? 8 : 3, orders = classicLogistics ? logisticsOrders : logisticsRevisionOrders, start2 = classicLogistics ? logisticsStart : logisticsRevisionStart;
-    logisticsTab = tab ?? (mission.logistics && !!mission.logistics.revision !== classicLogistics ? Math.floor(mission.logistics.index / n3) : 0);
+  function logisticsMenu(tab) {
+    const n3 = 3, orders = logisticsRevisionOrders, start2 = logisticsRevisionStart;
+    logisticsTab = tab ?? (mission.logistics ? Math.floor(mission.logistics.index / n3) : 0);
     const items = orders.slice(logisticsTab * n3, logisticsTab * n3 + n3);
-    show(classicLogistics ? "Logistics Lab \xB7 Classic" : "Logistics Lab", '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + (classicLogistics ? completedClassicLogistics() : completedLogistics()) + " / " + orders.length + "</b></div>" + (classicLogistics ? "<p>Original contracts and records preserved. All 32 archive contracts are accessible.</p>" : "<p>One introductory order per technology, then different engineering problems: machining capacity, routing by shipment position, shared reserves, changing demand and delivery deadlines. All logistics equipment is provided.</p>") + '<div class="actions">' + btn("logisticsCurrent", "Revised lab", "", "outline " + (!classicLogistics ? "chosen" : "")) + btn("logisticsClassic", "Classic archive \xB7 " + completedClassicLogistics() + " / 32", "", "outline " + (classicLogistics ? "chosen" : "")) + '</div><div class="lab-groups">' + logisticsFamilies.map((f2, i2) => btn("logisticsTab" + i2, f2 + "<small>" + records.slice(start2 + i2 * n3, start2 + i2 * n3 + n3).filter((n4) => n4 !== void 0).length + " / " + n3 + "</small>", "", "outline " + (i2 === logisticsTab ? "chosen" : ""))).join("") + "</div>" + items.map((m3, j) => {
+    show("Logistics Lab", '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLogistics() + " / " + orders.length + '</b></div><p>One introductory order per technology, then machining capacity, routing by shipment position, shared reserves, changing demand and delivery deadlines. All researched equipment is provided.</p><div class="lab-groups">' + logisticsFamilies.map((f2, i2) => btn("logisticsTab" + i2, f2 + "<small>" + records.slice(start2 + i2 * n3, start2 + i2 * n3 + n3).filter((n4) => n4 !== void 0).length + " / " + n3 + "</small>", "", "outline " + (i2 === logisticsTab ? "chosen" : ""))).join("") + "</div>" + items.map((m3, j) => {
       const index = start2 + logisticsTab * n3 + j, open = available(index);
       return btn("load" + index, "<b>" + String(index - start2 + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.logistics.brief) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + "</small></span><em>" + (open ? stars(index) : "Locked") + "</em>", "", "level " + (id === index ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
     }).join(""));
@@ -8078,20 +8207,16 @@
   var labTab = 0;
   function labMenu(tab) {
     const active = sections.findIndex((s) => s.ids.includes(currentLab()));
-    labTab = tab ?? (mission.task && id >= 0 ? active < 0 ? sections.length : active : labTab);
+    labTab = Math.min(sections.length - 1, Math.max(0, tab ?? (mission.task && id >= 0 ? Math.max(0, active) : labTab)));
     const routingGroup = labTab >= routingSection && labTab < sections.length, objectGroup = labTab >= integerSectionCount && labTab < routingSection;
-    const part = sections[labTab] ?? {
-      ids: archive,
-      name: "Archive",
-      intro: "Earlier exercises. Your records and hint credits are preserved. These do not count toward the " + labIds.length + " orders."
-    };
+    const part = sections[labTab];
     const won = (ids) => ids.filter((slot2) => records[labIndex(slot2)] !== void 0).length;
     show(
       "Input Lab",
       '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLab() + " / " + labIds.length + '</b></div><div class="lab-groups">' + btn("labTab0", "Integer Lab<small>" + won(labIds.slice(0, 64)) + " / 64</small>", "", "outline " + (!objectGroup && !routingGroup ? "chosen" : "")) + btn("labTab" + integerSectionCount, "Object Lab<small>" + won(labIds.slice(64, 96)) + " / 32</small>", "", "outline " + (objectGroup ? "chosen" : "")) + btn("labTab" + routingSection, "Routing Lab<small>" + won(sections.slice(routingSection).flatMap((s) => s.ids)) + " / " + sections.slice(routingSection).reduce((n3, s) => n3 + s.ids.length, 0) + "</small>", "", "outline " + (routingGroup ? "chosen" : "")) + '</div><div class="lab-tabs">' + sections.map((s, i2) => ({ s, i: i2 })).filter(({ i: i2 }) => routingGroup ? i2 >= routingSection : objectGroup ? i2 >= integerSectionCount && i2 < routingSection : i2 < integerSectionCount).map(({ s, i: i2 }) => btn("labTab" + i2, s.name + "<small>" + won(s.ids) + " / " + s.ids.length + "</small>", "", "outline " + (labTab === i2 ? "chosen" : ""))).join("") + '</div><p class="lab-intro">' + part.intro + "</p>" + part.ids.map((slot2) => {
         const index = labIndex(slot2), m3 = levels[index], n3 = labIds.indexOf(slot2) + 1;
         return btn("load" + index, "<b>" + (n3 ? String(n3).padStart(2, "0") : "A" + slot2) + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.goal) + ' \xB7 <span class="par-tag">\u2605\u2605\u2605 \u2264 ' + m3.par + "</span></small></span><em>" + stars(index) + "</em>", "", "level " + (id === index ? "chosen" : ""));
-      }).join("") + (labTab === 0 ? btn("labTab" + sections.length, "Earlier exercises \xB7 " + won(archive) + " / 8", "", "outline") : "")
+      }).join("")
     );
     if (tab === void 0) modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
   }
@@ -8175,10 +8300,9 @@
     year: style === "short" ? void 0 : "numeric"
   });
   var domainLabel = (m3) => m3.task ? "Input Lab" : domains[m3.d];
-  var isClassic = (key2) => key2.startsWith("day");
   var dailyButton = () => btn(
     "calendar",
-    svg("daily") + (isClassic(slot) ? "Classic" : "Level " + mission.difficulty + "/5"),
+    svg("daily") + ("Level " + mission.difficulty + "/5"),
     "Daily calendar and difficulty",
     "outline"
   );
@@ -8188,37 +8312,34 @@
   }
   function savedDate(key2) {
     const date = key2.slice(-10);
-    return validDate(date) && date <= todayISO() && (key2 === "daily" + date && date >= firstDay || key2 === "day" + date && (date <= lastClassic || !!read(key2, null)));
+    return validDate(date) && date >= firstDay && date <= todayISO() && key2 === "daily" + date;
   }
   var pickedDay = "";
-  var classicView = false;
   var highlight = -1;
   var calendarDomains = [...domains, "Input Lab"];
-  var dayDomain = (iso, classic2) => classic2 && iso <= lastClassic ? Number(iso.replaceAll("-", "")) % 5 : position(iso).domain;
+  var dayDomain = (iso) => position(iso).domain;
+  var currentDaySolved = (iso) => recordOf(slot === "daily" + iso && !home ? state : read("daily" + iso, void 0)) !== void 0;
+  var currentDailyWins = () => [...solvedDays].filter((k) => currentDaySolved(k.slice(-10))).length;
   function highlightDays() {
     const select = $("highlightDomain");
     select.value = String(highlight);
     for (const button of modal.querySelectorAll(".date-grid button[data-a]")) {
       const date = button.dataset.a.slice(7);
-      button.classList.toggle("match", highlight >= 0 && dayDomain(date, classicView) === highlight);
+      button.classList.toggle("match", highlight >= 0 && dayDomain(date) === highlight);
     }
   }
-  function calendar(date = id === -2 ? slot.slice(-10) : todayISO(), classic2 = id === -2 && isClassic(slot)) {
+  function calendar(date = id === -2 ? slot.slice(-10) : todayISO()) {
     const today = todayISO();
     if (!validDate(date) || date > today) date = today;
-    if (date < firstDay) classic2 = true;
+    if (date < firstDay) date = firstDay;
     const month = date.slice(0, 7), { start: start2, days } = monthGrid(date);
     const prev = shiftMonth(date, -1), next = shiftMonth(date, 1);
-    const originals = !!read("day" + date, null) || date <= lastClassic;
-    classic2 = classic2 && originals;
     pickedDay = date;
-    classicView = classic2;
-    const key2 = (classic2 ? "day" : "daily") + date;
-    const m3 = classic2 ? classicDaily(date) : daily(date);
+    const key2 = "daily" + date, m3 = daily(date);
     const saved = key2 === slot ? state : read(key2, void 0);
     const best = recordOf(saved);
     const solved = best !== void 0;
-    const count = Array.from(solvedDays).filter((key3) => key3.slice(-10, -3) === month).length;
+    const count = Array.from(solvedDays).filter((key3) => key3.slice(-10, -3) === month && currentDaySolved(key3.slice(-10))).length;
     const nav = (action, text, title2, enabled) => enabled ? btn(action, text, title2, "outline") : '<button class="outline" disabled>' + text + "</button>";
     let grid3 = '<div class="date-grid">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w2) => "<small>" + w2 + "</small>").join("") + "<i></i>".repeat(start2);
     for (let day = 1; day <= days; day++) {
@@ -8227,13 +8348,13 @@
         grid3 += "<button disabled>" + day + "</button>";
         continue;
       }
-      const done = solvedDays.has("day" + iso);
-      const started = !done && (read("daily" + iso, null) || read("day" + iso, null));
+      const done = currentDaySolved(iso);
+      const started = !done && read("daily" + iso, null);
       const status = done ? "Solved" : started ? "Started" : "Unplayed";
       grid3 += btn(
         "pickDay" + iso,
         String(day) + (done ? "<i>\u2713</i>" : started ? "<i>\u2022</i>" : ""),
-        dayLabel(iso) + " \xB7 " + calendarDomains[dayDomain(iso, classic2)] + " \xB7 " + status,
+        dayLabel(iso) + " \xB7 " + calendarDomains[dayDomain(iso)] + " \xB7 " + status,
         [
           done ? "solved" : started ? "started" : "",
           iso === today ? "today" : "",
@@ -8242,8 +8363,7 @@
       );
     }
     grid3 += "</div>";
-    const other = originals ? read((classic2 ? "daily" : "day") + date, void 0) : void 0;
-    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + (classic2 ? "Classic" : "Level " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + goalHTML(m3) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best !== void 0 ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + (originals && date >= firstDay ? btn("edition", (classic2 ? "New edition" : "Classic") + (recordOf(other) !== void 0 ? " \u2713" : ""), "", "outline") : "") + btn(
+    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + ("Level " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + goalHTML(m3) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best !== void 0 ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + btn(
       "playDate",
       solved ? "Replay" : saved ? "Resume" : date === today ? "Play today" : "Play challenge",
       "",
@@ -8251,7 +8371,7 @@
     ) + "</div></section>";
     show(
       "Daily calendar",
-      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid3 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i2) => '<option value="' + i2 + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.' + (originals ? " Classic opens the original challenge and its saves." : "") + "</p></div></div>"
+      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid3 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i2) => '<option value="' + i2 + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.</p></div></div>'
     );
     const selector = $("highlightDomain");
     selector.onchange = () => {
@@ -8271,28 +8391,24 @@
     }
     if (action === "today") {
       highlight = -1;
-      calendar(todayISO(), false);
-      return true;
-    }
-    if (action === "edition") {
-      calendar(pickedDay, !classicView);
+      calendar(todayISO());
       return true;
     }
     if (action === "prevMonth" || action === "nextMonth") {
       const dest = shiftMonth(pickedDay, action === "prevMonth" ? -1 : 1);
       if (dest >= firstDay && dest <= todayISO()) {
         const n3 = Math.min(monthGrid(dest).days, Number(pickedDay.slice(-2)));
-        calendar(dest.slice(0, 8) + String(n3).padStart(2, "0"), classicView);
+        calendar(dest.slice(0, 8) + String(n3).padStart(2, "0"));
       }
       return true;
     }
     if (action.startsWith("pickDay")) {
       const date = action.slice(7);
-      if (validDate(date) && date >= firstDay && date <= todayISO()) calendar(date, classicView);
+      if (validDate(date) && date >= firstDay && date <= todayISO()) calendar(date);
       return true;
     }
     if (action === "playDate") {
-      const key2 = (classicView ? "day" : "daily") + pickedDay;
+      const key2 = "daily" + pickedDay;
       if (savedDate(key2)) start(-2, key2, true);
       return true;
     }
@@ -8409,7 +8525,7 @@
     const arch = state.growth.archives[i2], kind = match[3];
     const r2 = kind === "rate" ? arch?.production : kind === "compact" ? arch?.engineering.compact : kind === "supply" ? arch?.engineering.supply : state.growth.records[i2];
     if (!r2?.plan.tiles) return true;
-    const cells = growSite(unpack(r2.plan.tiles), state.growth.stage);
+    const cells = growSite(unpack2(r2.plan.tiles), state.growth.stage);
     if (!cells) {
       toast("Checkpoint does not fit the active contracts");
       return true;
@@ -8442,9 +8558,9 @@
   }
   function engineeringPanel() {
     if (!mission.industrial) return;
-    const goals = engineeringGoals(mission), record = state.production, archive2 = state.engineering;
-    const awards = distinctions(archive2, record, mission);
-    const c6 = archive2?.compact ?? record, s = archive2?.supply ?? record;
+    const goals = engineeringGoals(mission), record = state.production, archive = state.engineering;
+    const awards = distinctions(archive, record, mission);
+    const c6 = archive?.compact ?? record, s = archive?.supply ?? record;
     const card = (title2, value, target, earned, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target + "</small><p>" + description + "</p>" + (restore ? btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
     show(
       "Engineering records",
@@ -8465,7 +8581,7 @@
       show("Restore archived factory?", "<p>Restore the independently commissioned " + match[2].toLowerCase() + ' record. The current floor is replaced; Undo restores it. All stars and engineering records stay intact.</p><div class="actions">' + btn("engineering", "Cancel", "", "outline") + btn("confirmEngineering" + match[2], "Restore", "", "primary") + "</div>");
     } else {
       const before = snapshot();
-      state.cells = unpack(record.plan.tiles);
+      state.cells = unpack2(record.plan.tiles);
       hide();
       updateMap(before);
       fit();
@@ -8665,14 +8781,14 @@
       "Factory map",
       '<div class="row"><b>' + esc(profile.name) + "</b>" + btn("title", "Save & quit", "", "outline") + "</div><p>" + profile.completed + " / " + totalOrders + " orders \xB7 \u2605 " + profile.stars + " \xB7 Sources every " + tree.cadence + " tick(s)</p>" + walletButton() + '<div class="grid">' + btn("load-1", svg("box") + "Sandbox") + btn("load-2", svg("daily") + "Daily challenge") + btn("editor", svg("edit") + "Order editor") + btn("scores", svg("speed") + "Technology \xB7 " + researchPoints() + " RP") + btn("blueprints", svg("duplicate") + "Blueprints") + "</div>" + btn(
         "calendar",
-        svg("daily") + "<span>Daily calendar<small>Replay past challenges</small></span><em>\u2713 " + solvedDays.size + "</em>",
+        svg("daily") + "<span>Daily calendar<small>Replay past challenges</small></span><em>\u2713 " + currentDailyWins() + "</em>",
         "",
         "calendar-link"
       ) + growthLink() + industrialLink() + logisticsLink() + labLink() + "<h3>Campaign</h3>" + domains.map((name2, d) => {
         const open = tree.open[d];
         return (d === 5 ? "<h3>Advanced mathematics \xB7 optional</h3>" : "") + btn(
           "branch" + d,
-          "<b>" + symbols[d] + "</b><span>" + name2 + "<small>" + (open ? tree.totals[d] + " / 32 complete" : domains[d - 1] + " \xB7 " + tree.foundations[d - 1] + " / 8 foundations") + "</small></span><em>" + (open ? "\u2605 " + grades.slice(d * 32, d * 32 + 32).reduce((s, n3) => s + n3, 0) : "Locked") + "</em>",
+          "<b>" + symbols[d] + "</b><span>" + name2 + "<small>" + (open ? visibleRecords.slice(d * 32, d * 32 + 32).filter((n3) => n3 !== void 0).length + " / 32 complete" : domains[d - 1] + " \xB7 " + tree.foundations[d - 1] + " / 8 foundations") + "</small></span><em>" + (open ? "\u2605 " + visibleGrades.slice(d * 32, d * 32 + 32).reduce((s, n3) => s + n3, 0) : "Locked") + "</em>",
           "",
           "level " + (id >= 0 && !mission.task && (!mission.industrial || mission.foundry) && mission.d === d ? "chosen" : "")
         ).replace("<button", "<button " + (!open ? "disabled" : ""));
@@ -8681,14 +8797,13 @@
   }
   function branch(d) {
     if (!tree.open[d]) return;
-    const archives = archiveEntries(d);
     show(
       domains[d],
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + tree.totals[d] + " / 32</b></div><p>" + (d === 5 ? "Deliver twelve terms in order. " : d === 6 ? "Build sums of polynomials times exp(kX). " : "") + (tree.foundations[d] < 8 ? (d < 5 ? "Finish the first eight orders in sequence to unlock mathematical mastery" : "Finish the first eight orders in sequence to unlock orders 9\u201325") + (d < domains.length - 1 && !tree.open[d + 1] ? " and " + domains[d + 1] : "") + "." : d < 5 ? "Choose any mastery order from 9\u201316. Complete four to open the pilot plant (17\u201324). Commission all stages in sequence, then develop the large foundry (25\u201332)." : "Choose orders 9\u201324, then expand your plant in order from 25 to 32.") + "</p>" + (d === 0 ? labLink() : d >= 1 && d <= 4 ? btn("labTab" + (integerSectionCount + d - 1), "<b>XY</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s) => records[labIndex(s)] !== void 0).length + " / 8</em>", "", "lab-link") : "") + (d < 5 ? industrialLink(d) : "") + (d < 5 && archives.length ? '<p class="lab-note">Earlier records count toward unlocks once. Each 5.0 order has its own layout and medal record.</p>' + btn("originalBranch" + d, "Earlier saved orders \xB7 " + archives.length, "", "outline") : "") + levels.slice(d * 32, d * 32 + 32).map((old, j) => {
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + visibleRecords.slice(d * 32, d * 32 + 32).filter((n3) => n3 !== void 0).length + " / 32</b></div><p>" + (d === 5 ? "Deliver twelve terms in order. " : d === 6 ? "Build sums of polynomials times exp(kX). " : "") + (tree.foundations[d] < 8 ? (d < 5 ? "Finish the first eight orders in sequence to unlock mathematical mastery" : "Finish the first eight orders in sequence to unlock orders 9\u201325") + (d < domains.length - 1 && !tree.open[d + 1] ? " and " + domains[d + 1] : "") + "." : d < 5 ? "Choose any mastery order from 9\u201316. Complete four to open the pilot plant (17\u201324). Commission all stages in sequence, then develop the large foundry (25\u201332)." : "Choose orders 9\u201324, then expand your plant in order from 25 to 32.") + "</p>" + (d === 0 ? labLink() : d >= 1 && d <= 4 ? btn("labTab" + (integerSectionCount + d - 1), "<b>XY</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s) => records[labIndex(s)] !== void 0).length + " / 8</em>", "", "lab-link") : "") + (d < 5 ? industrialLink(d) : "") + levels.slice(d * 32, d * 32 + 32).map((old, j) => {
         const i2 = d * 32 + j, m3 = activeMission(i2, old), locked = !available(i2);
         return (j % 8 === 0 ? "<h3>" + (d < 5 ? ["Foundations", "Mathematical mastery", "Pilot plant \xB7 continuous production", "Foundry \xB7 expansion"] : ["Foundations", "Techniques", "Mastery", "Industrial expansion"])[j / 8] + "</h3>" : "") + btn(
           "load" + i2,
-          "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + m3.name + "<small>" + (locked ? lockReason(i2) ?? (j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138") : (m3.foundry ? m3.lanes.length + " depots \xB7 " + quotaRate(m3.industrial.quotas.reduce((a2, b2) => a2 + b2, 0)) + "/min" : goalHTML(m3)) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + (campaign5.has(i2) && archives.some((a2) => a2.i === i2 && a2.best) ? " \xB7 Archive \u2713" : revised.has(i2) && recordOf(read(orderKey(i2), null)) ? " \xB7 Archive \u2713" : "")) + "</small></span><em>" + (locked ? "Locked" : stars(i2)) + "</em>",
+          "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + m3.name + "<small>" + (locked ? lockReason(i2) ?? (j < 8 || j > 24 ? "Complete order " + j : "Finish orders 1\u20138") : (m3.foundry ? m3.lanes.length + " depots \xB7 " + quotaRate(m3.industrial.quotas.reduce((a2, b2) => a2 + b2, 0)) + "/min" : goalHTML(m3)) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par) + "</small></span><em>" + (locked ? "Locked" : stars(i2)) + "</em>",
           "",
           "level " + (i2 === id ? "chosen" : "")
         ).replace("<button", locked ? "<button disabled" : "<button");
@@ -8697,37 +8812,12 @@
     const active = modal.querySelector(".level.chosen");
     if (active && active.offsetTop > modal.clientHeight - 85) modal.scrollTop = active.offsetTop - 120;
   }
-  function archiveEntries(d) {
-    const out = [];
-    for (let i2 = d * 32; i2 < d * 32 + 32; i2++) {
-      if (campaign5.has(i2) && revised.has(i2)) {
-        const saved = read(revisionKey(i2), null);
-        if (saved) out.push({ i: i2, m: revised.get(i2), edition: "revision4", best: recordOf(saved) });
-      }
-      if (revised.has(i2) || campaign5.has(i2)) {
-        const saved = read(orderKey(i2), null);
-        if (saved) out.push({ i: i2, m: levels[i2], edition: "original", best: recordOf(saved) });
-      }
-    }
-    return out;
-  }
-  function originalBranch(d) {
-    show(
-      domains[d] + " \xB7 Saved archives",
-      "<p>Your earlier factories, hints and medals are preserved. A completed order counts only once toward campaign progression and research.</p>" + btn("branch" + d, "5.0 campaign", "", "outline") + archiveEntries(d).map((a2) => btn(
-        (a2.edition === "revision4" ? "revision4Load" : "originalLoad") + a2.i,
-        "<b>" + String(a2.i % 32 + 1).padStart(2, "0") + "</b><span>" + esc(a2.m.name) + "<small>" + (a2.edition === "revision4" ? "4.x edition" : "Original edition") + " \xB7 " + goalHTML(a2.m) + "</small></span><em>" + medals(rating(a2.best, a2.m)) + "</em>",
-        "",
-        "level"
-      )).join("")
-    );
-  }
   function upgrades() {
     const research = currentResearch(), p4 = researchProgress(), earned = researchEarned(p4), spent = researchSpent(research), balance2 = researchBalance(p4, research);
     const licence = (title2, description, unlocked) => '<div class="tech-licence"><span><b>' + title2 + "</b><small>" + description + '</small></span><strong class="' + (unlocked ? "tech-good" : "tech-muted") + '">' + (unlocked ? "Unlocked" : "Locked") + "</strong></div>";
     show(
       "Technology tree",
-      '<div class="tech-wallet"><div><small>Research points</small><b>' + balance2 + " RP</b></div><div><small>Research completed</small><b>" + research.length + " / " + technologies.length + '</b></div></div><details class="benchmark-info"><summary>How to earn research points</summary><p>Earn 1 RP per 4 distinct campaign wins, 8 Input Lab or Logistics Lab wins, industrial contract certified, Frontier phase certified or 5 distinct daily wins. Previous achievements count automatically. Replays and alternate editions do not earn another point. Research is permanent in this saved game.</p><div class="tech-account">Earned ' + earned + " \xB7 Spent " + spent + " \xB7 Available " + balance2 + '</div></details><h3>Engineering research</h3><p class="lab-note">Choose which branch to develop. Researched machines appear at the top of the Machine library in campaign, industrial factories and Input Lab. Sandbox, Logistics Lab and custom orders grant all technologies. Daily keeps its fixed roster. Input Lab also grants Distributor without research.</p>' + ["Logistics", "Infrastructure"].map((branch2) => '<div class="tech-branch"><h3>' + branch2 + "</h3>" + technologies.filter((t3) => t3.branch === branch2).map((t3) => {
+      '<div class="tech-wallet"><div><small>Research points</small><b>' + balance2 + " RP</b></div><div><small>Research completed</small><b>" + research.length + " / " + technologies.length + '</b></div></div><details class="benchmark-info"><summary>How to earn research points</summary><p>Earn 1 RP per 4 distinct campaign wins, 8 Input Lab or Logistics Lab wins, industrial contract certified, Frontier phase certified or 5 distinct daily wins. Previous achievements count automatically. Replays do not earn another point. Research is permanent in this saved game.</p><div class="tech-account">Earned ' + earned + " \xB7 Spent " + spent + " \xB7 Available " + balance2 + '</div></details><h3>Engineering research</h3><p class="lab-note">Choose which branch to develop. Researched machines appear at the top of the Machine library in campaign, industrial factories and Input Lab. Sandbox, Logistics Lab and custom orders grant all technologies. Daily keeps its fixed roster. Input Lab also grants Distributor without research.</p>' + ["Mathematics", "Logistics", "Infrastructure"].map((branch2) => '<div class="tech-branch"><h3>' + branch2 + "</h3>" + technologies.filter((t3) => t3.branch === branch2).map((t3) => {
         const owned = research.includes(t3.id), problem = researchProblem(t3.id, p4, research);
         const parents = t3.requires.map((r2) => technologies.find((x2) => x2.id === r2).title);
         return '<article class="tech-node ' + (owned ? "researched" : problem ? "locked" : "ready") + '"><div class="tech-node-top"><div class="tech-machine-icons">' + (t3.machines.length ? t3.machines.map((k) => img(k)).join("") : svg("duplicate")) + "</div><div><b>" + t3.title + "</b><small>" + t3.wins + " campaign wins" + (parents.length ? " \xB7 " + esc(parents.join(", ")) : "") + "</small></div></div><p>" + t3.description + "</p>" + (owned ? '<div class="tech-status tech-good">\u2713 Researched</div>' : problem ? '<div class="tech-status tech-muted">' + esc(problem) + " \xB7 " + t3.cost + " RP</div>" : btn("research-" + t3.id, "Research \xB7 " + t3.cost + " RP", "", "primary")) + "</article>";
@@ -8735,7 +8825,7 @@
     );
   }
   function handleResearch(a2) {
-    const match = /^research(-yes)?-([a-z]+)$/.exec(a2);
+    const match = /^research(-yes)?-([a-zA-Z]+)$/.exec(a2);
     if (!match) return false;
     const t3 = technologies.find((t4) => t4.id === match[2]);
     if (!t3) return true;
@@ -8774,8 +8864,9 @@
     scaleUI();
   }
   function carry() {
-    const prev = read(orderKey(id - 1), void 0);
-    if (isRevised() || !mission.lanes || mission.industrial || !levels[id - 1]?.lanes || prev?.best === void 0) return;
+    if (isRevised() || !mission.lanes || mission.industrial || !visibleOrder(id - 1) || !activeMission(id - 1, levels[id - 1]).lanes) return;
+    const prev = read(activeOrderKey(id - 1), void 0);
+    if (prev?.best === void 0) return;
     const combined = extendPlant(savedLayout(prev) ?? prev.cells, state.cells, false);
     if (!combined) {
       show(
@@ -8803,7 +8894,7 @@
           "",
           "level " + (focusLane === i2 ? "chosen" : "")
         )
-      ).join("") + '<div class="actions">' + btn("seeAll", "Show all depots", "", "dark") + btn("reuse", "Reuse a line", "", "outline") + btn("hint", "Current hint", "", "outline") + (!isRevised() && levels[id - 1]?.lanes && records[id - 1] ? btn("importPrevious", "Copy previous plant", "", "outline") : "") + "</div>"
+      ).join("") + '<div class="actions">' + btn("seeAll", "Show all depots", "", "dark") + btn("reuse", "Reuse a line", "", "outline") + btn("hint", "Current hint", "", "outline") + (!isRevised() && visibleOrder(id - 1) && activeMission(id - 1, levels[id - 1]).lanes && visibleRecords[id - 1] !== void 0 ? btn("importPrevious", "Copy previous plant", "", "outline") : "") + "</div>"
     );
   }
   function reuse() {
@@ -8811,23 +8902,23 @@
       industrialReport();
       return;
     }
-    const options = levels.flatMap((m3, i2) => [{ m: m3, i: i2, edition: "original" }, ...revised.has(i2) ? [{ m: revised.get(i2), i: i2, edition: "revision4" }] : [], ...campaign5.has(i2) ? [{ m: campaign5.get(i2), i: i2, edition: "v5" }] : []]);
-    const choices = options.map(({ m: m3, i: i2, edition }) => {
-      const prior = read(edition === "original" ? orderKey(i2) : edition === "revision4" ? revisionKey(i2) : campaign5Key(i2), void 0);
+    const options = levels.map((m3, i2) => ({ m: activeMission(i2, m3), i: i2 })).filter(({ i: i2 }) => visibleOrder(i2));
+    const choices = options.map(({ m: m3, i: i2 }) => {
+      const prior = read(activeOrderKey(i2), void 0);
       if (m3.task || m3.lanes || m3.paired || m3.d > mission.d || recordOf(prior) === void 0 || i2 === id) return "";
-      return btn((edition === "original" ? "import" : edition === "revision4" ? "reuseRev" : "reuseV5") + i2, "<span>" + m3.name + "<small>" + goalHTML(m3) + " \xB7 " + (prior?.plan ? "Best factory \xB7 " + prior.plan.cost : "Legacy layout \xB7 unverified") + "</small></span>", "", "level");
+      return btn("import" + i2, "<span>" + m3.name + "<small>" + goalHTML(m3) + " \xB7 " + (prior?.plan ? "Best factory \xB7 " + prior.plan.cost : "Legacy layout \xB7 unverified") + "</small></span>", "", "level");
     }).join("");
     show(
       "Reuse a line",
       "<p>Copy the archived best successful layout to " + (mission.lanes ? "D" + (focusLane + 1) : "this floor") + ". Existing machines stay in place. Legacy saves without an archived plan use their last layout. You can undo the copy.</p>" + (choices || "<p>Complete a compatible single-depot order first.</p>")
     );
   }
-  function importLine(i2, original = true, v5 = false) {
-    const m3 = v5 ? campaign5.get(i2) : original ? levels[i2] : revised.get(i2);
-    const source2 = read(v5 ? campaign5Key(i2) : original ? orderKey(i2) : revisionKey(i2), void 0);
+  function importLine(i2) {
+    if (!visibleOrder(i2)) return;
+    const m3 = activeMission(i2, levels[i2]), source2 = read(activeOrderKey(i2), void 0);
     if (!source2 || !m3 || m3.task || m3.d > mission.d || m3.lanes || m3.paired) return;
     const add3 = alignLine(savedLayout(source2) ?? source2.cells, currentDepot());
-    const locked = add3.find((c6) => machineTechnology(c6.id) && !canBuildControl(c6.id));
+    const locked = add3.find((c6) => machineTechnology(c6.id) && !canBuildControl(c6.id) || processorProblem(c6, mission.d));
     if (locked) {
       toast(catalog[locked.id][0] + " is unavailable in this order");
       return;
@@ -8868,13 +8959,13 @@
   })).join("");
   var technologyShortcut = () => {
     const cards = advancedCards(true);
-    return cards ? '<h3>Advanced logistics</h3><div class="grid routing-shortcut">' + cards + "</div>" : technologyMode() === "standard" ? '<p class="lab-note">Daily challenges use a fixed machine roster; researched logistics are unavailable here.</p>' : "";
+    return cards ? '<h3>Researched machines</h3><div class="grid routing-shortcut">' + cards + "</div>" : technologyMode() === "standard" ? '<p class="lab-note">Daily challenges use a fixed machine roster; researched equipment is unavailable here.</p>' : "";
   };
-  var controlLibrary = () => "<h3>Advanced technology</h3>" + (technologyMode() === "standard" ? '<p class="lab-note">This standardized challenge uses the original roster for comparable records.</p>' : technologyMode() === "lab" ? '<p class="lab-note">Distributor is available for every Input Lab order. Researched logistics are also available.</p>' : '<p class="lab-note">Research advanced logistics for campaign and industrial factories. Sandbox and Logistics Lab grant all technologies.</p>') + '<div class="grid">' + advancedCards(false) + "</div>" + btn("scores", "Technology tree \xB7 " + researchPoints() + " RP", "", "outline") + "<h3>Control & logistics</h3>" + controlGroups.map((g2) => "<h4>" + g2.title + (allControl() || engineeringWins() >= g2.wins ? "" : " \xB7 Complete " + g2.wins + " campaign orders") + '</h4><div class="grid">' + g2.ids.map((k) => btn("pick-" + k, img(k) + "<span>" + catalog[k][0] + "<small>" + catalog[k][4] + "</small></span>").replace("<button", "<button " + (!canBuildControl(k) ? "disabled" : ""))).join("") + "</div>").join("");
+  var controlLibrary = () => "<h3>Advanced technology</h3>" + (technologyMode() === "standard" ? '<p class="lab-note">This standardized challenge uses a fixed roster for comparable records.</p>' : technologyMode() === "lab" ? '<p class="lab-note">Distributor is available for every Input Lab order. All researched equipment is also available.</p>' : '<p class="lab-note">Research mathematical processors and logistics for campaign and industrial factories. Sandbox and Logistics Lab grant all technologies.</p>') + '<div class="grid">' + advancedCards(false) + "</div>" + btn("scores", "Technology tree \xB7 " + researchPoints() + " RP", "", "outline") + "<h3>Control & logistics</h3>" + controlGroups.map((g2) => "<h4>" + g2.title + (allControl() || engineeringWins() >= g2.wins ? "" : " \xB7 Complete " + g2.wins + " campaign orders") + '</h4><div class="grid">' + g2.ids.map((k) => btn("pick-" + k, img(k) + "<span>" + catalog[k][0] + "<small>" + catalog[k][4] + "</small></span>").replace("<button", "<button " + (!canBuildControl(k) ? "disabled" : ""))).join("") + "</div>").join("");
   function library(replace) {
     show(
       replace ? "Replace machine" : "Machine library",
-      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox and Logistics Lab provide advanced logistics.</p>") + '<div class="actions">' + btn("controlLibrary", "Control & logistics", "", "dark") + (!replace ? btn("blueprints", "Blueprints", "", "outline") + btn("scores", "Technology", "", "outline") : "") + "</div>" + technologyShortcut() + domains.map(
+      (mission.task ? "<p>Use a free Crossing for two independent belts. Rotate it to match both arrows.</p>" : "<p>New tools unlock by domain. Sandbox and Logistics Lab provide all researched machines.</p>") + '<div class="actions">' + btn("controlLibrary", "Control & logistics", "", "dark") + (!replace ? btn("blueprints", "Blueprints", "", "outline") + btn("scores", "Technology", "", "outline") : "") + "</div>" + technologyShortcut() + domains.map(
         (d, i2) => "<h3>" + d + (mission.d < i2 ? " \xB7 Locked" : "") + '</h3><div class="grid">' + Object.entries(catalog).filter(
           ([k, v]) => v[3] === i2 && !["feed", "src", "hub", "belt", ...controlIds].includes(k) && (k !== "lag" || mission.task?.history || id === -1)
         ).map(
@@ -8923,9 +9014,12 @@
     }
     const sides = ["right", "bottom", "left", "top"];
     const onSwitch = n3.id === "switch", onSelector = n3.id === "selector";
-    const displayPorts = onSwitch ? [(n3.dir + 2) % 4, (n3.dir + 3) % 4] : onSelector ? [(n3.dir + 3) % 4, (n3.dir + 2) % 4, (n3.dir + 1) % 4] : a2;
+    const dual = n3.id === "dual";
+    const dualPorts = [(n3.dir + 3) % 4, (n3.dir + 2) % 4];
+    if (n3.flip) dualPorts.reverse();
+    const displayPorts = dual ? dualPorts : onSwitch ? [(n3.dir + 2) % 4, (n3.dir + 3) % 4] : onSelector ? [(n3.dir + 3) % 4, (n3.dir + 2) % 4, (n3.dir + 1) % 4] : a2;
     const inputs = displayPorts.map((d) => n3.input.get(d) ?? n3.receivedPorts?.get(d));
-    const arrayMode = [...inputs, n3.last, ...n3.received ?? []].some((v) => v?.k === "m" || v?.k === "row");
+    const arrayMode = [...inputs, n3.last, ...n3.received ?? [], ...n3.lastOutputs?.values() ?? []].some((v) => v?.k === "m" || v?.k === "row");
     const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
     const ports = inputs.map(
       (v, i2) => line(
@@ -8935,8 +9029,11 @@
     ).join("");
     const summary = l > a2.length ? "Connect " + (l - a2.length) + " more input(s)" : n3.id === "hub" ? n3.received?.map(
       (v, i2) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i2) : ""), notation(v, true), true)
-    ).join("") || "Waiting for delivery" : line("Output", n3.last ? notation(n3.last, true) : "\u2014", true);
-    const extra = onSwitch ? line("C=1 \u2192 " + sides[n3.dir] + " \xB7 C=0 \u2192 " + sides[(n3.dir + 1) % 4], "") : n3.id === "buffer" || n3.id === "delay" ? line("Queued", String(n3.queue?.length ?? 0)) : n3.id === "counter" ? line("Items counted", String(n3.sent ?? 0)) : ["tunnelIn", "tunnelOut"].includes(n3.id) ? line("Partner", sim.tunnelPartner(n3) ? "(" + sim.tunnelPartner(n3).x + ", " + sim.tunnelPartner(n3).y + ")" : "Not connected") : n3.id === "distributor" ? line("Routing", "Strict round-robin") : n3.id === "overflow" ? line("Routing", "Forward first") : n3.id === "priorityMerger" ? line("Routing", "Rear input first") : "";
+    ).join("") || "Waiting for delivery" : dual ? dualModes[n3.mode ?? 0].marks.map((mark, i2) => {
+      const d = (n3.dir + i2) % 4, v = n3.lastOutputs?.get(d);
+      return line(mark + " \u2192 " + sides[d], v ? notation(v, true) : "\u2014", true);
+    }).join("") : line("Output", n3.last ? notation(n3.last, true) : "\u2014", true);
+    const extra = n3.id === "constant" ? line("Formula", esc(constantFormula(n3))) : onSwitch ? line("C=1 \u2192 " + sides[n3.dir] + " \xB7 C=0 \u2192 " + sides[(n3.dir + 1) % 4], "") : n3.id === "buffer" || n3.id === "delay" ? line("Queued", String(n3.queue?.length ?? 0)) : n3.id === "counter" ? line("Items counted", String(n3.sent ?? 0)) : ["tunnelIn", "tunnelOut"].includes(n3.id) ? line("Partner", sim.tunnelPartner(n3) ? "(" + sim.tunnelPartner(n3).x + ", " + sim.tunnelPartner(n3).y + ")" : "Not connected") : n3.id === "distributor" ? line("Routing", "Strict round-robin") : n3.id === "overflow" ? line("Routing", "Forward first") : n3.id === "priorityMerger" ? line("Routing", "Rear input first") : "";
     const status = n3.err || (n3.out.size ? "Output blocked" : "");
     const html = (n3.id === "hub" && arrayMode && n3.received && l === a2.length ? "" : ports) + summary + extra + (n3.id === "hub" && mission.lanes?.[n3.lane ?? 0] && !mission.task ? line("D" + ((n3.lane ?? 0) + 1) + " needs", goalHTML(mission.lanes[n3.lane ?? 0], true)) : "") + plot(n3.last) + (status ? '<div class="reading-status' + (n3.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
     if (current.dataset.last !== html) {
@@ -8949,9 +9046,18 @@
     selected = c6;
     const n3 = sim.at(c6.x, c6.y), k = c6.id;
     const act = (a2, t3) => btn(a2, t3, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? "Fixed freight station \xB7 " + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t3) => catalog[t3][1]).join(" \u203A ")) : modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n3) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? "Fixed freight station \xB7 " + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t3) => catalog[t3][1]).join(" \u203A ")) : modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n3) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
+  }
+  function configureProcessor(c6) {
+    const dual = c6.id === "dual", modes = processorModes(c6.id);
+    const sides = ["right", "bottom", "left", "top"], a2 = sides[(c6.dir + (c6.flip ? 2 : 3)) % 4], b2 = sides[(c6.dir + (c6.flip ? 3 : 2)) % 4];
+    show(
+      dual ? "Dual Processor" : "Constant Processor",
+      (dual ? "<p>Two inputs are consumed together. Connect both outlets. A \xB7 " + a2 + " \xB7 B \xB7 " + b2 + ". First result \u2192 " + sides[c6.dir] + "; second \u2192 " + sides[(c6.dir + 1) % 4] + ".</p>" : "<p>Choose an unlocked raw resource. The variable input is x; the built-in constant is c. No separate source is needed.</p>") + '<label for="processorMode">Operation</label><select id="processorMode">' + modes.map((m3, i2) => '<option value="' + i2 + '" ' + (m3.domain > mission.d ? "disabled " : "") + ((c6.mode ?? 0) === i2 ? "selected" : "") + ">" + m3.name + "</option>").join("") + "</select>" + (!dual ? '<label for="processorConstant">Raw constant</label><select id="processorConstant">' + processorConstants(mission.d).map((r2) => '<option value="' + r2 + '" ' + ((c6.res ?? constantDefault) === r2 ? "selected" : "") + ">" + r2 + "</option>").join("") + '</select><label for="processorOrder">Operand order</label><select id="processorOrder"><option value="0" ' + (!c6.flip ? "selected" : "") + '>x then c</option><option value="1" ' + (c6.flip ? "selected" : "") + ">c then x</option></select>" : "") + '<div class="actions">' + btn("close", "Cancel", "", "outline") + btn("applyProcessor", "Apply", "", "primary") + "</div>"
+    );
+    replacing = c6;
   }
   function program(c6) {
     const options = Object.keys(catalog).filter(
@@ -9268,7 +9374,7 @@
       toast("Construction limit reached");
       return;
     }
-    const newCell = { ...p4, id: t3, dir: d, res: t3 === "src" ? res : void 0 };
+    const newCell = { ...p4, id: t3, dir: d, res: t3 === "src" ? res : t3 === "constant" ? constantDefault : void 0 };
     state.cells.push(newCell);
     floorIndex.set(key(p4.x, p4.y), newCell);
     draftTile(p4);
@@ -9660,7 +9766,7 @@
     while (x2 !== to.x || y2 !== to.y) {
       const d = Math.abs(to.x - x2) >= Math.abs(to.y - y2) ? to.x > x2 ? 0 : 2 : to.y > y2 ? 1 : 3;
       const p4 = { x: x2, y: y2 }, old = find(p4);
-      if (old && !["feed", "hub", "belt", "split", "distributor", "cross", "switch", "overflow"].includes(old.id) && !del && p4.x === start2.x && p4.y === start2.y) {
+      if (old && !["feed", "hub", "belt", "split", "distributor", "cross", "switch", "overflow", "dual"].includes(old.id) && !del && p4.x === start2.x && p4.y === start2.y) {
         old.dir = d;
         draftTile(p4);
       }
@@ -9930,7 +10036,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics permanently in each saved game. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines appear together at the top of the Machine library. Daily retains its original roster; Input Lab grants Distributor and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. The Classic archive preserves all original contracts and records. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Classic opens the original edition where available. Both editions keep separate records and share that single reward.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Legacy scores remain intact. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to replace it with a processor.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Sources start at one item per three ticks. Eight campaign wins increase their speed, and 24 wins unlock full speed. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Optimization report compares the current floor with your verified machine record and reference target, locates equipment without a path to any depot and identifies repeated constant streams. It does not solve the order or change your construction. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Inspect measured flow after a test to locate missing connections, idle lines, errors and held outputs. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research advanced logistics and mathematical processors permanently in each saved game. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from A and B in one tile, releasing them forward and clockwise. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines appear together at the top of the Machine library. Daily retains its original roster; Input Lab grants Distributor and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Difficulty runs from 1 to 5. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool or Shift-drag to pan. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction, V selects the hand tool, B selects Belt and Space pauses. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Foundries use standard source speed, regardless of campaign upgrades. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves verified checkpoints. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function rememberView() {
@@ -10084,28 +10190,6 @@
       labMenu(Number(a2.slice(6)));
       return;
     }
-    if (/^originalBranch\d+$/.test(a2)) {
-      originalBranch(Number(a2.slice(14)));
-      return;
-    }
-    if (/^originalLoad\d+$/.test(a2)) {
-      const i2 = Number(a2.slice(12));
-      if ((revised.has(i2) || campaign5.has(i2)) && read(orderKey(i2), null)) start(i2, void 0, false, true);
-      return;
-    }
-    if (/^revision4Load\d+$/.test(a2)) {
-      const i2 = Number(a2.slice(13));
-      if (campaign5.has(i2) && revised.has(i2) && read(revisionKey(i2), null)) start(i2, void 0, false, false, true);
-      return;
-    }
-    if (/^reuseV5\d+$/.test(a2)) {
-      importLine(Number(a2.slice(7)), false, true);
-      return;
-    }
-    if (/^reuseRev\d+$/.test(a2)) {
-      importLine(Number(a2.slice(8)), false);
-      return;
-    }
     if (a2.startsWith("branch")) {
       branch(+a2.slice(6));
       return;
@@ -10116,10 +10200,6 @@
     }
     if (a2.startsWith("import")) {
       importLine(+a2.slice(6));
-      return;
-    }
-    if (a2 === "logisticsCurrent" || a2 === "logisticsClassic") {
-      logisticsMenu(0, a2 === "logisticsClassic");
       return;
     }
     if (/^logisticsTab[0-3]$/.test(a2)) {
@@ -10139,7 +10219,7 @@
       if (!raw2 && (!Object.hasOwn(catalog, v) || catalog[v][3] > mission.d || !canBuildControl(v))) return;
       if (raw2 && !resources(mission.d).includes(v)) return;
       if (replacing)
-        edit(replacing, raw2 ? { res: v } : { id: v, mode: 0, flip: false, program: void 0, res: void 0 });
+        edit(replacing, raw2 ? { res: v } : { id: v, mode: 0, flip: false, program: void 0, res: v === "constant" ? constantDefault : void 0 });
       else {
         if (raw2) res = v;
         choose(raw2 ? "src" : v);
@@ -10370,7 +10450,7 @@
       case "restoreProduction":
         if (state.production?.plan.tiles) {
           const prior = snapshot();
-          state.cells = unpack(state.production.plan.tiles);
+          state.cells = unpack2(state.production.plan.tiles);
           hide();
           updateMap(prior);
           fit();
@@ -10447,6 +10527,23 @@
       case "backLibrary":
         library(replacing);
         return;
+      case "configureProcessor":
+        if (c6 && isProcessor(c6.id)) configureProcessor(c6);
+        return;
+      case "applyProcessor": {
+        const item = replacing;
+        if (!item || !isProcessor(item.id)) return;
+        const mode = Number($("processorMode").value);
+        const props = item.id === "constant" ? { mode, res: $("processorConstant").value, flip: $("processorOrder").value === "1" } : { mode };
+        const issue = processorProblem({ ...item, ...props }, mission.d);
+        if (issue) {
+          toast(issue);
+          return;
+        }
+        replacing = void 0;
+        edit(item, props, true);
+        return;
+      }
       case "program":
         program(c6);
         break;
