@@ -154,7 +154,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.5';
+const version = '6.2.5.1';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -3566,6 +3566,24 @@ world.addEventListener(
   },
   { passive: false },
 );
+// Block native page enlargement, not the factory camera. Safari can dispatch
+// browser gestures separately from Pointer Events. The world's handlers below
+// still receive their events and control the floor's own zoom.
+const preventNativeZoom = (e: Event) => {
+  if (e.cancelable) e.preventDefault();
+};
+for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+  document.addEventListener(type, preventNativeZoom, { passive: false });
+const preventUIPinch = (e: TouchEvent) => {
+  if (e.touches.length > 1 &&
+      (home || Array.from(e.touches).some(t => t.target !== world)))
+    preventNativeZoom(e);
+};
+document.addEventListener('touchstart', preventUIPinch, { passive: false });
+document.addEventListener('touchmove', preventUIPinch, { passive: false });
+document.addEventListener('wheel', (e) => {
+  if (e.ctrlKey) preventNativeZoom(e);
+}, { passive: false });
 let macScale = 1;
 for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
   world.addEventListener(

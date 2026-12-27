@@ -9058,7 +9058,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.5";
+  var version = "6.2.5.1";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12016,6 +12016,20 @@
     },
     { passive: false }
   );
+  var preventNativeZoom = (e) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  for (const type of ["gesturestart", "gesturechange", "gestureend"])
+    document.addEventListener(type, preventNativeZoom, { passive: false });
+  var preventUIPinch = (e) => {
+    if (e.touches.length > 1 && (home || Array.from(e.touches).some((t3) => t3.target !== world)))
+      preventNativeZoom(e);
+  };
+  document.addEventListener("touchstart", preventUIPinch, { passive: false });
+  document.addEventListener("touchmove", preventUIPinch, { passive: false });
+  document.addEventListener("wheel", (e) => {
+    if (e.ctrlKey) preventNativeZoom(e);
+  }, { passive: false });
   var macScale = 1;
   for (const type of ["gesturestart", "gesturechange", "gestureend"])
     world.addEventListener(

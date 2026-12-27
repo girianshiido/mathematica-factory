@@ -560,3 +560,8 @@ advertises which research could improve its solution.
 - A reproducible offline witness compiler verifies all 420 mathematical instances using actual factory simulation at three source cadences. Their star targets are proven construction counts, not asserted mathematical minima. Existing Lab contracts reuse their certified thresholds. All 60 are also tested with the daily machine roster.
 - The Gaussian square constraint for 27 December 2026 now awards three stars at seven machines instead of eight: its factored Gaussian integer is a physically tested witness. Saved factories and their actual best machine counts remain intact; displayed ratings reflect the revised threshold.
 - Expanded order headings have an explicitly bounded two-column grid to prevent clipping on narrow screens.
+
+## 6.2.5.1 — Touch interaction hotfix
+
+- Static interface text, results and matrices can no longer be accidentally selected or invoke the iOS touch callout. Editable fields and share links retain normal text editing and selection.
+- Native page enlargement by pinch and double tap is disabled across the title, panels and dialogs. Normal one-finger scrolling remains available. Pinching on the construction floor continues to operate the game camera; browser gesture cancellation does not intercept the camera handlers. No game rules, records or progress are changed.

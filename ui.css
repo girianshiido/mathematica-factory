@@ -28,6 +28,11 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  /* Keep in-game UI scrolling, never enlarge the web page by touch. */
+  touch-action: pan-x pan-y;
 }
 body {
   margin: 0;
@@ -92,7 +97,7 @@ button {
   padding: 6px 9px;
   font-size: 0.92rem;
   white-space: nowrap;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 button:hover {
   background: #e8ebe3;
@@ -430,7 +435,6 @@ h1 {
   background: #eef0e9;
   border-radius: 6px;
   margin: 9px 0;
-  user-select: text;
 }
 .error {
   color: #ad381d;
@@ -582,7 +586,12 @@ select {
 }
 input {
   width: 100%;
+}
+/* Actual text entry and share-link fields must remain editable/copyable. */
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
   user-select: text;
+  -webkit-touch-callout: default;
 }
 label {
   display: block;
@@ -986,7 +995,6 @@ label {
   overflow: auto;
   padding: 20px;
   text-align: center;
-  user-select: text;
   white-space: nowrap;
   font-size: clamp(1.55rem, 7vw, 2.25rem);
 }
