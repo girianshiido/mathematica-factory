@@ -835,3 +835,6 @@ runIndustry627TechnologyTests();
 
 import {runLab628Tests} from "./lab628-tests";
 runLab628Tests();
+
+import {runObject629Tests} from "./object629-tests";
+runObject629Tests();

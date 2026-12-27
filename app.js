@@ -9,13 +9,13 @@
     return a2 < 0n ? -a2 : a2;
   }
   function q(a2, b2 = 1) {
-    let x2 = BigInt(a2), y2 = BigInt(b2);
-    if (!y2) fail("Undefined division by zero");
-    let d = gcd(x2, y2) * (y2 < 0n ? -1n : 1n);
-    x2 /= d;
-    y2 /= d;
-    if (x2.toString().length > 48 || y2.toString().length > 48) fail("Number exceeds the 48-digit limit");
-    return [x2, y2];
+    let x3 = BigInt(a2), y3 = BigInt(b2);
+    if (!y3) fail("Undefined division by zero");
+    let d = gcd(x3, y3) * (y3 < 0n ? -1n : 1n);
+    x3 /= d;
+    y3 /= d;
+    if (x3.toString().length > 48 || y3.toString().length > 48) fail("Number exceeds the 48-digit limit");
+    return [x3, y3];
   }
   var Z = q(0);
   var U = q(1);
@@ -37,9 +37,9 @@
     return { k, v: v2 };
   }
   var num = (a2, b2 = 1) => make("n", q(a2, b2));
-  var vec = (k, ...v2) => make(k, ...v2.map((x2) => q(x2)));
+  var vec = (k, ...v2) => make(k, ...v2.map((x3) => q(x3)));
   var I = vec("m", 1, 0, 0, 1);
-  function source(t3) {
+  function source(t4) {
     return {
       i: vec("c", 0, 1),
       X: vec("p", 0, 1),
@@ -48,7 +48,7 @@
       E12: vec("m", 0, 1, 0, 0),
       E21: vec("m", 0, 0, 1, 0),
       E22: vec("m", 0, 0, 0, 1)
-    }[t3] ?? num(Number(t3));
+    }[t4] ?? num(Number(t4));
   }
   var supers = (n4) => String(n4).split("").map((a2) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[+a2]).join("");
   function str({ k, v: v2 }) {
@@ -69,29 +69,29 @@
       return "atan2(" + b2 + ", " + a2 + ")";
     }
     let out = "";
-    for (let i2 = 0; i2 < v2.length; i2++) {
-      const j = k === "p" ? v2.length - 1 - i2 : i2, [x2, y2] = v2[j];
-      if (!x2) continue;
-      out += x2 < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
-      if (!j || x2 !== y2 && x2 !== -y2) out += fmt([x2 < 0n ? -x2 : x2, y2]);
+    for (let i3 = 0; i3 < v2.length; i3++) {
+      const j = k === "p" ? v2.length - 1 - i3 : i3, [x3, y3] = v2[j];
+      if (!x3) continue;
+      out += x3 < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!j || x3 !== y3 && x3 !== -y3) out += fmt([x3 < 0n ? -x3 : x3, y3]);
       if (j) out += k === "c" ? "i" : "X" + (j > 1 ? supers(j) : "");
     }
     return out || "0";
   }
-  var eq = (a2, b2) => a2.k === b2.k && a2.v.length === b2.v.length && a2.v.every(([x2, y2], i2) => x2 === b2.v[i2][0] && y2 === b2.v[i2][1]);
-  var zero = (a2) => a2.v.every((x2) => !x2[0]);
+  var eq = (a2, b2) => a2.k === b2.k && a2.v.length === b2.v.length && a2.v.every(([x3, y3], i3) => x3 === b2.v[i3][0] && y3 === b2.v[i3][1]);
+  var zero = (a2) => a2.v.every((x3) => !x3[0]);
   var scalar = (a2) => a2.k === "n" ? a2.v[0] : fail("Needs a rational scalar");
-  function scale(a2, f2) {
-    return make(a2.k, ...a2.v.map((x2) => times(x2, f2)));
+  function scale(a2, f3) {
+    return make(a2.k, ...a2.v.map((x3) => times(x3, f3)));
   }
-  function rationalRoot(f2) {
-    if (f2[0] < 0n) fail("Expected a nonnegative radicand");
-    const r3 = root(f2[0]), s2 = root(f2[1]);
-    return r3 * r3 === f2[0] && s2 * s2 === f2[1] ? q(r3, s2) : void 0;
+  function rationalRoot(f3) {
+    if (f3[0] < 0n) fail("Expected a nonnegative radicand");
+    const r3 = root(f3[0]), s2 = root(f3[1]);
+    return r3 * r3 === f3[0] && s2 * s2 === f3[1] ? q(r3, s2) : void 0;
   }
-  function exactLength(f2) {
-    const r3 = rationalRoot(f2);
-    return r3 ? make("n", r3) : { k: "sqrt", v: [f2] };
+  function exactLength(f3) {
+    const r3 = rationalRoot(f3);
+    return r3 ? make("n", r3) : { k: "sqrt", v: [f3] };
   }
   var radical = (a2) => a2.k === "sqrt" || a2.k === "rad";
   function unpack(a2) {
@@ -105,20 +105,20 @@
     if (zero(a2)) return num(0);
     const r3 = rationalRoot(d);
     if (r3) return scale(a2, inv(r3));
-    const [x2, y2 = Z] = a2.v;
-    if (!y2[0] && x2[0] > 0n) return exactLength(times(times(x2, x2), inv(d)));
-    const u2 = x2[0] * y2[1], v2 = y2[0] * x2[1], g2 = gcd(u2, v2);
-    const factor = q(x2[1] * y2[1], g2);
+    const [x3, y3 = Z] = a2.v;
+    if (!y3[0] && x3[0] > 0n) return exactLength(times(times(x3, x3), inv(d)));
+    const u2 = x3[0] * y3[1], v2 = y3[0] * x3[1], g2 = gcd(u2, v2);
+    const factor = q(x3[1] * y3[1], g2);
     return { k: "rad", v: [q(u2 / g2), q(v2 / g2), times(d, times(factor, factor))] };
   }
   function check(a2) {
     if (["angle", "sqrt", "row"].includes(a2.k)) fail("Route this result to a depot or compatible assembler");
   }
   function terms(a2) {
-    if (a2.k === "p" || a2.k === "n") return a2.v.map((c6, j) => [0, j, c6]).filter((t3) => t3[2][0]);
+    if (a2.k === "p" || a2.k === "n") return a2.v.map((c6, j) => [0, j, c6]).filter((t4) => t4[2][0]);
     if (a2.k !== "f") fail("Needs a function, polynomial or rational number");
     const list = [];
-    for (let i2 = 0; i2 < a2.v.length; i2 += 3) list.push([Number(a2.v[i2][0]), Number(a2.v[i2 + 1][0]), a2.v[i2 + 2]]);
+    for (let i3 = 0; i3 < a2.v.length; i3 += 3) list.push([Number(a2.v[i3][0]), Number(a2.v[i3 + 1][0]), a2.v[i3 + 2]]);
     return list;
   }
   function canonical(list) {
@@ -129,7 +129,7 @@
       const key2 = k * 32 + j;
       sum2.set(key2, [k, j, plus(sum2.get(key2)?.[2] ?? Z, c6)]);
     }
-    const clean = [...sum2.values()].filter((t3) => t3[2][0]).sort(([k, j], [h2, l]) => h2 - k || l - j);
+    const clean = [...sum2.values()].filter((t4) => t4[2][0]).sort(([k, j], [h2, l]) => h2 - k || l - j);
     if (!clean.length) return num(0);
     if (!clean.some(([k]) => k)) {
       const p4 = Array(clean[0][1] + 1).fill(Z);
@@ -141,9 +141,9 @@
   }
   function describeFunction(a2) {
     let out = "";
-    for (const [k, j, [x2, y2]] of terms(a2)) {
-      out += x2 < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
-      if (!k && !j || x2 !== y2 && x2 !== -y2) out += fmt([x2 < 0n ? -x2 : x2, y2]);
+    for (const [k, j, [x3, y3]] of terms(a2)) {
+      out += x3 < 0n ? out ? " \u2212 " : "\u2212" : out ? " + " : "";
+      if (!k && !j || x3 !== y3 && x3 !== -y3) out += fmt([x3 < 0n ? -x3 : x3, y3]);
       if (j) out += "X" + (j > 1 ? supers(j) : "");
       if (k) out += "e" + (k < 0 ? "\u207B" : "") + (Math.abs(k) === 1 ? "" : supers(Math.abs(k))) + "\u02E3";
     }
@@ -163,9 +163,9 @@
         continue;
       }
       let v2 = times(c6, q(1, k));
-      for (let i2 = j; i2 >= 0; i2--) {
-        out.push([k, i2, v2]);
-        if (i2) v2 = times(v2, q(-i2, k));
+      for (let i3 = j; i3 >= 0; i3--) {
+        out.push([k, i3, v2]);
+        if (i3) v2 = times(v2, q(-i3, k));
       }
     }
     const constant = out.reduce((s2, [, j, c6]) => j ? s2 : minus(s2, c6), Z);
@@ -187,7 +187,7 @@
     if (b2.k === "n" && a2.k === "m") b2 = scale(I, b2.v[0]);
     if (a2.k !== b2.k && b2.k !== "n") fail("Incompatible inputs");
     if (a2.v.length < b2.v.length) return add(b2, a2);
-    return make(a2.k, ...a2.v.map((x2, i2) => plus(x2, b2.v[i2] ?? Z)));
+    return make(a2.k, ...a2.v.map((x3, i3) => plus(x3, b2.v[i3] ?? Z)));
   }
   var dot = (a2, b2, c6, d) => plus(times(a2, b2), times(c6, d));
   function mul(a2, b2) {
@@ -206,39 +206,39 @@
     if (a2.k === "n") return scale(b2, a2.v[0]);
     if (b2.k === "n") return scale(a2, b2.v[0]);
     if (a2.k !== b2.k) fail("Incompatible inputs");
-    const [x2, y2, z5, w2] = a2.v, [r3, s2, t3, u2] = b2.v;
-    if (a2.k === "m") return make("m", dot(x2, r3, y2, t3), dot(x2, s2, y2, u2), dot(z5, r3, w2, t3), dot(z5, s2, w2, u2));
-    if (a2.k === "c") return make("c", dot(x2, r3, opp(y2), s2), dot(x2, s2, y2, r3));
+    const [x3, y3, z6, w2] = a2.v, [r3, s2, t4, u2] = b2.v;
+    if (a2.k === "m") return make("m", dot(x3, r3, y3, t4), dot(x3, s2, y3, u2), dot(z6, r3, w2, t4), dot(z6, s2, w2, u2));
+    if (a2.k === "c") return make("c", dot(x3, r3, opp(y3), s2), dot(x3, s2, y3, r3));
     const v2 = Array(a2.v.length + b2.v.length - 1).fill(Z);
-    a2.v.forEach((f2, i2) => b2.v.forEach((g2, j) => v2[i2 + j] = plus(v2[i2 + j], times(f2, g2))));
+    a2.v.forEach((f3, i3) => b2.v.forEach((g2, j) => v2[i3 + j] = plus(v2[i3 + j], times(f3, g2))));
     return make("p", ...v2);
   }
-  function root(x2) {
-    if (x2 < 2n) return x2;
-    let a2 = x2, b2 = (x2 + 1n) / 2n;
+  function root(x3) {
+    if (x3 < 2n) return x3;
+    let a2 = x3, b2 = (x3 + 1n) / 2n;
     while (b2 < a2) {
       a2 = b2;
-      b2 = (a2 + x2 / a2) / 2n;
+      b2 = (a2 + x3 / a2) / 2n;
     }
     return a2;
   }
-  function op(id2, a2, b2 = num(0)) {
-    const [x2, y2 = Z, z5, w2] = a2.v, rat = (f2) => make("n", f2);
+  function op(id3, a2, b2 = num(0)) {
+    const [x3, y3 = Z, z6, w2] = a2.v, rat = (f3) => make("n", f3);
     const matrix3 = () => {
       if (a2.k !== "m") fail("Needs a 2 \xD7 2 matrix");
     };
-    const complex = () => {
+    const complex2 = () => {
       if (a2.k !== "c" && a2.k !== "n") fail("Needs a complex number");
     };
     if (radical(a2)) {
       const [u2, d] = unpack(a2);
-      switch (id2) {
+      switch (id3) {
         case "inv":
           return normalized(op("inv", u2), inv(d));
         case "conj":
         case "re":
         case "im":
-          return normalized(op(id2, u2), d);
+          return normalized(op(id3, u2), d);
         case "arg":
           return op("arg", u2);
         case "abs": {
@@ -247,7 +247,7 @@
         }
       }
     }
-    switch (id2) {
+    switch (id3) {
       case "add":
         return add(a2, b2);
       case "sub":
@@ -263,36 +263,36 @@
         const [m3, n4] = scalar(a2), [r3, s2] = scalar(b2);
         if (n4 !== 1n || s2 !== 1n || !r3) fail("Needs integers and a nonzero divisor");
         const d = r3 < 0n ? -r3 : r3, h2 = (m3 % d + d) % d;
-        return rat(q(id2 === "mod" ? h2 : (m3 - h2) / r3));
+        return rat(q(id3 === "mod" ? h2 : (m3 - h2) / r3));
       }
       case "inv":
         if (a2.k === "f") {
-          const t3 = terms(a2);
-          if (t3.length !== 1 || t3[0][1]) fail("Only a single pure exponential can be inverted");
-          return canonical([[-t3[0][0], 0, inv(t3[0][2])]]);
+          const t4 = terms(a2);
+          if (t4.length !== 1 || t4[0][1]) fail("Only a single pure exponential can be inverted");
+          return canonical([[-t4[0][0], 0, inv(t4[0][2])]]);
         }
-        if (a2.k === "m") return scale(make("m", w2, opp(y2), opp(z5), x2), inv(op("det", a2).v[0]));
-        complex();
-        return scale(op("conj", a2), inv(dot(x2, x2, y2, y2)));
+        if (a2.k === "m") return scale(make("m", w2, opp(y3), opp(z6), x3), inv(op("det", a2).v[0]));
+        complex2();
+        return scale(op("conj", a2), inv(dot(x3, x3, y3, y3)));
       case "div":
         return mul(a2, op("inv", b2));
       case "conj":
-        complex();
-        return make("c", x2, opp(y2));
+        complex2();
+        return make("c", x3, opp(y3));
       case "re":
       case "im":
-        complex();
-        return rat(id2 === "re" ? x2 : y2);
+        complex2();
+        return rat(id3 === "re" ? x3 : y3);
       case "abs": {
-        complex();
-        return exactLength(dot(x2, x2, y2, y2));
+        complex2();
+        return exactLength(dot(x3, x3, y3, y3));
       }
       case "arg": {
-        complex();
+        complex2();
         if (zero(a2)) fail("Zero has no argument");
-        if (!y2[0] && x2[0] > 0n) return num(0);
-        const d = inv(x2[0] ? x2 : y2), pos = d[0] < 0n ? opp(d) : d;
-        return make("angle", times(x2, pos), times(y2, pos));
+        if (!y3[0] && x3[0] > 0n) return num(0);
+        const d = inv(x3[0] ? x3 : y3), pos2 = d[0] < 0n ? opp(d) : d;
+        return make("angle", times(x3, pos2), times(y3, pos2));
       }
       case "exp":
         return canonical([[rate(a2), 0, U]]);
@@ -311,14 +311,14 @@
         }
         if (a2.k === "n") return num(0);
         if (a2.k !== "p") fail("Needs a polynomial");
-        return make("p", ...a2.v.slice(1).map((f2, i2) => times(f2, q(i2 + 1))));
+        return make("p", ...a2.v.slice(1).map((f3, i3) => times(f3, q(i3 + 1))));
       case "comp":
         if (a2.k === "f") {
           const h2 = rate(b2);
           return canonical(terms(a2).map(([k, j, c6]) => [k * h2, j, times(c6, q(BigInt(h2) ** BigInt(j)))]));
         }
         if (a2.k !== "p" && a2.k !== "n") fail("Input A must be a polynomial");
-        return a2.v.reduceRight((s2, f2) => add(mul(s2, b2), rat(f2)), num(0));
+        return a2.v.reduceRight((s2, f3) => add(mul(s2, b2), rat(f3)), num(0));
       case "row":
         return make("row", scalar(a2), scalar(b2));
       case "mat":
@@ -326,38 +326,38 @@
         return make("m", ...a2.v, ...b2.v);
       case "det":
         matrix3();
-        return rat(minus(times(x2, w2), times(y2, z5)));
+        return rat(minus(times(x3, w2), times(y3, z6)));
       case "tr":
         matrix3();
-        return rat(plus(x2, w2));
+        return rat(plus(x3, w2));
       case "trans":
         matrix3();
-        return make("m", x2, z5, y2, w2);
+        return make("m", x3, z6, y3, w2);
       default:
         fail("Unknown operation");
     }
   }
   function cubic(a2) {
     if (a2.k !== "p" || a2.v.length !== 4) return false;
-    const [d, c6, b2, f2] = a2.v.map(([x2, y2]) => x2 * a2.v.reduce((s2, t3) => s2 * t3[1], 1n) / y2);
-    return b2 * b2 * c6 * c6 - 4n * f2 * c6 ** 3n - 4n * b2 ** 3n * d - 27n * f2 * f2 * d * d + 18n * f2 * b2 * c6 * d > 0n;
+    const [d, c6, b2, f3] = a2.v.map(([x3, y3]) => x3 * a2.v.reduce((s2, t4) => s2 * t4[1], 1n) / y3);
+    return b2 * b2 * c6 * c6 - 4n * f3 * c6 ** 3n - 4n * b2 ** 3n * d - 27n * f3 * f3 * d * d + 18n * f3 * b2 * c6 * d > 0n;
   }
-  function samples(f2, steps) {
-    const values = terms(f2).map(([k, j, [x2, y2]]) => [k, j, Number(x2) / Number(y2)]);
-    return Array.from({ length: steps + 1 }, (_, i2) => {
-      const x2 = 2 * i2 / steps - 1;
-      return values.reduce((y2, [k, j, c6]) => y2 + c6 * x2 ** j * Math.exp(k * x2), 0);
+  function samples(f3, steps) {
+    const values = terms(f3).map(([k, j, [x3, y3]]) => [k, j, Number(x3) / Number(y3)]);
+    return Array.from({ length: steps + 1 }, (_, i3) => {
+      const x3 = 2 * i3 / steps - 1;
+      return values.reduce((y3, [k, j, c6]) => y3 + c6 * x3 ** j * Math.exp(k * x3), 0);
     });
   }
 
   // src/contracts.ts
   var real = (v2, n4) => eq(v2, num(n4));
-  function isSolution(f2, initial, rate2, rhs) {
-    return eq(op("origin", f2), num(initial)) && eq(op("sub", op("diff", f2), mul(num(rate2), f2)), reference(rhs)[0]);
+  function isSolution(f3, initial, rate2, rhs) {
+    return eq(op("origin", f3), num(initial)) && eq(op("sub", op("diff", f3), mul(num(rate2), f3)), reference(rhs)[0]);
   }
-  function secondOrder(f2, initial, slope, b2, c6) {
-    const first2 = op("diff", f2);
-    return eq(op("origin", f2), num(initial)) && eq(op("origin", first2), num(slope)) && zero(add(add(op("diff", first2), mul(num(b2), first2)), mul(num(c6), f2)));
+  function secondOrder(f3, initial, slope, b2, c6) {
+    const first2 = op("diff", f3);
+    return eq(op("origin", f3), num(initial)) && eq(op("origin", first2), num(slope)) && zero(add(add(op("diff", first2), mul(num(b2), first2)), mul(num(c6), f3)));
   }
   var designs = [
     [
@@ -445,7 +445,7 @@
         "2 3 i mul add",
         "Both coordinates must be nonzero integers.",
         "Gaussian integer with |z|\xB2 = 13",
-        (a2) => a2.k === "c" && a2.v.every((x2) => x2[1] === 1n) && real(op("sq", op("abs", a2)), 13)
+        (a2) => a2.k === "c" && a2.v.every((x3) => x3[1] === 1n) && real(op("sq", op("abs", a2)), 13)
       ],
       [
         "Roots of unity",
@@ -521,7 +521,7 @@
         "1 1 row 1 1 row mat 2 E21 mul sub 2 E22 mul sub",
         "Use opposite rows and equal columns.",
         "A\xB2 = 0, all four entries nonzero",
-        (a2) => a2.k === "m" && a2.v.every((x2) => !!x2[0]) && zero(mul(a2, a2))
+        (a2) => a2.k === "m" && a2.v.every((x3) => !!x3[0]) && zero(mul(a2, a2))
       ],
       [
         "Rotation group",
@@ -608,7 +608,7 @@
         "X exp 3 mul",
         "Start with exp(X) and scale the result to meet the initial condition.",
         "f\u2032 = f, f(0) = 3",
-        (f2) => isSolution(f2, 3, 1, "1 1 sub")
+        (f3) => isSolution(f3, 3, 1, "1 1 sub")
       ],
       ["Time reversal", "X 1 add X exp mul 1 2 sub X mul comp", "Compose (X + 1) exp(X) with \u2212X."],
       ["Growth and decay", "X exp X exp inv add 2 div", "Average growth and decay at the same rate."],
@@ -626,7 +626,7 @@
         "X 2 X mul exp mul",
         "Multiply the forcing term by X.",
         "f\u2032 \u2212 2f = e\xB2\u02E3, f(0) = 0",
-        (f2) => isSolution(f2, 0, 2, "2 X mul exp")
+        (f3) => isSolution(f3, 0, 2, "2 X mul exp")
       ],
       ["Moving frame", "X sq 1 add X exp mul 3 X mul comp", "Compose (X\xB2 + 1) exp(X) with 3X."],
       ["Cancellation", "X exp 1 sub cube", "Take a cube after subtracting the constant term."],
@@ -641,28 +641,28 @@
         "X sq X exp mul 2 div",
         "Factor out exp(X). What must the derivative of the remaining polynomial be?",
         "f\u2032 \u2212 f = Xe\u02E3, f(0) = 0",
-        (f2) => isSolution(f2, 0, 1, "X X exp mul")
+        (f3) => isSolution(f3, 0, 1, "X X exp mul")
       ],
       [
         "Free response",
         "X exp X exp inv add",
         "Combine the two exponential modes symmetrically.",
         "f\u2033 = f, f(0) = 2, f\u2032(0) = 0",
-        (f2) => secondOrder(f2, 2, 0, 0, -1)
+        (f3) => secondOrder(f3, 2, 0, 0, -1)
       ],
       [
         "Double root",
         "X 1 add X exp mul",
         "A repeated root gives a linear factor multiplying an exponential.",
         "f\u2033 \u2212 2f\u2032 + f = 0, f(0) = 1, f\u2032(0) = 2",
-        (f2) => secondOrder(f2, 1, 2, -2, 1)
+        (f3) => secondOrder(f3, 1, 2, -2, 1)
       ],
       [
         "Two modes",
         "3 2 X mul exp mul 2 3 X mul exp mul sub",
         "Use rates 2 and 3. Combine them to cancel the initial slope.",
         "f\u2033 \u2212 5f\u2032 + 6f = 0, f(0) = 1, f\u2032(0) = 0",
-        (f2) => secondOrder(f2, 1, 0, -5, 6)
+        (f3) => secondOrder(f3, 1, 0, -5, 6)
       ]
     ]
   ];
@@ -695,7 +695,7 @@
       }
       const b2 = stack.pop();
       if (token === "delta") {
-        stack.push(b2.slice(1).map((v2, i2) => op("sub", v2, b2[i2])));
+        stack.push(b2.slice(1).map((v2, i3) => op("sub", v2, b2[i3])));
         continue;
       }
       if (token === "sum" || token === "prod") {
@@ -709,43 +709,43 @@
       }
       const a2 = stack.pop();
       if (token === "rec") {
-        const seq4 = [num(0), num(1)];
-        for (let j = 2; j < count; j++) seq4.push(add(mul(a2[j], seq4[j - 1]), mul(b2[j], seq4[j - 2])));
-        stack.push(seq4);
+        const seq5 = [num(0), num(1)];
+        for (let j = 2; j < count; j++) seq5.push(add(mul(a2[j], seq5[j - 1]), mul(b2[j], seq5[j - 2])));
+        stack.push(seq5);
         continue;
       }
-      stack.push(a2.slice(0, b2.length).map((v2, i2) => op(token, v2, b2[i2])));
+      stack.push(a2.slice(0, b2.length).map((v2, i3) => op(token, v2, b2[i3])));
     }
     if (stack.length !== 1) throw Error(recipe);
     return stack[0];
   }
   var spacing = 12;
-  function freight(d, i2) {
-    const t3 = (n4, v2) => Array(n4).fill(v2).join(" ") + " mul".repeat(n4 - 1);
-    const three2 = t3(i2 + 6, "3"), two2 = t3(9 - i2, "2");
-    const a2 = ["2 3 add", "3 3 mul 1 sub", "2 3 mul 1 add", "3 sq 2 add", "3 sq 1 add", "2 sq 3 mul 1 add"][i2];
-    const b2 = ["3", "2 3 add", "3 sq", "2 cube", "3 2 mul 1 add", "3 sq 2 add"][i2];
+  function freight(d, i3) {
+    const t4 = (n4, v2) => Array(n4).fill(v2).join(" ") + " mul".repeat(n4 - 1);
+    const three3 = t4(i3 + 6, "3"), two3 = t4(9 - i3, "2");
+    const a2 = ["2 3 add", "3 3 mul 1 sub", "2 3 mul 1 add", "3 sq 2 add", "3 sq 1 add", "2 sq 3 mul 1 add"][i3];
+    const b2 = ["3", "2 3 add", "3 sq", "2 cube", "3 2 mul 1 add", "3 sq 2 add"][i3];
     const make6 = (base2, power2) => base2 + [" sq", " cube", " sq sq", " sq cube", " cube cube", " cube sq sq"][power2];
-    const power = [2, 3, 4, 6, 9, 12][i2];
+    const power = [2, 3, 4, 6, 9, 12][i3];
     const unit2 = a2 + " " + b2 + " i mul add";
     const shift3 = "X " + b2 + " sub";
     const left = "I " + a2 + " E12 mul add", right = "I " + b2 + " E21 mul add";
     const design = [
       [
-        three2 + " " + two2 + " add",
-        three2 + " " + two2 + " sub",
-        three2 + " " + two2 + " mul 1 sub",
-        three2 + " " + two2 + " 3 2 add mul add",
-        three2 + " " + two2 + " add 3 2 add mul",
-        three2 + " " + two2 + " mul 3 3 mul 1 add mul 1 add"
-      ][i2],
-      make6(a2 + " " + b2 + " div", i2) + " " + b2 + " inv add",
-      make6(unit2, i2) + " " + unit2 + " conj add",
-      make6(shift3, i2) + " " + a2 + " X mul add",
-      make6(left + " " + right + " mul", i2)
+        three3 + " " + two3 + " add",
+        three3 + " " + two3 + " sub",
+        three3 + " " + two3 + " mul 1 sub",
+        three3 + " " + two3 + " 3 2 add mul add",
+        three3 + " " + two3 + " add 3 2 add mul",
+        three3 + " " + two3 + " mul 3 3 mul 1 add mul 1 add"
+      ][i3],
+      make6(a2 + " " + b2 + " div", i3) + " " + b2 + " inv add",
+      make6(unit2, i3) + " " + unit2 + " conj add",
+      make6(shift3, i3) + " " + a2 + " X mul add",
+      make6(left + " " + right + " mul", i3)
     ][d];
     const hint = [
-      "Use powers of 3 and 2. Try 3^" + (i2 + 6) + " and 2^" + (9 - i2) + " as intermediate values.",
+      "Use powers of 3 and 2. Try 3^" + (i3 + 6) + " and 2^" + (9 - i3) + " as intermediate values.",
       "Start with (" + str(reference(a2)[0]) + "/" + str(reference(b2)[0]) + ")^" + power + " and add a unit fraction.",
       "Add the conjugate of " + str(reference(unit2)[0]) + " to its power of order " + power + ".",
       "Add a multiple of X to (" + str(reference(shift3)[0]) + ")^" + power + ".",
@@ -755,7 +755,7 @@
     return {
       d,
       recipe: design,
-      name: "Export " + (i2 + 1),
+      name: "Export " + (i3 + 1),
       goal: str(target),
       hint,
       target,
@@ -770,7 +770,7 @@
     const all = [];
     designs.forEach((list, d) => {
       const branch2 = original.filter((m3) => m3.d === d);
-      for (const [name2, recipe, hint, goal2, test] of list) {
+      for (const [name2, recipe, hint, goal2, test2] of list) {
         const isStream = d === 5;
         const count = isStream ? 12 : 8 + Math.floor(branch2.length / 5) * 2;
         const expected = reference(recipe, isStream ? count + 2 : 1).slice(0, count);
@@ -786,11 +786,11 @@
           goal: goal2 ?? (isStream ? desc : str(target)),
           target: isStream || goal2 ? void 0 : target,
           stream: isStream ? expected : void 0,
-          test: test ?? ((v2) => eq(v2, target))
+          test: test2 ?? ((v2) => eq(v2, target))
         });
       }
       if (branch2.length !== 24) throw Error("Missing orders " + d);
-      const queue = (d === 5 ? [0, 5, 6, 8, 9, 10, 14, 15, 16, 19, 21, 23] : [6, 8, 10, 11, 12, 13, 14, 15, 18, 20, 22, 23]).map((i2) => branch2[i2]);
+      const queue = (d === 5 ? [0, 5, 6, 8, 9, 10, 14, 15, 16, 19, 21, 23] : [6, 8, 10, 11, 12, 13, 14, 15, 18, 20, 22, 23]).map((i3) => branch2[i3]);
       if (d < 5) for (let k = 0; k < 6; k++) queue[6 + k] = freight(d, k);
       rounds.forEach((n4, j) => {
         const lanes2 = queue.slice(0, n4);
@@ -809,13 +809,13 @@
     });
     return all;
   }
-  function legacyIndex(i2) {
-    if (i2 < 0) return i2;
-    return i2 < 160 && i2 % 32 < 5 ? Math.floor(i2 / 32) * 5 + i2 % 32 : -99;
+  function legacyIndex(i3) {
+    if (i3 < 0) return i3;
+    return i3 < 160 && i3 % 32 < 5 ? Math.floor(i3 / 32) * 5 + i3 % 32 : -99;
   }
-  function orderKey(i2) {
-    const old = legacyIndex(i2);
-    return old === -99 ? "contract" + i2 : "map" + old;
+  function orderKey(i3) {
+    const old = legacyIndex(i3);
+    return old === -99 ? "contract" + i3 : "map" + old;
   }
   function twoStar(m3) {
     return m3.twoStar ?? Math.ceil(m3.par * 1.25);
@@ -823,8 +823,8 @@
   function rating(best, m3) {
     return grade(best, m3.par, twoStar(m3));
   }
-  function grade(best, par, two2 = Math.ceil(par * 1.25)) {
-    return best === void 0 ? 0 : best <= par ? 3 : best <= two2 ? 2 : 1;
+  function grade(best, par, two3 = Math.ceil(par * 1.25)) {
+    return best === void 0 ? 0 : best <= par ? 3 : best <= two3 ? 2 : 1;
   }
   function progressOf(records2, legacy = 0, synthesis = []) {
     const totals = designs.map((_, d) => records2.slice(d * 32, d * 32 + 32).filter((n4) => n4 !== void 0).length);
@@ -832,14 +832,14 @@
     const total = totals.reduce((a2, b2) => a2 + b2, extra);
     const foundations = totals.map((_, d) => records2.slice(d * 32, d * 32 + 8).filter((n4) => n4 !== void 0).length);
     const open = totals.map((_, d) => d <= legacy || d === 0 || totals[d] > 0 || foundations[d - 1] === 8 && !!synthesis[d - 1]);
-    const allowed = (i2) => {
-      if (i2 < 0 || i2 >= designs.length * 32) return true;
-      const d = Math.floor(i2 / 32), j = i2 % 32;
+    const allowed = (i3) => {
+      if (i3 < 0 || i3 >= designs.length * 32) return true;
+      const d = Math.floor(i3 / 32), j = i3 % 32;
       if (!open[d]) return false;
-      if (records2[i2] !== void 0 || j === 0) return true;
-      if (j < 8) return records2[i2 - 1] !== void 0;
+      if (records2[i3] !== void 0 || j === 0) return true;
+      if (j < 8) return records2[i3 - 1] !== void 0;
       if (j <= 24) return foundations[d] === 8;
-      return records2[i2 - 1] !== void 0;
+      return records2[i3 - 1] !== void 0;
     };
     return { total, totals, foundations, synthesis, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
@@ -857,8 +857,8 @@
   var pulse = "2 X mul exp X mul";
   var second = pulse + " diff diff";
   var secondValue = reference(second)[0];
-  function lines(i2, name2, ...products2) {
-    const d = Math.floor(i2 / 32), count = d === 5 ? 12 : 8, par = foundationPars[i2] ?? 1;
+  function lines(i3, name2, ...products2) {
+    const d = Math.floor(i3 / 32), count = d === 5 ? 12 : 8, par = foundationPars[i3] ?? 1;
     const lanes2 = products2.map(([name3, recipe, lead]) => {
       const stream2 = d === 5 ? reference(recipe, count + 2).slice(0, count) : void 0;
       const target = stream2 ? void 0 : reference(recipe)[0];
@@ -935,7 +935,7 @@
       test: (a2, b2) => a2.k === "f" && eq(a2, secondValue) && eq(b2, op("origin", a2))
     }]
   ]);
-  var foundationKey = (i2) => "v623-order-" + i2;
+  var foundationKey = (i3) => "v623-order-" + i3;
 
   // src/signal-exchange-pars.ts
   var signalExchangePars = { "machines": 97, "compact": 1342, "sources": 39 };
@@ -944,11 +944,11 @@
   var A = (n4) => (n4 % 7) ** 2 + 1;
   var B = (n4) => (n4 % 5) ** 2 + 50;
   var M = (n4) => n4 % 3 === 0 ? B(n4 / 3) : A(n4 - Math.floor(n4 / 3));
-  var lane = (name2, goal2, period, f2, lead, hint) => ({
+  var lane = (name2, goal2, period, f3, lead, hint) => ({
     name: name2,
     d: 5,
     goal: goal2,
-    cycle: Array.from({ length: period }, (_, i2) => num(f2(i2 + 1))),
+    cycle: Array.from({ length: period }, (_, i3) => num(f3(i3 + 1))),
     count: 20,
     par: 0,
     test: () => false,
@@ -1016,8 +1016,8 @@
   ];
   var pipelineArity = (c6) => pipelineModes[c6.mode ?? 0]?.arity ?? 2;
   var dualArity = (c6) => dualModes[c6.mode ?? 0]?.arity ?? 2;
-  var isProcessor = (id2) => id2 === "dual" || id2 === "constant" || id2 === "pipeline";
-  var processorModes = (id2) => id2 === "dual" ? dualModes : id2 === "pipeline" ? pipelineModes : constantModes;
+  var isProcessor = (id3) => id3 === "dual" || id3 === "constant" || id3 === "pipeline";
+  var processorModes = (id3) => id3 === "dual" ? dualModes : id3 === "pipeline" ? pipelineModes : constantModes;
   var processorConstants = (d) => ["1", "2", "3", ...d >= 2 ? ["i"] : [], ...d >= 3 ? ["X"] : [], ...d >= 4 ? ["I", "E11", "E12", "E21", "E22"] : []];
   var constantDefault = "1";
   function processorProblem(c6, d) {
@@ -1067,24 +1067,24 @@
   var processingName = (m3) => m3.processing === 2 ? "Precision machining" : m3.processing === 1 ? "Industrial machining" : "Standard";
   var moderate = /* @__PURE__ */ new Set(["mul", "quo", "mod", "sq", "cube", "det", "abs", "arg", "diff", "div", "inv", "comp", "integrate", "exp"]);
   var precision = /* @__PURE__ */ new Set(["div", "inv", "comp", "integrate", "exp"]);
-  function operationTicks(id2, tier, matrix3) {
-    if (tier === 2 && id2 === "inv" && matrix3) return 4;
-    if (tier === 2 && precision.has(id2)) return 3;
-    return moderate.has(id2) ? 2 : 1;
+  function operationTicks(id3, tier, matrix3) {
+    if (tier === 2 && id3 === "inv" && matrix3) return 4;
+    if (tier === 2 && precision.has(id3)) return 3;
+    return moderate.has(id3) ? 2 : 1;
   }
   function processingTicks(c6, m3, args) {
     const tier = m3.processing;
     if (!tier) return 1;
     const matrix3 = args?.length ? args[0].k === "m" : m3.d >= 4;
-    const ticks = (id2) => operationTicks(id2, tier, matrix3);
+    const ticks = (id3) => operationTicks(id3, tier, matrix3);
     if (c6.id === "pipeline") return ticks(pipelineModes[c6.mode ?? 0]?.op ?? "sq");
     if (c6.id === "constant") return ticks(constantModes[c6.mode ?? 0]?.op ?? "add");
     if (c6.id === "dual") return Math.max(...(dualModes[c6.mode ?? 0]?.ops ?? ["add"]).map(ticks));
     if (c6.id === "program") {
       let total = 0, isMatrix = matrix3;
-      for (const id2 of c6.program ?? ["sq"]) {
-        total += operationTicks(id2, tier, isMatrix);
-        if (id2 === "det" || id2 === "tr") isMatrix = false;
+      for (const id3 of c6.program ?? ["sq"]) {
+        total += operationTicks(id3, tier, isMatrix);
+        if (id3 === "det" || id3 === "tr") isMatrix = false;
       }
       return Math.max(1, total);
     }
@@ -1106,7 +1106,7 @@
   var logisticsRevisionSpecs = logisticsRevisionData;
   var groupSize = (s2) => s2.revision ? 3 : 8;
   function regimeSpec(s2, r3) {
-    return { ...s2, regimes: void 0, cycle: r3.cycle ?? s2.cycle, minTotal: r3.minTotal ?? s2.minTotal, sources: s2.sources.map((v2, i2) => ({ ...v2, pattern: r3.sources?.[i2] ?? v2.pattern })), customers: s2.customers.map((v2, i2) => ({ ...v2, ...r3.customers?.[i2] })) };
+    return { ...s2, regimes: void 0, cycle: r3.cycle ?? s2.cycle, minTotal: r3.minTotal ?? s2.minTotal, sources: s2.sources.map((v2, i3) => ({ ...v2, pattern: r3.sources?.[i3] ?? v2.pattern })), customers: s2.customers.map((v2, i3) => ({ ...v2, ...r3.customers?.[i3] })) };
   }
   var asOrder = (s2) => ({
     name: s2.name,
@@ -1120,13 +1120,13 @@
     count: 20,
     logistics: s2,
     industrial: { index: s2.index, quotas: s2.customers.map((c6) => c6.quota) },
-    lanes: s2.customers.map((c6, i2) => ({ name: c6.product !== void 0 ? ["Core stock", "Finished tooling"][i2] : "Freight D" + (i2 + 1), goal: customerText(c6), d: 0, par: 0, count: c6.quota, hint: s2.hint, logistics: s2, test: () => false })),
+    lanes: s2.customers.map((c6, i3) => ({ name: c6.product !== void 0 ? ["Core stock", "Finished tooling"][i3] : "Freight D" + (i3 + 1), goal: customerText(c6), d: 0, par: 0, count: c6.quota, hint: s2.hint, logistics: s2, test: () => false })),
     test: () => false
   });
   var logisticsOrders = logisticsSpecs.map(asOrder);
   var logisticsRevisionOrders = logisticsRevisionSpecs.map(asOrder);
-  var hub = (lane2, x2, y2) => ({ id: "hub", dir: 0, lane: lane2, x: x2, y: y2 });
-  var feed = (lane2, x2, y2, dir2 = 0) => ({ id: "feed", dir: dir2, lane: lane2, x: x2, y: y2, res: "S" + (lane2 + 1) });
+  var hub = (lane2, x3, y3) => ({ id: "hub", dir: 0, lane: lane2, x: x3, y: y3 });
+  var feed = (lane2, x3, y3, dir2 = 0) => ({ id: "feed", dir: dir2, lane: lane2, x: x3, y: y3, res: "S" + (lane2 + 1) });
   var valueCustomer = (product2, quota) => ({ product: product2, pattern: "1", quota, allowed: [] });
   var stock = [hub(0, 5, 0), hub(1, 5, 4)];
   var press = [...stock, feed(0, -2, 10), hub(2, 3, 10)];
@@ -1139,43 +1139,43 @@
   var workshopOrders = workshopSpecs.map(asOrder);
   function extendWorkshop(cells, s2) {
     const result = cells.map((c6) => ({ ...c6 })), keys = new Set(result.map((c6) => c6.x + "," + c6.y));
-    for (const t3 of s2.terminals) {
-      if (result.some((c6) => c6.id === t3.id && c6.lane === t3.lane)) continue;
+    for (const t4 of s2.terminals) {
+      if (result.some((c6) => c6.id === t4.id && c6.lane === t4.lane)) continue;
       if (result.length >= 7e3) return;
-      let x2 = t3.x, y2 = t3.y;
-      if (keys.has(x2 + "," + y2)) {
+      let x3 = t4.x, y3 = t4.y;
+      if (keys.has(x3 + "," + y3)) {
         let found = false;
         for (let r3 = 1; !found; r3++) for (let dx2 = -r3; dx2 <= r3 && !found; dx2++) for (let dy2 = -r3; dy2 <= r3 && !found; dy2++) {
-          if (Math.max(Math.abs(dx2), Math.abs(dy2)) !== r3 || keys.has(t3.x + dx2 + "," + (t3.y + dy2))) continue;
-          x2 = t3.x + dx2;
-          y2 = t3.y + dy2;
+          if (Math.max(Math.abs(dx2), Math.abs(dy2)) !== r3 || keys.has(t4.x + dx2 + "," + (t4.y + dy2))) continue;
+          x3 = t4.x + dx2;
+          y3 = t4.y + dy2;
           found = true;
         }
       }
-      result.push({ ...t3, x: x2, y: y2 });
-      keys.add(x2 + "," + y2);
+      result.push({ ...t4, x: x3, y: y3 });
+      keys.add(x3 + "," + y3);
     }
     return floorProblem(s2, result) ? void 0 : result;
   }
-  var within = (r3, x2, y2) => x2 >= r3[0] && x2 <= r3[2] && y2 >= r3[1] && y2 <= r3[3];
-  var buildable = (s2, x2, y2) => (!s2.bounds || within(s2.bounds, x2, y2)) && !s2.walls?.some((r3) => within(r3, x2, y2));
+  var within = (r3, x3, y3) => x3 >= r3[0] && x3 <= r3[2] && y3 >= r3[1] && y3 <= r3[3];
+  var buildable = (s2, x3, y3) => (!s2.bounds || within(s2.bounds, x3, y3)) && !s2.walls?.some((r3) => within(r3, x3, y3));
   function logisticsFloor(s2) {
     return s2.terminals.map((c6) => ({ ...c6 }));
   }
   function floorProblem(s2, cells) {
     const same3 = (a2, b2) => (s2.workshop !== void 0 || a2.x === b2.x && a2.y === b2.y && a2.dir === b2.dir) && a2.id === b2.id && a2.lane === b2.lane && a2.res === b2.res;
     const fixed2 = cells.filter((c6) => c6.id === "feed" || c6.id === "hub");
-    if (fixed2.length !== s2.terminals.length || s2.terminals.some((c6) => !fixed2.some((f2) => same3(c6, f2)))) return s2.workshop !== void 0 ? "Supply stations and customer IDs must be preserved." : "Supply stations and depots are fixed.";
+    if (fixed2.length !== s2.terminals.length || s2.terminals.some((c6) => !fixed2.some((f3) => same3(c6, f3)))) return s2.workshop !== void 0 ? "Supply stations and customer IDs must be preserved." : "Supply stations and depots are fixed.";
     if (cells.some((c6) => !buildable(s2, c6.x, c6.y))) return "Equipment outside the buildable site or on a protected surface.";
     return void 0;
   }
   var pulse2 = (pattern, tick) => pattern[(tick - 1) % pattern.length] === "1";
   function rate60(pattern) {
-    return 60 * [...pattern].filter((x2) => x2 === "1").length / pattern.length;
+    return 60 * [...pattern].filter((x3) => x3 === "1").length / pattern.length;
   }
   function customerText(c6) {
     if (c6.product !== void 0) return c6.product + " \xB7 " + c6.quota + " / 60 ticks \xB7 reproducible stock";
-    return c6.quota + " / 60 ticks \xB7 " + c6.allowed.map((i2) => "S" + (i2 + 1)).join(" or ") + (c6.minimum ? " \xB7 " + Object.entries(c6.minimum).map(([i2, n4]) => "\u2265 " + n4 + " from S" + (+i2 + 1)).join(", ") : "") + (rate60(c6.pattern) < 60 ? " \xB7 service capacity " + rate60(c6.pattern) : "") + (c6.rule ? " \xB7 " + { sq: "x\xB2", cube: "x\xB3", inv: "1/x" }[c6.rule] : " \xB7 unchanged") + (c6.position ? " \xB7 item index \u2261 " + c6.position[1] + " mod " + c6.position[0] + " (first = 0)" : "") + (c6.deadline ? " \xB7 \u2264 " + c6.deadline + " ticks from emission" : "");
+    return c6.quota + " / 60 ticks \xB7 " + c6.allowed.map((i3) => "S" + (i3 + 1)).join(" or ") + (c6.minimum ? " \xB7 " + Object.entries(c6.minimum).map(([i3, n4]) => "\u2265 " + n4 + " from S" + (+i3 + 1)).join(", ") : "") + (rate60(c6.pattern) < 60 ? " \xB7 service capacity " + rate60(c6.pattern) : "") + (c6.rule ? " \xB7 " + { sq: "x\xB2", cube: "x\xB3", inv: "1/x" }[c6.rule] : " \xB7 unchanged") + (c6.position ? " \xB7 item index \u2261 " + c6.position[1] + " mod " + c6.position[0] + " (first = 0)" : "") + (c6.deadline ? " \xB7 \u2264 " + c6.deadline + " ticks from emission" : "");
   }
   var FreightLedger = class {
     constructor(spec2) {
@@ -1301,7 +1301,7 @@
   var balanceVersion = 1;
   function calibrateIndustry(m3, index) {
     const b2 = balances[index], original = m3.industrial;
-    const changed2 = b2.q.some((q5, i2) => q5 !== original.quotas[i2]);
+    const changed2 = b2.q.some((q5, i3) => q5 !== original.quotas[i3]);
     return { ...m3, par: index < 40 ? b2.par : m3.par, industrial: {
       ...original,
       quotas: [...b2.q],
@@ -1358,7 +1358,7 @@
   ];
   function department(d, j, rate2) {
     const [name2, u2, v2, p4, q5] = designs2[d][j];
-    const expand4 = (s2) => s2.split(" ").map((t3) => t3 === "U" ? u2 : t3 === "V" ? v2 : t3).join(" ");
+    const expand4 = (s2) => s2.split(" ").map((t4) => t4 === "U" ? u2 : t4 === "V" ? v2 : t4).join(" ");
     return { name: name2, domain: d, rate: rate2, recipes: [u2, expand4(p4), expand4(q5)] };
   }
   var industrialProjects = [
@@ -1368,7 +1368,7 @@
     ]),
     { name: "Grand Industrial Exchange", d: 4, stage: 2, departments: designs2.map((_, d) => department(d, d === 0 ? 5 : 3, d === 0 ? 60 : d === 1 ? 40 : d === 2 ? 60 : d === 3 ? 40 : 60)) }
   ];
-  var industrialOrders = industrialProjects.map((p4, i2) => {
+  var industrialOrders = industrialProjects.map((p4, i3) => {
     const quotas = p4.departments.flatMap((g2) => g2.recipes.map(() => timedQuota(g2.rate)));
     const lanes2 = p4.departments.flatMap((g2) => g2.recipes.map((recipe, j) => {
       const target = reference(recipe)[0];
@@ -1381,12 +1381,12 @@
       goal: lanes2.length + " continuous production lines",
       lanes: lanes2,
       processing: p4.stage === 0 ? 1 : 2,
-      industrial: { index: i2, quotas },
+      industrial: { index: i3, quotas },
       count: 20,
-      par: industrialPars[i2] ?? 200,
+      par: industrialPars[i3] ?? 200,
       hint: "All depots must meet their rate quotas in the same three consecutive measurement windows.",
       test: () => false
-    }, 40 + i2);
+    }, 40 + i3);
   });
   function industrialFloor(m3) {
     return m3.lanes.map((_, lane2) => {
@@ -1497,52 +1497,52 @@
     }
   ];
   var allTechnologies = [...logisticsLicences, ...technologies];
-  var technologyMachines = allTechnologies.flatMap((t3) => [...t3.machines]);
-  var machineTechnology = (id2) => allTechnologies.find((t3) => t3.machines.includes(id2));
+  var technologyMachines = allTechnologies.flatMap((t4) => [...t4.machines]);
+  var machineTechnology = (id3) => allTechnologies.find((t4) => t4.machines.includes(id3));
   function validResearch(value) {
     if (!Array.isArray(value) || value.length > allTechnologies.length || new Set(value).size !== value.length) return false;
-    return value.every((id2) => {
-      const t3 = allTechnologies.find((t4) => t4.id === id2);
-      return !!t3 && t3.requires.every((r3) => value.includes(r3));
+    return value.every((id3) => {
+      const t4 = allTechnologies.find((t5) => t5.id === id3);
+      return !!t4 && t4.requires.every((r3) => value.includes(r3));
     });
   }
   function researchEarned(p4) {
     return Math.floor(p4.campaign / 4) + Math.floor(p4.lab / 8) + p4.industrial + p4.frontier + Math.floor(p4.daily / 5);
   }
   function researchSpent(research) {
-    return technologies.filter((t3) => research.includes(t3.id)).reduce((sum2, t3) => sum2 + t3.cost, 0);
+    return technologies.filter((t4) => research.includes(t4.id)).reduce((sum2, t4) => sum2 + t4.cost, 0);
   }
   function researchRefund(research) {
-    return logisticsLicences.filter((t3) => research.includes(t3.id)).reduce((sum2, t3) => sum2 + t3.cost, 0);
+    return logisticsLicences.filter((t4) => research.includes(t4.id)).reduce((sum2, t4) => sum2 + t4.cost, 0);
   }
   function researchBalance(p4, research) {
     return Math.max(0, researchEarned(p4) - researchSpent(research));
   }
-  function researchProblem(id2, p4, research) {
-    const t3 = technologies.find((t4) => t4.id === id2);
-    if (!t3) return "Unknown technology.";
-    if (research.includes(t3.id)) return "Already researched.";
-    if (p4.campaign < t3.wins) return "Complete " + t3.wins + " campaign orders.";
-    if (!t3.requires.every((r3) => research.includes(r3))) return "Research " + t3.requires.map((r3) => technologies.find((n4) => n4.id === r3).title).join(", ") + " first.";
-    if (researchBalance(p4, research) < t3.cost) return "Need " + t3.cost + " research points.";
+  function researchProblem(id3, p4, research) {
+    const t4 = technologies.find((t5) => t5.id === id3);
+    if (!t4) return "Unknown technology.";
+    if (research.includes(t4.id)) return "Already researched.";
+    if (p4.campaign < t4.wins) return "Complete " + t4.wins + " campaign orders.";
+    if (!t4.requires.every((r3) => research.includes(r3))) return "Research " + t4.requires.map((r3) => technologies.find((n4) => n4.id === r3).title).join(", ") + " first.";
+    if (researchBalance(p4, research) < t4.cost) return "Need " + t4.cost + " research points.";
   }
-  function unlockResearch(id2, p4, research) {
-    if (researchProblem(id2, p4, research)) return;
-    return [...research, id2];
+  function unlockResearch(id3, p4, research) {
+    if (researchProblem(id3, p4, research)) return;
+    return [...research, id3];
   }
-  function licenceAllowed(id2, research, mode, wins = 0) {
-    const t3 = logisticsLicences.find((t4) => t4.id === id2);
-    if (!t3 || mode === "standard") return false;
-    if (mode === "daily-routing") return id2 === "distribution";
-    return mode === "open" || mode === "lab" || wins >= t3.wins || research.includes(t3.id);
+  function licenceAllowed(id3, research, mode, wins = 0) {
+    const t4 = logisticsLicences.find((t5) => t5.id === id3);
+    if (!t4 || mode === "standard") return false;
+    if (mode === "daily-routing") return id3 === "distribution";
+    return mode === "open" || mode === "lab" || wins >= t4.wins || research.includes(t4.id);
   }
-  function technologyAllowed(id2, research, mode, wins = 0) {
-    const t3 = machineTechnology(id2);
-    if (!t3) return true;
+  function technologyAllowed(id3, research, mode, wins = 0) {
+    const t4 = machineTechnology(id3);
+    if (!t4) return true;
     if (mode === "standard") return false;
-    if (mode === "daily-routing") return id2 === "distributor";
-    if (logisticsLicences.some((l) => l.id === t3.id)) return licenceAllowed(t3.id, research, mode, wins);
-    return mode === "open" || research.includes(t3.id);
+    if (mode === "daily-routing") return id3 === "distributor";
+    if (logisticsLicences.some((l) => l.id === t4.id)) return licenceAllowed(t4.id, research, mode, wins);
+    return mode === "open" || research.includes(t4.id);
   }
   function arrayAllowed(research, mode, wins = 0) {
     return licenceAllowed("arrays", research, mode, wins);
@@ -1559,12 +1559,12 @@
   var comparisons = ["=", "\u2260", "<", "\u2264", ">", "\u2265"];
   var capacities = [4, 8, 16, 32];
   var delays = [1, 2, 4, 8];
-  var modeCount = (id2) => id2 === "belt" ? 4 : id2 === "dual" ? dualModes.length : id2 === "pipeline" ? pipelineModes.length : id2 === "constant" ? constantModes.length : id2 === "compare" ? comparisons.length : id2 === "buffer" ? capacities.length : id2 === "delay" ? delays.length : void 0;
-  var controlSetting = (id2, mode = 0) => id2 === "compare" ? "A " + comparisons[mode] + " B" : id2 === "buffer" ? capacities[mode] + " slots" : id2 === "delay" ? delays[mode] + " extra ticks" : "";
+  var modeCount = (id3) => id3 === "belt" ? 4 : id3 === "dual" ? dualModes.length : id3 === "pipeline" ? pipelineModes.length : id3 === "constant" ? constantModes.length : id3 === "compare" ? comparisons.length : id3 === "buffer" ? capacities.length : id3 === "delay" ? delays.length : void 0;
+  var controlSetting = (id3, mode = 0) => id3 === "compare" ? "A " + comparisons[mode] + " B" : id3 === "buffer" ? capacities[mode] + " slots" : id3 === "delay" ? delays[mode] + " extra ticks" : "";
   function compare(a2, b2, mode = 0) {
     if (mode < 2) return num(Number(mode === 0 ? eq(a2, b2) : !eq(a2, b2)));
     if (a2.k !== "n" || b2.k !== "n") throw Error("Ordered comparison needs rational scalars");
-    const [x2, y2] = a2.v[0], [u2, v2] = b2.v[0], d = x2 * v2 - u2 * y2;
+    const [x3, y3] = a2.v[0], [u2, v2] = b2.v[0], d = x3 * v2 - u2 * y3;
     return num(Number(mode === 2 ? d < 0n : mode === 3 ? d <= 0n : mode === 4 ? d > 0n : d >= 0n));
   }
   function flag(v2) {
@@ -1573,19 +1573,19 @@
     throw Error("Condition must be 0 or 1");
   }
   var counterValue = (n4) => make("n", q(n4));
-  function controlUnlocked(id2, wins, unrestricted) {
-    return unrestricted || !controlIds.includes(id2) || controlGroups.some((g2) => g2.wins <= wins && g2.ids.includes(id2));
+  function controlUnlocked(id3, wins, unrestricted) {
+    return unrestricted || !controlIds.includes(id3) || controlGroups.some((g2) => g2.wins <= wins && g2.ids.includes(id3));
   }
 
   // src/lab628-pars.ts
   var lab628Pars = { "11": 9, "36": 29, "37": 48, "44": 31, "57": 35, "58": 36, "59": 36, "61": 21, "63": 37, "64": 50, "66": 34, "67": 36, "69": 19, "110": 12 };
 
   // src/lab628.ts
-  var seq = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, i2) => a2 + i2);
-  var grid = (a2, b2, c6, d) => seq(a2, b2).flatMap((x2) => (c6 === void 0 ? [0] : seq(c6, d)).map((y2) => [x2, y2]));
+  var seq = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, i3) => a2 + i3);
+  var grid = (a2, b2, c6, d) => seq(a2, b2).flatMap((x3) => (c6 === void 0 ? [0] : seq(c6, d)).map((y3) => [x3, y3]));
   var mod = (a2, b2) => (a2 % b2 + b2) % b2;
-  var rows = (...xs) => xs.map((x2) => [x2, 0]);
-  var make2 = (slot2, t3) => [slot2, { ...t3, par: lab628Pars[slot2] ?? 1 }];
+  var rows = (...xs) => xs.map((x3) => [x3, 0]);
+  var make2 = (slot2, t4) => [slot2, { ...t4, par: lab628Pars[slot2] ?? 1 }];
   var mystery = (slot2, domain3, range3, examples, evaluate, lead, hint, pair2 = false, history2 = false) => make2(slot2, {
     name: (history2 ? "Silent stream " : "Black box ") + String(history2 ? slot2 - 68 : slot2 - 56).padStart(2, "0"),
     goal: history2 ? "Infer the sequence" : "Infer the rule",
@@ -1603,7 +1603,7 @@
   });
   var choose = (n4, k) => {
     let r3 = 1;
-    for (let i2 = 1; i2 <= k; i2++) r3 = r3 * (n4 - i2 + 1) / i2;
+    for (let i3 = 1; i3 <= k; i3++) r3 = r3 * (n4 - i3 + 1) / i3;
     return r3;
   };
   var lab628Tasks = new Map([
@@ -1618,8 +1618,8 @@
       brief: "Decompose each signed input X uniquely as 3Q + R with R equal to \u22121, 0 or 1. Send Q to D1 and R to D2.",
       lead: "Shift the ordinary Euclidean interval by one unit.",
       hint: "Q = (X+1) div 3. Share Q between D1 and the product 3Q. Subtract this product from X for D2.",
-      evaluate: (x2) => {
-        for (const r3 of [-1, 0, 1]) if ((x2 - r3) % 3 === 0) return [(x2 - r3) / 3, r3];
+      evaluate: (x3) => {
+        for (const r3 of [-1, 0, 1]) if ((x3 - r3) % 3 === 0) return [(x3 - r3) / 3, r3];
         throw Error("No balanced digit");
       }
     }),
@@ -1634,20 +1634,20 @@
       brief: "An X by Y rectangular grid consists of unit squares. Count all axis-aligned squares of every positive integer side length, including overlapping ones. Neither input is necessarily larger.",
       lead: "For each size k, count its possible horizontal and vertical positions. Sum the resulting quadratic in k.",
       hint: "Let m=min(X,Y), M=max(X,Y). The sum of (m\u2212k+1)(M\u2212k+1) for k=1\u2026m simplifies to m(m+1)(3M\u2212m+1)/6. Handle the two input orders before applying the formula.",
-      evaluate: (x2, y2) => [seq(1, Math.min(x2, y2)).reduce((s2, k) => s2 + (x2 - k + 1) * (y2 - k + 1), 0)]
+      evaluate: (x3, y3) => [seq(1, Math.min(x3, y3)).reduce((s2, k) => s2 + (x3 - k + 1) * (y3 - k + 1), 0)]
     }),
     make2(37, {
       name: "Modular locksmith",
       goal: "XU \u2261 1 (mod Y) \xB7 1 \u2264 U < Y",
       pair: true,
-      domain: grid(1, 11, 2, 12).filter(([x2, y2]) => x2 < y2 && seq(1, y2 - 1).some((u2) => x2 * u2 % y2 === 1)),
+      domain: grid(1, 11, 2, 12).filter(([x3, y3]) => x3 < y3 && seq(1, y3 - 1).some((u2) => x3 * u2 % y3 === 1)),
       range: "2 \u2264 Y \u2264 12; 1 \u2264 X < Y; gcd(X,Y)=1.",
       cases: [[1, 12], [5, 8], [7, 11], [11, 12], [3, 7], [7, 12]],
       outputs: ["Modular inverse"],
       brief: "Recover the unique positive modular inverse U of X modulo Y. The modulus changes with every row. All inputs are coprime; divisions must remain safe after Euclid terminates.",
       lead: "Track the coefficient of X in the Euclidean remainder sequence. When a remainder equals 1, its coefficient is a modular inverse.",
       hint: "Start with r\u2080=Y,r\u2081=X and coefficients s\u2080=0,s\u2081=1. Use q=r\u2080 div d and r\u2082=r\u2080 mod d, where d=r\u2081+Tester(r\u2081,0). Set s\u2082=s\u2080\u2212q\xB7s\u2081 and iterate three times. Multiply each coefficient by Tester(its remainder,1), add the four selected terms and reduce modulo Y.",
-      evaluate: (x2, y2) => [seq(1, y2 - 1).find((u2) => x2 * u2 % y2 === 1)]
+      evaluate: (x3, y3) => [seq(1, y3 - 1).find((u2) => x3 * u2 % y3 === 1)]
     }),
     make2(44, {
       name: "Barrel rotator",
@@ -1660,14 +1660,14 @@
       brief: "Rotate the four binary digits of X cyclically to the left by Y positions. Leading zeros participate. For example, rotating 1001 by 1 gives 0011.",
       lead: "Rotate by one and by two in separate stages. The two bits of Y control whether each stage is used.",
       hint: "For k=1,2, let R(W,k) = (2^k W) mod 16 + (W div 2^(4\u2212k)). Start with W=X. Set W \u2190 W + b(R(W,k)\u2212W), where b is the corresponding bit of Y.",
-      evaluate: (x2, y2) => [parseInt((x2.toString(2).padStart(4, "0") + x2.toString(2).padStart(4, "0")).slice(y2, y2 + 4), 2)]
+      evaluate: (x3, y3) => [parseInt((x3.toString(2).padStart(4, "0") + x3.toString(2).padStart(4, "0")).slice(y3, y3 + 4), 2)]
     }),
     mystery(
       57,
-      grid(0, 8, 0, 8).filter(([x2, y2]) => y2 <= x2),
+      grid(0, 8, 0, 8).filter(([x3, y3]) => y3 <= x3),
       "0 \u2264 Y \u2264 X \u2264 8.",
       [[0, 0], [2, 1], [3, 1], [4, 2], [5, 2], [8, 4]],
-      (x2, y2) => [choose(x2, y2) % 3],
+      (x3, y3) => [choose(x3, y3) % 3],
       "Think about the rows of Pascal\u2019s triangle, but look for a repeating pattern rather than constructing the whole triangle.",
       "This is C(X,Y) mod 3. Split each number into two ternary digits. Lucas\u2019s theorem says to multiply the two small binomial residues modulo 3. For each digit pair a,b: return 1 if b=0 or a=b (count the overlap once); return 2 if a=2,b=1; otherwise return 0.",
       true
@@ -1677,7 +1677,7 @@
       grid(0, 31),
       "0 \u2264 X \u2264 31.",
       [[0], [3], [5], [7], [10], [21]],
-      (x2) => [x2.toString(2).match(/1+/g)?.length ?? 0],
+      (x3) => [x3.toString(2).match(/1+/g)?.length ?? 0],
       "The answer depends on the boundaries between groups of binary digits, not simply on the number of ones.",
       "Count runs of ones in the five-bit word. Starting with a leading 0, add b(1\u2212p) for each bit b and its more significant neighbour p."
     ),
@@ -1686,7 +1686,7 @@
       grid(0, 15),
       "0 \u2264 X \u2264 15.",
       [[0], [1], [2], [3], [7], [15]],
-      (x2) => [seq(0, 31).find((w2) => seq(0, 4).reduce((s2, j) => s2 + (w2 >> j & 1) * (-2) ** j, 0) === x2)],
+      (x3) => [seq(0, 31).find((w2) => seq(0, 4).reduce((s2, j) => s2 + (w2 >> j & 1) * (-2) ** j, 0) === x3)],
       "The output still consists of bits, but advancing a position reverses its sign.",
       "Encode X in base \u22122, with digits 0 and 1, and interpret those digits as an ordinary binary output word. Repeatedly take r=W mod 2 and replace W by \u2212(W div 2). Five bits suffice."
     ),
@@ -1695,7 +1695,7 @@
       grid(0, 3, 0, 5),
       "0 \u2264 X < 4; 0 \u2264 Y < 6.",
       [[0, 0], [1, 1], [3, 5], [2, 3], [0, 4], [3, 0]],
-      (x2, y2) => [seq(0, 11).find((n4) => n4 % 4 === x2 && n4 % 6 === y2) ?? -1],
+      (x3, y3) => [seq(0, 11).find((n4) => n4 % 4 === x3 && n4 % 6 === y3) ?? -1],
       "Look for two periodic clocks that cannot always show the requested readings simultaneously.",
       "Find the least nonnegative n satisfying n mod 4=X and n mod 6=Y, or \u22121 if impossible. Let d=X\u2212Y, k=(d div 2) mod 3. Then n=X+4k whenever d is even. Gate n+1 by Tester(d mod 2,0), then subtract 1.",
       true
@@ -1705,7 +1705,7 @@
       grid(0, 6, 0, 7),
       "0 \u2264 X \u2264 6; 0 \u2264 Y \u2264 7.",
       [[0, 0], [2, 3], [3, 2], [4, 4], [5, 5], [6, 7]],
-      (x2, y2) => [Number(BigInt(x2) ** BigInt(y2) % 7n)],
+      (x3, y3) => [Number(BigInt(x3) ** BigInt(y3) % 7n)],
       "The second input controls repeated multiplication. Identical outputs recur in cycles.",
       "Compute X^Y mod 7 by repeated squaring. For each binary digit b of Y use factor 1+b(A\u22121), where A is X, X\xB2 mod 7 or X\u2074 mod 7. Multiply the factors and take the remainder modulo 7. The zeroth power is 1, including 0^0.",
       true
@@ -1715,9 +1715,9 @@
       grid(0, 7, 0, 7),
       "0 \u2264 X, Y \u2264 7.",
       [[0, 7], [1, 6], [2, 3], [3, 3], [5, 7], [6, 6]],
-      (x2, y2) => {
+      (x3, y3) => {
         let v2 = 0;
-        for (let j = 0; j < 3; j++) if (y2 & 1 << j) v2 ^= x2 << j;
+        for (let j = 0; j < 3; j++) if (y3 & 1 << j) v2 ^= x3 << j;
         return [v2];
       },
       "Try powers of two, then try values whose ordinary products would contain binary carries.",
@@ -1729,10 +1729,10 @@
       grid(1, 16),
       "1 \u2264 X \u2264 16.",
       [[1], [2], [3], [4], [8], [16]],
-      (x2) => {
+      (x3) => {
         let a2 = 1, k = 0;
         do {
-          a2 = a2 * x2 % 17;
+          a2 = a2 * x3 % 17;
           k++;
         } while (a2 !== 1);
         return [k];
@@ -1745,11 +1745,11 @@
       grid(0, 999),
       "0 \u2264 X \u2264 999.",
       [[0], [9], [18], [123], [567], [999]],
-      (x2) => {
-        const s2 = String(x2).padStart(3, "0");
+      (x3) => {
+        const s2 = String(x3).padStart(3, "0");
         for (let d = 0; d < 10; d++) {
-          const total = [...s2 + String(d)].reduce((a2, c6, i2) => {
-            let n4 = Number(c6) * (i2 % 2 ? 1 : 2);
+          const total = [...s2 + String(d)].reduce((a2, c6, i3) => {
+            let n4 = Number(c6) * (i3 % 2 ? 1 : 2);
             return a2 + (n4 > 9 ? n4 - 9 : n4);
           }, 0);
           if (total % 10 === 0) return [d];
@@ -1764,7 +1764,7 @@
       grid(0, 2),
       "0 \u2264 X \u2264 2.",
       [[0, 1, 0, 2, 0, 1], [2, 2, 1, 2, 1, 0]],
-      (x2, _y, h2) => [h2.filter((r3) => r3.input[0] === x2).length],
+      (x3, _y, h2) => [h2.filter((r3) => r3.input[0] === x3).length],
       "Repeated symbols affect the result even when other symbols have appeared in between.",
       "Create three one-hot gates Tester(X,0), Tester(X,1), Tester(X,2). Accumulate each flag separately. Multiply each running count by its current flag, then sum the three products.",
       false,
@@ -1783,16 +1783,460 @@
       hint: "Use three Distributors to recover a,b,c,t. Copy t once. Evaluate (a\xB7t+b)\xB7t+c, then take Remainder by 5.",
       evaluate: (_x, _y, h2) => {
         if (h2.length % 4) return [0];
-        const [a2, b2, c6, t3] = h2.slice(-4).map((r3) => r3.input[0]);
-        return [mod(a2 * t3 * t3 + b2 * t3 + c6, 5)];
+        const [a2, b2, c6, t4] = h2.slice(-4).map((r3) => r3.input[0]);
+        return [mod(a2 * t4 * t4 + b2 * t4 + c6, 5)];
       }
     })
   ]);
 
+  // src/object629-pars.ts
+  var object629Pars = { "74": 13, "77": 28, "79": 18, "85": 10, "86": 20, "87": 26, "90": 47, "92": 41, "94": 29, "100": 11, "101": 23, "103": 43, "104": 13 };
+
+  // src/object629.ts
+  var f = (id3, ...args) => ({ id: id3, args });
+  var raw = (res2) => ({ id: "src", args: [], res: res2 });
+  var x = f("X");
+  var y = f("Y");
+  var t = raw("X");
+  var i = raw("i");
+  var one = raw("1");
+  var two = raw("2");
+  var three = raw("3");
+  var id = raw("I");
+  var add2 = (a2, b2) => f("add", a2, b2);
+  var sub = (a2, b2) => f("sub", a2, b2);
+  var mul2 = (a2, b2) => f("mul", a2, b2);
+  var div = (a2, b2) => f("div", a2, b2);
+  var sq = (a2) => f("sq", a2);
+  var quo = (a2, b2) => f("quo", a2, b2);
+  var conj = (a2) => f("conj", a2);
+  var re = (a2) => f("re", a2);
+  var im = (a2) => f("im", a2);
+  var tr = (a2) => f("tr", a2);
+  var det = (a2) => f("det", a2);
+  var test = (a2, b2) => f("test", a2, b2);
+  var diff = (a2) => f("diff", a2);
+  var comp = (a2, b2) => f("comp", a2, b2);
+  var trans = (a2) => f("trans", a2);
+  var z = sub(one, one);
+  var four = sq(two);
+  var six = mul2(two, three);
+  var twelve = mul2(three, four);
+  var twentyFour = mul2(two, twelve);
+  var neg = (a2) => sub(z, a2);
+  var norm = (a2) => sq(f("abs", a2));
+  var cmp = (mode, a2, b2) => ({ ...f("compare", a2, b2), mode });
+  var at0 = (a2) => comp(a2, z);
+  var coefficients = (a2) => {
+    const d = diff(a2), dd = diff(d);
+    return [at0(a2), at0(d), div(at0(dd), two), div(at0(diff(dd)), six)];
+  };
+  var horner = (c6, a2) => c6.slice().reverse().reduce((s2, v2) => add2(mul2(s2, a2), v2));
+  var seq2 = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, j) => a2 + j);
+  var unique = (v2) => [...new Map(v2.map((w2) => [str(w2), w2])).values()];
+  var pos = unique(seq2(1, 5).flatMap((n4) => [1, 2, 3].map((d) => num(n4, d))));
+  var twelfths = seq2(-24, 24).map((n4) => num(n4, 12));
+  var gaussian = seq2(-2, 2).flatMap((a2) => seq2(-2, 2).map((b2) => vec("c", a2, b2)));
+  var nonzero = gaussian.filter((a2) => !zero(a2));
+  var polys = unique([...seq2(-2, 2).flatMap((a2) => [vec("p", a2, 1), vec("p", a2, -1, 1), vec("p", a2, 0, 1), vec("p", a2, 1, -1, 1)]), vec("p", 0), vec("p", 1), vec("p", 1, -2, 1), vec("p", 4, 4, 1), vec("p", 0, 0, 0, 1), vec("p", -1, 3, -3, 1), vec("p", 2, -3, 0, 2), make("p", q(1, 2), q(-2, 3), q(0), q(1, 3)), ...seq2(-2, 2).flatMap((a2) => [-2, 2].flatMap((b2) => [vec("p", a2, b2, 1, -1), vec("p", a2, b2, -2, 2)])), make("p", q(-1, 3), q(3, 2), q(-1, 2), q(2, 3)), make("p", q(2), q(0), q(-2, 3), q(0))]);
+  var monic = seq2(-2, 2).flatMap((b2) => seq2(-2, 2).map((c6) => vec("p", c6, b2, 1)));
+  var mats = unique([...seq2(-1, 1).flatMap((a2) => seq2(-1, 1).flatMap((b2) => seq2(-1, 1).flatMap((c6) => seq2(-1, 1).map((d) => vec("m", a2, b2, c6, d))))), vec("m", 2, 1, 0, 1), vec("m", 1, -2, 3, 0), vec("m", 3, 2, 2, 1), vec("m", 1, 2, 2, 4), vec("m", 3, 1, -2, 2), vec("m", 3, 2, 0, -1), vec("m", 0, 2, 0, 2), vec("m", 2, 0, 3, -1), make("m", q(1, 2), q(2, 3), q(0), q(3, 2)), make("m", q(1, 2), q(1), q(3, 2), q(3))]);
+  var mixedMatrices = unique([vec("m", 0, 0, 0, 0), I, vec("m", 0, 1, 0, 0), vec("m", 0, -1, 1, 0), vec("m", 1, 1, 1, 1), vec("m", 1, 2, 2, 4), vec("m", 1, -2, 3, 0), vec("m", 3, 2, 2, 1), vec("m", 3, 1, -2, 2), vec("m", -1, 0, 0, 1), vec("m", 0, 0, 1, 0), vec("m", -1, -1, 1, 0), vec("m", 2, 1, 0, 1), vec("m", 3, 2, 0, -1), vec("m", 0, 2, 0, 2), vec("m", 2, 0, 3, -1), ...mats.slice(-2)]);
+  var scalar2 = (v2) => make("n", v2);
+  var A2 = (a2, b2) => op("add", a2, b2);
+  var S = (a2, b2) => op("sub", a2, b2);
+  var M2 = (a2, b2) => op("mul", a2, b2);
+  var D = (a2, b2) => op("div", a2, b2);
+  var N = (n4) => num(n4);
+  var Z2 = N(0);
+  var O = N(1);
+  var entry = (a2, j) => scalar2(a2.v[j] ?? q(0));
+  var floorNumber = (a2) => {
+    const [n4, d] = a2.v[0];
+    return Number(n4 / d - (n4 < 0n && n4 % d !== 0n ? 1n : 0n));
+  };
+  var int = (a2, j = 0) => Number(a2.v[j]?.[0] ?? 0n);
+  var coords = (a2) => [int(a2), a2.k === "c" ? int(a2, 1) : 0];
+  var cross = (a2, b2) => {
+    const [u2, v2] = coords(a2), [r3, s2] = coords(b2);
+    return u2 * s2 - v2 * r3;
+  };
+  var complex = (r3, s2) => make("c", r3.v[0], s2.v[0]);
+  var rationalNorm = (a2) => a2.v.reduce((s2, v2) => A2(s2, M2(scalar2(v2), scalar2(v2))), Z2);
+  var poly = (c6) => make("p", ...c6.map((v2) => v2.v[0]));
+  var rawT = vec("p", 0, 1);
+  var specs = [];
+  var object629Alternatives = /* @__PURE__ */ new Map();
+  function order(s2) {
+    specs.push(s2);
+  }
+  {
+    const step = (u2) => div(add2(u2, div(y, u2)), two);
+    const upper = step(step(x));
+    order({
+      slot: 74,
+      d: 1,
+      name: "Newton enclosure",
+      goal: "Two Newton steps \xB7 lower and upper bounds",
+      brief: "X is a positive starting value and Y a positive radicand. After two Newton iterations for \u221AY, send the resulting upper bound to D2 and the reciprocal bound Y/U to D1. Both must be exact.",
+      range: "X,Y are positive rational numbers; the starting seed can lie on either side of the root.",
+      lead: "A Newton iterate is at least the positive square root. Sharing the second iterate provides both bounds.",
+      hint: "Set U\u2081=(X+Y/X)/2 and U\u2082=(U\u2081+Y/U\u2081)/2. D1 receives Y/U\u2082; D2 receives U\u2082.",
+      xs: pos,
+      ys: pos,
+      outputs: ["Lower bound", "Upper bound"],
+      reference: [div(y, upper), upper],
+      expected: (a2, b2) => {
+        const a22 = M2(a2, a2), top = A2(A2(M2(a22, a22), M2(N(6), M2(a22, b2))), M2(b2, b2)), u2 = D(top, M2(N(4), M2(a2, A2(a22, b2))));
+        return [D(b2, u2), u2];
+      }
+    });
+  }
+  {
+    const n4 = mul2(x, twelve), a2 = mul2(three, quo(add2(n4, one), three)), b2 = mul2(four, quo(add2(n4, one), four));
+    const score = (c6) => add2(mul2(add2(two, three), sq(sub(c6, n4))), sub(c6, n4));
+    const result = add2(b2, mul2(sub(a2, b2), cmp(2, score(a2), score(b2))));
+    const r3 = f("mod", n4, twelve), five = add2(two, three), eight = mul2(two, four);
+    const corrected = add2(a2, sub(sub(test(r3, four), mul2(two, test(r3, five))), test(r3, eight)));
+    object629Alternatives.set(77, [[div(corrected, twelve)], [div(f("selector", a2, b2, cmp(2, score(a2), score(b2))), twelve)]]);
+    order({
+      slot: 77,
+      d: 1,
+      name: "Rational quantizer",
+      goal: "Closest fraction \xB7 denominator \u2264 4",
+      brief: "Replace X by the closest rational number whose reduced positive denominator is at most 4. In a tie, deliver the smaller rational number. Do not restrict the numerator.",
+      range: "\u22122 \u2264 X \u2264 2 and 12X is an integer.",
+      lead: "After scaling by 12, the candidate set is the union of the multiples of 3 and the multiples of 4.",
+      hint: "N=12X. The nearest grid candidates, ties downward, are a=3\xB7((N+1) div 3), b=4\xB7((N+1) div 4). Compare 5(a\u2212N)\xB2+a\u2212N and 5(b\u2212N)\xB2+b\u2212N, or use periodicity: correct a by +1, \u22122, \u22121 when N mod 12 is respectively 4, 5, 8. Divide the selected integer by 12.",
+      xs: twelfths,
+      outputs: ["Nearest rational"],
+      reference: [div(result, twelve)],
+      expected: (a3) => {
+        const n5 = Number(a3.v[0][0] * 12n / a3.v[0][1]);
+        const values = seq2(-36, 36).filter((k) => k % 3 === 0 || k % 4 === 0).sort((u2, v2) => Math.abs(n5 - u2) - Math.abs(n5 - v2) || u2 - v2);
+        return [num(values[0], 12)];
+      }
+    });
+  }
+  {
+    const n4 = mul2(x, twelve), a2 = quo(n4, twelve), r3 = sub(n4, mul2(twelve, a2)), b2 = quo(twelve, r3);
+    order({
+      slot: 79,
+      d: 1,
+      name: "Continued fraction mill",
+      goal: "X = a + 1/(b + r) \xB7 0 \u2264 r < 1",
+      brief: "Extract the first two simple continued-fraction digits of X. D1 takes the integer a; D2 takes the next integer b; D3 takes the exact fractional tail r. A terminating second digit has tail zero.",
+      range: "\u22123 \u2264 X \u2264 4; 12X is an integer, but X is not an integer.",
+      lead: "Clear the denominator and use two Euclidean divisions. The remainder of the first division is strictly positive.",
+      hint: "N=12X; a=N div 12, R=N\u221212a, b=12 div R; r=(12\u2212bR)/R. Share R across the second division and the tail.",
+      xs: seq2(-36, 48).filter((n5) => n5 % 12 !== 0).map((n5) => num(n5, 12)),
+      outputs: ["First digit a", "Second digit b", "Fractional tail r"],
+      reference: [a2, b2, div(sub(twelve, mul2(b2, r3)), r3)],
+      expected: (a3) => {
+        const k = floorNumber(a3), w2 = op("inv", S(a3, N(k))), l = floorNumber(w2);
+        return [N(k), N(l), S(w2, N(l))];
+      }
+    });
+  }
+  {
+    order({
+      slot: 85,
+      d: 2,
+      name: "Conjugate equation",
+      goal: "Solve z + X\xB7z\u0304 = Y",
+      brief: "For each pair of complex inputs, deliver the unique complex solution z of z+X\xB7conj(z)=Y. The coefficient is not necessarily real.",
+      range: "X,Y are Gaussian integers; |X| \u2260 1.",
+      lead: "Conjugate the equation and eliminate the conjugated unknown.",
+      hint: "Subtract X\xB7conj(Y) from Y, then divide by 1\u2212X\xB7conj(X). Extract the real part of the denominator if needed.",
+      xs: gaussian,
+      ys: gaussian,
+      admit: (a2) => !eq(rationalNorm(a2), O),
+      outputs: ["Solution z"],
+      reference: [div(sub(y, mul2(x, conj(y))), sub(one, norm(x)))],
+      expected: (a2, b2) => {
+        const [u2, v2] = coords(a2), [r3, s2] = coords(b2), d = 1 - u2 * u2 - v2 * v2;
+        return [complex(num((1 - u2) * r3 - v2 * s2, d), num((1 + u2) * s2 - v2 * r3, d))];
+      }
+    });
+  }
+  {
+    const area = im(mul2(conj(x), y));
+    const center = div(mul2(i, sub(mul2(norm(y), x), mul2(norm(x), y))), mul2(two, area));
+    order({
+      slot: 86,
+      d: 2,
+      name: "Circumcentre works",
+      goal: "Circumcentre of triangle (0,X,Y) \xB7 radius\xB2",
+      brief: "The origin and the two complex inputs form a nondegenerate triangle. Deliver the centre of its circumcircle to D1 and the squared radius to D2. Exact fractions are required.",
+      range: "Gaussian integers X,Y; the two vectors are linearly independent over \u211D.",
+      lead: "The circumcentre has equal distance from all three vertices. Subtract the squared-distance equations to obtain two linear equations.",
+      hint: "Let d=Im(conj(X)Y). C=i(|Y|\xB2X\u2212|X|\xB2Y)/(2d). Share C between the centre output and C\xB7conj(C) for radius\xB2.",
+      xs: nonzero,
+      ys: nonzero,
+      admit: (a2, b2) => cross(a2, b2) !== 0,
+      outputs: ["Circumcentre", "Squared radius"],
+      reference: [center, norm(center)],
+      expected: (a2, b2) => {
+        const [u2, v2] = coords(a2), [r3, s2] = coords(b2), d = 2 * (u2 * s2 - v2 * r3), a22 = u2 * u2 + v2 * v2, b22 = r3 * r3 + s2 * s2, cx = num(a22 * s2 - b22 * v2, d), cy = num(u2 * b22 - r3 * a22, d);
+        return [complex(cx, cy), A2(M2(cx, cx), M2(cy, cy))];
+      }
+    });
+  }
+  {
+    const prod2 = mul2(x, conj(y)), den = norm(y), den2 = mul2(two, den), round = (a2) => quo(add2(mul2(two, a2), den), den2);
+    const quotient = add2(round(re(prod2)), mul2(i, round(im(prod2))));
+    order({
+      slot: 87,
+      d: 2,
+      name: "Gaussian Euclid",
+      goal: "X = YQ + R \xB7 nearest Gaussian Q",
+      brief: "Divide X by nonzero Y in the Gaussian integers. Round the real and imaginary parts of X/Y separately to their nearest integers, resolving exact half-integer ties toward +\u221E. Deliver Q and R=X\u2212YQ.",
+      range: "X,Y are Gaussian integers; Y\u22600. R must have smaller modulus than Y.",
+      lead: "Multiply by the conjugate of Y to obtain integer numerators and the positive integer denominator |Y|\xB2.",
+      hint: "For numerator n and denominator d use (2n+d) div (2d). Apply it to both Cartesian components, assemble Q, and share it with X\u2212YQ.",
+      xs: gaussian,
+      ys: nonzero,
+      outputs: ["Gaussian quotient", "Gaussian remainder"],
+      reference: [quotient, sub(x, mul2(y, quotient))],
+      expected: (a2, b2) => {
+        const [u2, v2] = coords(a2), [r3, s2] = coords(b2), d = r3 * r3 + s2 * s2, qr = Math.floor((u2 * r3 + v2 * s2) / d + 0.5), qi = Math.floor((v2 * r3 - u2 * s2) / d + 0.5);
+        return [vec("c", qr, qi), vec("c", u2 - (r3 * qr - s2 * qi), v2 - (r3 * qi + s2 * qr))];
+      }
+    });
+  }
+  {
+    const [a02, a1, a2, a3] = coefficients(x), u2 = f("inv", a02), b1 = mul2(a1, u2), b2 = mul2(a2, u2), b3 = mul2(a3, u2);
+    const v1 = neg(b1), v2 = neg(add2(b2, mul2(b1, v1))), v3 = neg(add2(add2(b3, mul2(b1, v2)), mul2(b2, v1)));
+    const [, n1, n22, n32] = coefficients(mul2(u2, x)), w1 = neg(n1), w2 = neg(add2(n22, mul2(n1, w1))), w3 = neg(add2(add2(n32, mul2(n1, w2)), mul2(n22, w1)));
+    object629Alternatives.set(90, [[mul2(u2, horner([one, w1, w2, w3], t))]]);
+    order({
+      slot: 90,
+      d: 3,
+      name: "Formal inverse",
+      goal: "P(t)Q(t) \u2261 1 mod t\u2074 \xB7 deg Q \u2264 3",
+      brief: "Produce the unique polynomial Q of degree at most three such that all four lowest coefficients of P\xB7Q equal those of 1. This is a truncated formal reciprocal, not an ordinary numerical inverse.",
+      range: "deg P\u22643 and P(0)\u22600; rational coefficients allowed.",
+      lead: "Compare coefficients of equal powers. The nonzero constant coefficient determines each new reciprocal coefficient from the ones before it.",
+      hint: "Extract a\u2080=P(0), a\u2081=P\u2032(0), a\u2082=P\u2033(0)/2, a\u2083=P\u2034(0)/6. Starting q\u2080=1/a\u2080, use q\u2096=\u2212(\u03A3 a\u2C7Cq\u2096\u208B\u2C7C)/a\u2080 for k=1,2,3. Assemble with Horner\u2019s rule.",
+      xs: polys.filter((a4) => a4.v[0][0] !== 0n),
+      outputs: ["Truncated reciprocal"],
+      reference: [mul2(u2, horner([one, v1, v2, v3], t))],
+      expected: (a4) => {
+        const cs = [D(O, entry(a4, 0))];
+        for (let k = 1; k <= 3; k++) {
+          let s2 = Z2;
+          for (let j = 1; j <= k; j++) s2 = A2(s2, M2(entry(a4, j), cs[k - j]));
+          cs.push(D(S(Z2, s2), entry(a4, 0)));
+        }
+        return [poly(cs)];
+      }
+    });
+  }
+  {
+    const p03 = comp(x, z), p13 = comp(x, one), p23 = comp(x, two), p32 = comp(x, three);
+    const d0 = sub(p13, p03), d1 = sub(p23, p13), d2 = sub(p32, p23), dd0 = sub(d1, d0), dd1 = sub(d2, d1), ddd = sub(dd1, dd0);
+    const b2 = mul2(t, sub(t, one)), b3 = mul2(b2, sub(t, two)), b4 = mul2(b3, sub(t, three));
+    const [c03, c14, c22, c32] = coefficients(x), h2 = div(b2, two);
+    const factored = add2(mul2(c03, t), mul2(h2, add2(add2(c14, mul2(c22, div(sub(mul2(two, t), one), three))), mul2(c32, h2))));
+    object629Alternatives.set(92, [[factored]]);
+    order({
+      slot: 92,
+      d: 3,
+      name: "Discrete primitive",
+      goal: "Q(t+1) \u2212 Q(t) = P(t) \xB7 Q(0)=0",
+      brief: "Construct the unique polynomial Q that has forward difference P and vanishes at zero. The result is a whole polynomial; for positive integers n it equals the sum of P(k) for 0\u2264k<n.",
+      range: "deg P\u22643, including constants, zero and rational coefficients.",
+      lead: "Use the falling-factorial basis. Taking a forward difference lowers the binomial-polynomial index by one.",
+      hint: "Extract coefficients c\u2080\u2026c\u2083 using derivatives at zero and factorials. Set h=t(t\u22121)/2. Sum powers using Q=c\u2080t+h[c\u2081+c\u2082(2t\u22121)/3+c\u2083h]. Alternatively use the falling-factorial Newton basis.",
+      xs: polys,
+      outputs: ["Discrete primitive"],
+      reference: [add2(add2(mul2(p03, t), mul2(d0, div(b2, two))), add2(mul2(dd0, div(b3, six)), mul2(ddd, div(b4, twentyFour))))],
+      expected: (a2) => {
+        const u2 = rawT, v2 = S(u2, O), uv = M2(u2, v2), basis = [u2, D(uv, N(2)), D(M2(uv, S(M2(N(2), u2), O)), N(6)), D(M2(uv, uv), N(4))];
+        return [basis.reduce((s2, b5, j) => A2(s2, M2(b5, entry(a2, j))), Z2)];
+      }
+    });
+  }
+  {
+    const r3 = sub(y, x), u2 = at0(diff(r3)), v2 = at0(r3), b2 = at0(diff(x)), c6 = at0(x);
+    const result = add2(sub(mul2(sq(u2), c6), mul2(mul2(u2, v2), b2)), sq(v2));
+    order({
+      slot: 94,
+      d: 3,
+      name: "Resultant forge",
+      goal: "Resultant of P,Q \xB7 degree of gcd(P,Q)",
+      brief: "Both inputs are monic quadratics. Deliver their resultant to D1 and the degree of their monic greatest common divisor to D2. Include identical polynomials, a shared root and completely coprime pairs.",
+      range: "Monic quadratics t\xB2+bt+c with b,c integers between \u22122 and 2.",
+      lead: "Subtract the two quadratics. The difference is at most linear. Evaluate that difference at the two roots of P without explicitly solving for them.",
+      hint: "Write Q\u2212P=ut+v and P=t\xB2+bt+c. The resultant is u\xB2c\u2212uvb+v\xB2. The gcd degree is Tester(resultant,0)+Tester(P,Q).",
+      xs: monic,
+      ys: monic,
+      outputs: ["Resultant", "GCD degree"],
+      reference: [result, add2(test(result, z), test(x, y))],
+      expected: (a2, b3) => {
+        const [c7, h2] = [int(a2, 0), int(a2, 1)], [e, j] = [int(b3, 0), int(b3, 1)], mat3 = [[1, h2, c7, 0], [0, 1, h2, c7], [1, j, e, 0], [0, 1, j, e]];
+        const determinant = (m3) => m3.length === 1 ? m3[0][0] : m3[0].reduce((s2, n4, k) => s2 + (-1) ** k * n4 * determinant(m3.slice(1).map((r4) => r4.filter((_, l) => l !== k))), 0);
+        const d = determinant(mat3);
+        return [N(d), N(d === 0 ? eq(a2, b3) ? 2 : 1 : 0)];
+      }
+    });
+  }
+  {
+    const mu = sub(tr(x), y), p4 = div(sub(x, mu), sub(y, mu));
+    const eigenvalues = unique([...seq2(-3, 4).map((n4) => num(n4)), num(1, 2), num(3, 2)]);
+    const other = (a2, l) => S(op("tr", a2), l);
+    order({
+      slot: 100,
+      d: 4,
+      name: "Spectral separators",
+      goal: "Complementary spectral projectors for \u03BB and \u03BC",
+      brief: "X supplies a matrix A and Y one of its two distinct real rational eigenvalues \u03BB. Construct the projector onto its \u03BB-eigenspace along the other eigenspace; D2 receives the complementary projector. A need not be symmetric.",
+      range: "Exact 2\xD72 matrices with two distinct eigenvalues, both rational; Y is an eigenvalue.",
+      lead: "A linear polynomial in A can take the values 1 and 0 on the two eigenspaces.",
+      hint: "The other eigenvalue is \u03BC=tr(A)\u2212\u03BB. D1 receives (A\u2212\u03BCI)/(\u03BB\u2212\u03BC); D2 receives I minus that projector.",
+      xs: mats,
+      ys: eigenvalues,
+      admit: (a2, b2) => zero(op("det", S(a2, b2))) && !eq(b2, other(a2, b2)),
+      outputs: ["\u03BB-projector", "Complementary projector"],
+      reference: [p4, sub(id, p4)],
+      expected: (a2, l) => {
+        const m3 = other(a2, l), col = (n4) => {
+          const a02 = entry(n4, 0), a1 = entry(n4, 1), a22 = entry(n4, 2), a3 = entry(n4, 3);
+          return !zero(a02) || !zero(a22) ? [a02, a22] : [a1, a3];
+        };
+        const [u2, v2] = col(S(a2, m3)), [r3, s2] = col(S(a2, l)), basis = make("m", u2.v[0], r3.v[0], v2.v[0], s2.v[0]);
+        const p5 = M2(M2(basis, vec("m", 1, 0, 0, 0)), op("inv", basis));
+        return [p5, S(I, p5)];
+      }
+    });
+  }
+  {
+    const determinant = det(x), g2 = test(determinant, z), transpose = trans(x), n4 = tr(mul2(x, transpose));
+    const denominator = add2(determinant, mul2(g2, add2(n4, test(n4, z))));
+    const numerator = add2(mul2(sub(tr(x), x), sub(one, g2)), mul2(transpose, g2));
+    const safe2 = add2(add2(determinant, mul2(g2, n4)), test(n4, z));
+    object629Alternatives.set(101, [[div(f("selector", transpose, sub(tr(x), x), g2), safe2)]]);
+    order({
+      slot: 101,
+      d: 4,
+      name: "Pseudoinverse plant",
+      goal: "Moore\u2013Penrose pseudoinverse A\u207A",
+      brief: "Produce the unique real Moore\u2013Penrose pseudoinverse for every supplied matrix: it must work for rank two, rank one, and the zero matrix. Never divide by zero.",
+      range: "Arbitrary 2\xD72 rational matrices from the bank, including every rank.",
+      lead: "An invertible matrix uses its ordinary inverse; a rank-one matrix uses its transpose divided by its squared Frobenius norm. Handle rank zero separately.",
+      hint: "Let d=det A, h=[d=0], n=tr(AA\u1D40). Select A\u1D40 for h=1 or tr(A)I\u2212A for h=0. Divide by d+hn+[n=0]. The denominator is safe in every rank, including zero.",
+      xs: mats,
+      outputs: ["Pseudoinverse"],
+      reference: [div(numerator, denominator)],
+      expected: (a2) => [!zero(op("det", a2)) ? op("inv", a2) : zero(a2) ? a2 : D(op("trans", a2), rationalNorm(a2))]
+    });
+  }
+  {
+    const [c03, c14, c22, c32] = coefficients(y), trace = tr(x), determinant = det(x), u2 = add2(mul2(c32, trace), c22), v2 = sub(c14, mul2(c32, determinant));
+    const a2 = add2(mul2(u2, trace), v2), b2 = sub(c03, mul2(u2, determinant));
+    order({
+      slot: 103,
+      d: 4,
+      name: "Cayley\u2013Hamilton relay",
+      goal: "P(A) and remainder of P modulo \u03C7_A",
+      brief: "Blue X supplies a matrix A and blue Y a polynomial P with degree at most 3. Deliver P(A) to D1 and the scalar polynomial remainder when P is divided by the characteristic polynomial of A to D2.",
+      range: "All supplied matrices, including singular matrices, paired with constant, linear, quadratic or cubic polynomials.",
+      lead: "Cayley\u2013Hamilton reduces every polynomial of a 2\xD72 matrix to an affine expression in that matrix. Compute the affine coefficients once.",
+      hint: "Extract c\u2080\u2026c\u2083 from P by derivatives at zero (divide by factorials). If T=tr A, D=det A, set U=c\u2083T+c\u2082, V=c\u2081\u2212c\u2083D. Then a=UT+V, b=c\u2080\u2212UD. D1=aA+bI; D2=at+b.",
+      xs: mixedMatrices,
+      ys: polys,
+      outputs: ["Matrix P(A)", "Polynomial remainder"],
+      reference: [add2(mul2(a2, x), b2), add2(mul2(a2, t), b2)],
+      expected: (matrix3, p4) => {
+        let value = M2(Z2, I);
+        for (const v3 of p4.v.slice().reverse()) value = A2(M2(value, matrix3), scalar2(v3));
+        const cs = p4.v.map(scalar2), T3 = op("tr", matrix3), determinant2 = op("det", matrix3);
+        for (let k = cs.length - 1; k >= 2; k--) {
+          cs[k - 1] = A2(cs[k - 1], M2(cs[k], T3));
+          cs[k - 2] = S(cs[k - 2], M2(cs[k], determinant2));
+        }
+        return [value, poly(cs.slice(0, 2))];
+      }
+    });
+  }
+  {
+    const a2 = sq(x), a4 = sq(a2), a8 = sq(a4);
+    order({
+      slot: 104,
+      d: 4,
+      name: "Geometric power plant",
+      goal: "D1: I+A+\u22EF+A\u2077 \xB7 D2: A\u2078",
+      brief: "Deliver the matrix geometric sum of eight terms and the eighth power together. The input may be singular, nilpotent, the identity, or have eigenvalue 1. No assumptions about invertibility are allowed.",
+      range: "Arbitrary 2\xD72 matrices from the bank.",
+      lead: "Double the length of a geometric sum by multiplying by the appropriate factor. Share the powers between the two exports.",
+      hint: "I+A+\u22EF+A\u2077=(I+A)(I+A\xB2)(I+A\u2074). Reuse A\xB2 and A\u2074 to obtain A\u2078 by squaring.",
+      xs: mats,
+      outputs: ["Eight-term sum", "Eighth power"],
+      reference: [mul2(mul2(add2(id, x), add2(id, a2)), add2(id, a4)), a8],
+      expected: (a3) => {
+        let s2 = M2(Z2, I), power = I;
+        for (let j = 0; j < 8; j++) {
+          s2 = A2(s2, power);
+          power = M2(power, a3);
+        }
+        return [s2, power];
+      }
+    });
+  }
+  var is = (a2, b2) => (x3, y3) => eq(x3, a2) && eq(y3, b2);
+  var rank = (a2) => zero(a2) ? 0 : zero(op("det", a2)) ? 1 : 2;
+  var fractional = (a2) => a2.v.some((v2) => v2[1] !== 1n);
+  var degree = (a2) => a2.v.length - 1;
+  function preview(slot2) {
+    switch (slot2) {
+      case 74:
+        return [(a2, b2) => eq(M2(a2, a2), b2), (a2, b2) => op("sub", M2(a2, a2), b2).v[0][0] < 0n, (a2, b2) => op("sub", M2(a2, a2), b2).v[0][0] > 0n, (a2, b2) => fractional(a2) && fractional(b2)];
+      case 77:
+        return [-20, -19, 8, 5, 0].map((n4) => (a2) => eq(a2, num(n4, 12)));
+      case 79:
+        return [num(-5, 4), num(-1, 12), num(1, 2), num(5, 12), num(19, 12)].map((v2) => (a2) => eq(a2, v2));
+      case 85:
+        return [is(Z2, vec("c", 1, 2)), is(vec("c", 1, 1), O), is(N(2), vec("c", 1, -1)), is(vec("c", -1, 2), Z2)];
+      case 86:
+        return [is(O, vec("c", 0, 1)), is(N(2), vec("c", 1, 1)), is(vec("c", -1, 1), vec("c", 1, 1)), is(vec("c", 1, -2), vec("c", 2, -1))];
+      case 87:
+        return [is(O, N(2)), is(N(-1), N(2)), is(vec("c", 1, 1), N(2)), is(vec("c", 2, 1), vec("c", 1, 1)), is(Z2, vec("c", 1, -1))];
+      case 90:
+        return [(a2) => a2.k === "n", (a2) => degree(a2) === 1, (a2) => degree(a2) === 2, (a2) => degree(a2) === 3 && fractional(a2), (a2) => a2.v[0][0] < 0n && degree(a2) === 3];
+      case 92:
+        return [zero, (a2) => degree(a2) === 1, (a2) => degree(a2) === 2, (a2) => degree(a2) === 3 && fractional(a2), (a2) => degree(a2) === 3 && !fractional(a2)];
+      case 94:
+        return [is(vec("p", 1, -2, 1), vec("p", 1, -2, 1)), is(vec("p", 0, -1, 1), vec("p", -1, 0, 1)), is(vec("p", 1, 0, 1), vec("p", 2, 0, 1)), is(vec("p", 1, 1, 1), vec("p", 1, -1, 1))];
+      case 100:
+        return [(a2, b2) => !eq(a2, op("trans", a2)) && eq(b2, N(1)), (a2, b2) => eq(a2, op("trans", a2)), (a2, b2) => fractional(a2) && fractional(b2), (a2, b2) => b2.v[0][0] < 0n];
+      case 101:
+        return [(a2) => rank(a2) === 0, (a2) => rank(a2) === 1 && !eq(a2, op("trans", a2)), (a2) => rank(a2) === 2, (a2) => fractional(a2) && rank(a2) === 1, (a2) => fractional(a2) && rank(a2) === 2];
+      case 103:
+        return [(a2, b2) => zero(a2) && degree(b2) === 3, (a2, b2) => eq(a2, I) && degree(b2) === 3, (a2, b2) => !zero(a2) && zero(M2(a2, a2)) && degree(b2) === 3, (a2, b2) => rank(a2) === 1 && degree(b2) === 2, (a2, b2) => rank(a2) === 2 && fractional(b2)];
+      case 104:
+        return [(a2) => zero(a2), (a2) => eq(a2, I), (a2) => !zero(a2) && zero(M2(a2, a2)), (a2) => eq(a2, vec("m", 0, -1, 1, 0)), (a2) => eq(a2, vec("m", 2, 1, 0, 1))];
+      default:
+        return [];
+    }
+  }
+  var object629References = new Map(specs.map((s2) => [s2.slot, s2.reference]));
+  var object629Tasks = new Map(specs.map((s2) => {
+    const domain3 = s2.xs.flatMap((a2, u2) => (s2.ys ?? [Z2]).map((b2, v2) => ({ a: a2, b: b2, u: u2, v: v2 }))).filter(({ a: a2, b: b2 }) => s2.admit?.(a2, b2) ?? true).map(({ u: u2, v: v2 }) => [u2, v2]);
+    if (domain3.length < 10) throw Error("Insufficient object cases: " + s2.name);
+    const cases = [];
+    for (const test2 of preview(s2.slot)) {
+      const p4 = domain3.find(([u2, v2]) => !cases.some((c6) => c6[0] === u2 && c6[1] === v2) && test2(s2.xs[u2], s2.ys?.[v2] ?? Z2));
+      if (p4) cases.push(p4);
+    }
+    return [s2.slot, { name: s2.name, goal: s2.goal, brief: s2.brief, range: s2.range + " \xB7 " + domain3.length + " admissible " + (s2.ys ? "pairs" : "values") + ".", lead: s2.lead, hint: s2.hint, outputs: s2.outputs, par: object629Pars[s2.slot] ?? 1, pair: !!s2.ys, domain: domain3, cases, object: { d: s2.d, banks: s2.ys ? [s2.xs, s2.ys] : [s2.xs], expected: s2.expected }, evaluate: () => {
+      throw Error("Object task requires object evaluation");
+    } }];
+  }));
+
   // src/routing-lab.ts
-  var domain = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => [lo + i2, 0]);
-  var last = (r3, n4) => r3.slice(-n4).map((x2) => x2.input[0]);
-  var every = (period, lanes2) => ({ period, active: (row, lane2) => row % period === period - 1 && lane2 < lanes2, origins: (row) => Array.from({ length: period }, (_, i2) => row - period + 1 + i2) });
+  var domain = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i3) => [lo + i3, 0]);
+  var last = (r3, n4) => r3.slice(-n4).map((x3) => x3.input[0]);
+  var every = (period, lanes2) => ({ period, active: (row, lane2) => row % period === period - 1 && lane2 < lanes2, origins: (row) => Array.from({ length: period }, (_, i3) => row - period + 1 + i3) });
   var phased = (period) => ({ period, active: (row, lane2) => row % period === lane2, origins: (row) => [row] });
   var task = (name2, goal2, par, brief, lead, hint, outputs, routing2, evaluate, lo = -9, hi = 9) => ({
     name: name2,
@@ -1818,7 +2262,7 @@
       "Feed the Distributor from behind. Facing right, connect the front outlet to D1 and the bottom outlet to D2. Leave the top outlet unconnected.",
       ["Odd positions", "Even positions"],
       phased(2),
-      (x2) => [x2, x2]
+      (x3) => [x3, x3]
     ),
     task(
       "Parallel ledgers",
@@ -1829,7 +2273,7 @@
       "Connect the front and clockwise outlets of one Distributor to two Accumulators configured for Sum. Send each accumulator to its own depot.",
       ["Odd prefix", "Even prefix"],
       phased(2),
-      (_x, _y, r3) => [0, 1].map((k) => r3.reduce((s2, v2, i2) => s2 + (i2 % 2 === k ? v2.input[0] : 0), 0))
+      (_x, _y, r3) => [0, 1].map((k) => r3.reduce((s2, v2, i3) => s2 + (i3 % 2 === k ? v2.input[0] : 0), 0))
     ),
     task(
       "Pair subtractor",
@@ -1924,14 +2368,14 @@
       5
     )
   ];
-  var routingSlots = routingTasks.map((_, i2) => 105 + i2);
+  var routingSlots = routingTasks.map((_, i3) => 105 + i3);
 
   // src/congruence-lab.ts
-  var mod2 = (x2, m3) => (x2 % m3 + m3) % m3;
-  var is = (x2, m3, r3) => mod2(x2, m3) === r3;
-  var one = (xs) => xs.map((x2) => [x2, 0]);
-  var domain2 = (lo, hi) => one(Array.from({ length: hi - lo + 1 }, (_, i2) => lo + i2));
-  var pairs = (lo, hi) => domain2(lo, hi).flatMap(([x2]) => domain2(lo, hi).map(([y2]) => [x2, y2]));
+  var mod2 = (x3, m3) => (x3 % m3 + m3) % m3;
+  var is2 = (x3, m3, r3) => mod2(x3, m3) === r3;
+  var one2 = (xs) => xs.map((x3) => [x3, 0]);
+  var domain2 = (lo, hi) => one2(Array.from({ length: hi - lo + 1 }, (_, i3) => lo + i3));
+  var pairs = (lo, hi) => domain2(lo, hi).flatMap(([x3]) => domain2(lo, hi).map(([y3]) => [x3, y3]));
   var route = (name2, goal2, par, brief, lead, hint, outputs, dispatch2, range3, admissible, cases, pair2 = false) => ({
     name: name2,
     goal: goal2,
@@ -1946,7 +2390,7 @@
     cases,
     pair: pair2,
     batchSize: outputs.length === 1 ? 20 : 16,
-    evaluate: (x2) => outputs.map(() => x2)
+    evaluate: (x3) => outputs.map(() => x3)
   });
   var yesNo = ["Matches", "Does not match"];
   var congruenceTasks = [
@@ -1958,10 +2402,10 @@
       "Combine two Boolean equality tests, or use the Chinese remainder theorem to reduce the tests to one.",
       "The conditions are equivalent to X mod 12 = 10. Split X, test the remainder on one branch, feed the original X and the Boolean result into Switch. True goes forward, false clockwise.",
       yesNo,
-      (x2) => is(x2, 3, 1) && is(x2, 4, 2) ? 0 : 1,
+      (x3) => is2(x3, 3, 1) && is2(x3, 4, 2) ? 0 : 1,
       "\u221224 \u2264 X \u2264 47.",
       domain2(-24, 47),
-      one([10, -2, 22, 9, 13, 14, 0, -1])
+      one2([10, -2, 22, 9, 13, 14, 0, -1])
     ),
     route(
       "Triple lock",
@@ -1971,10 +2415,10 @@
       "Each Tester returns 0 or 1. Their product is 1 exactly when all three congruences hold. The three moduli are coprime.",
       "Split the input into three tests and a data line. Test each remainder against its required residue, multiply the three flags, then route the untouched X with Switch. Alternatively reduce the three conditions to one CRT class.",
       yesNo,
-      (x2) => is(x2, 7, 2) && is(x2, 11, 4) && is(x2, 13, 3) ? 0 : 1,
+      (x3) => is2(x3, 7, 2) && is2(x3, 11, 4) && is2(x3, 13, 3) ? 0 : 1,
       "\u2212360 \u2264 X \u2264 660.",
       domain2(-360, 660),
-      one([653, -348, 652, 654, 0])
+      one2([653, -348, 652, 654, 0])
     ),
     route(
       "Exclusive windows",
@@ -1984,10 +2428,10 @@
       "The conditions can overlap. A sum of two Boolean flags equals 1 precisely when one condition holds.",
       "Test X mod 6 = 1 and X mod 8 = 5. Add the flags, compare that sum to 1, and send the original input through a Switch controlled by this result.",
       yesNo,
-      (x2) => Number(is(x2, 6, 1)) + Number(is(x2, 8, 5)) === 1 ? 0 : 1,
+      (x3) => Number(is2(x3, 6, 1)) + Number(is2(x3, 8, 5)) === 1 ? 0 : 1,
       "\u221248 \u2264 X \u2264 71.",
       domain2(-48, 71),
-      one([1, 5, 13, 0, -11, -7, 7, 21, 37])
+      one2([1, 5, 13, 0, -11, -7, 7, 21, 37])
     ),
     route(
       "Phase agreement",
@@ -1997,7 +2441,7 @@
       "Translate congruence between two numbers into divisibility of their difference. The moduli need not be coprime.",
       "Subtract Y from a copy of X. The condition is (X\u2212Y) mod lcm(4,6) = 0. Use the resulting flag to route the original X.",
       yesNo,
-      (x2, y2) => is(x2 - y2, 4, 0) && is(x2 - y2, 6, 0) ? 0 : 1,
+      (x3, y3) => is2(x3 - y3, 4, 0) && is2(x3 - y3, 6, 0) ? 0 : 1,
       "\u221218 \u2264 X,Y \u2264 18.",
       pairs(-18, 18),
       [[0, 0], [12, 0], [-18, 6], [1, 5], [6, 0], [7, 1], [-12, 0], [18, -18]],
@@ -2011,10 +2455,10 @@
       "Use the two flags to build both the intersection and union; the same intersection flag can split two synchronized streams.",
       "Compute AND and OR from copies of the flags. Split AND to route X and OR in two synchronized Switches. X on the true branch goes to D1; discard the corresponding OR flag (always 1) with an Even filter. On the false branches, use OR to route X to D2 or D3.",
       ["Both", "Exactly one", "Neither"],
-      (x2) => 2 - Number(is(x2, 3, 1)) - Number(is(x2, 5, 2)),
+      (x3) => 2 - Number(is2(x3, 3, 1)) - Number(is2(x3, 5, 2)),
       "\u221230 \u2264 X \u2264 59.",
       domain2(-30, 59),
-      one([7, 1, 2, 0, -8, -3, -2, 22, 11])
+      one2([7, 1, 2, 0, -8, -3, -2, 22, 11])
     ),
     route(
       "Four-way sorter",
@@ -2024,10 +2468,10 @@
       "Use a decision tree. A second test must stay synchronized with its branch of the original stream.",
       "Compute both flags. Split C1 to drive two Switches: one routes X, the other routes the C2 flag. Each resulting data branch receives its own synchronized C2 stream; use two more Switches for all four destinations.",
       ["Both", "C1 only", "C2 only", "Neither"],
-      (x2) => (is(x2, 3, 1) ? 0 : 2) + (is(x2, 4, 2) ? 0 : 1),
+      (x3) => (is2(x3, 3, 1) ? 0 : 2) + (is2(x3, 4, 2) ? 0 : 1),
       "\u221236 \u2264 X \u2264 47.",
       domain2(-36, 47),
-      one([10, 1, 2, 0, -2, -5, -6, -1, 22])
+      one2([10, 1, 2, 0, -2, -5, -6, -1, 22])
     ),
     route(
       "Paired congruence gate",
@@ -2037,7 +2481,7 @@
       "The sum and difference provide independent tests. Copy the two input streams before computing them.",
       "Build X+Y and X\u2212Y on separate branches. Use Remainder and Tester to get two flags. Multiply them, then route an untouched copy of X with Switch.",
       yesNo,
-      (x2, y2) => is(x2 + y2, 5, 2) && is(x2 - y2, 4, 1) ? 0 : 1,
+      (x3, y3) => is2(x3 + y3, 5, 2) && is2(x3 - y3, 4, 1) ? 0 : 1,
       "\u221210 \u2264 X,Y \u2264 10.",
       pairs(-10, 10),
       [[4, 3], [2, 0], [1, 1], [0, 0], [-4, -5], [6, 1], [4, -1], [9, 8], [-1, -6]],
@@ -2054,9 +2498,9 @@
       lead: "Find two coefficients that are 1 modulo one modulus and 0 modulo the other.",
       hint: "Write N = X + 5k. Since 5\u207B\xB9 \u2261 3 (mod 7), choose k = 3(Y\u2212X) mod 7. Then N lies between 0 and 34 and meets both conditions.",
       outputs: ["Reconstructed integer"],
-      domain: Array.from({ length: 5 }, (_, x2) => Array.from({ length: 7 }, (_2, y2) => [x2, y2])).flat(),
+      domain: Array.from({ length: 5 }, (_, x3) => Array.from({ length: 7 }, (_2, y3) => [x3, y3])).flat(),
       cases: [[0, 0], [4, 6], [4, 0], [0, 6], [1, 1], [2, 3], [3, 5]],
-      evaluate: (x2, y2) => [mod2(21 * x2 + 15 * y2, 35)]
+      evaluate: (x3, y3) => [mod2(21 * x3 + 15 * y3, 35)]
     },
     route(
       "Triple residue sieve",
@@ -2066,10 +2510,10 @@
       "Reduce the three conditions to one CRT class. Multiplying X by a Boolean flag makes unwanted inputs zero.",
       "The conditions are equivalent to X mod 105 = 11. Multiply the original X by a Tester flag, then use a Filter set to Nonzero to remove the rejected items. Zero never satisfies these conditions.",
       ["Solutions"],
-      (x2) => is(x2, 3, 2) && is(x2, 5, 1) && is(x2, 7, 4) ? 0 : -1,
+      (x3) => is2(x3, 3, 2) && is2(x3, 5, 1) && is2(x3, 7, 4) ? 0 : -1,
       "\u2212220 \u2264 X \u2264 230.",
       domain2(-220, 230),
-      one([11, -94, 116, 12, 0])
+      one2([11, -94, 116, 12, 0])
     ),
     route(
       "Zero-safe sieve",
@@ -2079,33 +2523,33 @@
       "A Nonzero filter would discard a valid zero. Encode solutions so that the discarded sentinel cannot collide with any of them.",
       "Compute the flag for X mod 12 = 0. Multiply (X+1) by the flag; filter nonzero items, then subtract 1. This preserves even the valid input zero.",
       ["Solutions"],
-      (x2) => is(x2, 4, 0) && is(x2, 6, 0) ? 0 : -1,
+      (x3) => is2(x3, 4, 0) && is2(x3, 6, 0) ? 0 : -1,
       "\u221236 \u2264 X \u2264 36.",
       domain2(-36, 36),
-      one([0, 12, -12, 1, -1])
+      one2([0, 12, -12, 1, -1])
     )
   ];
-  var congruenceSlots = congruenceTasks.map((_, i2) => 113 + i2);
+  var congruenceSlots = congruenceTasks.map((_, i3) => 113 + i3);
 
   // src/laboratory.ts
-  var seq2 = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => i2 + lo);
+  var seq3 = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i3) => i3 + lo);
   function scope(hi, pair2 = false, lo = 0) {
-    const xs = seq2(lo, hi);
-    const domain3 = xs.flatMap((x2) => (pair2 ? xs : [0]).map((y2) => [x2, y2]));
+    const xs = seq3(lo, hi);
+    const domain3 = xs.flatMap((x3) => (pair2 ? xs : [0]).map((y3) => [x3, y3]));
     return { domain: domain3, pair: pair2, range: lo + " \u2264 " + (pair2 ? "X, Y" : "X") + " \u2264 " + hi + "." };
   }
-  var one2 = (xs) => xs.map((x2) => [x2, 0]);
-  var wt = (x2) => x2.toString(2).split("1").length - 1;
-  function valuation(x2) {
+  var one3 = (xs) => xs.map((x3) => [x3, 0]);
+  var wt = (x3) => x3.toString(2).split("1").length - 1;
+  function valuation(x3) {
     let n4 = 0;
-    while (x2 % 2 === 0) {
+    while (x3 % 2 === 0) {
       n4++;
-      x2 /= 2;
+      x3 /= 2;
     }
     return n4;
   }
-  function factors(x2) {
-    return seq2(1, x2).filter((d) => x2 % d === 0).length;
+  function factors(x3) {
+    return seq3(1, x3).filter((d) => x3 % d === 0).length;
   }
   var stream = { ...scope(9), history: true };
   var word = scope(15, true);
@@ -2126,13 +2570,13 @@
   function task2(s2, name2, goal2, par, brief, lead, hint, evaluate, cases, outputs = ["Result"]) {
     return { ...s2, name: name2, goal: goal2, par, brief, lead, hint, evaluate, cases, outputs };
   }
-  var gray = (x2) => x2 ^ x2 >> 1;
+  var gray = (x3) => x3 ^ x3 >> 1;
   var binaryLead = "Isolate each bit with a remainder by 2, then pass the quotient by 2 to the next stage.";
   var bitHint = "Read bits from high to low. Rebuild the word by doubling the running result and adding the next bit.";
   var weighted = "A source of 1s feeding an Accumulator gives the row number, starting at 1.";
   var bitInput = scope(31);
   var ordered = { ...scope(12, true, 1), range: "1 \u2264 Y \u2264 X \u2264 12." };
-  ordered.domain = ordered.domain.filter(([x2, y2]) => y2 <= x2);
+  ordered.domain = ordered.domain.filter(([x3, y3]) => y3 <= x3);
   var easy = [
     task2(
       scope(999),
@@ -2142,11 +2586,11 @@
       "Keep summing the decimal digits of X until one digit remains. Zero stays zero.",
       "Digit sums preserve one residue class modulo 9.",
       "Use 1 + ((X \u2212 1) mod 9) for positive inputs. Subtract 9 \xD7 Tester(X,0) to fix zero.",
-      (x2) => {
-        while (x2 > 9) x2 = [...String(x2)].reduce((s2, d) => s2 + Number(d), 0);
-        return [x2];
+      (x3) => {
+        while (x3 > 9) x3 = [...String(x3)].reduce((s2, d) => s2 + Number(d), 0);
+        return [x3];
       },
-      one2([0, 9, 10, 99, 999])
+      one3([0, 9, 10, 99, 999])
     ),
     task2(
       scope(63, false, 1),
@@ -2156,8 +2600,8 @@
       "Count the factors of 2 in X, including multiplicity. For example, 40 gives 3.",
       "Count the successive powers of 2 that divide X.",
       "Sum Tester(X mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.",
-      (x2) => [valuation(x2)],
-      one2([1, 3, 8, 32, 48])
+      (x3) => [valuation(x3)],
+      one3([1, 3, 8, 32, 48])
     ),
     task2(
       scope(199),
@@ -2167,12 +2611,12 @@
       "Find the number of trailing decimal zeros of X factorial. Include 0! = 1.",
       "The factors of 5 are scarcer than the factors of 2.",
       "Chain three quotients by 5. Add all three outputs to count the multiples of 5, 25 and 125.",
-      (x2) => {
+      (x3) => {
         let n4 = 1n;
-        for (let i2 = 2; i2 <= x2; i2++) n4 *= BigInt(i2);
+        for (let i3 = 2; i3 <= x3; i3++) n4 *= BigInt(i3);
         return [String(n4).match(/0*$/)[0].length];
       },
-      one2([0, 5, 24, 25, 125])
+      one3([0, 5, 24, 25, 125])
     ),
     task2(
       scope(12, false, 1),
@@ -2182,8 +2626,8 @@
       "Count all positive divisors of X, including 1 and X once each if they coincide.",
       "Every positive divisor except X is at most X/2.",
       "Count divisors 1 to 6 using zero remainders. Add 1 for X itself only when X \u2265 7, using (X + 6) div 13.",
-      (x2) => [factors(x2)],
-      one2([1, 2, 4, 9, 12])
+      (x3) => [factors(x3)],
+      one3([1, 2, 4, 9, 12])
     ),
     task2(
       ordered,
@@ -2193,9 +2637,9 @@
       "Send the smallest positive multiple shared by both inputs.",
       "Relate the common multiple to the common divisor.",
       "Branch both inputs before Euclid\u2019s workshop. Divide the product XY by the GCD using Quotient.",
-      (x2, y2) => {
-        let n4 = x2;
-        while (n4 % y2) n4 += x2;
+      (x3, y3) => {
+        let n4 = x3;
+        while (n4 % y3) n4 += x3;
         return [n4];
       },
       [
@@ -2213,8 +2657,8 @@
       "Sum all positive integers at most X that are divisible by 3 or 5. Count each integer only once.",
       "Whole arithmetic progressions can be summed in a few operations. Which terms overlap?",
       "For d = 3, 5 and 15 set n = X div d and S(d) = dn(n+1) div 2. Send S(3) + S(5) \u2212 S(15).",
-      (x2) => [seq2(1, x2).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
-      one2([0, 3, 5, 15, 30])
+      (x3) => [seq3(1, x3).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
+      one3([0, 3, 5, 15, 30])
     ),
     task2(
       scope(63),
@@ -2224,11 +2668,11 @@
       "Strip every factor of two from X. Send 0 for X = 0.",
       "Remove factors of 16, 4 and 2 in descending order when possible.",
       "For d = 16, 4, 2 use n div (1 + (d \u2212 1) \xD7 Tester(n mod d,0)). Chain the stages.",
-      (x2) => {
-        while (x2 && x2 % 2 === 0) x2 /= 2;
-        return [x2];
+      (x3) => {
+        while (x3 && x3 % 2 === 0) x3 /= 2;
+        return [x3];
       },
-      one2([0, 1, 16, 32, 48])
+      one3([0, 1, 16, 32, 48])
     )
   ];
   var bits = [
@@ -2240,8 +2684,8 @@
       "Flip all four bits, including leading zeros. Send the resulting unsigned integer.",
       "Which four-bit word has every bit set?",
       "Subtract X from 15. Build 15 as 3 \xD7 (2 + 3).",
-      (x2) => [15 ^ x2],
-      one2([0, 1, 7, 8, 15])
+      (x3) => [15 ^ x3],
+      one3([0, 1, 7, 8, 15])
     ),
     task2(
       short,
@@ -2251,7 +2695,7 @@
       "Set a bit precisely when both corresponding input bits are 1.",
       binaryLead,
       "Multiply each matching bit pair. " + bitHint,
-      (x2, y2) => [x2 & y2],
+      (x3, y3) => [x3 & y3],
       pairs2
     ),
     task2(
@@ -2262,7 +2706,7 @@
       "Set a bit if either input has it set, including when both do.",
       "An ordinary sum overcounts the common bits.",
       "Compute W = X AND Y by multiplying corresponding bits and recombining. Deliver X + Y \u2212 W.",
-      (x2, y2) => [x2 | y2],
+      (x3, y3) => [x3 | y3],
       pairs2
     ),
     task2(
@@ -2273,7 +2717,7 @@
       "Set a bit exactly when the two input bits differ.",
       "What is the parity of the sum of two bits?",
       "Use (a+b) mod 2 at each bit. " + bitHint,
-      (x2, y2) => [x2 ^ y2],
+      (x3, y3) => [x3 ^ y3],
       words
     ),
     task2(
@@ -2284,7 +2728,7 @@
       "Flip the four bits of the bitwise AND. Keep leading zeros before flipping.",
       "First find which positions must be zero.",
       "Build X AND Y by multiplying bit pairs. Subtract this four-bit word from 15.",
-      (x2, y2) => [15 ^ x2 & y2],
+      (x3, y3) => [15 ^ x3 & y3],
       words
     ),
     task2(
@@ -2295,8 +2739,8 @@
       "Read the four-bit word backwards. For example, 3 is 0011 and gives 1100, or 12.",
       binaryLead,
       "Start with the low bit. Double the result and add the next bit, three times.",
-      (x2) => [parseInt(x2.toString(2).padStart(4, "0").split("").reverse().join(""), 2)],
-      one2([0, 1, 3, 8, 15])
+      (x3) => [parseInt(x3.toString(2).padStart(4, "0").split("").reverse().join(""), 2)],
+      one3([0, 1, 3, 8, 15])
     ),
     task2(
       word,
@@ -2306,7 +2750,7 @@
       "Count positions where the four-bit representations differ.",
       "Give each disagreement the same weight.",
       "Add the four values (a+b) mod 2 for matching pairs of bits.",
-      (x2, y2) => [wt(x2 ^ y2)],
+      (x3, y3) => [wt(x3 ^ y3)],
       words
     ),
     task2(
@@ -2317,8 +2761,8 @@
       "Produce the reflected Gray code of X. Start with 0,1. To add a bit, prefix the list with 0 and its reverse with 1, then concatenate. Index from zero.",
       "Adjacent binary digits determine a Gray digit.",
       "The top bit stays unchanged. For each lower bit, use the parity of that bit plus its immediate higher neighbour. " + bitHint,
-      (x2) => [gray(x2)],
-      one2([0, 1, 2, 7, 16, 31])
+      (x3) => [gray(x3)],
+      one3([0, 1, 2, 7, 16, 31])
     ),
     task2(
       bitInput,
@@ -2328,8 +2772,8 @@
       "Treat X as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
       "Start from the most significant bit. Each 1 in the Gray word toggles the decoded bit.",
       "Copy the first bit. Each next decoded bit is the sum of the preceding decoded bit and the incoming Gray bit modulo 2. " + bitHint,
-      (x2) => [seq2(0, 31).find((n4) => gray(n4) === x2)],
-      one2([0, 1, 3, 7, 16, 31])
+      (x3) => [seq3(0, 31).find((n4) => gray(n4) === x3)],
+      one3([0, 1, 3, 7, 16, 31])
     ),
     task2(
       word,
@@ -2339,7 +2783,7 @@
       "Send the low four bits of X + Y to depot 1 and the carry out of the word to depot 2.",
       "Which modulus discards the overflow?",
       "Split X + Y. Use Remainder and Quotient with a shared 16.",
-      (x2, y2) => [x2 + y2 & 15, x2 + y2 >> 4],
+      (x3, y3) => [x3 + y3 & 15, x3 + y3 >> 4],
       [
         [0, 0],
         [7, 8],
@@ -2356,7 +2800,7 @@
       "Build a six-bit word. From most significant to least significant, use X\u2082 Y\u2082 X\u2081 Y\u2081 X\u2080 Y\u2080.",
       "Each pair of digits forms one base-four digit.",
       "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating X and Y.",
-      (x2, y2) => [seq2(0, 2).reduce((s2, i2) => s2 + ((x2 >> i2 & 1) * 2 + (y2 >> i2 & 1)) * 4 ** i2, 0)],
+      (x3, y3) => [seq3(0, 2).reduce((s2, i3) => s2 + ((x3 >> i3 & 1) * 2 + (y3 >> i3 & 1)) * 4 ** i3, 0)],
       pairs2
     )
   ];
@@ -2369,7 +2813,7 @@
       "Return the smaller number of steps between X and Y around a twelve-position dial. Either direction is allowed.",
       "Compute both directed distances, then take the minimum.",
       "Use a = (X\u2212Y) mod 12, b = 12\u2212a and d = a\u2212b. Send b \u2212 d \xD7 (d div 16).",
-      (x2, y2) => [Math.min(Math.abs(x2 - y2), 12 - Math.abs(x2 - y2))],
+      (x3, y3) => [Math.min(Math.abs(x3 - y3), 12 - Math.abs(x3 - y3))],
       [
         [11, 0],
         [0, 11],
@@ -2385,13 +2829,13 @@
       "Pay X with the fewest coins of values 1, 3 and 4. Unlimited supplies.",
       "For 6, two threes beat a four and two ones. Which totals cannot be paid with the theoretical minimum?",
       "Start from (X + 3) div 4. Add Tester(X,2) for the single exception.",
-      (x2) => {
+      (x3) => {
         const dp = [0];
-        for (let i2 = 1; i2 <= x2; i2++)
-          dp.push(1 + Math.min(...[1, 3, 4].filter((d) => d <= i2).map((d) => dp[i2 - d])));
-        return [dp[x2]];
+        for (let i3 = 1; i3 <= x3; i3++)
+          dp.push(1 + Math.min(...[1, 3, 4].filter((d) => d <= i3).map((d) => dp[i3 - d])));
+        return [dp[x3]];
       },
-      one2([0, 2, 5, 6, 9, 10])
+      one3([0, 2, 5, 6, 9, 10])
     ),
     task2(
       scope(999),
@@ -2401,8 +2845,8 @@
       "Send 1 if the decimal writing of X is a palindrome, otherwise 0. No leading zeros.",
       "The matching test depends on the number of digits.",
       "Let p = X div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise X. Switch with Tester flags.",
-      (x2) => [Number(String(x2) === String(x2).split("").reverse().join(""))],
-      one2([0, 7, 10, 11, 101, 110, 999])
+      (x3) => [Number(String(x3) === String(x3).split("").reverse().join(""))],
+      one3([0, 7, 10, 11, 101, 110, 999])
     ),
     task2(
       stream,
@@ -2412,8 +2856,8 @@
       "For each new value, send 1 if the preceding value is strictly higher than both neighbours. Send 0 for the first two rows.",
       "Delay a copy twice to compare three consecutive values.",
       "Use Lag for the previous value p and another Lag for q. Multiply the quotients (X\u2212p) div 10 and (q\u2212p) div 10. Suppress row two with a delayed stream of ones delayed twice.",
-      (x2, y2, r3) => [Number(r3.length > 2 && r3.at(-2).input[0] > Math.max(x2, r3.at(-3).input[0]))],
-      one2([6, 1, 7, 7, 2, 8, 0])
+      (x3, y3, r3) => [Number(r3.length > 2 && r3.at(-2).input[0] > Math.max(x3, r3.at(-3).input[0]))],
+      one3([6, 1, 7, 7, 2, 8, 0])
     ),
     task2(
       stream,
@@ -2423,11 +2867,11 @@
       "Send nine times the population variance of the last three values, padding missing values with zero on the left.",
       "Three times the sum of squares differs from the square of the sum.",
       "Use X, Lag(X), Lag(Lag(X)). Send 3 times their sum of squares minus the square of their sum.",
-      (x2, y2, r3) => {
+      (x3, y3, r3) => {
         const a2 = [0, 0, ...r3.map((v2) => v2.input[0])].slice(-3);
         return [a2.reduce((s2, n4, j) => s2 + (n4 - a2[(j + 1) % 3]) ** 2, 0)];
       },
-      one2([3, 3, 3, 0, 9])
+      one3([3, 3, 3, 0, 9])
     ),
     task2(
       stream,
@@ -2437,14 +2881,14 @@
       "After n rows, send nX\u2081 + (n\u22121)X\u2082 + \u2026 + X\u2099. The oldest value has the largest weight.",
       "How much does the answer increase when the next value arrives?",
       "Chain two Sum accumulators. The second keeps adding each prefix sum.",
-      (x2, y2, r3) => [r3.reduce((s2, a2, i2) => s2 + (r3.length - i2) * a2.input[0], 0)],
-      one2([2, 0, 1, 3])
+      (x3, y3, r3) => [r3.reduce((s2, a2, i3) => s2 + (r3.length - i3) * a2.input[0], 0)],
+      one3([2, 0, 1, 3])
     )
   ];
   var PROBES = 5;
   function query(task3, values) {
     const rows2 = [];
-    const samples2 = task3.history ? values.map((x2) => [x2]) : [values];
+    const samples2 = task3.history ? values.map((x3) => [x3]) : [values];
     return samples2.map((input) => {
       rows2.push({ input });
       return task3.evaluate(input[0], input[1] ?? 0, rows2)[0];
@@ -2455,7 +2899,7 @@
     if (task3.history ? values.length < 1 || values.length > 6 : values.length !== (task3.pair ? 2 : 1))
       return task3.history ? "Enter one to six values." : "Enter each input.";
     if (!values.every(Number.isSafeInteger) || !values.every(
-      (x2, i2) => task3.history || i2 === 0 ? task3.domain.some((d) => d[0] === x2) : task3.domain.some((d) => d[0] === values[0] && d[1] === x2)
+      (x3, i3) => task3.history || i3 === 0 ? task3.domain.some((d) => d[0] === x3) : task3.domain.some((d) => d[0] === values[0] && d[1] === x3)
     ))
       return "Use whole numbers in the range shown.";
     if (history2.concat(task3.box).some((row) => row.join(",") === values.join(",")))
@@ -2486,7 +2930,7 @@
     10,
     "Pay attention to decimal positions.",
     "Add X div 10 to X mod 10.",
-    (x2) => [Math.floor(x2 / 10) + x2 % 10]
+    (x3) => [Math.floor(x3 / 10) + x3 % 10]
   );
   box(
     scope(63, false, 1),
@@ -2494,7 +2938,7 @@
     38,
     "All odd inputs produce zero.",
     "Count the powers 2,4,8,16,32 dividing X. Use Tester on each remainder.",
-    (x2) => [valuation(x2)]
+    (x3) => [valuation(x3)]
   );
   box(
     scope(9, true),
@@ -2509,7 +2953,7 @@
     13,
     "The order of the two inputs matters more than their size.",
     "Return the sign of X\u2212Y using ((X\u2212Y) div 10) \u2212 ((Y\u2212X) div 10).",
-    (x2, y2) => [Math.sign(x2 - y2)]
+    (x3, y3) => [Math.sign(x3 - y3)]
   );
   box(
     scope(99),
@@ -2517,7 +2961,7 @@
     14,
     "Exchanging digits changes nothing. Look at one-digit examples.",
     "Split the tens and units streams. Square each digit and add.",
-    (x2) => [Math.floor(x2 / 10) ** 2 + (x2 % 10) ** 2]
+    (x3) => [Math.floor(x3 / 10) ** 2 + (x3 % 10) ** 2]
   );
   box(
     scope(11, true),
@@ -2532,7 +2976,7 @@
     7,
     "Lay the inputs out on a dial. Direction matters.",
     "Send (Y \u2212 X) mod 12. Use a positive divisor.",
-    (x2, y2) => [(y2 - x2 + 12) % 12]
+    (x3, y3) => [(y3 - x3 + 12) % 12]
   );
   box(
     scope(36, false, 1),
@@ -2540,7 +2984,7 @@
     24,
     "Some composites pass and some fail. Look for repeated prime factors.",
     "The answer is 1 for square-free integers. Multiply the remainders modulo 4, 9 and 25. Subtract Tester(product,0) from 1.",
-    (x2) => [Number(![4, 9, 25].some((d) => x2 % d === 0))]
+    (x3) => [Number(![4, 9, 25].some((d) => x3 % d === 0))]
   );
   box(
     scope(12, true, 1),
@@ -2555,9 +2999,9 @@
     33,
     "The output divides both inputs.",
     "Use Euclid\u2019s workshop with four protected stages after the initial remainder, since either input may be larger.",
-    (x2, y2) => {
-      while (y2) [x2, y2] = [y2, x2 % y2];
-      return [x2];
+    (x3, y3) => {
+      while (y3) [x3, y3] = [y3, x3 % y3];
+      return [x3];
     }
   );
   box(
@@ -2573,7 +3017,7 @@
     45,
     "Compare the corresponding positions of four-bit words.",
     "Count the differing bits. Sum (a + b) mod 2 for the four bit pairs.",
-    (x2, y2) => [wt(x2 ^ y2)]
+    (x3, y3) => [wt(x3 ^ y3)]
   );
   box(
     short,
@@ -2588,7 +3032,7 @@
     35,
     "Write out a column addition in base two. Watch what passes to the next column.",
     "Count the carries. Start with (X\u2080 + Y\u2080) div 2. Add each carry to the next pair of bits before dividing by 2. Sum all three carries.",
-    (x2, y2) => [wt(x2) + wt(y2) - wt(x2 + y2)]
+    (x3, y3) => [wt(x3) + wt(y3) - wt(x3 + y3)]
   );
   box(
     scope(20, false, 1),
@@ -2596,7 +3040,7 @@
     92,
     "Primes have the same output. Squares have an odd output.",
     "Count positive divisors. Test 1 through 10, and add (X + 10) div 21 to count X itself when it exceeds 10.",
-    (x2) => [factors(x2)]
+    (x3) => [factors(x3)]
   );
   box(
     scope(63),
@@ -2604,7 +3048,7 @@
     14,
     "Separate the even and odd inputs before fitting the two patterns.",
     "Set h = X div 2. Send h + (X mod 2) \xD7 (2X + h + 2).",
-    (x2) => [x2 % 2 ? 3 * x2 + 1 : x2 / 2]
+    (x3) => [x3 % 2 ? 3 * x3 + 1 : x3 / 2]
   );
   box(
     word,
@@ -2619,7 +3063,7 @@
     11,
     "The inputs are interchangeable. Increasing either by 7 preserves the output.",
     "Square both inputs, add the results and take the remainder modulo 7.",
-    (x2, y2) => [(x2 * x2 + y2 * y2) % 7]
+    (x3, y3) => [(x3 * x3 + y3 * y3) % 7]
   );
   box(
     stream,
@@ -2627,7 +3071,7 @@
     3,
     "Only one earlier value is needed.",
     "Add X and Lag(X). Each sequence starts with a previous value of zero.",
-    (x2, y2, r3) => [x2 + (r3.at(-2)?.input[0] ?? 0)]
+    (x3, y3, r3) => [x3 + (r3.at(-2)?.input[0] ?? 0)]
   );
   box(
     stream,
@@ -2635,7 +3079,7 @@
     6,
     "Repeated inputs leave the total unchanged. Compare successive outputs.",
     "Subtract Lag(X) from X. Square the difference and accumulate. The previous value starts at zero.",
-    (x2, y2, r3) => [r3.reduce((s2, v2, i2) => s2 + (v2.input[0] - (r3[i2 - 1]?.input[0] ?? 0)) ** 2, 0)]
+    (x3, y3, r3) => [r3.reduce((s2, v2, i3) => s2 + (v2.input[0] - (r3[i3 - 1]?.input[0] ?? 0)) ** 2, 0)]
   );
   box(
     stream,
@@ -2643,7 +3087,7 @@
     4,
     "The change in output depends on the position of the new input.",
     weighted + " Multiply by X and accumulate.",
-    (x2, y2, r3) => [r3.reduce((s2, v2, i2) => s2 + (i2 + 1) * v2.input[0], 0)]
+    (x3, y3, r3) => [r3.reduce((s2, v2, i3) => s2 + (i3 + 1) * v2.input[0], 0)]
   );
   box(
     stream,
@@ -2651,9 +3095,9 @@
     5,
     "Each new value interacts with every earlier value once.",
     "Sum all pair products. Multiply X by the previous prefix sum using Lag(Sum(X)), then accumulate the products.",
-    (x2, y2, r3) => {
+    (x3, y3, r3) => {
       let s2 = 0;
-      for (let i2 = 1; i2 < r3.length; i2++) for (let j = 0; j < i2; j++) s2 += r3[i2].input[0] * r3[j].input[0];
+      for (let i3 = 1; i3 < r3.length; i3++) for (let j = 0; j < i3; j++) s2 += r3[i3].input[0] * r3[j].input[0];
       return [s2];
     }
   );
@@ -2686,21 +3130,21 @@
     },
     {
       name: "Mystery Lab",
-      ids: seq2(57, 68),
+      ids: seq3(57, 68),
       intro: "Study six examples. Choose five more inputs yourself. Your factory must pass every possible case."
     },
     {
       name: "Mystery Streams",
-      ids: seq2(69, 72),
+      ids: seq3(69, 72),
       intro: "Probe with a sequence of up to six values. Reproduce the rule on independent longer hidden streams."
     }
   ];
   var integerSectionCount = sections.length;
   sections.push(
-    { name: "Rationals", ids: seq2(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
-    { name: "Complex numbers", ids: seq2(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
-    { name: "Polynomials", ids: seq2(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
-    { name: "Matrices", ids: seq2(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
+    { name: "Rationals", ids: seq3(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
+    { name: "Complex numbers", ids: seq3(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
+    { name: "Polynomials", ids: seq3(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
+    { name: "Matrices", ids: seq3(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
   );
   var routingSection = sections.length;
   sections.push({ name: "Stream routing", ids: routingSlots.filter((s2) => s2 !== 107), intro: "Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research." });
@@ -2710,10 +3154,10 @@
 
   // src/advanced.ts
   function range(start2, end) {
-    return Array.from({ length: end - start2 + 1 }, (_, i2) => start2 + i2);
+    return Array.from({ length: end - start2 + 1 }, (_, i3) => start2 + i3);
   }
-  function grid2(xs, ys = [0], accept2 = (x2, y2) => true) {
-    return xs.flatMap((x2) => ys.filter((y2) => accept2(x2, y2)).map((y2) => [x2, y2]));
+  function grid2(xs, ys = [0], accept2 = (x3, y3) => true) {
+    return xs.flatMap((x3) => ys.filter((y3) => accept2(x3, y3)).map((y3) => [x3, y3]));
   }
   function digits(n4) {
     return [Math.floor(n4 / 100), Math.floor(n4 / 10) % 10, n4 % 10];
@@ -2721,9 +3165,9 @@
   function twiceArea(a2, b2, c6 = [0, 0]) {
     return (a2[0] - c6[0]) * (b2[1] - c6[1]) - (a2[1] - c6[1]) * (b2[0] - c6[0]);
   }
-  function pairs3(rows2, f2) {
+  function pairs3(rows2, f3) {
     let answer = 0;
-    for (let j = 1; j < rows2.length; j++) for (let i2 = 0; i2 < j; i2++) answer += f2(rows2[i2].input, rows2[j].input);
+    for (let j = 1; j < rows2.length; j++) for (let i3 = 0; i3 < j; i3++) answer += f3(rows2[i3].input, rows2[j].input);
     return answer;
   }
   var xy = grid2(range(-3, 3), range(-3, 3));
@@ -2737,7 +3181,7 @@
       par: 34,
       pair: true,
       range: "1 \u2264 Y \u2264 X \u2264 12.",
-      domain: grid2(range(1, 12), range(1, 12), (x2, y2) => y2 <= x2),
+      domain: grid2(range(1, 12), range(1, 12), (x3, y3) => y3 <= x3),
       cases: [
         [8, 5],
         [12, 4],
@@ -2748,10 +3192,10 @@
       brief: "Write X/Y in lowest terms. Send the numerator to depot 1 and the positive denominator to depot 2.",
       lead: "What quantity can divide both streams and leave no further common factor?",
       hint: "Copy X and Y before Euclid\u2019s workshop. Compute g = gcd(X,Y) on one branch. Split g and feed the two copies to the divisors of X div g and Y div g.",
-      evaluate: (x2, y2) => {
-        let g2 = y2;
-        while (x2 % g2 || y2 % g2) g2--;
-        return [x2 / g2, y2 / g2];
+      evaluate: (x3, y3) => {
+        let g2 = y3;
+        while (x3 % g2 || y3 % g2) g2--;
+        return [x3 / g2, y3 / g2];
       }
     },
     {
@@ -2771,9 +3215,9 @@
       brief: "Two clocks show X and Y. Find the first tick N \u2265 0 giving both readings, starting from zero.",
       lead: "Start with the nine-hour reading. Adding whole turns of that clock changes only the other reading.",
       hint: "Write N = Y + 9k. Since 9 \xD7 4 leaves 1 modulo 7, take k = (4 \xD7 (X \u2212 Y)) mod 7. Use the nonnegative remainder even for negative differences.",
-      evaluate: (x2, y2) => {
-        let n4 = x2;
-        while (n4 % 9 !== y2) n4 += 7;
+      evaluate: (x3, y3) => {
+        let n4 = x3;
+        while (n4 % 9 !== y3) n4 += 7;
         return [n4];
       }
     },
@@ -2794,7 +3238,7 @@
       brief: "Send 1 precisely when X has exactly two positive divisors. Send 0 otherwise.",
       lead: "A composite number has a prime divisor at most its square root. How many primes can matter here?",
       hint: "Multiply the four remainders of X modulo 2, 3, 5 and 7. Subtract Tester(product, 0) from 1. No input is itself one of those four primes.",
-      evaluate: (x2) => [Number(!range(2, x2 - 1).some((d) => x2 % d === 0))]
+      evaluate: (x3) => [Number(!range(2, x3 - 1).some((d) => x3 % d === 0))]
     },
     {
       name: "Vanishing digits",
@@ -2802,7 +3246,7 @@
       par: 93,
       pair: true,
       range: "0 \u2264 Y \u2264 X \u2264 49.",
-      domain: grid2(range(0, 49), range(0, 49), (x2, y2) => y2 <= x2),
+      domain: grid2(range(0, 49), range(0, 49), (x3, y3) => y3 <= x3),
       cases: [
         [25, 2],
         [10, 3],
@@ -2814,15 +3258,15 @@
       brief: "Count the zeros at the end of the decimal expansion of the binomial coefficient X choose Y.",
       lead: "Count factors of 2 and 5 separately. How many multiples of each prime power occur in a factorial?",
       hint: "For p = 2 and 5, form F(n) = (n div p) + (n div p\xB2) + \u2026 up to p\u1D4F \u2264 49 by chaining quotients. The exponent is F(X) \u2212 F(Y) \u2212 F(X \u2212 Y). Call these a and b. Set d = a \u2212 b and send b \u2212 d \xD7 (d div 9).",
-      evaluate: (x2, y2) => {
+      evaluate: (x3, y3) => {
         let c6 = 1;
-        for (let i2 = 1; i2 <= y2; i2++) c6 = c6 * (x2 - i2 + 1) / i2;
-        let z5 = 0;
+        for (let i3 = 1; i3 <= y3; i3++) c6 = c6 * (x3 - i3 + 1) / i3;
+        let z6 = 0;
         while (c6 % 10 === 0) {
-          z5++;
+          z6++;
           c6 /= 10;
         }
-        return [z5];
+        return [z6];
       }
     },
     {
@@ -2842,7 +3286,7 @@
       brief: "Sort each pair. The first depot takes the smaller value, the second the larger. Send equal inputs to both.",
       lead: "A Euclidean quotient with a large positive divisor distinguishes negative values from nonnegative ones.",
       hint: "Set d = X \u2212 Y. Build a divisor 27. The quotient d div 27 is \u22121 or 0. Put t = d \xD7 (d div 27). Send Y \u2212 t to the lower-value depot and X + t to the other.",
-      evaluate: (x2, y2) => [Math.min(x2, y2), Math.max(x2, y2)]
+      evaluate: (x3, y3) => [Math.min(x3, y3), Math.max(x3, y3)]
     },
     {
       name: "Halfway rule",
@@ -2862,8 +3306,8 @@
       brief: "Send the nearest integer to X/Y. If two integers are equally close, choose the even one. For example, \u22122.5 gives \u22122.",
       lead: "Separate the integer part and the remainder. Exactly halfway, the parity of the integer part matters.",
       hint: "Use q = X div Y and t = 2 \xD7 (X mod Y). Form u = q + (t div Y). Subtract Tester(t,Y) \xD7 (u mod 2) from u.",
-      evaluate: (x2, y2) => {
-        const a2 = x2 / y2, l = Math.floor(a2);
+      evaluate: (x3, y3) => {
+        const a2 = x3 / y3, l = Math.floor(a2);
         return [a2 - l === 0.5 ? l + Math.abs(l % 2) : Math.round(a2) || 0];
       }
     },
@@ -2883,9 +3327,9 @@
       brief: "Start at X. Halve an even value or replace an odd value by three times the value plus one. Repeat for exactly four steps, even if you reach 1.",
       lead: "Use the parity bit as a switch. Build a reusable block with a single input and a single output.",
       hint: "For n, compute b = n mod 2. A stage can output n div 2 + b \xD7 (2n + n div 2 + 2). Copy the stage three times and connect them in series.",
-      evaluate: (x2) => {
-        for (let i2 = 0; i2 < 4; i2++) x2 = x2 % 2 ? 3 * x2 + 1 : x2 / 2;
-        return [x2];
+      evaluate: (x3) => {
+        for (let i3 = 0; i3 < 4; i3++) x3 = x3 % 2 ? 3 * x3 + 1 : x3 / 2;
+        return [x3];
       }
     },
     {
@@ -2905,9 +3349,9 @@
       brief: "Pay exactly X with stamps worth 4 or 7. Send the fewest stamps possible, or \u22121 if impossible. Zero costs zero stamps.",
       lead: "Minimizing the total count means minimizing the number of 4s. Work modulo 7 before checking feasibility.",
       hint: "The least candidate count of 4s is a = (2X) mod 7. Set b = (X \u2212 4a) div 7. For negative b return \u22121. With s = b div 27, use (a + b + 1) \xD7 (1 + s) \u2212 1.",
-      evaluate: (x2) => {
+      evaluate: (x3) => {
         let best = Infinity;
-        for (let a2 = 0; 4 * a2 <= x2; a2++) if ((x2 - 4 * a2) % 7 === 0) best = Math.min(best, a2 + (x2 - 4 * a2) / 7);
+        for (let a2 = 0; 4 * a2 <= x3; a2++) if ((x3 - 4 * a2) % 7 === 0) best = Math.min(best, a2 + (x3 - 4 * a2) / 7);
         return [Number.isFinite(best) ? best : -1];
       }
     },
@@ -2928,12 +3372,12 @@
       brief: "Number X seats from 1 to X around a circle. Remove seat 2 first, then skip one survivor and remove the next until one is left. For X = 1, send 1.",
       lead: "Study what happens when the number of seats doubles. The answer resets at powers of two.",
       hint: "Find the highest power p of 2 no greater than X. Start at 1 and add d/2 for each d = 2, 4, 8, 16, 32 with X div d nonzero. Deliver 2(X \u2212 p) + 1.",
-      evaluate: (x2) => {
-        const a2 = range(1, x2);
-        let i2 = 0;
+      evaluate: (x3) => {
+        const a2 = range(1, x3);
+        let i3 = 0;
         while (a2.length > 1) {
-          i2 = (i2 + 1) % a2.length;
-          a2.splice(i2, 1);
+          i3 = (i3 + 1) % a2.length;
+          a2.splice(i3, 1);
         }
         return [a2[0]];
       }
@@ -2954,7 +3398,7 @@
       brief: "Count the 1s in the binary representation of X. For example, 13 is 1101 in binary, so send 3.",
       lead: "Each quotient by 2 discards exactly one bit. There is also a way to count the bits using only quotients and subtraction.",
       hint: "Form q\u2081 = X div 2, q\u2082 = q\u2081 div 2 and so on through q\u2087. Send X \u2212 (q\u2081 + \u2026 + q\u2087). A bit of weight 2\u1D4F contributes 2\u1D4F \u2212 1 to the sum.",
-      evaluate: (x2) => [x2.toString(2).split("1").length - 1]
+      evaluate: (x3) => [x3.toString(2).split("1").length - 1]
     },
     {
       name: "Next mirror",
@@ -2972,11 +3416,11 @@
       brief: "Find the smallest decimal palindrome strictly greater than X. The answer may have four digits.",
       lead: "Reflect the leftmost digit onto the right. When is it necessary to increment the two-digit prefix first?",
       hint: "Let a = X div 100, c = X mod 10. Set p = X div 10 + 1 + ((c \u2212 a) div 10). The candidate is 10p + (p div 10). When p = 100, subtract 9 to get 1001.",
-      evaluate: (x2) => {
+      evaluate: (x3) => {
         do
-          x2++;
-        while (String(x2) !== String(x2).split("").reverse().join(""));
-        return [x2];
+          x3++;
+        while (String(x3) !== String(x3).split("").reverse().join(""));
+        return [x3];
       }
     },
     {
@@ -2995,8 +3439,8 @@
       brief: "Rearrange the three digits of X in descending and ascending order. Subtract the smaller number from the larger. Keep leading zeros. Perform one step.",
       lead: "The middle digit cancels. Only the gap between the largest and smallest digits matters.",
       hint: "Extract a,b,c. The answer is 99 \xD7 (|a\u2212b| + |b\u2212c| + |c\u2212a|) div 2. To make |d| for a digit difference, use d \xD7 (1 + 2 \xD7 (d div 10)).",
-      evaluate: (x2) => {
-        let [a2, b2, c6] = digits(x2).sort((a3, b3) => a3 - b3);
+      evaluate: (x3) => {
+        let [a2, b2, c6] = digits(x3).sort((a3, b3) => a3 - b3);
         return [100 * c6 + 10 * b2 + a2 - (100 * a2 + 10 * b2 + c6)];
       }
     },
@@ -3016,9 +3460,9 @@
       brief: "Find the largest nonnegative r with r\xB2 \u2264 X. Send r to depot 1 and X \u2212 r\xB2 to depot 2.",
       lead: "Determine the four binary digits of the root from the largest to the smallest. A rejected digit must leave the partial root unchanged.",
       hint: "Try adding 8, 4, 2 and 1 in turn. For a candidate t, 1 + ((X \u2212 t\xB2) div 256) is the keep bit. Multiply it by the increment. Split the final root to compute the remainder.",
-      evaluate: (x2) => {
-        const r3 = Math.floor(Math.sqrt(x2));
-        return [r3, x2 - r3 * r3];
+      evaluate: (x3) => {
+        const r3 = Math.floor(Math.sqrt(x3));
+        return [r3, x3 - r3 * r3];
       }
     },
     {
@@ -3039,9 +3483,9 @@
       brief: "Recover the unique nonnegative pair (a,b) with X = (a+b)(a+b+1)/2 + b. Send a to depot 1 and b to depot 2.",
       lead: "Each diagonal a+b = t starts at a triangular number. Find which diagonal contains X.",
       hint: "Find the greatest t with t(t+1)/2 \u2264 X. Try the increments 8, 4, 2, 1. For a candidate u, the keep bit is 1 + ((X \u2212 u(u+1)/2) div 128). Send t \u2212 b and b, where b = X \u2212 t(t+1)/2.",
-      evaluate: (x2) => {
+      evaluate: (x3) => {
         let a2 = 0, b2 = 0;
-        while (x2--) {
+        while (x3--) {
           if (a2) {
             a2--;
             b2++;
@@ -3108,11 +3552,11 @@
       evaluate: (_x, _y, rows2) => {
         let a2 = 0, b2 = 0, s2 = 0;
         for (const {
-          input: [x2, y2]
+          input: [x3, y3]
         } of rows2) {
-          s2 += a2 * y2 - b2 * x2;
-          a2 += x2;
-          b2 += y2;
+          s2 += a2 * y3 - b2 * x3;
+          a2 += x3;
+          b2 += y3;
         }
         return [s2];
       }
@@ -3162,56 +3606,56 @@
   var objectPars = [6, 6, 10, 12, 7, 11, 5, 6, 3, 5, 5, 12, 6, 4, 4, 5, 7, 12, 13, 12, 9, 5, 12, 9, 3, 5, 9, 8, 4, 6, 3, 7];
 
   // src/object-lab.ts
-  var f = (id2, ...args) => ({ id: id2, args });
-  var raw = (res2) => ({ id: "src", args: [], res: res2 });
-  var x = f("X");
-  var y = f("Y");
-  var t = raw("X");
-  var one3 = raw("1");
-  var two = raw("2");
-  var three = raw("3");
-  var i = raw("i");
-  var identity = raw("I");
-  var add2 = (a2, b2) => f("add", a2, b2);
-  var sub = (a2, b2) => f("sub", a2, b2);
-  var mul2 = (a2, b2) => f("mul", a2, b2);
-  var div = (a2, b2) => f("div", a2, b2);
-  var inv2 = (a2) => f("inv", a2);
-  var sq = (a2) => f("sq", a2);
-  var diff = (a2) => f("diff", a2);
-  var comp = (a2, b2) => f("comp", a2, b2);
-  var conj = (a2) => f("conj", a2);
-  var re = (a2) => f("re", a2);
-  var im = (a2) => f("im", a2);
-  var trans = (a2) => f("trans", a2);
-  var det = (a2) => f("det", a2);
-  var tr = (a2) => f("tr", a2);
-  var quo = (a2, b2) => f("quo", a2, b2);
-  var c0 = sub(one3, one3);
-  var c4 = sq(two);
-  var c12 = mul2(three, c4);
-  var minusOne = sub(one3, two);
-  var cmp = (mode, a2, b2) => ({ ...f("compare", a2, b2), mode });
+  var f2 = (id3, ...args) => ({ id: id3, args });
+  var raw2 = (res2) => ({ id: "src", args: [], res: res2 });
+  var x2 = f2("X");
+  var y2 = f2("Y");
+  var t2 = raw2("X");
+  var one4 = raw2("1");
+  var two2 = raw2("2");
+  var three2 = raw2("3");
+  var i2 = raw2("i");
+  var identity = raw2("I");
+  var add3 = (a2, b2) => f2("add", a2, b2);
+  var sub2 = (a2, b2) => f2("sub", a2, b2);
+  var mul3 = (a2, b2) => f2("mul", a2, b2);
+  var div2 = (a2, b2) => f2("div", a2, b2);
+  var inv2 = (a2) => f2("inv", a2);
+  var sq2 = (a2) => f2("sq", a2);
+  var diff2 = (a2) => f2("diff", a2);
+  var comp2 = (a2, b2) => f2("comp", a2, b2);
+  var conj2 = (a2) => f2("conj", a2);
+  var re2 = (a2) => f2("re", a2);
+  var im2 = (a2) => f2("im", a2);
+  var trans2 = (a2) => f2("trans", a2);
+  var det2 = (a2) => f2("det", a2);
+  var tr2 = (a2) => f2("tr", a2);
+  var quo2 = (a2, b2) => f2("quo", a2, b2);
+  var c0 = sub2(one4, one4);
+  var c4 = sq2(two2);
+  var c12 = mul3(three2, c4);
+  var minusOne = sub2(one4, two2);
+  var cmp2 = (mode, a2, b2) => ({ ...f2("compare", a2, b2), mode });
   var ev = (formula, a2, b2) => {
-    const { id: id2, args, res: res2, mode } = formula;
-    if (id2 === "X") return a2;
-    if (id2 === "Y") return b2;
-    if (id2 === "src") return source(res2);
+    const { id: id3, args, res: res2, mode } = formula;
+    if (id3 === "X") return a2;
+    if (id3 === "Y") return b2;
+    if (id3 === "src") return source(res2);
     const [u2, v2] = args.map((w2) => ev(w2, a2, b2));
-    return id2 === "compare" ? compare(u2, v2, mode) : id2 === "test" ? num(+eq(u2, v2)) : op(id2, u2, v2);
+    return id3 === "compare" ? compare(u2, v2, mode) : id3 === "test" ? num(+eq(u2, v2)) : op(id3, u2, v2);
   };
-  var unique = (values) => [...new Map(values.map((v2) => [str(v2), v2])).values()];
+  var unique2 = (values) => [...new Map(values.map((v2) => [str(v2), v2])).values()];
   var range2 = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, j) => a2 + j);
-  var fractions = unique([-3, -2, -1, 0, 1, 2, 3, 4, 5].flatMap((n4) => [1, 2, 3].map((d) => num(n4, d))));
+  var fractions = unique2([-3, -2, -1, 0, 1, 2, 3, 4, 5].flatMap((n4) => [1, 2, 3].map((d) => num(n4, d))));
   var positive = fractions.filter((v2) => v2.v[0][0] > 0n);
   var unit = fractions.filter((v2) => {
     const [n4, d] = v2.v[0];
     return n4 > -d && n4 < d;
   });
-  var twelfths = range2(-24, 24).map((n4) => num(n4, 12));
-  var gaussian = range2(-2, 2).flatMap((a2) => range2(-2, 2).map((b2) => vec("c", a2, b2)));
-  var nonzero = gaussian.filter((v2) => !zero(v2));
-  var polys = unique([
+  var twelfths2 = range2(-24, 24).map((n4) => num(n4, 12));
+  var gaussian2 = range2(-2, 2).flatMap((a2) => range2(-2, 2).map((b2) => vec("c", a2, b2)));
+  var nonzero2 = gaussian2.filter((v2) => !zero(v2));
+  var polys2 = unique2([
     ...range2(-2, 2).flatMap((a2) => [vec("p", a2, 1), vec("p", a2, -1, 1), vec("p", a2, 0, 1), vec("p", a2, 1, -1, 1)]),
     vec("p", 0),
     vec("p", 1),
@@ -3221,9 +3665,9 @@
     vec("p", -1, 3, -3, 1),
     vec("p", 2, -3, 0, 2)
   ]);
-  var quadratic = polys.filter((p4) => p4.k === "p" && p4.v.length === 3);
+  var quadratic = polys2.filter((p4) => p4.k === "p" && p4.v.length === 3);
   var points2 = range2(-2, 2).map((n4) => num(n4));
-  var mats = [
+  var mats2 = [
     ...[-1, 0, 1].flatMap((a2) => [-1, 0, 1].flatMap((b2) => [-1, 0, 1].flatMap((c6) => [-1, 0, 1].map((d) => vec("m", a2, b2, c6, d))))),
     vec("m", 2, 1, 0, 1),
     vec("m", 1, -2, 3, 0),
@@ -3231,71 +3675,71 @@
     vec("m", 1, 2, 2, 4),
     vec("m", 3, 1, -2, 2)
   ];
-  var invertible = mats.filter((m3) => !zero(op("det", m3)));
-  var rankOne = mats.filter((m3) => !zero(m3) && zero(op("det", m3)));
-  var cayley = mats.filter((m3) => !zero(op("det", op("add", m3, I))));
+  var invertible = mats2.filter((m3) => !zero(op("det", m3)));
+  var rankOne = mats2.filter((m3) => !zero(m3) && zero(op("det", m3)));
+  var cayley = mats2.filter((m3) => !zero(op("det", op("add", m3, I))));
   var smallMatrices = [vec("m", 0, 1, 0, 0), vec("m", 1, 0, 0, 1), vec("m", 1, 2, 0, 1), vec("m", 0, -1, 1, 0), vec("m", 1, -1, 2, 0), vec("m", 2, 1, 1, 2), vec("m", 0, 0, 0, 0), vec("m", 1, 1, 1, 1), vec("m", -1, 0, 0, 1), vec("m", 0, 0, 1, 0), vec("m", 0, 3, -2, 1), vec("m", 3, 1, -2, 2)];
   var smallInvertible = smallMatrices.filter((m3) => !zero(op("det", m3)));
-  var specs = [];
-  function order(s2) {
-    specs.push(s2);
+  var specs2 = [];
+  function order2(s2) {
+    specs2.push(s2);
   }
   var R = 1;
   var C = 2;
   var P = 3;
-  var M2 = 4;
-  var addOrder = (d, name2, goal2, brief, rangeText, lead, hint, xs, ys, target, outputs, reference2, admit, expected) => order({ d, name: name2, goal: goal2, brief, range: rangeText, lead, hint, xs, ys, target, outputs, reference: reference2, admit, expected });
-  addOrder(R, "Harmonic workshop", "2XY / (X + Y)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert X and Y, add, invert again, then multiply by 2.", positive, positive, [div(mul2(two, mul2(x, y)), add2(x, y))], void 0, [mul2(two, inv2(add2(inv2(x), inv2(y))))]);
-  addOrder(R, "Newton workshop", "(X + 2/X) / 2", "Perform one Newton step for the positive square root of 2.", "X is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by X. Add X, divide the sum by 2.", positive, void 0, [div(add2(x, div(two, x)), two)]);
-  var floor = quo(mul2(x, c12), c12);
-  addOrder(R, "Fraction refinery", "D1: \u230AX\u230B \xB7 D2: {X}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 X \u2264 2; 12X is always an integer.", "Clear the denominator without rounding.", "Multiply X by 12, use Euclidean Quotient by 12 for D1, subtract that floor from X for D2.", twelfths, void 0, [floor, sub(x, floor)], ["Floor", "Fractional part"]);
-  var clipped = sub(mul2(x, cmp(4, x, c0)), mul2(sub(x, one3), cmp(4, x, one3)));
+  var M3 = 4;
+  var addOrder = (d, name2, goal2, brief, rangeText, lead, hint, xs, ys, target, outputs, reference2, admit, expected) => order2({ d, name: name2, goal: goal2, brief, range: rangeText, lead, hint, xs, ys, target, outputs, reference: reference2, admit, expected });
+  addOrder(R, "Harmonic workshop", "2XY / (X + Y)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert X and Y, add, invert again, then multiply by 2.", positive, positive, [div2(mul3(two2, mul3(x2, y2)), add3(x2, y2))], void 0, [mul3(two2, inv2(add3(inv2(x2), inv2(y2))))]);
+  addOrder(R, "Newton workshop", "(X + 2/X) / 2", "Perform one Newton step for the positive square root of 2.", "X is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by X. Add X, divide the sum by 2.", positive, void 0, [div2(add3(x2, div2(two2, x2)), two2)]);
+  var floor = quo2(mul3(x2, c12), c12);
+  addOrder(R, "Fraction refinery", "D1: \u230AX\u230B \xB7 D2: {X}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 X \u2264 2; 12X is always an integer.", "Clear the denominator without rounding.", "Multiply X by 12, use Euclidean Quotient by 12 for D1, subtract that floor from X for D2.", twelfths2, void 0, [floor, sub2(x2, floor)], ["Floor", "Fractional part"]);
+  var clipped = sub2(mul3(x2, cmp2(4, x2, c0)), mul3(sub2(x2, one4), cmp2(4, x2, one4)));
   addOrder(R, "Saturation gate", "min(1, max(0, X))", "Clamp the rational input into the interval [0,1]. Do not drop out-of-range items.", "X may be negative, zero, inside the interval or above one.", "Turn two comparisons into numerical 0/1 masks.", "Use X\xB7[X>0] \u2212 (X\u22121)\xB7[X>1]. Comparator modes produce the masks.", fractions, void 0, [clipped], void 0, void 0, void 0, (a2) => [a2.v[0][0] < 0n ? num(0) : a2.v[0][0] > a2.v[0][1] ? num(1) : a2]);
-  addOrder(R, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div(add2(x, y), add2(one3, mul2(x, y)))]);
-  var gap = sub(x, y);
-  var sign2 = sub(one3, mul2(two, cmp(2, x, y)));
-  addOrder(R, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive, positive, [div(mul2(gap, sign2), add2(x, y))]);
-  addOrder(R, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive, positive, [div(add2(x, y), sub(x, y))], void 0, void 0, (a2, b2) => !eq(a2, b2));
-  addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive, positive, [div(sub(inv2(y), inv2(x)), sub(y, x))], void 0, [mul2(minusOne, inv2(mul2(x, y)))], (a2, b2) => !eq(a2, b2));
-  addOrder(C, "Unit direction", "X / |X|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers X \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split X. Feed one branch into Modulus, then Divide X by |X|.", nonzero, void 0, [div(x, f("abs", x))]);
-  var herm = mul2(conj(x), y);
-  addOrder(C, "Oriented frame", "D1: Re(X\u0304Y) \xB7 D2: Im(X\u0304Y)", "Send the scalar product and signed oriented area of two planar vectors.", "Both X and Y are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate X, multiply by Y, split and extract Real part and Imaginary.", gaussian, gaussian, [re(herm), im(herm)], ["Dot product", "Signed area"]);
-  addOrder(C, "Line mirror", "Y X\u0304 / Y\u0304", "Reflect the point X across the line through 0 with direction Y.", "X arbitrary Gaussian integer; Y \u2260 0.", "Rotate to the real axis, conjugate, rotate back.", "Multiply Y by Conjugate(X), divide by Conjugate(Y).", gaussian, nonzero, [div(mul2(y, conj(x)), conj(y))]);
-  var projection = div(mul2(y, re(mul2(x, conj(y)))), re(mul2(y, conj(y))));
-  addOrder(C, "Orthogonal decomposition", "D1: proj_Y(X) \xB7 D2: X \u2212 proj_Y(X)", "Resolve X into the component parallel to Y and the perpendicular remainder.", "X arbitrary; Y is nonzero.", "The scalar projection coefficient is Re(XY\u0304)/|Y|\xB2.", "Build Y\u0304; compute Re(XY\u0304) and Re(YY\u0304). Multiply their ratio by Y; split and subtract from X.", gaussian, nonzero, [projection, sub(x, projection)], ["Parallel", "Perpendicular"]);
-  addOrder(C, "Cayley gate", "(X \u2212 i) / (X + i)", "Transform the complex plane by a M\xF6bius map; every real input lands on the unit circle.", "Gaussian integer X, excluding \u2212i.", "Build the two translations in parallel.", "Split X and i; subtract in one branch, add in the other. Divide.", gaussian, void 0, [div(sub(x, i), add2(x, i))], void 0, void 0, (a2) => !eq(a2, vec("c", 0, -1)));
-  addOrder(C, "Cubic trace", "X\xB3 + X\u0304\xB3", "Produce the real cubic trace of each complex input.", "All Gaussian integers in the bank.", "Conjugation commutes with powers.", "Cube X, extract the real part, multiply it by 2.", gaussian, void 0, [add2(f("cube", x), f("cube", conj(x)))], void 0, [mul2(two, re(f("cube", x)))]);
-  addOrder(C, "Gram area", "Squared parallelogram area", "Return the squared area of the parallelogram spanned by X and Y.", "Both inputs are Gaussian integers; collinear and zero cases occur.", "The two components of XY\u0304 satisfy a Pythagorean identity.", "Conjugate one input, multiply, extract the imaginary part, square it.", gaussian, gaussian, [sub(mul2(re(mul2(x, conj(x))), re(mul2(y, conj(y)))), sq(re(mul2(x, conj(y)))))], void 0, [sq(im(herm))]);
-  addOrder(C, "Circle inversion", "4X / |X|\xB2", "Invert X in the circle of radius 2.", "X is a nonzero Gaussian integer.", "Use X\xB7X\u0304 = |X|\xB2.", "Conjugate X, invert, multiply by 4.", nonzero, void 0, [div(mul2(c4, x), re(mul2(x, conj(x))))], void 0, [mul2(c4, inv2(conj(x)))]);
-  addOrder(P, "Wronskian", "P Q\u2032 \u2212 P\u2032 Q", "Compute the Wronskian of the polynomial inputs P and Q.", "Blue X supplies P, blue Y supplies Q. Both are of degree at most 3.", "Differentiate each input only once.", "Split P and Q. Build P\xB7Q\u2032 and P\u2032\xB7Q using Derivative and Multiply; subtract.", polys, polys, [sub(mul2(x, diff(y)), mul2(diff(x), y))]);
-  addOrder(P, "Taylor remainder", "P(t) \u2212 P(0) \u2212 tP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue X supplies P; the raw X source is the formal variable t.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the raw variable and subtract both terms.", polys, void 0, [sub(sub(x, comp(x, c0)), mul2(t, comp(diff(x), c0)))]);
-  var reflected = comp(x, mul2(minusOne, t));
-  addOrder(P, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue X supplies P; the raw X source is the indeterminate t.", "Reflect the argument.", "Compose P with \u2212t. Send (P(t)+P(\u2212t))/2 to D1, (P(t)\u2212P(\u2212t))/2 to D2.", polys, void 0, [div(add2(x, reflected), two), div(sub(x, reflected), two)], ["Even part", "Odd part"]);
-  addOrder(P, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys, void 0, [div(sub(comp(x, add2(t, one3)), comp(x, sub(t, one3))), two)]);
-  var derivative = diff(x);
-  addOrder(P, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(t)=at\xB2+bt+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The t-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub(sq(derivative), mul2(two, mul2(x, diff(derivative))))], void 0, void 0, void 0, (a2) => {
+  addOrder(R, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div2(add3(x2, y2), add3(one4, mul3(x2, y2)))]);
+  var gap = sub2(x2, y2);
+  var sign2 = sub2(one4, mul3(two2, cmp2(2, x2, y2)));
+  addOrder(R, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive, positive, [div2(mul3(gap, sign2), add3(x2, y2))]);
+  addOrder(R, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive, positive, [div2(add3(x2, y2), sub2(x2, y2))], void 0, void 0, (a2, b2) => !eq(a2, b2));
+  addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive, positive, [div2(sub2(inv2(y2), inv2(x2)), sub2(y2, x2))], void 0, [mul3(minusOne, inv2(mul3(x2, y2)))], (a2, b2) => !eq(a2, b2));
+  addOrder(C, "Unit direction", "X / |X|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers X \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split X. Feed one branch into Modulus, then Divide X by |X|.", nonzero2, void 0, [div2(x2, f2("abs", x2))]);
+  var herm = mul3(conj2(x2), y2);
+  addOrder(C, "Oriented frame", "D1: Re(X\u0304Y) \xB7 D2: Im(X\u0304Y)", "Send the scalar product and signed oriented area of two planar vectors.", "Both X and Y are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate X, multiply by Y, split and extract Real part and Imaginary.", gaussian2, gaussian2, [re2(herm), im2(herm)], ["Dot product", "Signed area"]);
+  addOrder(C, "Line mirror", "Y X\u0304 / Y\u0304", "Reflect the point X across the line through 0 with direction Y.", "X arbitrary Gaussian integer; Y \u2260 0.", "Rotate to the real axis, conjugate, rotate back.", "Multiply Y by Conjugate(X), divide by Conjugate(Y).", gaussian2, nonzero2, [div2(mul3(y2, conj2(x2)), conj2(y2))]);
+  var projection = div2(mul3(y2, re2(mul3(x2, conj2(y2)))), re2(mul3(y2, conj2(y2))));
+  addOrder(C, "Orthogonal decomposition", "D1: proj_Y(X) \xB7 D2: X \u2212 proj_Y(X)", "Resolve X into the component parallel to Y and the perpendicular remainder.", "X arbitrary; Y is nonzero.", "The scalar projection coefficient is Re(XY\u0304)/|Y|\xB2.", "Build Y\u0304; compute Re(XY\u0304) and Re(YY\u0304). Multiply their ratio by Y; split and subtract from X.", gaussian2, nonzero2, [projection, sub2(x2, projection)], ["Parallel", "Perpendicular"]);
+  addOrder(C, "Cayley gate", "(X \u2212 i) / (X + i)", "Transform the complex plane by a M\xF6bius map; every real input lands on the unit circle.", "Gaussian integer X, excluding \u2212i.", "Build the two translations in parallel.", "Split X and i; subtract in one branch, add in the other. Divide.", gaussian2, void 0, [div2(sub2(x2, i2), add3(x2, i2))], void 0, void 0, (a2) => !eq(a2, vec("c", 0, -1)));
+  addOrder(C, "Cubic trace", "X\xB3 + X\u0304\xB3", "Produce the real cubic trace of each complex input.", "All Gaussian integers in the bank.", "Conjugation commutes with powers.", "Cube X, extract the real part, multiply it by 2.", gaussian2, void 0, [add3(f2("cube", x2), f2("cube", conj2(x2)))], void 0, [mul3(two2, re2(f2("cube", x2)))]);
+  addOrder(C, "Gram area", "Squared parallelogram area", "Return the squared area of the parallelogram spanned by X and Y.", "Both inputs are Gaussian integers; collinear and zero cases occur.", "The two components of XY\u0304 satisfy a Pythagorean identity.", "Conjugate one input, multiply, extract the imaginary part, square it.", gaussian2, gaussian2, [sub2(mul3(re2(mul3(x2, conj2(x2))), re2(mul3(y2, conj2(y2)))), sq2(re2(mul3(x2, conj2(y2)))))], void 0, [sq2(im2(herm))]);
+  addOrder(C, "Circle inversion", "4X / |X|\xB2", "Invert X in the circle of radius 2.", "X is a nonzero Gaussian integer.", "Use X\xB7X\u0304 = |X|\xB2.", "Conjugate X, invert, multiply by 4.", nonzero2, void 0, [div2(mul3(c4, x2), re2(mul3(x2, conj2(x2))))], void 0, [mul3(c4, inv2(conj2(x2)))]);
+  addOrder(P, "Wronskian", "P Q\u2032 \u2212 P\u2032 Q", "Compute the Wronskian of the polynomial inputs P and Q.", "Blue X supplies P, blue Y supplies Q. Both are of degree at most 3.", "Differentiate each input only once.", "Split P and Q. Build P\xB7Q\u2032 and P\u2032\xB7Q using Derivative and Multiply; subtract.", polys2, polys2, [sub2(mul3(x2, diff2(y2)), mul3(diff2(x2), y2))]);
+  addOrder(P, "Taylor remainder", "P(t) \u2212 P(0) \u2212 tP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue X supplies P; the raw X source is the formal variable t.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the raw variable and subtract both terms.", polys2, void 0, [sub2(sub2(x2, comp2(x2, c0)), mul3(t2, comp2(diff2(x2), c0)))]);
+  var reflected = comp2(x2, mul3(minusOne, t2));
+  addOrder(P, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue X supplies P; the raw X source is the indeterminate t.", "Reflect the argument.", "Compose P with \u2212t. Send (P(t)+P(\u2212t))/2 to D1, (P(t)\u2212P(\u2212t))/2 to D2.", polys2, void 0, [div2(add3(x2, reflected), two2), div2(sub2(x2, reflected), two2)], ["Even part", "Odd part"]);
+  addOrder(P, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys2, void 0, [div2(sub2(comp2(x2, add3(t2, one4)), comp2(x2, sub2(t2, one4))), two2)]);
+  var derivative = diff2(x2);
+  addOrder(P, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(t)=at\xB2+bt+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The t-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub2(sq2(derivative), mul3(two2, mul3(x2, diff2(derivative))))], void 0, void 0, void 0, (a2) => {
     const [c6, b2, k] = a2.v;
     return [op("sub", op("sq", { k: "n", v: [b2] }), op("mul", num(4), op("mul", { k: "n", v: [k] }, { k: "n", v: [c6] })))];
   });
-  addOrder(P, "Composition commutator", "P \u2218 Q \u2212 Q \u2218 P", "Compose the two input polynomials in both possible orders and send their difference.", "P and Q both have degree at most 3.", "Composition need not be commutative.", "Split both inputs into two Compose machines with reversed A/B ports; subtract.", polys, polys, [sub(comp(x, y), comp(y, x))]);
-  addOrder(P, "Double-root detector", "P(a)=0 and P\u2032(a)=0", "Send 1 if a is a root of multiplicity at least two (the zero polynomial qualifies); otherwise 0.", "Blue X supplies P; blue Y supplies the point a\u2208{\u22122,\u22121,0,1,2}.", "Test the value and derivative at a.", "Compose P and P\u2032 with a. Test each against zero, multiply the two Boolean results.", polys, points2, [mul2(f("test", comp(x, y), c0), f("test", comp(diff(x), y), c0))]);
-  addOrder(P, "Tangent forge", "P(a) + P\u2032(a)(t\u2212a)", "Produce the full affine tangent polynomial at a.", "Blue X supplies P, blue Y a rational point; raw X is t.", "The tangent has slope P\u2032(a) and passes through (a,P(a)).", "Evaluate P and P\u2032 at a using Compose. Multiply the slope by t\u2212a and add P(a).", polys, points2, [add2(comp(x, y), mul2(comp(diff(x), y), sub(t, y)))]);
-  addOrder(M2, "Adjugate press", "adj(A)", "Produce the adjugate even for singular matrices.", "Blue X supplies a 2\xD72 matrix A, including singular matrices.", "For a 2\xD72 matrix, use its trace rather than its inverse.", "Split A; compute Trace and subtract the original matrix from the scalar multiple of I. In this game scalar addition/subtraction with matrices uses I.", mats, void 0, [sub(tr(x), x)], void 0, void 0, void 0, (a2) => [vecAdj(a2)]);
+  addOrder(P, "Composition commutator", "P \u2218 Q \u2212 Q \u2218 P", "Compose the two input polynomials in both possible orders and send their difference.", "P and Q both have degree at most 3.", "Composition need not be commutative.", "Split both inputs into two Compose machines with reversed A/B ports; subtract.", polys2, polys2, [sub2(comp2(x2, y2), comp2(y2, x2))]);
+  addOrder(P, "Double-root detector", "P(a)=0 and P\u2032(a)=0", "Send 1 if a is a root of multiplicity at least two (the zero polynomial qualifies); otherwise 0.", "Blue X supplies P; blue Y supplies the point a\u2208{\u22122,\u22121,0,1,2}.", "Test the value and derivative at a.", "Compose P and P\u2032 with a. Test each against zero, multiply the two Boolean results.", polys2, points2, [mul3(f2("test", comp2(x2, y2), c0), f2("test", comp2(diff2(x2), y2), c0))]);
+  addOrder(P, "Tangent forge", "P(a) + P\u2032(a)(t\u2212a)", "Produce the full affine tangent polynomial at a.", "Blue X supplies P, blue Y a rational point; raw X is t.", "The tangent has slope P\u2032(a) and passes through (a,P(a)).", "Evaluate P and P\u2032 at a using Compose. Multiply the slope by t\u2212a and add P(a).", polys2, points2, [add3(comp2(x2, y2), mul3(comp2(diff2(x2), y2), sub2(t2, y2)))]);
+  addOrder(M3, "Adjugate press", "adj(A)", "Produce the adjugate even for singular matrices.", "Blue X supplies a 2\xD72 matrix A, including singular matrices.", "For a 2\xD72 matrix, use its trace rather than its inverse.", "Split A; compute Trace and subtract the original matrix from the scalar multiple of I. In this game scalar addition/subtraction with matrices uses I.", mats2, void 0, [sub2(tr2(x2), x2)], void 0, void 0, void 0, (a2) => [vecAdj(a2)]);
   function vecAdj(a2) {
     const [w2, b2, c6, d] = a2.v;
     return { k: "m", v: [d, [-b2[0], b2[1]], [-c6[0], c6[1]], w2] };
   }
-  addOrder(M2, "Commutator press", "AB \u2212 BA", "Produce the matrix commutator. Commuting and noncommuting input pairs both occur.", "Blue X,Y supply 2\xD72 matrices A,B.", "Matrix multiplication is not commutative.", "Split A and B. Build AB and BA using two Multiply machines with opposite input order; subtract.", smallMatrices, smallMatrices, [sub(mul2(x, y), mul2(y, x))]);
-  var xt = trans(x);
-  addOrder(M2, "Symmetry separator", "D1: (A+A\u1D40)/2 \xB7 D2: (A\u2212A\u1D40)/2", "Split every matrix into symmetric and skew-symmetric parts.", "A is an arbitrary matrix in the bank.", "Transpose once, share both A and A\u1D40.", "Use Add and Subtract with A,A\u1D40. Divide both outputs by 2.", mats, void 0, [div(add2(x, xt), two), div(sub(x, xt), two)], ["Symmetric", "Skew-symmetric"]);
-  addOrder(M2, "Spectral discriminant", "Discriminant of \u03C7_A", "Determine the discriminant of the characteristic polynomial exactly.", "A includes matrices with real, repeated and complex eigenvalues.", "Use the coefficients of the characteristic polynomial.", "Square Trace; multiply Determinant by 4; subtract.", mats, void 0, [sub(sq(tr(x)), mul2(c4, det(x)))]);
-  addOrder(M2, "Change of basis", "B\u207B\xB9AB", "Express A in the basis encoded by B.", "A arbitrary; B invertible.", "Respect the order of the three factors.", "Split B, invert one branch. Multiply B\u207B\xB9 by A, then multiply on the right by B.", smallMatrices, smallInvertible, [mul2(mul2(inv2(y), x), y)]);
-  var gram = mul2(x, xt);
-  addOrder(M2, "Projector forge", "Orthogonal projector onto im(A)", "Produce the orthogonal projector onto the image of a nonzero rank-one matrix.", "Every A has rank exactly 1.", "AA\u1D40 has one nonzero eigenvalue; its trace normalizes it.", "Multiply A by its transpose, split the result, compute Trace, divide the matrix by that scalar.", rankOne, void 0, [div(gram, tr(gram))]);
-  addOrder(M2, "Frobenius gauge", "Frobenius inner product", "Return the exact Frobenius inner product of two matrices, including negative values.", "Blue X,Y supply 2\xD72 matrices.", "Apply the trace to an ordered product.", "Transpose A, multiply by B, take Trace.", smallMatrices, smallMatrices, [tr(mul2(xt, y))]);
-  addOrder(M2, "Matrix Cayley map", "(A\u2212I)(A+I)\u207B\xB9", "Apply the rational Cayley transform to every admissible matrix.", "A+I is invertible, though A itself need not be.", "The two shifted matrices share A and I.", "Split A and I. Build A\u2212I and A+I; invert the sum and multiply in the displayed order.", cayley, void 0, [mul2(sub(x, identity), inv2(add2(x, identity)))]);
-  var objectReferences = specs.map((s2) => s2.reference ?? s2.target);
-  var objectTasks = specs.map((s2, index) => {
+  addOrder(M3, "Commutator press", "AB \u2212 BA", "Produce the matrix commutator. Commuting and noncommuting input pairs both occur.", "Blue X,Y supply 2\xD72 matrices A,B.", "Matrix multiplication is not commutative.", "Split A and B. Build AB and BA using two Multiply machines with opposite input order; subtract.", smallMatrices, smallMatrices, [sub2(mul3(x2, y2), mul3(y2, x2))]);
+  var xt = trans2(x2);
+  addOrder(M3, "Symmetry separator", "D1: (A+A\u1D40)/2 \xB7 D2: (A\u2212A\u1D40)/2", "Split every matrix into symmetric and skew-symmetric parts.", "A is an arbitrary matrix in the bank.", "Transpose once, share both A and A\u1D40.", "Use Add and Subtract with A,A\u1D40. Divide both outputs by 2.", mats2, void 0, [div2(add3(x2, xt), two2), div2(sub2(x2, xt), two2)], ["Symmetric", "Skew-symmetric"]);
+  addOrder(M3, "Spectral discriminant", "Discriminant of \u03C7_A", "Determine the discriminant of the characteristic polynomial exactly.", "A includes matrices with real, repeated and complex eigenvalues.", "Use the coefficients of the characteristic polynomial.", "Square Trace; multiply Determinant by 4; subtract.", mats2, void 0, [sub2(sq2(tr2(x2)), mul3(c4, det2(x2)))]);
+  addOrder(M3, "Change of basis", "B\u207B\xB9AB", "Express A in the basis encoded by B.", "A arbitrary; B invertible.", "Respect the order of the three factors.", "Split B, invert one branch. Multiply B\u207B\xB9 by A, then multiply on the right by B.", smallMatrices, smallInvertible, [mul3(mul3(inv2(y2), x2), y2)]);
+  var gram = mul3(x2, xt);
+  addOrder(M3, "Projector forge", "Orthogonal projector onto im(A)", "Produce the orthogonal projector onto the image of a nonzero rank-one matrix.", "Every A has rank exactly 1.", "AA\u1D40 has one nonzero eigenvalue; its trace normalizes it.", "Multiply A by its transpose, split the result, compute Trace, divide the matrix by that scalar.", rankOne, void 0, [div2(gram, tr2(gram))]);
+  addOrder(M3, "Frobenius gauge", "Frobenius inner product", "Return the exact Frobenius inner product of two matrices, including negative values.", "Blue X,Y supply 2\xD72 matrices.", "Apply the trace to an ordered product.", "Transpose A, multiply by B, take Trace.", smallMatrices, smallMatrices, [tr2(mul3(xt, y2))]);
+  addOrder(M3, "Matrix Cayley map", "(A\u2212I)(A+I)\u207B\xB9", "Apply the rational Cayley transform to every admissible matrix.", "A+I is invertible, though A itself need not be.", "The two shifted matrices share A and I.", "Split A and I. Build A\u2212I and A+I; invert the sum and multiply in the displayed order.", cayley, void 0, [mul3(sub2(x2, identity), inv2(add3(x2, identity)))]);
+  var objectReferences = specs2.map((s2) => s2.reference ?? s2.target);
+  var objectTasks = specs2.map((s2, index) => {
     const banks = s2.ys ? [s2.xs, s2.ys] : [s2.xs];
     const domain3 = s2.xs.flatMap((a2, u2) => (s2.ys ?? [num(0)]).map((b2, v2) => ({ a: a2, b: b2, u: u2, v: v2 }))).filter(({ a: a2, b: b2 }) => s2.admit?.(a2, b2) ?? true).map(({ u: u2, v: v2 }) => [u2, v2]);
     if (domain3.length < 10) throw Error("Insufficient object cases: " + s2.name);
@@ -3329,7 +3773,7 @@
       par: 6,
       hint: "Build 10 from two threes and a one. Feed X into A and 10 into B of a Remainder machine.",
       outputs: ["Units digit"],
-      evaluate: (x2) => [x2 % 10]
+      evaluate: (x3) => [x3 % 10]
     },
     {
       name: "Odd or even",
@@ -3338,7 +3782,7 @@
       hint: "What remains after grouping X into pairs?",
       fixed: [0, 1, 2, 7, 10, 19, 32, 55, 98, 101],
       outputs: ["Parity"],
-      evaluate: (x2) => [x2 % 2]
+      evaluate: (x3) => [x3 % 2]
     },
     {
       name: "Full crates",
@@ -3347,7 +3791,7 @@
       hint: "Only complete crates count. Use Quotient with a constant divisor.",
       fixed: [1, 2, 3, 4, 8, 9, 10, 26, 27, 100],
       outputs: ["Full crates"],
-      evaluate: (x2) => [Math.floor(x2 / 3)]
+      evaluate: (x3) => [Math.floor(x3 / 3)]
     },
     {
       name: "Second dial",
@@ -3355,7 +3799,7 @@
       par: 9,
       hint: "Remove the units first. A splitter lets you use the same 10 twice.",
       outputs: ["Tens digit"],
-      evaluate: (x2) => [Math.floor(x2 / 10) % 10]
+      evaluate: (x3) => [Math.floor(x3 / 10) % 10]
     },
     {
       name: "Paired freight",
@@ -3364,7 +3808,7 @@
       pair: true,
       hint: "Route each blue input to a different side of one Add machine.",
       outputs: ["Total"],
-      evaluate: (x2, y2) => [x2 + y2]
+      evaluate: (x3, y3) => [x3 + y3]
     },
     {
       name: "Squared gap",
@@ -3373,7 +3817,7 @@
       pair: true,
       hint: "Split the difference into two identical streams and multiply them together.",
       outputs: ["Squared gap"],
-      evaluate: (x2, y2) => [(x2 - y2) ** 2]
+      evaluate: (x3, y3) => [(x3 - y3) ** 2]
     },
     {
       name: "Round trip",
@@ -3383,7 +3827,7 @@
       signed: true,
       hint: "X may be negative. The Euclidean remainder stays between 0 and Y \u2212 1.",
       outputs: ["Remainder"],
-      evaluate: (x2, y2) => [(x2 % y2 + y2) % y2]
+      evaluate: (x3, y3) => [(x3 % y3 + y3) % y3]
     },
     {
       name: "Last shipment",
@@ -3392,7 +3836,7 @@
       pair: true,
       hint: "A partial crate still counts. For X > 0, set one item aside and count the full crates in the rest, then add one.",
       outputs: ["Crates needed"],
-      evaluate: (x2, y2) => [Math.ceil(x2 / y2)]
+      evaluate: (x3, y3) => [Math.ceil(x3 / y3)]
     },
     {
       name: "Binary pair",
@@ -3400,7 +3844,7 @@
       par: 7,
       hint: "Split X. Use the parity of X for depot 1 and the parity of its quotient by 2 for depot 2.",
       outputs: ["Units bit", "Twos bit"],
-      evaluate: (x2) => [x2 % 2, Math.floor(x2 / 2) % 2]
+      evaluate: (x3) => [x3 % 2, Math.floor(x3 / 2) % 2]
     },
     {
       name: "Decimal pair",
@@ -3408,7 +3852,7 @@
       par: 12,
       hint: "Split X before removing digits. The tens digit is the last digit of the quotient by 10.",
       outputs: ["Tens digit", "Units digit"],
-      evaluate: (x2) => [Math.floor(x2 / 10) % 10, x2 % 10]
+      evaluate: (x3) => [Math.floor(x3 / 10) % 10, x3 % 10]
     },
     {
       name: "Timekeeper",
@@ -3416,7 +3860,7 @@
       par: 13,
       hint: "Build 60 as 6 \xD7 10. Share both X and 60 between Quotient and Remainder.",
       outputs: ["Whole hours in X minutes", "Remaining minutes"],
-      evaluate: (x2) => [Math.floor(x2 / 60), x2 % 60]
+      evaluate: (x3) => [Math.floor(x3 / 60), x3 % 60]
     },
     {
       name: "Euclidean works",
@@ -3426,7 +3870,7 @@
       signed: true,
       hint: "Split both inputs. Connect X to A and Y to B on both machines. Route a belt around the outside to avoid crossing.",
       outputs: ["Euclidean quotient", "Remainder"],
-      evaluate: (x2, y2) => [Math.floor(x2 / y2), (x2 % y2 + y2) % y2]
+      evaluate: (x3, y3) => [Math.floor(x3 / y3), (x3 % y3 + y3) % y3]
     },
     {
       name: "Euclid\u2019s workshop",
@@ -3436,13 +3880,13 @@
       euclid: true,
       hint: "1 \u2264 Y \u2264 X \u2264 12. Start with (a,b) = (Y, X mod Y). For each next stage, build d = b + a \xD7 Tester(b, 0). Make zero with 1 \u2212 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.",
       outputs: ["Greatest common divisor"],
-      evaluate: (x2, y2) => [gcd2(x2, y2)]
+      evaluate: (x3, y3) => [gcd2(x3, y3)]
     },
     ...advanced,
     ...additions
   ];
-  tasks.forEach((task3, i2) => {
-    task3.par = budgets.lab[i2];
+  tasks.forEach((task3, i3) => {
+    task3.par = budgets.lab[i3];
   });
   var batchLength = (task3) => task3.batchSize ?? (task3.routing ? task3.routing.period * 4 : task3.box ? task3.history ? 24 : task3.domain.length : 10);
   var inputMission = (task3) => ({
@@ -3492,8 +3936,8 @@
       this.emitted = Array(task3.pair ? 2 : 1).fill(0);
       if (scenario) {
         const history3 = [];
-        this.rows = scenario.map(([x2, y2]) => {
-          const input = task3.pair ? [x2, y2] : [x2];
+        this.rows = scenario.map(([x3, y3]) => {
+          const input = task3.pair ? [x3, y3] : [x3];
           history3.push({ input });
           return this.makeRow(input, history3);
         });
@@ -3512,26 +3956,26 @@
       const classes = [...groups.values()];
       const hidden = task3.box && !task3.history ? task3.domain.slice() : void 0;
       if (hidden)
-        for (let i2 = hidden.length - 1; i2 > 0; i2--) {
-          const j = roll(i2 + 1);
-          [hidden[i2], hidden[j]] = [hidden[j], hidden[i2]];
+        for (let i3 = hidden.length - 1; i3 > 0; i3--) {
+          const j = roll(i3 + 1);
+          [hidden[i3], hidden[j]] = [hidden[j], hidden[i3]];
         }
-      this.rows = Array.from({ length: hidden ? Math.min(hidden.length, batchLength(task3)) : batchLength(task3) }, (_, i2) => {
-        let x2 = task3.fixed?.[i2] ?? (task3.signed && i2 % 2 === 0 ? -(1 + roll(999)) : task3.pair ? 1 + roll(999) : roll(1e3));
-        let y2 = task3.pair ? 2 + roll(38) : 0;
+      this.rows = Array.from({ length: hidden ? Math.min(hidden.length, batchLength(task3)) : batchLength(task3) }, (_, i3) => {
+        let x3 = task3.fixed?.[i3] ?? (task3.signed && i3 % 2 === 0 ? -(1 + roll(999)) : task3.pair ? 1 + roll(999) : roll(1e3));
+        let y3 = task3.pair ? 2 + roll(38) : 0;
         if (task3.euclid) {
-          [x2, y2] = [
+          [x3, y3] = [
             [8, 5],
             [12, 4],
             [9, 9],
             [10, 6]
-          ][i2] ?? [1 + roll(12), 1 + roll(12)];
-          if (x2 < y2) [x2, y2] = [y2, x2];
+          ][i3] ?? [1 + roll(12), 1 + roll(12)];
+          if (x3 < y3) [x3, y3] = [y3, x3];
         }
         if (task3.domain) {
-          let pick = hidden?.[i2] ?? task3.cases?.[i2];
+          let pick = hidden?.[i3] ?? task3.cases?.[i3];
           if (!pick && classes.length) {
-            const options = classes[i2 % classes.length].filter((p4) => !drawn.has(p4.join(",")));
+            const options = classes[i3 % classes.length].filter((p4) => !drawn.has(p4.join(",")));
             if (options.length) pick = options[roll(options.length)];
           }
           if (!pick) {
@@ -3540,10 +3984,10 @@
               index = (index + 1) % task3.domain.length;
             pick = task3.domain[index];
           }
-          [x2, y2] = pick;
+          [x3, y3] = pick;
           drawn.add(pick.join(","));
         }
-        const input = task3.pair ? [x2, y2] : [x2];
+        const input = task3.pair ? [x3, y3] : [x3];
         history2.push({ input });
         return this.makeRow(input, history2);
       });
@@ -3556,12 +4000,12 @@
     emitted;
     delivered = 0;
     active(row, lane2) {
-      const t3 = this.task;
-      if (t3.dispatch) {
-        const [x2, y2 = 0] = this.rows[row].input;
-        return t3.dispatch(x2, y2) === lane2;
+      const t4 = this.task;
+      if (t4.dispatch) {
+        const [x3, y3 = 0] = this.rows[row].input;
+        return t4.dispatch(x3, y3) === lane2;
       }
-      return t3.routing?.active(row, lane2) ?? true;
+      return t4.routing?.active(row, lane2) ?? true;
     }
     skipInactive() {
       if (this.task.routing || this.task.dispatch) for (let lane2 = 0; lane2 < this.next.length; lane2++) while (this.next[lane2] < this.rows.length && !this.active(this.next[lane2], lane2)) this.next[lane2]++;
@@ -3599,18 +4043,18 @@
     }
     // An untagged constant may join any row. Preserve provenance across belts and splitters.
     trace(v2, args) {
-      const tags = args.map((x2) => this.tags.get(x2)).filter((t3) => !!t3);
+      const tags = args.map((x3) => this.tags.get(x3)).filter((t4) => !!t4);
       if (!tags.length) return v2;
-      const row = tags.every((t3) => t3.row === tags[0].row) ? tags[0].row : -1;
+      const row = tags.every((t4) => t4.row === tags[0].row) ? tags[0].row : -1;
       const result = { ...v2 };
-      const origins = this.task.routing ? [...new Set(tags.flatMap((t3) => t3.origins ?? [t3.row]))].sort((a2, b2) => a2 - b2) : void 0;
-      this.tags.set(result, { row, mask: tags.reduce((m3, t3) => m3 | t3.mask, 0), ...origins ? { origins } : {} });
+      const origins = this.task.routing ? [...new Set(tags.flatMap((t4) => t4.origins ?? [t4.row]))].sort((a2, b2) => a2 - b2) : void 0;
+      this.tags.set(result, { row, mask: tags.reduce((m3, t4) => m3 | t4.mask, 0), ...origins ? { origins } : {} });
       return result;
     }
     receive(lane2, v2) {
       const tag = this.tags.get(v2);
       if (this.task.dispatch && tag && tag.row >= 0 && tag.row < this.rows.length && !this.active(tag.row, lane2)) {
-        const [x2, y2 = 0] = this.rows[tag.row].input, correct = this.task.dispatch(x2, y2);
+        const [x3, y3 = 0] = this.rows[tag.row].input, correct = this.task.dispatch(x3, y3);
         this.failure = { lane: lane2, row: tag.row, reason: correct < 0 ? "This input must be discarded." : "Wrong destination. Send this input to D" + (correct + 1) + ".", actual: str(v2) };
         return false;
       }
@@ -3618,10 +4062,10 @@
         this.failure = { lane: lane2, row: this.rows.length - 1, reason: "Extra shipment after the final row.", actual: str(v2) };
         return false;
       }
-      const row = this.next[lane2], entry3 = this.rows[row];
-      entry3.actual[lane2] = str(v2);
-      if (this.task.object) (entry3.received ??= [])[lane2] = v2;
-      const reason = !tag ? "Connect the blue input." : (this.task.routing ? JSON.stringify(tag.origins) !== JSON.stringify(this.task.routing.origins(row, lane2)) : tag.row !== row) ? this.task.routing ? "Wrong input positions or block." : "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both X and Y." : !eq(v2, asValue(entry3.expected[lane2])) ? "Wrong value." : "";
+      const row = this.next[lane2], entry4 = this.rows[row];
+      entry4.actual[lane2] = str(v2);
+      if (this.task.object) (entry4.received ??= [])[lane2] = v2;
+      const reason = !tag ? "Connect the blue input." : (this.task.routing ? JSON.stringify(tag.origins) !== JSON.stringify(this.task.routing.origins(row, lane2)) : tag.row !== row) ? this.task.routing ? "Wrong input positions or block." : "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both X and Y." : !eq(v2, asValue(entry4.expected[lane2])) ? "Wrong value." : "";
       if (reason) this.failure = { lane: lane2, row, reason };
       else {
         this.next[lane2]++;
@@ -3638,92 +4082,92 @@
   // src/quality-contracts.ts
   var s = (label2, recipe, lead, goal2) => [label2, recipe, lead, goal2];
   var job = (name2, ...shipments) => ({ name: name2, shipments });
-  var rule = (name2, goal2, recipe, lead, test, other) => ({ name: name2, rule: { goal: goal2, recipe, lead, test, other } });
+  var rule = (name2, goal2, recipe, lead, test2, other) => ({ name: name2, rule: { goal: goal2, recipe, lead, test: test2, other } });
   var v = (recipe) => reference(recipe)[0];
-  var n = (x2) => x2 < 0 ? "1 1 sub " + n(-x2) + " sub" : x2 === 0 ? "1 1 sub" : x2 <= 3 ? String(x2) : x2 % 3 ? n(Math.floor(x2 / 3)) + " 3 mul " + n(x2 % 3) + " add" : n(x2 / 3) + " 3 mul";
-  var B2 = (a2, b2, id2) => a2 + " " + b2 + " " + id2;
+  var n = (x3) => x3 < 0 ? "1 1 sub " + n(-x3) + " sub" : x3 === 0 ? "1 1 sub" : x3 <= 3 ? String(x3) : x3 % 3 ? n(Math.floor(x3 / 3)) + " 3 mul " + n(x3 % 3) + " add" : n(x3 / 3) + " 3 mul";
+  var B2 = (a2, b2, id3) => a2 + " " + b2 + " " + id3;
   var plus2 = (a2, b2) => B2(a2, b2, "add");
   var minus2 = (a2, b2) => B2(a2, b2, "sub");
   var times2 = (a2, b2) => B2(a2, b2, "mul");
-  var div2 = (a2, b2) => B2(a2, b2, "div");
-  var sq2 = (a2) => a2 + " sq";
+  var div3 = (a2, b2) => B2(a2, b2, "div");
+  var sq3 = (a2) => a2 + " sq";
   var cube = (a2) => a2 + " cube";
   var inv3 = (a2) => a2 + " inv";
-  var D = (a2) => a2 + " diff";
+  var D2 = (a2) => a2 + " diff";
   var J = (a2) => a2 + " integrate";
-  var frac = (a2, b2) => div2(n(a2), n(b2));
-  var z = (a2, b2) => plus2(n(a2), times2(n(b2), "i"));
+  var frac = (a2, b2) => div3(n(a2), n(b2));
+  var z2 = (a2, b2) => plus2(n(a2), times2(n(b2), "i"));
   var shift = (a2) => minus2("X", n(a2));
   var E = (k) => times2(n(k), "X") + " exp";
   var shear = (a2, upper = true) => plus2("I", times2(n(a2), upper ? "E12" : "E21"));
-  var M3 = (a2, b2, c6, d) => n(a2) + " " + n(b2) + " row " + n(c6) + " " + n(d) + " row mat";
-  var int = (x2) => x2.k === "n" && x2.v[0][1] === 1n;
-  var positive2 = (x2) => int(x2) && x2.v[0][0] > 0n;
-  var cmp2 = (x2, y2) => x2.k === "n" && y2.k === "n" && x2.v[0][0] * y2.v[0][1] < y2.v[0][0] * x2.v[0][1];
-  var coeff = (x2, i2, a2, b2 = 1) => !!x2.v[i2] && x2.v[i2][0] * BigInt(b2) === BigInt(a2) * x2.v[i2][1];
-  var at = (x2, k) => op("comp", x2, num(k));
-  var deg = (x2, k) => x2.k === "p" && x2.v.length === k + 1;
-  var rank1 = (x2) => x2.k === "m" && !zero(x2) && zero(op("det", x2));
+  var M4 = (a2, b2, c6, d) => n(a2) + " " + n(b2) + " row " + n(c6) + " " + n(d) + " row mat";
+  var int2 = (x3) => x3.k === "n" && x3.v[0][1] === 1n;
+  var positive2 = (x3) => int2(x3) && x3.v[0][0] > 0n;
+  var cmp3 = (x3, y3) => x3.k === "n" && y3.k === "n" && x3.v[0][0] * y3.v[0][1] < y3.v[0][0] * x3.v[0][1];
+  var coeff = (x3, i3, a2, b2 = 1) => !!x3.v[i3] && x3.v[i3][0] * BigInt(b2) === BigInt(a2) * x3.v[i3][1];
+  var at = (x3, k) => op("comp", x3, num(k));
+  var deg = (x3, k) => x3.k === "p" && x3.v.length === k + 1;
+  var rank1 = (x3) => x3.k === "m" && !zero(x3) && zero(op("det", x3));
   var subtract = (a2, b2) => op("sub", a2, b2);
-  var f0 = (x2) => op("origin", x2);
-  var deriv = (x2) => op("diff", x2);
-  var ode = (a2, b2, rhs, y0, y1) => (x2) => x2.k === "f" && eq(f0(x2), num(y0)) && eq(f0(deriv(x2)), num(y1)) && eq(add(add(deriv(deriv(x2)), mul(num(a2), deriv(x2))), mul(num(b2), x2)), v(rhs));
-  var first = (k, rhs, y0) => (x2) => x2.k === "f" && eq(f0(x2), num(y0)) && eq(subtract(deriv(x2), mul(num(k), x2)), v(rhs));
+  var f0 = (x3) => op("origin", x3);
+  var deriv = (x3) => op("diff", x3);
+  var ode = (a2, b2, rhs, y0, y1) => (x3) => x3.k === "f" && eq(f0(x3), num(y0)) && eq(f0(deriv(x3)), num(y1)) && eq(add(add(deriv(deriv(x3)), mul(num(a2), deriv(x3))), mul(num(b2), x3)), v(rhs));
+  var first = (k, rhs, y0) => (x3) => x3.k === "f" && eq(f0(x3), num(y0)) && eq(subtract(deriv(x3), mul(num(k), x3)), v(rhs));
   var pairSumProduct = (a2, b2, kind, integer3 = false) => {
-    const S4 = add(v(a2), v(b2)), P6 = mul(v(a2), v(b2));
-    return { goal: "A + B = " + str(S4) + "; AB = " + str(P6) + (integer3 ? "; A,B positive integers" : ""), test: (x2, y2) => x2.k === kind && y2.k === kind && (!integer3 || positive2(x2) && positive2(y2)) && eq(add(x2, y2), S4) && eq(mul(x2, y2), P6) };
+    const S5 = add(v(a2), v(b2)), P6 = mul(v(a2), v(b2));
+    return { goal: "A + B = " + str(S5) + "; AB = " + str(P6) + (integer3 ? "; A,B positive integers" : ""), test: (x3, y3) => x3.k === kind && y3.k === kind && (!integer3 || positive2(x3) && positive2(y3)) && eq(add(x3, y3), S5) && eq(mul(x3, y3), P6) };
   };
   var coupled = (name2, a2, b2, kind, lead, integer3 = false) => {
     const p4 = pairSumProduct(a2, b2, kind, integer3);
     return rule(name2, p4.goal, a2, lead, p4.test, b2);
   };
-  var seq3 = "1 sum";
+  var seq4 = "1 sum";
   var rec = "2 1 rec";
   var fib = "1 1 rec";
   var alt = "1 2 sub prod";
-  var S = (a2) => a2 + " sum";
+  var S2 = (a2) => a2 + " sum";
   var P2 = (a2) => a2 + " prod";
   var delta = (a2) => a2 + " delta";
-  var q2 = plus2(sq2(seq3), times2("2", seq3));
-  var r = plus2(rec, seq3);
+  var q2 = plus2(sq3(seq4), times2("2", seq4));
+  var r = plus2(rec, seq4);
   var F = times2(plus2("X", "1"), E(2));
-  var G = times2(sq2("X"), E(-1));
+  var G = times2(sq3("X"), E(-1));
   var H = plus2(E(2), E(-1));
-  var L = times2(plus2(sq2("X"), "1"), E(1));
+  var L = times2(plus2(sq3("X"), "1"), E(1));
   var seqOrder = [
-    job("Triangular packing", s("Triangular stream", S(seq3), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq2(seq3), "Square the same counting stream."), s("Tetrahedral stream", S(S(seq3)), "Accumulate the triangular output once more.")),
-    job("Binomial tower", s("Cube sequence", cube(seq3), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq3)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq3))), "Differentiate the previous stream once more.")),
-    job("Pell transmission", s("Pell terms", rec, "Identify the second-order recurrence from the first terms."), s("Pell partial sums", S(rec), "Branch before accumulating."), s("Pell increments", delta(rec), "Use one recurrence to feed the original and the difference unit.")),
-    job("Factorial gearbox", s("Factorial", P2(seq3), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq3, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq2(P2(seq3)), "The first exported product can supply the squared stream.")),
-    job("Signed accumulator", s("Alternating squares", times2(sq2(seq3), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S(times2(sq2(seq3), alt)), "Accumulate the signed values, not the magnitudes.")),
-    job("Finite-difference recovery", s("Quadratic signal", q2, "A single counter provides both n\xB2 and 2n."), s("Linear increments", delta(q2), "The differences of the quadratic signal are linear."), s("Cumulative increments", S(delta(q2)), "A running sum recovers a translated copy of the original stream.")),
+    job("Triangular packing", s("Triangular stream", S2(seq4), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq3(seq4), "Square the same counting stream."), s("Tetrahedral stream", S2(S2(seq4)), "Accumulate the triangular output once more.")),
+    job("Binomial tower", s("Cube sequence", cube(seq4), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq4)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq4))), "Differentiate the previous stream once more.")),
+    job("Pell transmission", s("Pell terms", rec, "Identify the second-order recurrence from the first terms."), s("Pell partial sums", S2(rec), "Branch before accumulating."), s("Pell increments", delta(rec), "Use one recurrence to feed the original and the difference unit.")),
+    job("Factorial gearbox", s("Factorial", P2(seq4), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq4, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq3(P2(seq4)), "The first exported product can supply the squared stream.")),
+    job("Signed accumulator", s("Alternating squares", times2(sq3(seq4), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S2(times2(sq3(seq4), alt)), "Accumulate the signed values, not the magnitudes.")),
+    job("Finite-difference recovery", s("Quadratic signal", q2, "A single counter provides both n\xB2 and 2n."), s("Linear increments", delta(q2), "The differences of the quadratic signal are linear."), s("Cumulative increments", S2(delta(q2)), "A running sum recovers a translated copy of the original stream.")),
     job("Geometric bridge", s("Amplified clock", plus2(P2("2"), P2("3")), "Two product accumulators provide two exponential signals."), s("Interference clock", minus2(P2("3"), P2("2")), "Reverse the sign of one combination."), s("Compound clock", times2(P2("2"), P2("3")), "The product is itself a geometric progression.")),
-    job("Harmonic moment", s("Harmonic sum", S(inv3(seq3)), "Generate consecutive reciprocals before summing."), s("Second moment", S(sq2(inv3(seq3))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq3), "The same rational stream is exported directly.")),
-    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq3), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq3)), "Take forward differences only after the two streams have combined.")),
-    job("Complex oscillator", s("Rotating amplitude", times2(seq3, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq3, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq3, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
+    job("Harmonic moment", s("Harmonic sum", S2(inv3(seq4)), "Generate consecutive reciprocals before summing."), s("Second moment", S2(sq3(inv3(seq4))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq4), "The same rational stream is exported directly.")),
+    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq4), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq4)), "Take forward differences only after the two streams have combined.")),
+    job("Complex oscillator", s("Rotating amplitude", times2(seq4, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq4, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq4, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
     job("Gaussian growth", s("Gaussian signal", P2(plus2("1", "i")), "The modulus grows, while the phase advances by \u03C0/4."), s("Energy", P2(plus2("1", "i")) + " abs sq", "Squared modulus is an integer geometric sequence."), s("Conjugate signal", P2(plus2("1", "i")) + " conj", "Conjugate each original value.")),
-    job("Polynomial inventory", s("Polynomial powers", P2(shift(-2)), "Keep multiplying by the same shifted linear factor."), s("Slopes", D(P2(shift(-2))), "Differentiate each polynomial object, not the sequence index."), s("Finite differences", delta(P2(shift(-2))), "The other branch subtracts consecutive polynomial objects.")),
+    job("Polynomial inventory", s("Polynomial powers", P2(shift(-2)), "Keep multiplying by the same shifted linear factor."), s("Slopes", D2(P2(shift(-2))), "Differentiate each polynomial object, not the sequence index."), s("Finite differences", delta(P2(shift(-2))), "The other branch subtracts consecutive polynomial objects.")),
     job("Noncommuting clock", s("Forward clock", P2(plus2("I", "E12")), "A unipotent matrix gives linear growth in its upper entry."), s("Reverse clock", P2(plus2("I", "E21")), "The lower shear is the transpose of the upper shear."), s("Ordered assembly", times2(P2(plus2("I", "E12")), P2(plus2("I", "E21"))), "The two ordered streams must combine at matching indices.")),
     job("Matrix recurrence", s("Fibonacci power", P2(plus2(plus2("E12", "E21"), "E22")), "A fixed matrix generates Fibonacci entries."), s("Trace clock", P2(plus2(plus2("E12", "E21"), "E22")) + " tr", "Trace gives the Lucas sequence with the corresponding offset."), s("Determinant clock", P2(plus2(plus2("E12", "E21"), "E22")) + " det", "The determinant alternates. A cheaper independent sequence may suffice.")),
-    job("Cauchy sequence", s("Mixed recurrence", r, "Construct a linear drift and an independent recurrence."), s("Running sum", S(r), "A common intermediate supplies the accumulating branch."), s("Second difference", delta(delta(r)), "Two finite differences remove the linear drift.")),
-    job("Clockworks dispatch", s("Integer clock", plus2(S(sq2(seq3)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div2(seq3, plus2(seq3, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq3, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq3, P2("i")), "Reuse the counter with a periodic signal."))
+    job("Cauchy sequence", s("Mixed recurrence", r, "Construct a linear drift and an independent recurrence."), s("Running sum", S2(r), "A common intermediate supplies the accumulating branch."), s("Second difference", delta(delta(r)), "Two finite differences remove the linear drift.")),
+    job("Clockworks dispatch", s("Integer clock", plus2(S2(sq3(seq4)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div3(seq4, plus2(seq4, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq4, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq4, P2("i")), "Reuse the counter with a periodic signal."))
   ];
   var funcOrder = [
-    job("Response and slope", s("Response", F, "Build one exponential polynomial."), s("First derivative", D(F), "Reuse the response before differentiation."), s("Integral from zero", J(F), "A definite primitive is a different branch of the same function.")),
-    rule("Driven initial value", "f\u2032 \u2212 3f = 2Xe\xB3\u02E3; f(0)=1", times2(plus2(sq2("X"), "1"), E(3)), "Remove the integrating factor e\xB3\u02E3; the residual is a polynomial derivative.", first(3, times2(times2("2", "X"), E(3)), 1)),
-    job("Time-reversal symmetry", s("Even component", div2(plus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Reflect the same function in the origin, then average."), s("Odd component", div2(minus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Subtract instead of adding."), s("Original response", L, "One copy of the original function can supply both components.")),
-    rule("Forced second order", "f\u2033 \u2212 2f\u2032 + f = 2e\u02E3; f(0)=0, f\u2032(0)=0", times2(sq2("X"), E(1)), "The repeated characteristic root eliminates the first derivatives of the polynomial factor.", ode(-2, 1, times2("2", E(1)), 0, 0)),
-    job("Scaled measurement", s("Fast response", B2(G, times2("3", "X"), "comp"), "Compose the original response with 3X."), s("Slow response", B2(G, times2("2", "X"), "comp"), "Use the same original response at a different scale."), s("Fast slope", D(B2(G, times2("3", "X"), "comp")), "Differentiate after changing the time variable.")),
+    job("Response and slope", s("Response", F, "Build one exponential polynomial."), s("First derivative", D2(F), "Reuse the response before differentiation."), s("Integral from zero", J(F), "A definite primitive is a different branch of the same function.")),
+    rule("Driven initial value", "f\u2032 \u2212 3f = 2Xe\xB3\u02E3; f(0)=1", times2(plus2(sq3("X"), "1"), E(3)), "Remove the integrating factor e\xB3\u02E3; the residual is a polynomial derivative.", first(3, times2(times2("2", "X"), E(3)), 1)),
+    job("Time-reversal symmetry", s("Even component", div3(plus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Reflect the same function in the origin, then average."), s("Odd component", div3(minus2(L, B2(L, times2(n(-1), "X"), "comp")), "2"), "Subtract instead of adding."), s("Original response", L, "One copy of the original function can supply both components.")),
+    rule("Forced second order", "f\u2033 \u2212 2f\u2032 + f = 2e\u02E3; f(0)=0, f\u2032(0)=0", times2(sq3("X"), E(1)), "The repeated characteristic root eliminates the first derivatives of the polynomial factor.", ode(-2, 1, times2("2", E(1)), 0, 0)),
+    job("Scaled measurement", s("Fast response", B2(G, times2("3", "X"), "comp"), "Compose the original response with 3X."), s("Slow response", B2(G, times2("2", "X"), "comp"), "Use the same original response at a different scale."), s("Fast slope", D2(B2(G, times2("3", "X"), "comp")), "Differentiate after changing the time variable.")),
     rule("Boundary condition", "f\u2032 + 2f = 3e\u02E3; f(0)=4", plus2(E(1), times2("3", E(-2))), "A particular solution uses e\u02E3; adjust it with the homogeneous mode e\u207B\xB2\u02E3.", first(-2, times2("3", E(1)), 4)),
-    job("Transfer network", s("Kernel", H, "Two exponential rates make a common kernel."), s("Impulse integral", J(H), "Integrate the kernel from zero."), s("Double integral", J(J(H)), "Reuse the first antiderivative."), s("Instant slope", D(H), "Differentiate the common kernel.")),
+    job("Transfer network", s("Kernel", H, "Two exponential rates make a common kernel."), s("Impulse integral", J(H), "Integrate the kernel from zero."), s("Double integral", J(J(H)), "Reuse the first antiderivative."), s("Instant slope", D2(H), "Differentiate the common kernel.")),
     rule("Three independent coefficients", "f\u2033 \u2212 5f\u2032 + 6f = 2; f(0)=3, f\u2032(0)=2", plus2(plus2(times2(frac(6, 1), E(2)), times2(frac(-10, 3), E(3))), frac(1, 3)), "Find the constant particular solution, then solve the two initial conditions.", ode(-5, 6, n(2), 3, 2)),
-    job("Exponential algebra", s("Square response", sq2(minus2(E(1), "2")), "A difference of an exponential and a constant is the common base."), s("Cubic response", cube(minus2(E(1), "2")), "Share the same base."), s("Derivative of cubic", D(cube(minus2(E(1), "2"))), "Differentiate the cubic output rather than expanding it.")),
+    job("Exponential algebra", s("Square response", sq3(minus2(E(1), "2")), "A difference of an exponential and a constant is the common base."), s("Cubic response", cube(minus2(E(1), "2")), "Share the same base."), s("Derivative of cubic", D2(cube(minus2(E(1), "2"))), "Differentiate the cubic output rather than expanding it.")),
     rule("Zero-order feedback", "f\u2032 \u2212 2f = 3e\u207B\u02E3; f(0)=2", minus2(times2("3", E(2)), E(-1)), "The forcing exponential has a different rate; solve for a constant multiplier.", first(2, times2("3", E(-1)), 2)),
-    job("Integration by parts", s("Weighted pulse", times2(cube("X"), E(2)), "Use a cubic polynomial envelope."), s("Pulse area", J(times2(cube("X"), E(2))), "The integral removes the primitive at zero."), s("Second moment area", J(times2(sq2("X"), times2(cube("X"), E(2)))), "Multiply the original pulse by X\xB2 before integrating.")),
+    job("Integration by parts", s("Weighted pulse", times2(cube("X"), E(2)), "Use a cubic polynomial envelope."), s("Pulse area", J(times2(cube("X"), E(2))), "The integral removes the primitive at zero."), s("Second moment area", J(times2(sq3("X"), times2(cube("X"), E(2)))), "Multiply the original pulse by X\xB2 before integrating.")),
     rule("Repeated eigenmode", "f\u2033 + 4f\u2032 + 4f = 0; f(0)=3, f\u2032(0)=\u22121", times2(plus2("3", times2(n(5), "X")), E(-2)), "Use the two solutions e\u207B\xB2\u02E3 and Xe\u207B\xB2\u02E3, then recover the coefficients.", ode(4, 4, n(0), 3, -1)),
-    job("Product and Wronskian", s("Product", times2(F, G), "Multiply the two exponential-polynomial sources."), s("Wronskian", minus2(times2(F, D(G)), times2(D(F), G)), "Compute F\xB7G\u2032\u2212F\u2032\xB7G; both derivatives also use the original sources."), s("Product slope", D(times2(F, G)), "The sum of product-rule terms can use a separate derivative machine.")),
+    job("Product and Wronskian", s("Product", times2(F, G), "Multiply the two exponential-polynomial sources."), s("Wronskian", minus2(times2(F, D2(G)), times2(D2(F), G)), "Compute F\xB7G\u2032\u2212F\u2032\xB7G; both derivatives also use the original sources."), s("Product slope", D2(times2(F, G)), "The sum of product-rule terms can use a separate derivative machine.")),
     rule("Resonant ramp", "f\u2033 \u2212 4f\u2032 + 4f = 6Xe\xB2\u02E3; f(0)=2, f\u2032(0)=7", times2(plus2(plus2(cube("X"), times2("3", "X")), "2"), E(2)), "Factor e\xB2\u02E3. The second derivative of the remaining polynomial is 6X.", ode(-4, 4, times2(times2(n(6), "X"), E(2)), 2, 7)),
-    job("Jet factory", s("Response", times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)), "A cubic envelope feeds all the measurements."), s("Initial slope", D(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))) + " origin", "Evaluate the derivative at zero."), s("Curvature", D(D(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)))), "Apply two derivatives to the full product."), s("Integrated response", J(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))), "Use the unmodified response for the integral.")),
+    job("Jet factory", s("Response", times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)), "A cubic envelope feeds all the measurements."), s("Initial slope", D2(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))) + " origin", "Evaluate the derivative at zero."), s("Curvature", D2(D2(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2)))), "Apply two derivatives to the full product."), s("Integrated response", J(times2(plus2(cube("X"), plus2(times2("2", "X"), "1")), E(-2))), "Use the unmodified response for the integral.")),
     rule("Coupled modes", "A\u2032 = 2A + B; B\u2032 = 3B; A(0)=2, B(0)=1", plus2(E(2), E(3)), "Solve the second equation first, then use an integrating factor in the first.", (a2, b2) => a2.k === "f" && b2.k === "f" && eq(f0(a2), num(2)) && eq(f0(b2), num(1)) && eq(deriv(a2), add(mul(num(2), a2), b2)) && eq(deriv(b2), mul(num(3), b2)), E(3))
   ];
   function make59(d, design, key2, par = qualityPars[key2] ?? 1) {
@@ -3759,8 +4203,8 @@
   }
   var qualityCampaign = /* @__PURE__ */ new Map();
   for (const [d, world2] of [[5, seqOrder], [6, funcOrder]]) for (const [j, design] of world2.entries()) {
-    const i2 = d * 32 + 8 + j;
-    qualityCampaign.set(i2, make59(d, design, "c" + i2));
+    const i3 = d * 32 + 8 + j;
+    qualityCampaign.set(i3, make59(d, design, "c" + i3));
   }
   var a0 = n(35);
   var b0 = n(27);
@@ -3768,91 +4212,91 @@
   var k1 = minus2(a0, b0);
   var p0 = frac(13, 17);
   var p1 = frac(7, 19);
-  var c02 = z(4, 3);
-  var c1 = z(2, -3);
-  var X0 = times2(sq2(shift(2)), shift(-3));
+  var c02 = z2(4, 3);
+  var c1 = z2(2, -3);
+  var X0 = times2(sq3(shift(2)), shift(-3));
   var X1 = times2(shift(4), shift(-1));
   var A0 = times2(shear(4), shear(2, false));
-  var A1 = M3(2, 1, 3, 2);
+  var A1 = M4(2, 1, 3, 2);
   var diag = (a2, b2) => plus2(times2(n(a2), "E11"), times2(n(b2), "E22"));
   var dailyDesigns = [
     [
       coupled("Freight dimensions", n(29), n(46), "n", "Find the two positive roots of the quadratic given by the sum and product.", true),
       job("Mixed-radix dispatch", s("Payload", plus2(times2(n(173), n(37)), n(29)), "Construct the packed integer from a block and a remainder."), s("Block", B2(plus2(times2(n(173), n(37)), n(29)), n(37), "quo"), "The divisor is the block size."), s("Tag", B2(plus2(times2(n(173), n(37)), n(29)), n(37), "mod"), "Use the remainder, not ordinary division.")),
-      rule("Coprime certificates", "89A + 144B = 1; |A| \u2264 72; A,B integers", n(-55), "Back-substitute the Euclidean algorithm. The bound fixes the representative.", (a2, b2) => int(a2) && int(b2) && a2.v[0][0] >= -72n && a2.v[0][0] <= 72n && eq(add(mul(num(89), a2), mul(num(144), b2)), num(1)), n(34)),
+      rule("Coprime certificates", "89A + 144B = 1; |A| \u2264 72; A,B integers", n(-55), "Back-substitute the Euclidean algorithm. The bound fixes the representative.", (a2, b2) => int2(a2) && int2(b2) && a2.v[0][0] >= -72n && a2.v[0][0] <= 72n && eq(add(mul(num(89), a2), mul(num(144), b2)), num(1)), n(34)),
       job("Square difference works", s("Sum", k0, "The common factors of two squares are their sum and difference."), s("Difference", k1, "Build the second factor."), s("Area", times2(k0, k1), "Multiply the two factors without calculating the squares.")),
-      rule("Triple residue", "1000 \u2264 n < 1800; n \u2261 3 mod 11; n \u2261 2 mod 13; n \u2261 7 mod 17", n(1367), "Combine the first two congruences, then adjust by 143.", (x2) => positive2(x2) && x2.v[0][0] >= 1000n && x2.v[0][0] < 1800n && x2.v[0][0] % 11n === 3n && x2.v[0][0] % 13n === 2n && x2.v[0][0] % 17n === 7n),
+      rule("Triple residue", "1000 \u2264 n < 1800; n \u2261 3 mod 11; n \u2261 2 mod 13; n \u2261 7 mod 17", n(1367), "Combine the first two congruences, then adjust by 143.", (x3) => positive2(x3) && x3.v[0][0] >= 1000n && x3.v[0][0] < 1800n && x3.v[0][0] % 11n === 3n && x3.v[0][0] % 13n === 2n && x3.v[0][0] % 17n === 7n),
       job("Radix conversion", s("Encoded word", n(2987), "Recognize the binary structure of a number near 3000."), s("Upper byte", B2(n(2987), n(256), "quo"), "Count complete 256 blocks."), s("Lower byte", B2(n(2987), n(256), "mod"), "Subtract those blocks, or use remainder."), s("Low octal digit", B2(n(2987), n(8), "mod"), "The last octal digit also follows from the lower byte.")),
-      rule("Factor and sum", "AB = 1763; A + B = 84; A,B positive integers; A < B", n(41), "Recover two integer factors with the given sum.", (a2, b2) => positive2(a2) && positive2(b2) && cmp2(a2, b2) && eq(mul(a2, b2), num(1763)) && eq(add(a2, b2), num(84)), n(43)),
+      rule("Factor and sum", "AB = 1763; A + B = 84; A,B positive integers; A < B", n(41), "Recover two integer factors with the given sum.", (a2, b2) => positive2(a2) && positive2(b2) && cmp3(a2, b2) && eq(mul(a2, b2), num(1763)) && eq(add(a2, b2), num(84)), n(43)),
       rule("GCD and LCM specification", "gcd(A,B)=18; lcm(A,B)=1386; A+B=324; 0<A<B", n(126), "Divide both values by the GCD. The reduced factors are coprime and their product is 77.", (a2, b2) => {
-        if (!positive2(a2) || !positive2(b2) || !cmp2(a2, b2)) return false;
-        let x2 = a2.v[0][0], y2 = b2.v[0][0];
-        while (y2) [x2, y2] = [y2, x2 % y2];
-        return x2 === 18n && a2.v[0][0] * b2.v[0][0] === 18n * 1386n && eq(add(a2, b2), num(324));
+        if (!positive2(a2) || !positive2(b2) || !cmp3(a2, b2)) return false;
+        let x3 = a2.v[0][0], y3 = b2.v[0][0];
+        while (y3) [x3, y3] = [y3, x3 % y3];
+        return x3 === 18n && a2.v[0][0] * b2.v[0][0] === 18n * 1386n && eq(add(a2, b2), num(324));
       }, n(198))
     ],
     [
       coupled("Fractional dimensions", frac(8, 21), frac(13, 34), "n", "Use the discriminant of the quadratic with rational roots."),
-      job("Pressure balance", s("Mixed pressure", plus2(p0, p1), "Both prime denominators occur in all three orders."), s("Pressure product", times2(p0, p1), "Reuse the two fractions."), s("Harmonic pressure", div2(times2("2", times2(p0, p1)), plus2(p0, p1)), "Express the harmonic mean using the other two outputs.")),
-      rule("Narrow interval", "11/19 < x < 7/12; denominator \u2264 31", frac(18, 31), "The endpoints are Farey neighbours; test their mediant.", (a2) => a2.k === "n" && a2.v[0][1] <= 31n && cmp2(num(11, 19), a2) && cmp2(a2, num(7, 12))),
+      job("Pressure balance", s("Mixed pressure", plus2(p0, p1), "Both prime denominators occur in all three orders."), s("Pressure product", times2(p0, p1), "Reuse the two fractions."), s("Harmonic pressure", div3(times2("2", times2(p0, p1)), plus2(p0, p1)), "Express the harmonic mean using the other two outputs.")),
+      rule("Narrow interval", "11/19 < x < 7/12; denominator \u2264 31", frac(18, 31), "The endpoints are Farey neighbours; test their mediant.", (a2) => a2.k === "n" && a2.v[0][1] <= 31n && cmp3(num(11, 19), a2) && cmp3(a2, num(7, 12))),
       job("Continued fraction exports", s("Inner ratio", plus2("2", inv3(plus2("3", inv3("2")))), "Work outward from the last denominator."), s("Outer ratio", inv3(plus2("3", inv3(plus2("2", inv3(plus2("3", inv3("2"))))))), "The same inner continued fraction appears in a longer chain.")),
-      rule("Rational reciprocal pair", "A \u2212 B = 5/12; 1/B \u2212 1/A = 30/7; A,B > 0", frac(7, 12), "Use the reciprocal difference to determine AB, then solve a quadratic.", (a2, b2) => a2.k === "n" && b2.k === "n" && cmp2(num(0), b2) && eq(subtract(a2, b2), num(5, 12)) && eq(subtract(op("inv", b2), op("inv", a2)), num(30, 7)), frac(1, 6)),
-      job("Reciprocal cube identity", s("Symmetric term", plus2(plus2(sq2(p0), times2(p0, p1)), sq2(p1)), "Factor the difference of cubes."), s("Difference of cubes", minus2(cube(p0), cube(p1)), "Multiply the symmetric factor by the difference."), s("Normalized difference", div2(minus2(p0, p1), plus2(p0, p1)), "Share the initial two fractions.")),
+      rule("Rational reciprocal pair", "A \u2212 B = 5/12; 1/B \u2212 1/A = 30/7; A,B > 0", frac(7, 12), "Use the reciprocal difference to determine AB, then solve a quadratic.", (a2, b2) => a2.k === "n" && b2.k === "n" && cmp3(num(0), b2) && eq(subtract(a2, b2), num(5, 12)) && eq(subtract(op("inv", b2), op("inv", a2)), num(30, 7)), frac(1, 6)),
+      job("Reciprocal cube identity", s("Symmetric term", plus2(plus2(sq3(p0), times2(p0, p1)), sq3(p1)), "Factor the difference of cubes."), s("Difference of cubes", minus2(cube(p0), cube(p1)), "Multiply the symmetric factor by the difference."), s("Normalized difference", div3(minus2(p0, p1), plus2(p0, p1)), "Share the initial two fractions.")),
       rule("Linear ratio mixer", "2A + 3B = 17/21; 3A \u2212 B = 11/14", frac(19, 66), "Solve the linear system exactly before building the fractions.", (a2, b2) => a2.k === "n" && b2.k === "n" && eq(add(mul(num(2), a2), mul(num(3), b2)), num(17, 21)) && eq(subtract(mul(num(3), a2), b2), num(11, 14)), frac(6, 77)),
-      job("Fraction network", s("Sum of three", plus2(plus2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Build the three unit fractions."), s("Product of three", times2(times2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Reuse the denominators."), s("Normalized difference", div2(minus2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Use the same base rational objects."))
+      job("Fraction network", s("Sum of three", plus2(plus2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Build the three unit fractions."), s("Product of three", times2(times2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Reuse the denominators."), s("Normalized difference", div3(minus2(inv3(n(7)), inv3(n(13))), inv3(n(17))), "Use the same base rational objects."))
     ],
     [
-      rule("Gaussian square constraint", "z\xB2 = 45 \u2212 108i; Re(z)>0", times2("3", minus2("3", times2("2", "i"))), "Recover the real and imaginary parts from the square and its modulus; look for a common factor.", (x2) => x2.k === "c" && x2.v[0][0] > 0n && eq(op("sq", x2), v(z(45, -108)))),
-      job("Quadrature transmitter", s("Signal", div2(c02, c1), "Use an exact complex quotient."), s("Rotated signal", times2(div2(c02, c1), "i"), "Rotate the common signal by \u03C0/2."), s("Energy", div2(c02, c1) + " abs sq", "Conjugate multiplication is another route to energy.")),
-      coupled("Gaussian roots", z(7, 2), z(-3, 4), "c", "Recover the two roots of the quadratic over the Gaussian integers."),
-      rule("Circle intersection", "|z \u2212 (2 + 3i)| = 13; Re(z)=7; Im(z)<3", z(7, -9), "Solve the shifted circle equation and choose the negative branch.", (x2) => x2.k === "c" && coeff(x2, 0, 7) && x2.v[1][0] < 3n * x2.v[1][1] && eq(op("abs", subtract(x2, v(z(2, 3)))), num(13))),
+      rule("Gaussian square constraint", "z\xB2 = 45 \u2212 108i; Re(z)>0", times2("3", minus2("3", times2("2", "i"))), "Recover the real and imaginary parts from the square and its modulus; look for a common factor.", (x3) => x3.k === "c" && x3.v[0][0] > 0n && eq(op("sq", x3), v(z2(45, -108)))),
+      job("Quadrature transmitter", s("Signal", div3(c02, c1), "Use an exact complex quotient."), s("Rotated signal", times2(div3(c02, c1), "i"), "Rotate the common signal by \u03C0/2."), s("Energy", div3(c02, c1) + " abs sq", "Conjugate multiplication is another route to energy.")),
+      coupled("Gaussian roots", z2(7, 2), z2(-3, 4), "c", "Recover the two roots of the quadratic over the Gaussian integers."),
+      rule("Circle intersection", "|z \u2212 (2 + 3i)| = 13; Re(z)=7; Im(z)<3", z2(7, -9), "Solve the shifted circle equation and choose the negative branch.", (x3) => x3.k === "c" && coeff(x3, 0, 7) && x3.v[1][0] < 3n * x3.v[1][1] && eq(op("abs", subtract(x3, v(z2(2, 3)))), num(13))),
       job("Conjugate cancellation", s("Sum", plus2(inv3(c02), inv3(c1)), "Compute both reciprocal streams."), s("Difference", minus2(inv3(c02), inv3(c1)), "Subtract the same two streams."), s("Product", times2(inv3(c02), inv3(c1)), "A shared product can also supply both reciprocal denominators.")),
-      rule("Unit vector angle", "|z|=1; Re(z)=\u22127/25; Im(z)>0", div2(z(-7, 24), n(25)), "Use the 7\u201324\u201325 Pythagorean triple.", (x2) => x2.k === "c" && coeff(x2, 0, -7, 25) && x2.v[1][0] > 0n && eq(op("abs", x2), num(1))),
-      rule("Complex linear pair", "A+B=11\u22127i; B=(2\u2212i)A", div2(z(11, -7), z(3, -1)), "Substitute the second relation into the first to determine A.", (a2, b2) => a2.k === "c" && b2.k === "c" && eq(add(a2, b2), v(z(11, -7))) && eq(b2, mul(v(z(2, -1)), a2)), times2(z(2, -1), div2(z(11, -7), z(3, -1)))),
-      job("Third-order interference", s("Cubic difference", minus2(cube(c02), cube(c1)), "Use the factorization of a difference of cubes."), s("Cross term", plus2(plus2(sq2(c02), times2(c02, c1)), sq2(c1)), "The symmetric factor is a separate export."), s("Phase ratio", div2(minus2(c02, c1), plus2(c02, c1)), "Reuse the two original complex streams."))
+      rule("Unit vector angle", "|z|=1; Re(z)=\u22127/25; Im(z)>0", div3(z2(-7, 24), n(25)), "Use the 7\u201324\u201325 Pythagorean triple.", (x3) => x3.k === "c" && coeff(x3, 0, -7, 25) && x3.v[1][0] > 0n && eq(op("abs", x3), num(1))),
+      rule("Complex linear pair", "A+B=11\u22127i; B=(2\u2212i)A", div3(z2(11, -7), z2(3, -1)), "Substitute the second relation into the first to determine A.", (a2, b2) => a2.k === "c" && b2.k === "c" && eq(add(a2, b2), v(z2(11, -7))) && eq(b2, mul(v(z2(2, -1)), a2)), times2(z2(2, -1), div3(z2(11, -7), z2(3, -1)))),
+      job("Third-order interference", s("Cubic difference", minus2(cube(c02), cube(c1)), "Use the factorization of a difference of cubes."), s("Cross term", plus2(plus2(sq3(c02), times2(c02, c1)), sq3(c1)), "The symmetric factor is a separate export."), s("Phase ratio", div3(minus2(c02, c1), plus2(c02, c1)), "Reuse the two original complex streams."))
     ],
     [
-      rule("Hermite contact", "Monic quartic P; P(2)=P\u2032(2)=P(\u22121)=P\u2032(\u22121)=0", times2(sq2(shift(2)), sq2(shift(-1))), "Use both linear factors twice.", (x2) => deg(x2, 4) && coeff(x2, 4, 1) && [2, -1].every((k) => zero(at(x2, k)) && zero(at(deriv(x2), k)))),
-      job("Composition and chain", s("Composite", B2(X0, X1, "comp"), "Build two nontrivial polynomials."), s("Reverse composite", B2(X1, X0, "comp"), "Composition order matters."), s("Composite derivative", D(B2(X0, X1, "comp")), "Differentiate the first composite.")),
-      rule("Slope interpolation", "Monic cubic P; P(\u22122)=P(3)=0; P\u2032(3)=20", times2(times2(shift(-2), shift(3)), shift(-1)), "Divide the polynomial by the two known linear factors; the derivative determines the last root.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(x2, -2)) && zero(at(x2, 3)) && eq(at(deriv(x2), 3), num(20))),
+      rule("Hermite contact", "Monic quartic P; P(2)=P\u2032(2)=P(\u22121)=P\u2032(\u22121)=0", times2(sq3(shift(2)), sq3(shift(-1))), "Use both linear factors twice.", (x3) => deg(x3, 4) && coeff(x3, 4, 1) && [2, -1].every((k) => zero(at(x3, k)) && zero(at(deriv(x3), k)))),
+      job("Composition and chain", s("Composite", B2(X0, X1, "comp"), "Build two nontrivial polynomials."), s("Reverse composite", B2(X1, X0, "comp"), "Composition order matters."), s("Composite derivative", D2(B2(X0, X1, "comp")), "Differentiate the first composite.")),
+      rule("Slope interpolation", "Monic cubic P; P(\u22122)=P(3)=0; P\u2032(3)=20", times2(times2(shift(-2), shift(3)), shift(-1)), "Divide the polynomial by the two known linear factors; the derivative determines the last root.", (x3) => deg(x3, 3) && coeff(x3, 3, 1) && zero(at(x3, -2)) && zero(at(x3, 3)) && eq(at(deriv(x3), 3), num(20))),
       job("Translation station", s("Forward shift", B2(X0, shift(-1), "comp"), "Compose with X+1."), s("Backward shift", B2(X0, shift(1), "comp"), "Compose the common original with X\u22121."), s("Central difference", minus2(B2(X0, shift(-1), "comp"), B2(X0, shift(1), "comp")), "Subtract the translated branches.")),
       rule("Polynomial Bezout", "(X\u22121)A+(X\u22124)B=1; deg A=deg B=1; A(0)=1", plus2(frac(1, 3), times2(frac(-1, 6), shift(4))), "Start from the constant B\xE9zout identity and transfer a common multiple.", (a2, b2) => deg(a2, 1) && deg(b2, 1) && eq(at(a2, 0), num(1)) && eq(add(mul(v(shift(1)), a2), mul(v(shift(4)), b2)), num(1)), minus2(frac(-1, 3), times2(frac(-1, 6), shift(1)))),
-      job("Symmetry decomposition", s("Even profile", div2(plus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "Reflect the product and average."), s("Odd profile", div2(minus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "The two components reconstruct the original."), s("Original profile", times2(X0, X1), "Share the common original.")),
-      rule("Prescribed stationary points", "Monic cubic P; P\u2032(\u22122)=P\u2032(3)=0; P(0)=4", plus2(minus2(cube("X"), times2(frac(3, 2), sq2("X"))), minus2(n(4), times2(n(18), "X"))), "Factor the derivative and choose its leading coefficient from monicity.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(deriv(x2), -2)) && zero(at(deriv(x2), 3)) && eq(at(x2, 0), num(4))),
-      job("Product-rule exports", s("Product", times2(X0, X1), "Two factors feed all three outputs."), s("Product slope", D(times2(X0, X1)), "Differentiate the product."), s("Cross slope", minus2(times2(D(X0), X1), times2(X0, D(X1))), "The antisymmetric combination uses individual derivatives."))
+      job("Symmetry decomposition", s("Even profile", div3(plus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "Reflect the product and average."), s("Odd profile", div3(minus2(times2(X0, X1), B2(times2(X0, X1), times2(n(-1), "X"), "comp")), "2"), "The two components reconstruct the original."), s("Original profile", times2(X0, X1), "Share the common original.")),
+      rule("Prescribed stationary points", "Monic cubic P; P\u2032(\u22122)=P\u2032(3)=0; P(0)=4", plus2(minus2(cube("X"), times2(frac(3, 2), sq3("X"))), minus2(n(4), times2(n(18), "X"))), "Factor the derivative and choose its leading coefficient from monicity.", (x3) => deg(x3, 3) && coeff(x3, 3, 1) && zero(at(deriv(x3), -2)) && zero(at(deriv(x3), 3)) && eq(at(x3, 0), num(4))),
+      job("Product-rule exports", s("Product", times2(X0, X1), "Two factors feed all three outputs."), s("Product slope", D2(times2(X0, X1)), "Differentiate the product."), s("Cross slope", minus2(times2(D2(X0), X1), times2(X0, D2(X1))), "The antisymmetric combination uses individual derivatives."))
     ],
     [
-      rule("Oblique projection pair", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=10/7; P\u2082\u2082=5/7", div2(M3(2, 10, 1, 5), n(7)), "Make a rank-one projector, then subtract it from I.", (a2, b2) => rank1(a2) && rank1(b2) && eq(add(a2, b2), I) && zero(mul(a2, b2)) && coeff(a2, 1, 10, 7) && coeff(a2, 3, 5, 7), minus2("I", div2(M3(2, 10, 1, 5), n(7)))),
+      rule("Oblique projection pair", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=10/7; P\u2082\u2082=5/7", div3(M4(2, 10, 1, 5), n(7)), "Make a rank-one projector, then subtract it from I.", (a2, b2) => rank1(a2) && rank1(b2) && eq(add(a2, b2), I) && zero(mul(a2, b2)) && coeff(a2, 1, 10, 7) && coeff(a2, 3, 5, 7), minus2("I", div3(M4(2, 10, 1, 5), n(7)))),
       job("Commutator transmission", s("Forward product", times2(A0, A1), "Use the two factor matrices."), s("Reverse product", times2(A1, A0), "Swap the order of the same factors."), s("Commutator", minus2(times2(A0, A1), times2(A1, A0)), "Subtract the ordered products.")),
-      rule("Involution", "A\xB2=I; tr A=0; A\u2081\u2082=8/3; A\u2082\u2081=1/3", div2(M3(1, 8, 1, -1), "3"), "For a trace-zero matrix use a\xB2+bc=1.", (a2) => a2.k === "m" && eq(op("sq", a2), I) && zero(op("tr", a2)) && coeff(a2, 1, 8, 3) && coeff(a2, 2, 1, 3)),
+      rule("Involution", "A\xB2=I; tr A=0; A\u2081\u2082=8/3; A\u2082\u2081=1/3", div3(M4(1, 8, 1, -1), "3"), "For a trace-zero matrix use a\xB2+bc=1.", (a2) => a2.k === "m" && eq(op("sq", a2), I) && zero(op("tr", a2)) && coeff(a2, 1, 8, 3) && coeff(a2, 2, 1, 3)),
       job("Gram comparison", s("Left Gram", times2(A1, A1 + " trans"), "Transpose the common factor."), s("Right Gram", times2(A1 + " trans", A1), "Reverse the multiplication order."), s("Gram gap", minus2(times2(A1, A1 + " trans"), times2(A1 + " trans", A1)), "Subtract the two products.")),
       rule("Nilpotent calibration", "N\xB2=0; N\u2082\u2081=3; N\u2081\u2081=12", times2(times2(shear(4), times2("3", "E21")), inv3(shear(4))), "Conjugate a multiple of an elementary nilpotent.", (a2) => a2.k === "m" && zero(op("sq", a2)) && coeff(a2, 0, 12) && coeff(a2, 2, 3)),
       job("Spectral transformation", s("Conjugated diagonal", times2(times2(A0, diag(2, 5)), inv3(A0)), "Share the change-of-basis matrix and its inverse."), s("Squared operator", times2(times2(A0, diag(4, 25)), inv3(A0)), "Square the diagonal before conjugation."), s("Spectral inverse", inv3(times2(times2(A0, diag(2, 5)), inv3(A0))), "Invert the same operator.")),
-      rule("Unimodular inverse pair", "AB=I; A\u2081\u2082=5; A\u2082\u2081=3; tr A=10; det A=1", M3(2, 5, 3, 8), "Find the two diagonal roots using trace and determinant.", (a2, b2) => a2.k === "m" && b2.k === "m" && eq(mul(a2, b2), I) && coeff(a2, 1, 5) && coeff(a2, 2, 3) && eq(op("tr", a2), num(10)) && eq(op("det", a2), num(1)), inv3(M3(2, 5, 3, 8))),
-      job("Matrix polynomial network", s("Second power", sq2(A0), "Build a single transmission matrix."), s("Shifted polynomial", plus2(minus2(sq2(A0), times2(n(7), A0)), "I"), "A polynomial in the same matrix can be reduced using Cayley\u2013Hamilton."), s("Inverse response", inv3(plus2(minus2(sq2(A0), times2(n(7), A0)), "I")), "Invert the shifted operator."))
+      rule("Unimodular inverse pair", "AB=I; A\u2081\u2082=5; A\u2082\u2081=3; tr A=10; det A=1", M4(2, 5, 3, 8), "Find the two diagonal roots using trace and determinant.", (a2, b2) => a2.k === "m" && b2.k === "m" && eq(mul(a2, b2), I) && coeff(a2, 1, 5) && coeff(a2, 2, 3) && eq(op("tr", a2), num(10)) && eq(op("det", a2), num(1)), inv3(M4(2, 5, 3, 8))),
+      job("Matrix polynomial network", s("Second power", sq3(A0), "Build a single transmission matrix."), s("Shifted polynomial", plus2(minus2(sq3(A0), times2(n(7), A0)), "I"), "A polynomial in the same matrix can be reduced using Cayley\u2013Hamilton."), s("Inverse response", inv3(plus2(minus2(sq3(A0), times2(n(7), A0)), "I")), "Invert the shifted operator."))
     ],
     [
-      job("Cumulative cubes", s("Cube clock", cube(plus2(seq3, "2")), "Start the counter at three."), s("Cumulative clock", S(cube(plus2(seq3, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq3, "2"))), "Take finite differences on the same input.")),
-      job("Recurrence bridge", s("Recurrence", "3 2 rec", "Infer the coefficients from the initial terms."), s("Running recurrence", S("3 2 rec"), "Reuse one recurrence."), s("Second difference", delta(delta("3 2 rec")), "Differentiate the stream twice.")),
-      job("Compound interest", s("Ratio growth", P2(frac(3, 2)), "Generate an exact geometric progression."), s("Accumulated growth", S(P2(frac(3, 2))), "Sum each successive term."), s("Discount clock", inv3(P2(frac(3, 2))), "Use the reciprocal of each term.")),
-      job("Alternating drift", s("Signed signal", times2(plus2(sq2(seq3), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S(times2(plus2(sq2(seq3), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq2(times2(plus2(sq2(seq3), "3"), alt)), "Squaring removes the alternating sign.")),
-      job("Vector clock", s("Complex orbit", P2(z(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z(2, 1)) + " re", seq3), "Combine the real channel with a counter.")),
-      job("Rational telescoping", s("Rational increment", inv3(times2(seq3, plus2(seq3, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S(inv3(times2(seq3, plus2(seq3, "1")))), "The sum telescopes to a rational function of the index.")),
-      job("Polynomial pulse train", s("Power stream", P2(plus2("X", "3")), "Repeated polynomial multiplication raises the degree."), s("Derivative stream", D(P2(plus2("X", "3"))), "Differentiate each polynomial separately."), s("Second difference stream", delta(delta(P2(plus2("X", "3")))), "Compare objects two index steps apart.")),
+      job("Cumulative cubes", s("Cube clock", cube(plus2(seq4, "2")), "Start the counter at three."), s("Cumulative clock", S2(cube(plus2(seq4, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq4, "2"))), "Take finite differences on the same input.")),
+      job("Recurrence bridge", s("Recurrence", "3 2 rec", "Infer the coefficients from the initial terms."), s("Running recurrence", S2("3 2 rec"), "Reuse one recurrence."), s("Second difference", delta(delta("3 2 rec")), "Differentiate the stream twice.")),
+      job("Compound interest", s("Ratio growth", P2(frac(3, 2)), "Generate an exact geometric progression."), s("Accumulated growth", S2(P2(frac(3, 2))), "Sum each successive term."), s("Discount clock", inv3(P2(frac(3, 2))), "Use the reciprocal of each term.")),
+      job("Alternating drift", s("Signed signal", times2(plus2(sq3(seq4), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S2(times2(plus2(sq3(seq4), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq3(times2(plus2(sq3(seq4), "3"), alt)), "Squaring removes the alternating sign.")),
+      job("Vector clock", s("Complex orbit", P2(z2(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z2(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z2(2, 1)) + " re", seq4), "Combine the real channel with a counter.")),
+      job("Rational telescoping", s("Rational increment", inv3(times2(seq4, plus2(seq4, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S2(inv3(times2(seq4, plus2(seq4, "1")))), "The sum telescopes to a rational function of the index.")),
+      job("Polynomial pulse train", s("Power stream", P2(plus2("X", "3")), "Repeated polynomial multiplication raises the degree."), s("Derivative stream", D2(P2(plus2("X", "3"))), "Differentiate each polynomial separately."), s("Second difference stream", delta(delta(P2(plus2("X", "3")))), "Compare objects two index steps apart.")),
       job("Ordered matrix clocks", s("Upper powers", P2(shear(2)), "Use the powers of a fixed shear."), s("Lower powers", P2(shear(3, false)), "Use a second shear."), s("Matrix commutators", minus2(times2(P2(shear(2)), P2(shear(3, false))), times2(P2(shear(3, false)), P2(shear(2)))), "Combine both synchronized streams in both orders."))
     ],
     [
       rule("First-order forcing", "f\u2032 \u2212 2f = e\u207B\u02E3; f(0)=1", minus2(times2(frac(4, 3), E(2)), times2(frac(1, 3), E(-1))), "A forcing term with a different exponent admits a scalar multiple as particular solution.", first(2, E(-1), 1)),
-      job("Integral and slope factory", s("Base function", times2(shift(2), E(-1)), "Use a polynomial envelope."), s("Integrated function", J(times2(shift(2), E(-1))), "Integrate from zero."), s("Slope", D(times2(shift(2), E(-1))), "Differentiate the same base.")),
-      rule("Second-order resonance", "f\u2033 \u2212 6f\u2032 + 9f = 2e\xB3\u02E3; f(0)=1, f\u2032(0)=3", times2(plus2(sq2("X"), "1"), E(3)), "Factor out e\xB3\u02E3; the remaining second derivative is constant.", ode(-6, 9, times2("2", E(3)), 1, 3)),
-      job("Symmetric response", s("Even response", div2(plus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Reflect the original in X=0."), s("Odd response", div2(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Subtract the reflected copy."), s("Odd slope", D(div2(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2")), "Differentiate the odd response.")),
+      job("Integral and slope factory", s("Base function", times2(shift(2), E(-1)), "Use a polynomial envelope."), s("Integrated function", J(times2(shift(2), E(-1))), "Integrate from zero."), s("Slope", D2(times2(shift(2), E(-1))), "Differentiate the same base.")),
+      rule("Second-order resonance", "f\u2033 \u2212 6f\u2032 + 9f = 2e\xB3\u02E3; f(0)=1, f\u2032(0)=3", times2(plus2(sq3("X"), "1"), E(3)), "Factor out e\xB3\u02E3; the remaining second derivative is constant.", ode(-6, 9, times2("2", E(3)), 1, 3)),
+      job("Symmetric response", s("Even response", div3(plus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Reflect the original in X=0."), s("Odd response", div3(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2"), "Subtract the reflected copy."), s("Odd slope", D2(div3(minus2(times2(shift(-3), E(2)), B2(times2(shift(-3), E(2)), times2(n(-1), "X"), "comp")), "2")), "Differentiate the odd response.")),
       rule("Gradient recovery", "f\u2033 \u2212 f = 0; f(0)=5, f\u2032(0)=1", plus2(times2("3", E(1)), times2("2", E(-1))), "Use both characteristic roots and solve the initial-value system.", ode(0, -1, n(0), 5, 1)),
-      job("Composed response", s("Slow response", B2(times2(sq2(shift(-1)), E(1)), times2("2", "X"), "comp"), "Compose the original with 2X."), s("Fast response", B2(times2(sq2(shift(-1)), E(1)), times2("3", "X"), "comp"), "Use a different time scale."), s("Fast accumulated response", J(B2(times2(sq2(shift(-1)), E(1)), times2("3", "X"), "comp")), "Integrate the fast copy.")),
+      job("Composed response", s("Slow response", B2(times2(sq3(shift(-1)), E(1)), times2("2", "X"), "comp"), "Compose the original with 2X."), s("Fast response", B2(times2(sq3(shift(-1)), E(1)), times2("3", "X"), "comp"), "Use a different time scale."), s("Fast accumulated response", J(B2(times2(sq3(shift(-1)), E(1)), times2("3", "X"), "comp")), "Integrate the fast copy.")),
       rule("Coupled initial conditions", "A\u2032=A+B; B\u2032=2B; A(0)=3, B(0)=2", plus2(E(1), times2("2", E(2))), "Solve B first, then recover A using the integrating factor.", (a2, b2) => a2.k === "f" && b2.k === "f" && eq(f0(a2), num(3)) && eq(f0(b2), num(2)) && eq(deriv(a2), add(a2, b2)) && eq(deriv(b2), mul(num(2), b2)), times2("2", E(2))),
-      job("Exponential Wronskian", s("Product", times2(times2("X", E(-1)), times2(shift(-2), E(2))), "Two distinct envelope functions are the base."), s("Wronskian", minus2(times2(times2("X", E(-1)), D(times2(shift(-2), E(2)))), times2(D(times2("X", E(-1))), times2(shift(-2), E(2)))), "Compute the antisymmetric derivative combination."), s("Product integral", J(times2(times2("X", E(-1)), times2(shift(-2), E(2)))), "Integrate the product directly."))
+      job("Exponential Wronskian", s("Product", times2(times2("X", E(-1)), times2(shift(-2), E(2))), "Two distinct envelope functions are the base."), s("Wronskian", minus2(times2(times2("X", E(-1)), D2(times2(shift(-2), E(2)))), times2(D2(times2("X", E(-1))), times2(shift(-2), E(2)))), "Compute the antisymmetric derivative combination."), s("Product integral", J(times2(times2("X", E(-1)), times2(shift(-2), E(2)))), "Integrate the product directly."))
     ]
   ];
-  var qualityDays = dailyDesigns.map((world2, d) => world2.map((design, i2) => make59(d, design, "d" + d + ":" + i2)));
+  var qualityDays = dailyDesigns.map((world2, d) => world2.map((design, i3) => make59(d, design, "d" + d + ":" + i3)));
 
   // src/daily-structure-pars.ts
   var structuralPars = { "0:0:0": 11, "0:0:1": 10, "0:0:2": 7, "0:0:3": 12, "0:0:4": 10, "0:1:0": 18, "0:1:1": 19, "0:1:2": 21, "0:1:3": 22, "0:1:4": 21, "0:2:0": 11, "0:2:1": 13, "0:2:2": 13, "0:2:3": 17, "0:2:4": 15, "0:3:0": 20, "0:3:1": 19, "0:3:2": 16, "0:3:3": 22, "0:3:4": 25, "0:4:0": 9, "0:4:1": 10, "0:4:2": 10, "0:4:3": 11, "0:4:4": 11, "0:5:0": 25, "0:5:1": 26, "0:5:2": 29, "0:5:3": 30, "0:5:4": 30, "0:6:0": 12, "0:6:1": 13, "0:6:2": 11, "0:6:3": 12, "0:6:4": 12, "0:7:0": 18, "0:7:1": 18, "0:7:2": 20, "0:7:3": 21, "0:7:4": 21, "0:8:0": 18, "0:8:1": 21, "0:8:2": 22, "0:8:3": 27, "0:8:4": 25, "0:9:0": 11, "0:9:1": 14, "0:9:2": 17, "0:9:3": 16, "0:9:4": 21, "0:10:0": 11, "0:10:1": 10, "0:10:2": 9, "0:10:3": 13, "0:10:4": 12, "0:11:0": 29, "0:11:1": 30, "0:11:2": 35, "0:11:3": 26, "0:11:4": 30, "1:0:0": 25, "1:0:1": 20, "1:0:2": 28, "1:0:3": 20, "1:0:4": 23, "1:1:0": 5, "1:1:1": 4, "1:1:2": 6, "1:1:3": 6, "1:1:4": 7, "1:2:0": 17, "1:2:1": 19, "1:2:2": 16, "1:2:3": 17, "1:2:4": 19, "1:3:0": 11, "1:3:1": 9, "1:3:2": 13, "1:3:3": 9, "1:3:4": 12, "1:4:0": 16, "1:4:1": 17, "1:4:2": 18, "1:4:3": 16, "1:4:4": 17, "1:5:0": 11, "1:5:1": 9, "1:5:2": 13, "1:5:3": 9, "1:5:4": 12, "1:6:0": 19, "1:6:1": 17, "1:6:2": 24, "1:6:3": 20, "1:6:4": 22, "1:7:0": 11, "1:7:1": 9, "1:7:2": 13, "1:7:3": 9, "1:7:4": 12, "1:8:0": 18, "1:8:1": 10, "1:8:2": 22, "1:8:3": 19, "1:8:4": 9, "1:9:0": 26, "1:9:1": 23, "1:9:2": 30, "1:9:3": 32, "1:9:4": 27, "1:10:0": 6, "1:10:1": 7, "1:10:2": 8, "1:10:3": 8, "1:10:4": 6, "1:11:0": 17, "1:11:1": 10, "1:11:2": 14, "1:11:3": 12, "1:11:4": 13, "2:0:0": 7, "2:0:1": 8, "2:0:2": 10, "2:0:3": 8, "2:0:4": 9, "2:1:0": 24, "2:1:1": 25, "2:1:2": 26, "2:1:3": 23, "2:1:4": 24, "2:2:0": 14, "2:2:1": 13, "2:2:2": 15, "2:2:3": 15, "2:2:4": 18, "2:3:0": 10, "2:3:1": 9, "2:3:2": 11, "2:3:3": 13, "2:3:4": 12, "2:4:0": 15, "2:4:1": 12, "2:4:2": 15, "2:4:3": 16, "2:4:4": 25, "2:5:0": 12, "2:5:1": 14, "2:5:2": 15, "2:5:3": 17, "2:5:4": 16, "2:6:0": 12, "2:6:1": 15, "2:6:2": 17, "2:6:3": 12, "2:6:4": 19, "2:7:0": 18, "2:7:1": 20, "2:7:2": 22, "2:7:3": 19, "2:7:4": 15, "2:8:0": 12, "2:8:1": 10, "2:8:2": 11, "2:8:3": 12, "2:8:4": 15, "2:9:0": 31, "2:9:1": 29, "2:9:2": 32, "2:9:3": 30, "2:9:4": 31, "2:10:0": 10, "2:10:1": 11, "2:10:2": 12, "2:10:3": 12, "2:10:4": 11, "2:11:0": 17, "2:11:1": 15, "2:11:2": 22, "2:11:3": 17, "2:11:4": 14, "3:0:0": 11, "3:0:1": 12, "3:0:2": 13, "3:0:3": 13, "3:0:4": 14, "3:1:0": 23, "3:1:1": 26, "3:1:2": 26, "3:1:3": 25, "3:1:4": 27, "3:2:0": 15, "3:2:1": 15, "3:2:2": 17, "3:2:3": 17, "3:2:4": 17, "3:3:0": 19, "3:3:1": 24, "3:3:2": 26, "3:3:3": 26, "3:3:4": 27, "3:4:0": 19, "3:4:1": 21, "3:4:2": 23, "3:4:3": 25, "3:4:4": 24, "3:5:0": 31, "3:5:1": 32, "3:5:2": 33, "3:5:3": 33, "3:5:4": 33, "3:6:0": 21, "3:6:1": 18, "3:6:2": 21, "3:6:3": 20, "3:6:4": 23, "3:7:0": 27, "3:7:1": 30, "3:7:2": 30, "3:7:3": 29, "3:7:4": 31, "3:8:0": 10, "3:8:1": 11, "3:8:2": 12, "3:8:3": 12, "3:8:4": 13, "3:9:0": 22, "3:9:1": 25, "3:9:2": 25, "3:9:3": 24, "3:9:4": 26, "3:10:0": 11, "3:10:1": 10, "3:10:2": 11, "3:10:3": 13, "3:10:4": 14, "3:11:0": 21, "3:11:1": 25, "3:11:2": 25, "3:11:3": 24, "3:11:4": 25, "4:0:0": 12, "4:0:1": 11, "4:0:2": 15, "4:0:3": 15, "4:0:4": 16, "4:1:0": 21, "4:1:1": 31, "4:1:2": 34, "4:1:3": 32, "4:1:4": 32, "4:2:0": 12, "4:2:1": 13, "4:2:2": 14, "4:2:3": 14, "4:2:4": 16, "4:3:0": 19, "4:3:1": 23, "4:3:2": 23, "4:3:3": 21, "4:3:4": 23, "4:4:0": 12, "4:4:1": 16, "4:4:2": 16, "4:4:3": 14, "4:4:4": 15, "4:5:0": 41, "4:5:1": 51, "4:5:2": 47, "4:5:3": 47, "4:5:4": 52, "4:6:0": 12, "4:6:1": 11, "4:6:2": 13, "4:6:3": 13, "4:6:4": 14, "4:7:0": 16, "4:7:1": 20, "4:7:2": 20, "4:7:3": 18, "4:7:4": 20, "4:8:0": 25, "4:8:1": 23, "4:8:2": 27, "4:8:3": 18, "4:8:4": 20, "4:9:0": 13, "4:9:1": 15, "4:9:2": 12, "4:9:3": 15, "4:9:4": 16, "4:10:0": 14, "4:10:1": 16, "4:10:2": 16, "4:10:3": 16, "4:10:4": 18, "4:11:0": 19, "4:11:1": 21, "4:11:2": 23, "4:11:3": 21, "4:11:4": 23, "5:0:0": 9, "5:0:1": 10, "5:0:2": 11, "5:0:3": 11, "5:0:4": 12, "5:1:0": 9, "5:1:1": 10, "5:1:2": 11, "5:1:3": 11, "5:1:4": 12, "5:2:0": 11, "5:2:1": 12, "5:2:2": 14, "5:2:3": 15, "5:2:4": 15, "5:3:0": 8, "5:3:1": 8, "5:3:2": 10, "5:3:3": 10, "5:3:4": 11, "5:4:0": 12, "5:4:1": 13, "5:4:2": 14, "5:4:3": 14, "5:4:4": 15, "5:5:0": 7, "5:5:1": 8, "5:5:2": 9, "5:5:3": 9, "5:5:4": 10, "5:6:0": 11, "5:6:1": 12, "5:6:2": 13, "5:6:3": 13, "5:6:4": 14, "5:7:0": 10, "5:7:1": 11, "5:7:2": 12, "5:7:3": 12, "5:7:4": 13, "5:8:0": 9, "5:8:1": 10, "5:8:2": 11, "5:8:3": 10, "5:8:4": 10, "5:9:0": 10, "5:9:1": 11, "5:9:2": 12, "5:9:3": 12, "5:9:4": 13, "5:10:0": 9, "5:10:1": 10, "5:10:2": 11, "5:10:3": 11, "5:10:4": 12, "5:11:0": 8, "5:11:1": 9, "5:11:2": 10, "5:11:3": 10, "5:11:4": 11, "6:0:0": 9, "6:0:1": 10, "6:0:2": 11, "6:0:3": 11, "6:0:4": 12, "6:1:0": 11, "6:1:1": 12, "6:1:2": 13, "6:1:3": 13, "6:1:4": 14, "6:2:0": 9, "6:2:1": 10, "6:2:2": 12, "6:2:3": 13, "6:2:4": 13, "6:3:0": 22, "6:3:1": 22, "6:3:2": 23, "6:3:3": 23, "6:3:4": 24, "6:4:0": 13, "6:4:1": 13, "6:4:2": 14, "6:4:3": 14, "6:4:4": 15, "6:5:0": 19, "6:5:1": 20, "6:5:2": 21, "6:5:3": 20, "6:5:4": 19, "6:6:0": 10, "6:6:1": 11, "6:6:2": 12, "6:6:3": 12, "6:6:4": 13, "6:7:0": 26, "6:7:1": 27, "6:7:2": 28, "6:7:3": 28, "6:7:4": 29, "6:8:0": 11, "6:8:1": 13, "6:8:2": 13, "6:8:3": 13, "6:8:4": 14, "6:9:0": 14, "6:9:1": 15, "6:9:2": 16, "6:9:3": 15, "6:9:4": 15, "6:10:0": 13, "6:10:1": 13, "6:10:2": 14, "6:10:3": 14, "6:10:4": 15, "6:11:0": 13, "6:11:1": 14, "6:11:2": 16, "6:11:3": 15, "6:11:4": 17 };
@@ -3861,44 +4305,44 @@
   var familyCount = 12;
   var variantCount = 5;
   var mod3 = (a2, b2) => B2(a2, b2, "mod");
-  var quo2 = (a2, b2) => B2(a2, b2, "quo");
+  var quo3 = (a2, b2) => B2(a2, b2, "quo");
   var C2 = (a2, b2) => B2(a2, b2, "comp");
   var T = (a2) => a2 + " trans";
-  var tr2 = (a2) => a2 + " tr";
-  var det2 = (a2) => a2 + " det";
-  var conj2 = (a2) => a2 + " conj";
+  var tr3 = (a2) => a2 + " tr";
+  var det3 = (a2) => a2 + " det";
+  var conj3 = (a2) => a2 + " conj";
   var abs = (a2) => a2 + " abs";
-  var real2 = (x2) => x2.k === "n";
-  var isC = (x2) => x2.k === "c";
+  var real2 = (x3) => x3.k === "n";
+  var isC = (x3) => x3.k === "c";
   var same = (a2, r3) => eq(a2, v(r3));
   var goal = (r3) => str(v(r3));
   var gcd3 = (a2, b2) => {
     while (b2) [a2, b2] = [b2, a2 % b2];
     return a2 < 0n ? -a2 : a2;
   };
-  var integerValue = (x2) => x2.v[0][0];
+  var integerValue = (x3) => x3.v[0][0];
   var p = (a2, b2) => times2(shift(a2), shift(b2));
-  var comp2 = (a2) => C2(a2, times2(n(-1), "X"));
+  var comp3 = (a2) => C2(a2, times2(n(-1), "X"));
   var sum3 = (a2, b2, c6) => plus2(plus2(a2, b2), c6);
-  var make3 = (d, t3, j) => {
+  var make3 = (d, t4, j) => {
     const k = 3 + j, a2 = k + 2, b2 = k + 4, h2 = 2 + j, L3 = n(a2), R5 = n(b2);
-    const u2 = frac(a2, 2 * k + 1), w2 = frac(b2, 2 * k + 3), g2 = z(a2, -k), f2 = z(k, b2);
-    const U3 = times2(sq2(shift(k)), shift(-2)), V = times2(shift(-k), shift(3));
-    const A4 = times2(shear(k), shear(2, false)), Q4 = times2(shear(h2, false), shear(3));
-    const envelope = times2(plus2("X", n(k)), E(2)), pulse3 = times2(sq2("X"), E(-h2));
+    const u2 = frac(a2, 2 * k + 1), w2 = frac(b2, 2 * k + 3), g2 = z2(a2, -k), f3 = z2(k, b2);
+    const U3 = times2(sq3(shift(k)), shift(-2)), V = times2(shift(-k), shift(3));
+    const A5 = times2(shear(k), shear(2, false)), Q4 = times2(shear(h2, false), shear(3));
+    const envelope = times2(plus2("X", n(k)), E(2)), pulse3 = times2(sq3("X"), E(-h2));
     const jobs = (name2, ...outputs) => job(name2, ...outputs.map(([label2, recipe, lead]) => s(label2, recipe, lead)));
     const rr = (name2, description, r3, lead, check2, other) => rule(name2, description, r3, lead, check2, other);
     switch (d) {
       case 0: {
-        const x2 = 17 + 4 * j, y2 = 26 + 6 * j, X = n(x2), Y = n(y2), q5 = 11 + 2 * j, r3 = 5 + j, N3 = q5 * (37 + 8 * j) + r3, target = n(N3);
-        switch (t3) {
+        const x3 = 17 + 4 * j, y3 = 26 + 6 * j, X = n(x3), Y = n(y3), q5 = 11 + 2 * j, r3 = 5 + j, N4 = q5 * (37 + 8 * j) + r3, target = n(N4);
+        switch (t4) {
           case 0:
-            return rr("Bounded Diophantine freight", "" + (x2 + 2) + "A + " + (x2 + 3) + "B = 1; |A| \u2264 " + (x2 + 3) + "; A > 0", n(x2 + 2), "Back-substitute the Euclidean algorithm.", (a3, b3) => positive2(a3) && int(b3) && integerValue(a3) <= BigInt(x2 + 3) && eq(add(mul(num(x2 + 2), a3), mul(num(x2 + 3), b3)), num(1)), n(-(x2 + 1)));
+            return rr("Bounded Diophantine freight", "" + (x3 + 2) + "A + " + (x3 + 3) + "B = 1; |A| \u2264 " + (x3 + 3) + "; A > 0", n(x3 + 2), "Back-substitute the Euclidean algorithm.", (a3, b3) => positive2(a3) && int2(b3) && integerValue(a3) <= BigInt(x3 + 3) && eq(add(mul(num(x3 + 2), a3), mul(num(x3 + 3), b3)), num(1)), n(-(x3 + 1)));
           case 1:
-            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo2(target, n(q5)), "Divide the common payload."], ["Checksum", mod3(target, n(q5)), "Take the remainder."]);
+            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo3(target, n(q5)), "Divide the common payload."], ["Checksum", mod3(target, n(q5)), "Take the remainder."]);
           case 2: {
             const m3 = 2 * k + 1, nn = 2 * k + 3, scale2 = k + 1, aa = m3 * scale2, bb = nn * scale2;
-            return rr("GCD\u2013LCM pair", "gcd(A,B)=" + scale2 + "; lcm(A,B)=" + m3 * nn * scale2 + "; A+B=" + (aa + bb) + "; 0<A<B", n(aa), "Remove the common divisor before factoring.", (a3, b3) => positive2(a3) && positive2(b3) && cmp2(a3, b3) && gcd3(integerValue(a3), integerValue(b3)) === BigInt(scale2) && integerValue(a3) * integerValue(b3) === BigInt(m3 * nn * scale2 * scale2) && same(add(a3, b3), n(aa + bb)), n(bb));
+            return rr("GCD\u2013LCM pair", "gcd(A,B)=" + scale2 + "; lcm(A,B)=" + m3 * nn * scale2 + "; A+B=" + (aa + bb) + "; 0<A<B", n(aa), "Remove the common divisor before factoring.", (a3, b3) => positive2(a3) && positive2(b3) && cmp3(a3, b3) && gcd3(integerValue(a3), integerValue(b3)) === BigInt(scale2) && integerValue(a3) * integerValue(b3) === BigInt(m3 * nn * scale2 * scale2) && same(add(a3, b3), n(aa + bb)), n(bb));
           }
           case 3: {
             const m3 = k + 4, nn = k + 1, aa = m3 * m3 - nn * nn, bb = 2 * m3 * nn, cc = m3 * m3 + nn * nn;
@@ -3911,7 +4355,7 @@
           case 5:
             return jobs("Shared cube and square mill", ["Difference of cubes", minus2(times2(times2(X, X), X), times2(times2(Y, Y), Y)), "Factor the difference of cubes."], ["Difference of squares", minus2(times2(X, X), times2(Y, Y)), "Reuse the difference."], ["Common factor", minus2(Y, X), "Share the two bases."]);
           case 6:
-            return coupled("Container dimensions", n(x2), n(y2), "n", "Recover the two roots from their symmetric functions.", true);
+            return coupled("Container dimensions", n(x3), n(y3), "n", "Recover the two roots from their symmetric functions.", true);
           case 7:
             return jobs("Power exchange", ["Power of two", n(2 ** (k + 5)), "Use a small repeated power."], ["Power of three", n(3 ** (k + 2)), "Construct the second exponential."], ["Offset product", minus2(times2(n(2 ** (k + 5)), n(3 ** (k + 2))), "1"), "Reuse both production lines."]);
           case 8: {
@@ -3919,23 +4363,23 @@
             return jobs("Binomial freight", ["Pairs", n(m3 * (m3 - 1) / 2), "Count unordered pairs."], ["Triples", n(m3 * (m3 - 1) * (m3 - 2) / 6), "Choose three elements."], ["Ordered pair count", n(m3 * (m3 - 1)), "Twice the pair count."]);
           }
           case 9: {
-            const m3 = 2 * k + 1, N4 = (k + 1) * m3 * m3 + (k - 1) * m3 + k;
-            return jobs("Nested radix decoder", ["Packed radix blocks", n(N4), "Reconstruct the encoded word."], ["First digit", mod3(n(N4), n(m3)), "Remainder in the chosen base."], ["Second digit", mod3(quo2(n(N4), n(m3)), n(m3)), "Peel off one block."], ["Leading digit", quo2(quo2(n(N4), n(m3)), n(m3)), "Peel off a second block."]);
+            const m3 = 2 * k + 1, N5 = (k + 1) * m3 * m3 + (k - 1) * m3 + k;
+            return jobs("Nested radix decoder", ["Packed radix blocks", n(N5), "Reconstruct the encoded word."], ["First digit", mod3(n(N5), n(m3)), "Remainder in the chosen base."], ["Second digit", mod3(quo3(n(N5), n(m3)), n(m3)), "Peel off one block."], ["Leading digit", quo3(quo3(n(N5), n(m3)), n(m3)), "Peel off a second block."]);
           }
           case 10: {
             const m3 = 5 * k + 2, nn = 3 * k + 1;
             return rr("Difference of squares", "A\xB2 \u2212 B\xB2 = " + (m3 * m3 - nn * nn) + "; A\u2212B=" + (m3 - nn) + "; A,B positive integers", n(m3), "Use the product of the sum and the difference.", (a3, b3) => positive2(a3) && positive2(b3) && same(subtract(a3, b3), n(m3 - nn)) && same(subtract(op("sq", a3), op("sq", b3)), n(m3 * m3 - nn * nn)), n(nn));
           }
           default:
-            return jobs("Balanced warehouse", ["Total", plus2(n(x2 * x2), n(y2 * y2)), "Combine the two areas."], ["Net area", minus2(n(y2 * y2), n(x2 * x2)), "Reuse those two areas."], ["Cross product", times2(X, Y), "The underlying dimensions also feed this depot."]);
+            return jobs("Balanced warehouse", ["Total", plus2(n(x3 * x3), n(y3 * y3)), "Combine the two areas."], ["Net area", minus2(n(y3 * y3), n(x3 * x3)), "Reuse those two areas."], ["Cross product", times2(X, Y), "The underlying dimensions also feed this depot."]);
         }
       }
       case 1:
-        switch (t3) {
+        switch (t4) {
           case 0:
-            return jobs("Harmonic distributor", ["Arithmetic mean", div2(plus2(u2, w2), "2"), "Build both fractions."], ["Harmonic mean", div2("2", plus2(inv3(u2), inv3(w2))), "Average the reciprocals first."], ["Ratio", div2(u2, w2), "Use the same inputs."]);
+            return jobs("Harmonic distributor", ["Arithmetic mean", div3(plus2(u2, w2), "2"), "Build both fractions."], ["Harmonic mean", div3("2", plus2(inv3(u2), inv3(w2))), "Average the reciprocals first."], ["Ratio", div3(u2, w2), "Use the same inputs."]);
           case 1:
-            return rr("Farey gap", "1/" + (k + 1) + " < x < 1/" + k + "; denominator \u2264 " + (2 * k + 1), frac(2, 2 * k + 1), "Use the mediant of neighbouring fractions.", (x2) => real2(x2) && cmp2(num(1, k + 1), x2) && cmp2(x2, num(1, k)) && x2.v[0][1] <= BigInt(2 * k + 1));
+            return rr("Farey gap", "1/" + (k + 1) + " < x < 1/" + k + "; denominator \u2264 " + (2 * k + 1), frac(2, 2 * k + 1), "Use the mediant of neighbouring fractions.", (x3) => real2(x3) && cmp3(num(1, k + 1), x3) && cmp3(x3, num(1, k)) && x3.v[0][1] <= BigInt(2 * k + 1));
           case 2: {
             const c6 = plus2(L3, inv3(R5)), d2 = plus2(n(k), inv3(c6));
             return jobs("Nested fraction train", ["Inner fraction", c6, "Work from the deepest denominator."], ["Outer convergent", inv3(d2), "Reuse the inner convergent."], ["Next convergent", inv3(plus2("2", inv3(d2))), "Continue one level outward."]);
@@ -3945,72 +4389,72 @@
           case 4:
             return jobs("Telescoping pressure", ["First difference", minus2(inv3(L3), inv3(plus2(L3, "1"))), "Subtract consecutive reciprocals."], ["Second difference", minus2(inv3(plus2(L3, "1")), inv3(R5)), "Reuse the middle denominator."], ["Total", minus2(inv3(L3), inv3(R5)), "The middle fraction cancels."]);
           case 5: {
-            const sum2 = plus2(u2, w2), diff2 = minus2(u2, w2);
-            return rr("Reciprocal constraints", "A\u2212B=" + goal(diff2) + "; 1/B\u22121/A=" + goal(minus2(inv3(w2), inv3(u2))) + "; A,B>0", u2, "Use the reciprocal difference to recover the product.", (a3, b3) => real2(a3) && real2(b3) && cmp2(num(0), a3) && cmp2(num(0), b3) && same(subtract(a3, b3), diff2) && same(subtract(op("inv", b3), op("inv", a3)), minus2(inv3(w2), inv3(u2))), w2);
+            const sum2 = plus2(u2, w2), diff3 = minus2(u2, w2);
+            return rr("Reciprocal constraints", "A\u2212B=" + goal(diff3) + "; 1/B\u22121/A=" + goal(minus2(inv3(w2), inv3(u2))) + "; A,B>0", u2, "Use the reciprocal difference to recover the product.", (a3, b3) => real2(a3) && real2(b3) && cmp3(num(0), a3) && cmp3(num(0), b3) && same(subtract(a3, b3), diff3) && same(subtract(op("inv", b3), op("inv", a3)), minus2(inv3(w2), inv3(u2))), w2);
           }
           case 6:
             return jobs("Egyptian fraction network", ["Unit fraction sum", sum3(inv3(L3), inv3(R5), inv3(n(k))), "Build three reciprocal streams."], ["Product", times2(times2(inv3(L3), inv3(R5)), inv3(n(k))), "Reuse the reciprocals."], ["Difference", minus2(inv3(n(k)), plus2(inv3(L3), inv3(R5))), "Subtract two branches from the third."]);
           case 7: {
             const a3 = plus2(times2("2", u2), times2("3", w2)), b3 = minus2(times2("3", u2), w2);
-            return rr("Rational linear system", "2A+3B=" + goal(a3) + "; 3A\u2212B=" + goal(b3), u2, "Solve the two linear equations over the rationals.", (x2, y2) => real2(x2) && real2(y2) && same(add(mul(num(2), x2), mul(num(3), y2)), a3) && same(subtract(mul(num(3), x2), y2), b3), w2);
+            return rr("Rational linear system", "2A+3B=" + goal(a3) + "; 3A\u2212B=" + goal(b3), u2, "Solve the two linear equations over the rationals.", (x3, y3) => real2(x3) && real2(y3) && same(add(mul(num(2), x3), mul(num(3), y3)), a3) && same(subtract(mul(num(3), x3), y3), b3), w2);
           }
           case 8:
-            return jobs("M\xF6bius mixer", ["Input ratio", u2, "The same fraction feeds both transforms."], ["Forward transform", div2(plus2(u2, "2"), minus2(times2("3", u2), "1")), "Form the fractional linear transformation."], ["Inverse branch", div2(minus2("2", u2), plus2(times2("3", u2), "1")), "Change the signs before dividing."]);
+            return jobs("M\xF6bius mixer", ["Input ratio", u2, "The same fraction feeds both transforms."], ["Forward transform", div3(plus2(u2, "2"), minus2(times2("3", u2), "1")), "Form the fractional linear transformation."], ["Inverse branch", div3(minus2("2", u2), plus2(times2("3", u2), "1")), "Change the signs before dividing."]);
           case 9:
-            return jobs("Difference of fractional powers", ["Cubic gap", minus2(cube(u2), cube(w2)), "Factor the cubic gap."], ["Quadratic gap", minus2(sq2(u2), sq2(w2)), "Reuse the first factor."], ["Ratio of gaps", div2(minus2(cube(u2), cube(w2)), minus2(sq2(u2), sq2(w2))), "Cancel a common factor."]);
+            return jobs("Difference of fractional powers", ["Cubic gap", minus2(cube(u2), cube(w2)), "Factor the cubic gap."], ["Quadratic gap", minus2(sq3(u2), sq3(w2)), "Reuse the first factor."], ["Ratio of gaps", div3(minus2(cube(u2), cube(w2)), minus2(sq3(u2), sq3(w2))), "Cancel a common factor."]);
           case 10: {
-            const x2 = frac(k, k + 1);
-            return rr("Rational square root", "x\xB2=" + goal(sq2(x2)) + "; x<0", times2(n(-1), x2), "Reduce the fraction and take the negative square root.", (a3) => real2(a3) && cmp2(a3, num(0)) && same(op("sq", a3), sq2(x2)));
+            const x3 = frac(k, k + 1);
+            return rr("Rational square root", "x\xB2=" + goal(sq3(x3)) + "; x<0", times2(n(-1), x3), "Reduce the fraction and take the negative square root.", (a3) => real2(a3) && cmp3(a3, num(0)) && same(op("sq", a3), sq3(x3)));
           }
           default:
-            return jobs("Reciprocal ladder", ["Growth", div2(R5, L3), "Begin with the base ratio."], ["Two periods", sq2(div2(R5, L3)), "Square the ratio."], ["Discounted difference", minus2(inv3(div2(R5, L3)), inv3(sq2(div2(R5, L3)))), "Invert both powers and subtract."]);
+            return jobs("Reciprocal ladder", ["Growth", div3(R5, L3), "Begin with the base ratio."], ["Two periods", sq3(div3(R5, L3)), "Square the ratio."], ["Discounted difference", minus2(inv3(div3(R5, L3)), inv3(sq3(div3(R5, L3)))), "Invert both powers and subtract."]);
         }
       case 2:
-        switch (t3) {
+        switch (t4) {
           case 0:
-            return rr("Gaussian coordinate recovery", "z\xB2=" + goal(sq2(g2)) + "; Re(z)>0", g2, "Use modulus and sign; factor common integers.", (x2) => isC(x2) && x2.v[0][0] > 0n && same(op("sq", x2), sq2(g2)));
+            return rr("Gaussian coordinate recovery", "z\xB2=" + goal(sq3(g2)) + "; Re(z)>0", g2, "Use modulus and sign; factor common integers.", (x3) => isC(x3) && x3.v[0][0] > 0n && same(op("sq", x3), sq3(g2)));
           case 1:
-            return jobs("Quadrature exports", ["Quotient", div2(g2, f2), "Divide the Gaussian inputs."], ["Quarter turn", times2("i", div2(g2, f2)), "Rotate the same signal."], ["Energy", sq2(abs(div2(g2, f2))), "Compute the squared modulus."]);
+            return jobs("Quadrature exports", ["Quotient", div3(g2, f3), "Divide the Gaussian inputs."], ["Quarter turn", times2("i", div3(g2, f3)), "Rotate the same signal."], ["Energy", sq3(abs(div3(g2, f3))), "Compute the squared modulus."]);
           case 2:
-            return coupled("Gaussian quadratic roots", g2, f2, "c", "Recover the roots using the sum and product.");
+            return coupled("Gaussian quadratic roots", g2, f3, "c", "Recover the roots using the sum and product.");
           case 3: {
             const m3 = k * k - 1, nn = 2 * k, rad = k * k + 1;
-            return rr("Shifted circle", "|z\u2212(" + goal(z(2, 1)) + ")|=" + rad + "; Re(z)=" + (m3 + 2) + "; Im(z)>1", z(m3 + 2, nn + 1), "Select the correct branch of a Pythagorean triple.", (x2) => isC(x2) && coeff(x2, 0, m3 + 2) && x2.v[1][0] > x2.v[1][1] && eq(op("abs", subtract(x2, v(z(2, 1)))), num(rad)));
+            return rr("Shifted circle", "|z\u2212(" + goal(z2(2, 1)) + ")|=" + rad + "; Re(z)=" + (m3 + 2) + "; Im(z)>1", z2(m3 + 2, nn + 1), "Select the correct branch of a Pythagorean triple.", (x3) => isC(x3) && coeff(x3, 0, m3 + 2) && x3.v[1][0] > x3.v[1][1] && eq(op("abs", subtract(x3, v(z2(2, 1)))), num(rad)));
           }
           case 4:
-            return jobs("Conjugate bridge", ["Product", times2(g2, conj2(f2)), "Conjugate one input."], ["Reflection", conj2(times2(g2, conj2(f2))), "Reflect the product."], ["Real interference", times2(g2, conj2(f2)) + " re", "Extract the real part from the common product."]);
+            return jobs("Conjugate bridge", ["Product", times2(g2, conj3(f3)), "Conjugate one input."], ["Reflection", conj3(times2(g2, conj3(f3))), "Reflect the product."], ["Real interference", times2(g2, conj3(f3)) + " re", "Extract the real part from the common product."]);
           case 5: {
             const c6 = k * k + 1;
-            return rr("Unit-circle rational point", "|z|=1; Re(z)=" + goal(frac(k * k - 1, c6)) + "; Im(z)<0", div2(z(k * k - 1, -2 * k), n(c6)), "Rationally parameterize the unit circle.", (x2) => isC(x2) && coeff(x2, 0, k * k - 1, c6) && x2.v[1][0] < 0n && eq(op("abs", x2), num(1)));
+            return rr("Unit-circle rational point", "|z|=1; Re(z)=" + goal(frac(k * k - 1, c6)) + "; Im(z)<0", div3(z2(k * k - 1, -2 * k), n(c6)), "Rationally parameterize the unit circle.", (x3) => isC(x3) && coeff(x3, 0, k * k - 1, c6) && x3.v[1][0] < 0n && eq(op("abs", x3), num(1)));
           }
           case 6: {
-            const a3 = g2, b3 = times2(z(2, -1), g2);
-            return rr("Complex linear pair", "A+B=" + goal(plus2(a3, b3)) + "; B=(2\u2212i)A", a3, "Eliminate B to solve one complex division.", (x2, y2) => isC(x2) && isC(y2) && same(add(x2, y2), plus2(a3, b3)) && eq(y2, mul(v(z(2, -1)), x2)), b3);
+            const a3 = g2, b3 = times2(z2(2, -1), g2);
+            return rr("Complex linear pair", "A+B=" + goal(plus2(a3, b3)) + "; B=(2\u2212i)A", a3, "Eliminate B to solve one complex division.", (x3, y3) => isC(x3) && isC(y3) && same(add(x3, y3), plus2(a3, b3)) && eq(y3, mul(v(z2(2, -1)), x3)), b3);
           }
           case 7:
-            return jobs("Phase polynomial", ["Third power", cube(g2), "Build the Gaussian base."], ["Fourth power", sq2(sq2(g2)), "Reuse the square."], ["Rotating ratio", div2(cube(g2), sq2(sq2(g2))), "Simplify the common powers first."]);
+            return jobs("Phase polynomial", ["Third power", cube(g2), "Build the Gaussian base."], ["Fourth power", sq3(sq3(g2)), "Reuse the square."], ["Rotating ratio", div3(cube(g2), sq3(sq3(g2))), "Simplify the common powers first."]);
           case 8: {
-            const z0 = z(k, b2), z1 = times2("i", z0);
+            const z0 = z2(k, b2), z1 = times2("i", z0);
             return rr("Perpendicular signals", "A=" + goal(z0) + "; B=iA; Re(A\xB7conj(B))=0", z0, "A quarter-turn makes the vectors orthogonal.", (a3, b3) => isC(a3) && isC(b3) && same(a3, z0) && eq(b3, mul(v("i"), a3)) && zero(op("re", mul(a3, op("conj", b3)))), z1);
           }
           case 9:
-            return jobs("Reciprocal interference", ["Reciprocal sum", plus2(inv3(g2), inv3(f2)), "Share the reciprocal inputs."], ["Reciprocal product", times2(inv3(g2), inv3(f2)), "Reuse their product."], ["Normalized difference", div2(minus2(g2, f2), plus2(g2, f2)), "Return to the original streams."]);
+            return jobs("Reciprocal interference", ["Reciprocal sum", plus2(inv3(g2), inv3(f3)), "Share the reciprocal inputs."], ["Reciprocal product", times2(inv3(g2), inv3(f3)), "Reuse their product."], ["Normalized difference", div3(minus2(g2, f3), plus2(g2, f3)), "Return to the original streams."]);
           case 10: {
-            const r3 = div2(g2, n(k + 1));
-            return rr("Complex M\xF6bius equation", "(z+1)/(z\u22121)=" + goal(div2(plus2(r3, "1"), minus2(r3, "1"))), r3, "Solve the fractional linear equation for z.", (x2) => isC(x2) && same(op("div", add(x2, num(1)), subtract(x2, num(1))), div2(plus2(r3, "1"), minus2(r3, "1"))));
+            const r3 = div3(g2, n(k + 1));
+            return rr("Complex M\xF6bius equation", "(z+1)/(z\u22121)=" + goal(div3(plus2(r3, "1"), minus2(r3, "1"))), r3, "Solve the fractional linear equation for z.", (x3) => isC(x3) && same(op("div", add(x3, num(1)), subtract(x3, num(1))), div3(plus2(r3, "1"), minus2(r3, "1"))));
           }
           default:
-            return jobs("Gaussian norm factorization", ["Squared modulus A", sq2(abs(g2)), "A product with the conjugate removes the phase."], ["Squared modulus B", sq2(abs(f2)), "Use the other Gaussian base."], ["Squared modulus AB", sq2(abs(times2(g2, f2))), "Norm is multiplicative."]);
+            return jobs("Gaussian norm factorization", ["Squared modulus A", sq3(abs(g2)), "A product with the conjugate removes the phase."], ["Squared modulus B", sq3(abs(f3)), "Use the other Gaussian base."], ["Squared modulus AB", sq3(abs(times2(g2, f3))), "Norm is multiplicative."]);
         }
       case 3:
-        switch (t3) {
+        switch (t4) {
           case 0:
-            return rr("Hermite contact", "Monic quartic P; P(" + k + ")=P\u2032(" + k + ")=P(\u22122)=P\u2032(\u22122)=0", times2(sq2(shift(k)), sq2(shift(-2))), "Both roots have multiplicity two.", (x2) => deg(x2, 4) && coeff(x2, 4, 1) && [k, -2].every((q5) => zero(at(x2, q5)) && zero(at(deriv(x2), q5))));
+            return rr("Hermite contact", "Monic quartic P; P(" + k + ")=P\u2032(" + k + ")=P(\u22122)=P\u2032(\u22122)=0", times2(sq3(shift(k)), sq3(shift(-2))), "Both roots have multiplicity two.", (x3) => deg(x3, 4) && coeff(x3, 4, 1) && [k, -2].every((q5) => zero(at(x3, q5)) && zero(at(deriv(x3), q5))));
           case 1:
-            return jobs("Composition order", ["P\u2218Q", C2(U3, V), "Construct the two base polynomials."], ["Q\u2218P", C2(V, U3), "Reverse order."], ["Derivative", D(C2(U3, V)), "Differentiate the composite."]);
+            return jobs("Composition order", ["P\u2218Q", C2(U3, V), "Construct the two base polynomials."], ["Q\u2218P", C2(V, U3), "Reverse order."], ["Derivative", D2(C2(U3, V)), "Differentiate the composite."]);
           case 2: {
             const r3 = times2(p(k, -2), shift(-3));
-            return rr("Slope interpolation", "Monic cubic P; P(" + k + ")=P(\u22122)=0; P\u2032(\u22122)=" + goal(n(-(k + 2))), r3, "Use the two factors, then solve for the third.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(x2, k)) && zero(at(x2, -2)) && eq(at(deriv(x2), -2), num(-(k + 2))));
+            return rr("Slope interpolation", "Monic cubic P; P(" + k + ")=P(\u22122)=0; P\u2032(\u22122)=" + goal(n(-(k + 2))), r3, "Use the two factors, then solve for the third.", (x3) => deg(x3, 3) && coeff(x3, 3, 1) && zero(at(x3, k)) && zero(at(x3, -2)) && eq(at(deriv(x3), -2), num(-(k + 2))));
           }
           case 3:
             return jobs("Central difference", ["Forward translation", C2(U3, shift(-h2)), "Shift the original by h."], ["Backward translation", C2(U3, shift(h2)), "Use the opposite shift."], ["Central gap", minus2(C2(U3, shift(-h2)), C2(U3, shift(h2))), "Subtract the translated branches."]);
@@ -4020,143 +4464,143 @@
           }
           case 5: {
             const r3 = times2(U3, V);
-            return jobs("Even and odd workshop", ["Even part", div2(plus2(r3, comp2(r3)), "2"), "Reflect the same polynomial."], ["Odd part", div2(minus2(r3, comp2(r3)), "2"), "Subtract instead of adding."], ["Original", r3, "Share the original branch."]);
+            return jobs("Even and odd workshop", ["Even part", div3(plus2(r3, comp3(r3)), "2"), "Reflect the same polynomial."], ["Odd part", div3(minus2(r3, comp3(r3)), "2"), "Subtract instead of adding."], ["Original", r3, "Share the original branch."]);
           }
           case 6: {
-            const r3 = plus2(plus2(cube("X"), times2(frac(3 * (2 - k), 2), sq2("X"))), minus2(n(b2), times2(n(6 * k), "X")));
-            return rr("Stationary points", "Monic cubic P; P\u2032(" + k + ")=P\u2032(\u22122)=0; P(0)=" + b2, r3, "Integrate a quadratic with the prescribed roots.", (x2) => deg(x2, 3) && coeff(x2, 3, 1) && zero(at(deriv(x2), k)) && zero(at(deriv(x2), -2)) && eq(at(x2, 0), num(b2)));
+            const r3 = plus2(plus2(cube("X"), times2(frac(3 * (2 - k), 2), sq3("X"))), minus2(n(b2), times2(n(6 * k), "X")));
+            return rr("Stationary points", "Monic cubic P; P\u2032(" + k + ")=P\u2032(\u22122)=0; P(0)=" + b2, r3, "Integrate a quadratic with the prescribed roots.", (x3) => deg(x3, 3) && coeff(x3, 3, 1) && zero(at(deriv(x3), k)) && zero(at(deriv(x3), -2)) && eq(at(x3, 0), num(b2)));
           }
           case 7:
-            return jobs("Wronskian workshop", ["Product", times2(U3, V), "Share the two originals."], ["Wronskian", minus2(times2(U3, D(V)), times2(D(U3), V)), "Form the antisymmetric derivative combination."], ["Product derivative", D(times2(U3, V)), "Differentiate the product."]);
+            return jobs("Wronskian workshop", ["Product", times2(U3, V), "Share the two originals."], ["Wronskian", minus2(times2(U3, D2(V)), times2(D2(U3), V)), "Form the antisymmetric derivative combination."], ["Product derivative", D2(times2(U3, V)), "Differentiate the product."]);
           case 8: {
-            const r3 = plus2(times2(n(k), sq2(shift(2))), plus2("X", "1"));
-            return rr("Remainder and curvature", "Quadratic P; leading coefficient " + k + "; P(2)=3; P\u2032(2)=1", r3, "Recenter the polynomial at X=2.", (x2) => deg(x2, 2) && coeff(x2, 2, k) && eq(at(x2, 2), num(3)) && eq(at(deriv(x2), 2), num(1)));
+            const r3 = plus2(times2(n(k), sq3(shift(2))), plus2("X", "1"));
+            return rr("Remainder and curvature", "Quadratic P; leading coefficient " + k + "; P(2)=3; P\u2032(2)=1", r3, "Recenter the polynomial at X=2.", (x3) => deg(x3, 2) && coeff(x3, 2, k) && eq(at(x3, 2), num(3)) && eq(at(deriv(x3), 2), num(1)));
           }
           case 9:
-            return jobs("Polynomial divisibility", ["Dividend", times2(U3, V), "Form a factored polynomial."], ["First divisor", U3, "Export one factor."], ["Second divisor", V, "Export the other factor."], ["Common slope", D(times2(U3, V)), "Use the original product."]);
+            return jobs("Polynomial divisibility", ["Dividend", times2(U3, V), "Form a factored polynomial."], ["First divisor", U3, "Export one factor."], ["Second divisor", V, "Export the other factor."], ["Common slope", D2(times2(U3, V)), "Use the original product."]);
           case 10: {
             const r3 = plus2(times2(n(k), cube("X")), times2(n(b2), "X"));
-            return rr("Odd polynomial jet", "Odd cubic P; P\u2032(0)=" + b2 + "; P(1)=" + (k + b2), r3, "An odd cubic has only two coefficients.", (x2) => deg(x2, 3) && zero(add(x2, op("comp", x2, v(times2(n(-1), "X"))))) && eq(at(deriv(x2), 0), num(b2)) && eq(at(x2, 1), num(k + b2)));
+            return rr("Odd polynomial jet", "Odd cubic P; P\u2032(0)=" + b2 + "; P(1)=" + (k + b2), r3, "An odd cubic has only two coefficients.", (x3) => deg(x3, 3) && zero(add(x3, op("comp", x3, v(times2(n(-1), "X"))))) && eq(at(deriv(x3), 0), num(b2)) && eq(at(x3, 1), num(k + b2)));
           }
           default:
-            return jobs("Polynomial measurement", ["Original curve", U3, "Start with a factored polynomial."], ["At the origin", C2(U3, n(0)), "Evaluate the polynomial at zero."], ["At a second point", C2(U3, n(-k)), "Evaluate at a different point."], ["Slope at second point", C2(D(U3), n(-k)), "Differentiate before evaluating."]);
+            return jobs("Polynomial measurement", ["Original curve", U3, "Start with a factored polynomial."], ["At the origin", C2(U3, n(0)), "Evaluate the polynomial at zero."], ["At a second point", C2(U3, n(-k)), "Evaluate at a different point."], ["Slope at second point", C2(D2(U3), n(-k)), "Differentiate before evaluating."]);
         }
       case 4:
-        switch (t3) {
+        switch (t4) {
           case 0: {
-            const r3 = div2(M3(1, k, 2, 2 * k), n(1 + 2 * k));
-            return rr("Rank-one oblique projector", "P\xB2=P; rank P=1; P\u2081\u2082=" + goal(frac(k, 1 + 2 * k)) + "; P\u2082\u2082=" + goal(frac(2 * k, 1 + 2 * k)), r3, "A rank-one outer product becomes a projector after normalization.", (x2) => rank1(x2) && eq(op("sq", x2), x2) && coeff(x2, 1, k, 1 + 2 * k) && coeff(x2, 3, 2 * k, 1 + 2 * k));
+            const r3 = div3(M4(1, k, 2, 2 * k), n(1 + 2 * k));
+            return rr("Rank-one oblique projector", "P\xB2=P; rank P=1; P\u2081\u2082=" + goal(frac(k, 1 + 2 * k)) + "; P\u2082\u2082=" + goal(frac(2 * k, 1 + 2 * k)), r3, "A rank-one outer product becomes a projector after normalization.", (x3) => rank1(x3) && eq(op("sq", x3), x3) && coeff(x3, 1, k, 1 + 2 * k) && coeff(x3, 3, 2 * k, 1 + 2 * k));
           }
           case 1:
-            return jobs("Noncommuting transmission", ["AB", times2(A4, Q4), "Build two distinct shear products."], ["BA", times2(Q4, A4), "Reverse the factor order."], ["Commutator", minus2(times2(A4, Q4), times2(Q4, A4)), "Subtract the two products."]);
+            return jobs("Noncommuting transmission", ["AB", times2(A5, Q4), "Build two distinct shear products."], ["BA", times2(Q4, A5), "Reverse the factor order."], ["Commutator", minus2(times2(A5, Q4), times2(Q4, A5)), "Subtract the two products."]);
           case 2: {
-            const r3 = M3(k, 1 - k * k, 1, -k);
-            return rr("Trace-zero involution", "A\xB2=I; tr A=0; A\u2081\u2081=" + k + "; A\u2082\u2081=1", r3, "Solve a\xB2+bc=1.", (x2) => x2.k === "m" && eq(op("sq", x2), I) && zero(op("tr", x2)) && coeff(x2, 0, k) && coeff(x2, 2, 1));
+            const r3 = M4(k, 1 - k * k, 1, -k);
+            return rr("Trace-zero involution", "A\xB2=I; tr A=0; A\u2081\u2081=" + k + "; A\u2082\u2081=1", r3, "Solve a\xB2+bc=1.", (x3) => x3.k === "m" && eq(op("sq", x3), I) && zero(op("tr", x3)) && coeff(x3, 0, k) && coeff(x3, 2, 1));
           }
           case 3:
-            return jobs("Gram fabrication", ["AA\u1D40", times2(A4, T(A4)), "Transpose the common factor."], ["A\u1D40A", times2(T(A4), A4), "Reverse the order."], ["Difference", minus2(times2(A4, T(A4)), times2(T(A4), A4)), "Subtract both Gramians."]);
+            return jobs("Gram fabrication", ["AA\u1D40", times2(A5, T(A5)), "Transpose the common factor."], ["A\u1D40A", times2(T(A5), A5), "Reverse the order."], ["Difference", minus2(times2(A5, T(A5)), times2(T(A5), A5)), "Subtract both Gramians."]);
           case 4: {
             const r3 = times2(times2(shear(k), times2("2", "E21")), inv3(shear(k)));
-            return rr("Nilpotent calibration", "N\xB2=0; N\u2082\u2081=2; N\u2081\u2081=" + 2 * k, r3, "Conjugate an elementary nilpotent.", (x2) => x2.k === "m" && zero(op("sq", x2)) && coeff(x2, 2, 2) && coeff(x2, 0, 2 * k));
+            return rr("Nilpotent calibration", "N\xB2=0; N\u2082\u2081=2; N\u2081\u2081=" + 2 * k, r3, "Conjugate an elementary nilpotent.", (x3) => x3.k === "m" && zero(op("sq", x3)) && coeff(x3, 2, 2) && coeff(x3, 0, 2 * k));
           }
           case 5:
-            return jobs("Spectral transformation", ["Operator", times2(times2(A4, diag(k, b2)), inv3(A4)), "Conjugate a diagonal operator."], ["Squared operator", times2(times2(A4, diag(k * k, b2 * b2)), inv3(A4)), "Square the eigenvalues."], ["Inverse operator", inv3(times2(times2(A4, diag(k, b2)), inv3(A4))), "Invert the common operator."]);
+            return jobs("Spectral transformation", ["Operator", times2(times2(A5, diag(k, b2)), inv3(A5)), "Conjugate a diagonal operator."], ["Squared operator", times2(times2(A5, diag(k * k, b2 * b2)), inv3(A5)), "Square the eigenvalues."], ["Inverse operator", inv3(times2(times2(A5, diag(k, b2)), inv3(A5))), "Invert the common operator."]);
           case 6:
-            return rr("Unimodular inverse pair", "AB=I; A\u2081\u2082=" + k + "; A\u2082\u2081=2; A\u2081\u2081=" + (1 + 2 * k) + "; det A=1", A4, "Use upper and lower shears.", (x2, y2) => x2.k === "m" && y2.k === "m" && eq(mul(x2, y2), I) && coeff(x2, 1, k) && coeff(x2, 2, 2) && coeff(x2, 0, 1 + 2 * k) && eq(op("det", x2), num(1)), inv3(A4));
+            return rr("Unimodular inverse pair", "AB=I; A\u2081\u2082=" + k + "; A\u2082\u2081=2; A\u2081\u2081=" + (1 + 2 * k) + "; det A=1", A5, "Use upper and lower shears.", (x3, y3) => x3.k === "m" && y3.k === "m" && eq(mul(x3, y3), I) && coeff(x3, 1, k) && coeff(x3, 2, 2) && coeff(x3, 0, 1 + 2 * k) && eq(op("det", x3), num(1)), inv3(A5));
           case 7:
-            return jobs("Cayley\u2013Hamilton network", ["Transmission matrix", A4, "Build the unimodular matrix."], ["Trace", tr2(A4), "Find the trace from the same matrix."], ["Adjugate", minus2(times2(tr2(A4), "I"), A4), "Use the 2\xD72 Cayley\u2013Hamilton identity."]);
+            return jobs("Cayley\u2013Hamilton network", ["Transmission matrix", A5, "Build the unimodular matrix."], ["Trace", tr3(A5), "Find the trace from the same matrix."], ["Adjugate", minus2(times2(tr3(A5), "I"), A5), "Use the 2\xD72 Cayley\u2013Hamilton identity."]);
           case 8: {
-            const r3 = times2(times2(A4, diag(1, 0)), inv3(A4));
-            return rr("Complementary projections", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=" + str(num(-k * (1 + 2 * k))), r3, "Conjugate the coordinate projection, then take its complement.", (x2, y2) => rank1(x2) && rank1(y2) && eq(add(x2, y2), I) && zero(mul(x2, y2)) && coeff(x2, 1, -k * (1 + 2 * k)), minus2("I", r3));
+            const r3 = times2(times2(A5, diag(1, 0)), inv3(A5));
+            return rr("Complementary projections", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=" + str(num(-k * (1 + 2 * k))), r3, "Conjugate the coordinate projection, then take its complement.", (x3, y3) => rank1(x3) && rank1(y3) && eq(add(x3, y3), I) && zero(mul(x3, y3)) && coeff(x3, 1, -k * (1 + 2 * k)), minus2("I", r3));
           }
           case 9:
-            return jobs("Matrix measurement", ["Matrix", M3(k, b2, 2, h2), "Assemble rows or use units."], ["Trace", tr2(M3(k, b2, 2, h2)), "Measure the diagonal sum."], ["Determinant", det2(M3(k, b2, 2, h2)), "Measure the oriented area."]);
+            return jobs("Matrix measurement", ["Matrix", M4(k, b2, 2, h2), "Assemble rows or use units."], ["Trace", tr3(M4(k, b2, 2, h2)), "Measure the diagonal sum."], ["Determinant", det3(M4(k, b2, 2, h2)), "Measure the oriented area."]);
           case 10: {
-            const r3 = times2(T(A4), A4);
-            return rr("Positive Gram specification", "G=G\u1D40; det G=1; G\u2081\u2081=" + str(v(r3).k === "m" ? { k: "n", v: [v(r3).v[0]] } : v(r3)) + "; G\u2081\u2082=" + str({ k: "n", v: [v(r3).v[1]] }), r3, "Form a Gram matrix of a unimodular matrix.", (x2) => x2.k === "m" && eq(x2, op("trans", x2)) && eq(op("det", x2), num(1)) && x2.v[0][0] * v(r3).v[0][1] === v(r3).v[0][0] * x2.v[0][1] && x2.v[1][0] * v(r3).v[1][1] === v(r3).v[1][0] * x2.v[1][1]);
+            const r3 = times2(T(A5), A5);
+            return rr("Positive Gram specification", "G=G\u1D40; det G=1; G\u2081\u2081=" + str(v(r3).k === "m" ? { k: "n", v: [v(r3).v[0]] } : v(r3)) + "; G\u2081\u2082=" + str({ k: "n", v: [v(r3).v[1]] }), r3, "Form a Gram matrix of a unimodular matrix.", (x3) => x3.k === "m" && eq(x3, op("trans", x3)) && eq(op("det", x3), num(1)) && x3.v[0][0] * v(r3).v[0][1] === v(r3).v[0][0] * x3.v[0][1] && x3.v[1][0] * v(r3).v[1][1] === v(r3).v[1][0] * x3.v[1][1]);
           }
           default:
-            return jobs("Matrix polynomial response", ["Operator", plus2(sq2(A4), times2(n(k), A4)), "A single matrix supplies its square and linear term."], ["Inverse response", inv3(plus2(sq2(A4), times2(n(k), A4))), "Invert that response."], ["Trace response", tr2(plus2(sq2(A4), times2(n(k), A4))), "Measure the same response."]);
+            return jobs("Matrix polynomial response", ["Operator", plus2(sq3(A5), times2(n(k), A5)), "A single matrix supplies its square and linear term."], ["Inverse response", inv3(plus2(sq3(A5), times2(n(k), A5))), "Invert that response."], ["Trace response", tr3(plus2(sq3(A5), times2(n(k), A5))), "Measure the same response."]);
         }
       case 5: {
-        const clock = plus2(seq3, n(k)), recur = n(k) + " " + n(h2) + " rec", geom = P2(frac(k + 1, k)), osc = times2(clock, P2("i")), poly = P2(shift(-h2)), mat3 = P2(shear(k));
-        switch (t3) {
+        const clock = plus2(seq4, n(k)), recur = n(k) + " " + n(h2) + " rec", geom = P2(frac(k + 1, k)), osc = times2(clock, P2("i")), poly2 = P2(shift(-h2)), mat3 = P2(shear(k));
+        switch (t4) {
           case 0:
-            return jobs("Figurate dispatch", ["Triangular clock", S(clock), "Accumulate the shifted counter."], ["Tetrahedral clock", S(S(clock)), "Accumulate the first output."], ["Squares", sq2(clock), "Square the same counter."]);
+            return jobs("Figurate dispatch", ["Triangular clock", S2(clock), "Accumulate the shifted counter."], ["Tetrahedral clock", S2(S2(clock)), "Accumulate the first output."], ["Squares", sq3(clock), "Square the same counter."]);
           case 1:
             return jobs("Higher finite differences", ["Cube stream", cube(clock), "Cube a shifted clock."], ["First differences", delta(cube(clock)), "Compute consecutive differences."], ["Second differences", delta(delta(cube(clock))), "Differentiate the first differences."]);
           case 2:
-            return jobs("Recurrence drift", ["Recurrence", recur, "Infer the two recurrence coefficients."], ["Mixed drift", plus2(recur, clock), "Synchronize the recurrence with a clock."], ["Accumulated drift", S(plus2(recur, clock)), "Accumulate the combined stream."]);
+            return jobs("Recurrence drift", ["Recurrence", recur, "Infer the two recurrence coefficients."], ["Mixed drift", plus2(recur, clock), "Synchronize the recurrence with a clock."], ["Accumulated drift", S2(plus2(recur, clock)), "Accumulate the combined stream."]);
           case 3:
-            return jobs("Compound interest", ["Growth", geom, "Use a fractional geometric progression."], ["Discount", inv3(geom), "Invert each term."], ["Cumulative growth", S(geom), "Sum the original terms."]);
+            return jobs("Compound interest", ["Growth", geom, "Use a fractional geometric progression."], ["Discount", inv3(geom), "Invert each term."], ["Cumulative growth", S2(geom), "Sum the original terms."]);
           case 4:
-            return jobs("Signed charge", ["Alternating clock", times2(sq2(clock), alt), "Multiply a square stream by alternating signs."], ["Integrated charge", S(times2(sq2(clock), alt)), "Accumulate the signed values."]);
+            return jobs("Signed charge", ["Alternating clock", times2(sq3(clock), alt), "Multiply a square stream by alternating signs."], ["Integrated charge", S2(times2(sq3(clock), alt)), "Accumulate the signed values."]);
           case 5:
-            return jobs("Factorial gear", ["Rising product", P2(clock), "Multiply consecutive integers."], ["Product square", sq2(P2(clock)), "Square the product."]);
+            return jobs("Factorial gear", ["Rising product", P2(clock), "Multiply consecutive integers."], ["Product square", sq3(P2(clock)), "Square the product."]);
           case 6:
-            return jobs("Telescopic stream", ["Increment", inv3(times2(clock, plus2(clock, "1"))), "Make a reciprocal product."], ["Partial telescope", S(inv3(times2(clock, plus2(clock, "1")))), "Sum each increment."]);
+            return jobs("Telescopic stream", ["Increment", inv3(times2(clock, plus2(clock, "1"))), "Make a reciprocal product."], ["Partial telescope", S2(inv3(times2(clock, plus2(clock, "1")))), "Sum each increment."]);
           case 7:
             return jobs("Complex oscillator", ["Rotating amplitude", osc, "Use powers of i and a growing amplitude."], ["Real channel", osc + " re", "Extract the real part."], ["Imaginary channel", osc + " im", "Extract the imaginary part."]);
           case 8:
-            return jobs("Polynomial inventory", ["Polynomial powers", poly, "Repeatedly multiply by a linear polynomial."], ["Slopes", D(poly), "Differentiate each polynomial."], ["Differences", delta(poly), "Subtract consecutive polynomials."]);
+            return jobs("Polynomial inventory", ["Polynomial powers", poly2, "Repeatedly multiply by a linear polynomial."], ["Slopes", D2(poly2), "Differentiate each polynomial."], ["Differences", delta(poly2), "Subtract consecutive polynomials."]);
           case 9:
             return jobs("Matrix clock", ["Shear power", mat3, "Repeatedly multiply one shear."], ["Reverse shear", T(mat3), "Transpose each power."], ["Ordered square", times2(mat3, T(mat3)), "Combine matching terms."]);
           case 10:
-            return jobs("Harmonic moments", ["Harmonic increments", inv3(clock), "Invert the shifted counter."], ["Harmonic moment", S(inv3(clock)), "Accumulate reciprocals."], ["Second moment", S(sq2(inv3(clock))), "Square before accumulation."]);
+            return jobs("Harmonic moments", ["Harmonic increments", inv3(clock), "Invert the shifted counter."], ["Harmonic moment", S2(inv3(clock)), "Accumulate reciprocals."], ["Second moment", S2(sq3(inv3(clock))), "Square before accumulation."]);
           default:
-            return jobs("Mixed-radix timing", ["Remainder clock", mod3(clock, n(k)), "Take the cyclic remainder of the counter."], ["Block clock", quo2(clock, n(k)), "Use the Euclidean quotient."], ["Reconstructed clock", clock, "Export the unsplit counter too."]);
+            return jobs("Mixed-radix timing", ["Remainder clock", mod3(clock, n(k)), "Take the cyclic remainder of the counter."], ["Block clock", quo3(clock, n(k)), "Use the Euclidean quotient."], ["Reconstructed clock", clock, "Export the unsplit counter too."]);
         }
       }
       default:
-        switch (t3) {
+        switch (t4) {
           case 0: {
-            const r3 = times2(plus2(sq2("X"), n(k)), E(2));
+            const r3 = times2(plus2(sq3("X"), n(k)), E(2));
             return rr("Resonant initial value", "f\u2032\u22122f=2Xe\xB2\u02E3; f(0)=" + k, r3, "Factor out the integrating factor.", first(2, times2(times2("2", "X"), E(2)), k));
           }
           case 1:
-            return jobs("Derivative and integral", ["Response", envelope, "Construct an exponential polynomial."], ["Slope", D(envelope), "Differentiate the same response."], ["Area", J(envelope), "Integrate from zero."]);
+            return jobs("Derivative and integral", ["Response", envelope, "Construct an exponential polynomial."], ["Slope", D2(envelope), "Differentiate the same response."], ["Area", J(envelope), "Integrate from zero."]);
           case 2: {
-            const r3 = times2(plus2(sq2("X"), n(k)), E(h2));
+            const r3 = times2(plus2(sq3("X"), n(k)), E(h2));
             return rr("Repeated-root equation", "f\u2033\u2212" + 2 * h2 + "f\u2032+" + h2 * h2 + "f=2e^(" + h2 + "X); f(0)=" + k + "; f\u2032(0)=" + h2 * k, r3, "The repeated characteristic root determines the exponential.", ode(-2 * h2, h2 * h2, times2("2", E(h2)), k, h2 * k));
           }
           case 3:
-            return jobs("Time reversal", ["Even response", div2(plus2(envelope, comp2(envelope)), "2"), "Reflect the response."], ["Odd response", div2(minus2(envelope, comp2(envelope)), "2"), "Subtract the reflected copy."], ["Odd slope", D(div2(minus2(envelope, comp2(envelope)), "2")), "Differentiate the odd response."]);
+            return jobs("Time reversal", ["Even response", div3(plus2(envelope, comp3(envelope)), "2"), "Reflect the response."], ["Odd response", div3(minus2(envelope, comp3(envelope)), "2"), "Subtract the reflected copy."], ["Odd slope", D2(div3(minus2(envelope, comp3(envelope)), "2")), "Differentiate the odd response."]);
           case 4: {
             const r3 = plus2(times2(n(k), E(1)), times2("2", E(-1)));
             return rr("Homogeneous boundary data", "f\u2033\u2212f=0; f(0)=" + (k + 2) + "; f\u2032(0)=" + (k - 2), r3, "Use the two characteristic modes.", ode(0, -1, n(0), k + 2, k - 2));
           }
           case 5:
-            return jobs("Time-scale network", ["Fast response", C2(pulse3, times2("3", "X")), "Scale the time variable."], ["Slow response", C2(pulse3, times2("2", "X")), "Use another rate."], ["Fast slope", D(C2(pulse3, times2("3", "X"))), "Differentiate after composition."]);
+            return jobs("Time-scale network", ["Fast response", C2(pulse3, times2("3", "X")), "Scale the time variable."], ["Slow response", C2(pulse3, times2("2", "X")), "Use another rate."], ["Fast slope", D2(C2(pulse3, times2("3", "X"))), "Differentiate after composition."]);
           case 6: {
             const a3 = plus2(E(1), times2(n(k), E(2))), b3 = times2(n(k), E(2));
             return rr("Coupled modes", "A\u2032=A+B; B\u2032=2B; A(0)=" + (k + 1) + "; B(0)=" + k, a3, "Solve B before A.", (a4, b4) => a4.k === "f" && b4.k === "f" && eq(f0(a4), num(k + 1)) && eq(f0(b4), num(k)) && eq(deriv(a4), add(a4, b4)) && eq(deriv(b4), mul(num(2), b4)), b3);
           }
           case 7:
-            return jobs("Exponential Wronskian", ["Product", times2(envelope, pulse3), "Construct two different envelopes."], ["Wronskian", minus2(times2(envelope, D(pulse3)), times2(D(envelope), pulse3)), "Use the two individual derivatives."], ["Product slope", D(times2(envelope, pulse3)), "Differentiate the product."]);
+            return jobs("Exponential Wronskian", ["Product", times2(envelope, pulse3), "Construct two different envelopes."], ["Wronskian", minus2(times2(envelope, D2(pulse3)), times2(D2(envelope), pulse3)), "Use the two individual derivatives."], ["Product slope", D2(times2(envelope, pulse3)), "Differentiate the product."]);
           case 8: {
             const r3 = times2(plus2(n(k), times2("3", "X")), E(-2));
             return rr("Repeated homogeneous mode", "f\u2033+4f\u2032+4f=0; f(0)=" + k + "; f\u2032(0)=" + (3 - 2 * k), r3, "Use a linear envelope with the repeated root.", ode(4, 4, n(0), k, 3 - 2 * k));
           }
           case 9:
-            return jobs("Weighted area", ["Pulse", pulse3, "A quadratic envelope modulates an exponential."], ["Pulse area", J(pulse3), "Integrate from zero."], ["Moment area", J(times2(sq2("X"), pulse3)), "Weight by X\xB2 before integrating."]);
+            return jobs("Weighted area", ["Pulse", pulse3, "A quadratic envelope modulates an exponential."], ["Pulse area", J(pulse3), "Integrate from zero."], ["Moment area", J(times2(sq3("X"), pulse3)), "Weight by X\xB2 before integrating."]);
           case 10: {
             const r3 = plus2(times2(n(k), E(2)), E(-1));
             return rr("Nonresonant forcing", "f\u2032\u22122f=\u22123e\u207B\u02E3; f(0)=" + (k + 1), r3, "Find a particular solution, then adjust the homogeneous mode.", first(2, times2(n(-3), E(-1)), k + 1));
           }
           default:
-            return jobs("Initial jet", ["Response", envelope, "Construct a shared exponential polynomial."], ["Initial slope", D(envelope) + " origin", "Evaluate the derivative at zero."], ["Curvature", D(D(envelope)), "Differentiate twice."], ["Primitive", J(envelope), "Integrate the original."]);
+            return jobs("Initial jet", ["Response", envelope, "Construct a shared exponential polynomial."], ["Initial slope", D2(envelope) + " origin", "Evaluate the derivative at zero."], ["Curvature", D2(D2(envelope)), "Differentiate twice."], ["Primitive", J(envelope), "Integrate the original."]);
         }
     }
   };
-  var structuralKey = (d, f2, j) => d + ":" + f2 + ":" + j;
-  function structuralMission(d, f2, j) {
-    const key2 = structuralKey(d, f2, j);
-    return make59(d, make3(d, f2, j), key2, structuralPars[key2] ?? 1);
+  var structuralKey = (d, f3, j) => d + ":" + f3 + ":" + j;
+  function structuralMission(d, f3, j) {
+    const key2 = structuralKey(d, f3, j);
+    return make59(d, make3(d, f3, j), key2, structuralPars[key2] ?? 1);
   }
   function structuralPosition(d, round) {
-    const f2 = (round * [1, 5, 7, 11, 5, 7, 11][d] + d * 3) % familyCount;
-    const j = (Math.floor(round / familyCount) * 2 + f2 * 3 + d) % variantCount;
-    return { f: f2, j };
+    const f3 = (round * [1, 5, 7, 11, 5, 7, 11][d] + d * 3) % familyCount;
+    const j = (Math.floor(round / familyCount) * 2 + f3 * 3 + d) % variantCount;
+    return { f: f3, j };
   }
   var dailyLabFamilies = [
     [33, 36, 13, 16, 39],
@@ -4171,21 +4615,21 @@
     // black boxes
     [69, 70, 71, 72, 65],
     // sequence inference
-    [73, 75, 76, 78, 80],
-    [81, 83, 85, 87, 88],
-    [89, 91, 93, 95, 96],
-    [97, 99, 100, 102, 104],
+    [74, 75, 77, 79, 80],
+    [82, 84, 85, 86, 87],
+    [89, 90, 92, 94, 95],
+    [97, 100, 101, 103, 104],
     [106, 108, 109, 110, 112],
     // serial routing, fixed Distributor roster
     [114, 115, 118, 120, 122]
     // independent congruence checks
   ];
   function structuralLab(round) {
-    const f2 = (round * 7 + 4) % familyCount, j = (Math.floor(round / familyCount) * 2 + f2 * 3) % variantCount;
-    const labSlot = dailyLabFamilies[f2][j];
-    const replacement = lab628Tasks.get(labSlot);
-    const order3 = replacement ? inputMission(replacement) : labSlot <= 104 ? inputOrders[labSlot - 1] : labSlot <= 112 ? routingOrders[labSlot - 105] : congruenceOrders[labSlot - 113];
-    return { ...order3, labSlot, difficulty: order3.par <= 10 ? 1 : order3.par <= 20 ? 2 : order3.par <= 35 ? 3 : order3.par <= 50 ? 4 : 5 };
+    const f3 = (round * 7 + 4) % familyCount, j = (Math.floor(round / familyCount) * 2 + f3 * 3) % variantCount;
+    const labSlot = dailyLabFamilies[f3][j];
+    const replacement = object629Tasks.get(labSlot) ?? lab628Tasks.get(labSlot);
+    const order4 = replacement ? inputMission(replacement) : labSlot <= 104 ? inputOrders[labSlot - 1] : labSlot <= 112 ? routingOrders[labSlot - 105] : congruenceOrders[labSlot - 113];
+    return { ...order4, labSlot, difficulty: order4.par <= 10 ? 1 : order4.par <= 20 ? 2 : order4.par <= 35 ? 3 : order4.par <= 50 ? 4 : 5 };
   }
 
   // src/daily-index.ts
@@ -4259,7 +4703,7 @@
     30,
     31,
     32,
-    ...Array.from({ length: 16 }, (_, i2) => 57 + i2)
+    ...Array.from({ length: 16 }, (_, i3) => 57 + i3)
   ];
   var literals = ["1 1 sub", "1", "2", "3"];
   var sizes = [3, 1, 1, 1];
@@ -4285,16 +4729,16 @@
   }
   function integer(n4) {
     if (n4 < 0) return "1 " + integer(1 - n4) + " sub";
-    for (let i2 = literals.length; i2 <= n4; i2++) {
-      let best = literals[i2 - 1] + " 1 add", size2 = sizes[i2 - 1] + 2;
-      for (let k = 2; k <= i2 / 2; k++) {
-        if (sizes[i2 - k] + sizes[k] + 1 < size2) {
-          best = literals[i2 - k] + " " + literals[k] + " add";
-          size2 = sizes[i2 - k] + sizes[k] + 1;
+    for (let i3 = literals.length; i3 <= n4; i3++) {
+      let best = literals[i3 - 1] + " 1 add", size2 = sizes[i3 - 1] + 2;
+      for (let k = 2; k <= i3 / 2; k++) {
+        if (sizes[i3 - k] + sizes[k] + 1 < size2) {
+          best = literals[i3 - k] + " " + literals[k] + " add";
+          size2 = sizes[i3 - k] + sizes[k] + 1;
         }
-        if (i2 % k === 0 && sizes[i2 / k] + sizes[k] + 1 < size2) {
-          best = literals[i2 / k] + " " + literals[k] + " mul";
-          size2 = sizes[i2 / k] + sizes[k] + 1;
+        if (i3 % k === 0 && sizes[i3 / k] + sizes[k] + 1 < size2) {
+          best = literals[i3 / k] + " " + literals[k] + " mul";
+          size2 = sizes[i3 / k] + sizes[k] + 1;
         }
       }
       literals.push(best);
@@ -4303,22 +4747,22 @@
     return literals[n4];
   }
   var size = (n4) => n4 <= 7 ? 1 : n4 <= 10 ? 2 : n4 <= 14 ? 3 : n4 <= 21 ? 4 : 5;
-  var entry = (v2, i2, x2) => v2.v[i2][0] === BigInt(x2) * v2.v[i2][1];
-  var scalar2 = (v2) => entry(v2, 1, 0) && entry(v2, 2, 0) && v2.v[0][0] * v2.v[3][1] === v2.v[3][0] * v2.v[0][1];
-  var mat = (f2) => (v2) => v2.k === "m" && f2(v2);
-  function matrix(f2, a2, b2, j) {
-    const A4 = small(a2), B5 = small(b2), C5 = small(-b2);
+  var entry2 = (v2, i3, x3) => v2.v[i3][0] === BigInt(x3) * v2.v[i3][1];
+  var scalar3 = (v2) => entry2(v2, 1, 0) && entry2(v2, 2, 0) && v2.v[0][0] * v2.v[3][1] === v2.v[3][0] * v2.v[0][1];
+  var mat = (f3) => (v2) => v2.k === "m" && f3(v2);
+  function matrix(f3, a2, b2, j) {
+    const A5 = small(a2), B5 = small(b2), C5 = small(-b2);
     const shear3 = (n4, upper) => "I " + (Math.abs(n4) === 1 ? "" : small(Math.abs(n4)) + " ") + (upper ? "E12" : "E21") + (Math.abs(n4) === 1 ? "" : " mul") + (n4 < 0 ? " sub" : " add");
     const u2 = shear3(a2, true), v2 = shear3(b2, false);
-    const rotation = (sign3) => A4 + " I mul " + B5 + " E21 E12 sub mul " + sign3;
-    switch (f2) {
+    const rotation = (sign3) => A5 + " I mul " + B5 + " E21 E12 sub mul " + sign3;
+    switch (f3) {
       case 0:
       case 8:
       case 9:
       case 10: {
-        const length = f2 === 0 ? 3 : f2 - 4;
+        const length = f3 === 0 ? 3 : f3 - 4;
         const factors2 = [a2, b2, 1 + j % 3, 1 + j % 2, 2, 1];
-        const recipe = factors2.slice(0, length).map((k, i2) => shear3(k, (i2 + j) % 2 === 0) + (i2 ? " mul" : "")).join(" ");
+        const recipe = factors2.slice(0, length).map((k, i3) => shear3(k, (i3 + j) % 2 === 0) + (i3 ? " mul" : "")).join(" ");
         return [
           "Shear chain " + length,
           "Use integer row or column subtraction to undo alternating shears. Each quotient gives a shear coefficient.",
@@ -4335,7 +4779,7 @@
         return [
           "Mirror plane",
           "A symmetric matrix can come from a matrix times its transpose. Look for an outer product.",
-          A4 + " E11 mul " + B5 + " E21 mul add " + A4 + " E11 mul " + B5 + " E21 mul add trans mul"
+          A5 + " E11 mul " + B5 + " E21 mul add " + A5 + " E11 mul " + B5 + " E21 mul add trans mul"
         ];
       case 3:
         return [
@@ -4350,18 +4794,18 @@
           u2 + " " + B5 + " E21 mul mul " + shear3(-a2, true) + " mul",
           {
             goal: "A\xB2 = 0, A\u2081\u2081 = " + a2 * b2 + ", A\u2082\u2081 = " + b2,
-            test: mat((x2) => zero(mul(x2, x2)) && entry(x2, 0, a2 * b2) && entry(x2, 2, b2))
+            test: mat((x3) => zero(mul(x3, x3)) && entry2(x3, 0, a2 * b2) && entry2(x3, 2, b2))
           }
         ];
       case 5:
         return [
           "Oblique projection",
           "Choose a rank-one outer product with trace one. One row can be zero.",
-          "E11 " + A4 + " " + B5 + " div E12 mul add",
+          "E11 " + A5 + " " + B5 + " div E12 mul add",
           {
             goal: "P\xB2 = P, rank P = 1, P\u2081\u2082 = " + str(num(a2, b2)),
             test: mat(
-              (x2) => eq(mul(x2, x2), x2) && eq(op("tr", x2), num(1)) && eq({ k: "n", v: [x2.v[1]] }, num(a2, b2))
+              (x3) => eq(mul(x3, x3), x3) && eq(op("tr", x3), num(1)) && eq({ k: "n", v: [x3.v[1]] }, num(a2, b2))
             )
           }
         ];
@@ -4369,31 +4813,31 @@
         return [
           "Spectral data",
           "Factor the characteristic polynomial to find a triangular or diagonal solution.",
-          A4 + " E11 mul " + B5 + " E22 mul sub",
+          A5 + " E11 mul " + B5 + " E22 mul sub",
           {
             goal: "tr A = " + (a2 - b2) + ", det A = \u2212" + a2 * b2,
-            test: mat((x2) => eq(op("tr", x2), num(a2 - b2)) && eq(op("det", x2), num(-a2 * b2)))
+            test: mat((x3) => eq(op("tr", x3), num(a2 - b2)) && eq(op("det", x3), num(-a2 * b2)))
           }
         ];
       case 7:
         return [
           "Quadratic law",
           "Use the roots of the scalar polynomial as eigenvalues. A repeated root needs a nonzero nilpotent part.",
-          A4 + " E11 mul " + B5 + " E22 mul add E12 add",
+          A5 + " E11 mul " + B5 + " E22 mul add E12 add",
           {
             goal: "A\xB2 \u2212 " + (a2 + b2) + "A + " + a2 * b2 + "I = 0, A non-scalar",
-            test: mat((x2) => !scalar2(x2) && zero(add(add(mul(x2, x2), mul(num(-a2 - b2), x2)), mul(num(a2 * b2), I))))
+            test: mat((x3) => !scalar3(x3) && zero(add(add(mul(x3, x3), mul(num(-a2 - b2), x3)), mul(num(a2 * b2), I))))
           }
         ];
       case 11:
         return [
           "Two-way traffic",
           "Feed two sides of the depot. Use opposite off-diagonal matrix units to make the two products diagonal.",
-          A4 + " E12 mul",
+          A5 + " E12 mul",
           {
             otherRecipe: B5 + " E21 mul",
             goal: "A\xB2 = B\xB2 = 0, AB \u2212 BA = diag(" + a2 * b2 + ", \u2212" + a2 * b2 + ")",
-            test: (x2, y2) => x2.k === "m" && y2.k === "m" && zero(mul(x2, x2)) && zero(mul(y2, y2)) && eq(op("sub", mul(x2, y2), mul(y2, x2)), vec("m", a2 * b2, 0, 0, -a2 * b2))
+            test: (x3, y3) => x3.k === "m" && y3.k === "m" && zero(mul(x3, x3)) && zero(mul(y3, y3)) && eq(op("sub", mul(x3, y3), mul(y3, x3)), vec("m", a2 * b2, 0, 0, -a2 * b2))
           }
         ];
       default:
@@ -4404,201 +4848,201 @@
         ];
     }
   }
-  function spec(d, f2, j) {
+  function spec(d, f3, j) {
     const a2 = 2 + (d === 0 ? j % 23 : j % 13), b2 = 1 + (d === 0 ? Math.floor(j / 23) % 23 : Math.floor(j / 13) % 13), c6 = 2 + (j * 7 + Math.floor(j / 13)) % 5;
     const constant = d === 0 ? integer : small;
-    const A4 = constant(a2), B5 = constant(b2), C5 = constant(c6);
-    const z5 = A4 + " " + B5 + " i mul add", x2 = "X " + A4 + " add", y2 = "X " + B5 + " sub", exp = A4 + " X mul exp";
+    const A5 = constant(a2), B5 = constant(b2), C5 = constant(c6);
+    const z6 = A5 + " " + B5 + " i mul add", x3 = "X " + A5 + " add", y3 = "X " + B5 + " sub", exp = A5 + " X mul exp";
     switch (d) {
       case 0: {
-        if (f2 === 4 || f2 === 5) {
+        if (f3 === 4 || f3 === 5) {
           const value = a2 * b2 + 3 * c6 + 24, low = 100 * Math.floor(value / 100), divisor = 7 + c6;
-          const goal2 = f2 === 4 ? low + " \u2264 n < " + (low + 100) + ", n \u2261 " + value % 11 + " mod 11, n \u2261 " + value % 13 + " mod 13" : "n div " + divisor + " = " + Math.floor(value / divisor) + ", n mod 17 = " + value % 17;
+          const goal2 = f3 === 4 ? low + " \u2264 n < " + (low + 100) + ", n \u2261 " + value % 11 + " mod 11, n \u2261 " + value % 13 + " mod 13" : "n div " + divisor + " = " + Math.floor(value / divisor) + ", n mod 17 = " + value % 17;
           return [
-            f2 === 4 ? "Residue hunt" : "Quotient line",
-            f2 === 4 ? "Start at the first allowed residue modulo 11. Adding 11 subtracts 2 modulo 13." : "The quotient gives a short interval. Only one number there has the required remainder.",
+            f3 === 4 ? "Residue hunt" : "Quotient line",
+            f3 === 4 ? "Start at the first allowed residue modulo 11. Adding 11 subtracts 2 modulo 13." : "The quotient gives a short interval. Only one number there has the required remainder.",
             integer(value),
-            { goal: goal2, test: (x3) => eq(x3, num(value)) }
+            { goal: goal2, test: (x4) => eq(x4, num(value)) }
           ];
         }
         return [
           [
             "Near a power",
             "Try a small correction to a perfect power.",
-            A4 + " " + A4 + " mul " + A4 + " mul " + B5 + " add"
+            A5 + " " + A5 + " mul " + A5 + " mul " + B5 + " add"
           ],
           [
             "Difference engine",
             "Look for two squares with the prescribed difference.",
-            A4 + " " + A4 + " mul " + B5 + " " + B5 + " mul sub"
+            A5 + " " + A5 + " mul " + B5 + " " + B5 + " mul sub"
           ],
           [
             "Nested crates",
             "Work backwards from the last multiplication. A small remainder may reveal a useful factor.",
-            A4 + " " + B5 + " mul " + C5 + " add " + B5 + " mul"
+            A5 + " " + B5 + " mul " + C5 + " add " + B5 + " mul"
           ],
           [
             "Below the floor",
             "Build a large positive factor before the final subtraction.",
-            B5 + " " + A4 + " " + A4 + " mul " + C5 + " mul sub"
+            B5 + " " + A5 + " " + A5 + " mul " + C5 + " mul sub"
           ],
           [
             "Parity split",
             "Check whether halving repeatedly reveals a small odd factor.",
-            A4 + " " + B5 + " mul 2 mul 2 mul 2 mul"
+            A5 + " " + B5 + " mul 2 mul 2 mul 2 mul"
           ],
           [
             "Offset product",
             "Try a product of two small factors followed by a single correction.",
-            A4 + " " + B5 + " mul " + C5 + " sub"
+            A5 + " " + B5 + " mul " + C5 + " sub"
           ]
-        ][f2 < 4 ? f2 : f2 - 2];
+        ][f3 < 4 ? f3 : f3 - 2];
       }
       case 1:
         return [
           [
             "Reciprocal sum",
             "Undo a common denominator by separating unit fractions.",
-            A4 + " inv " + B5 + " inv add"
+            A5 + " inv " + B5 + " inv add"
           ],
           [
             "Mixed ratio",
             "Separate the integer part and invert the remaining fraction.",
-            A4 + " " + B5 + " inv add"
+            A5 + " " + B5 + " inv add"
           ],
           [
             "Continued fraction",
             "Invert the target and peel away an integer at each step.",
-            A4 + " " + B5 + " " + C5 + " inv add inv add inv"
+            A5 + " " + B5 + " " + C5 + " inv add inv add inv"
           ],
           [
             "Negative slope",
             "The sign can be made with subtraction before dividing.",
-            "1 " + A4 + " sq " + B5 + " add sub " + C5 + " div"
+            "1 " + A5 + " sq " + B5 + " add sub " + C5 + " div"
           ],
           [
             "Ratio squared",
             "Check if the reduced numerator and denominator are both squares.",
-            A4 + " " + B5 + " div sq"
+            A5 + " " + B5 + " div sq"
           ],
           [
             "Reciprocal gap",
             "Consider the difference of two reciprocal squares.",
-            A4 + " sq inv " + B5 + " sq inv sub"
+            A5 + " sq inv " + B5 + " sq inv sub"
           ],
           [
             "Shifted cube",
             "Look for a cube close to a multiple of the numerator.",
-            A4 + " cube 1 add " + B5 + " div"
+            A5 + " cube 1 add " + B5 + " div"
           ],
           [
             "Harmonic workshop",
             "Invert first, then look for a sum of reciprocals.",
-            A4 + " inv " + B5 + " inv add inv"
+            A5 + " inv " + B5 + " inv add inv"
           ]
-        ][f2];
+        ][f3];
       case 2:
         return [
-          ["Gaussian square", "Look at the norm and a double angle.", z5 + " sq"],
-          ["Third turn", "Look for a Gaussian integer whose cube is the target.", z5 + " cube"],
+          ["Gaussian square", "Look at the norm and a double angle.", z6 + " sq"],
+          ["Third turn", "Look for a Gaussian integer whose cube is the target.", z6 + " cube"],
           [
             "Unit circle",
             "Divide a complex number by its modulus. The ratio of coordinates gives its direction.",
-            z5 + " " + z5 + " abs div"
+            z6 + " " + z6 + " abs div"
           ],
           [
             "Conjugate ratio",
             "A complex number divided by its conjugate has unit modulus.",
-            z5 + " " + z5 + " conj div"
+            z6 + " " + z6 + " conj div"
           ],
-          ["Reciprocal plane", "What happens to the denominator when you invert the result?", z5 + " inv"],
-          ["Quarter turn", "Multiplication by i swaps coordinates and changes one sign.", z5 + " i mul"],
+          ["Reciprocal plane", "What happens to the denominator when you invert the result?", z6 + " inv"],
+          ["Quarter turn", "Multiplication by i swaps coordinates and changes one sign.", z6 + " i mul"],
           [
             "Gaussian product",
             "Factor the squared modulus. A small factor may correspond to a Gaussian divisor.",
-            z5 + " " + C5 + " i sub mul"
+            z6 + " " + C5 + " i sub mul"
           ],
           [
             "Complex quotient",
             "Clear the rational denominator by multiplying by a small complex number.",
-            z5 + " " + C5 + " i add div"
+            z6 + " " + C5 + " i add div"
           ]
-        ][f2];
+        ][f3];
       case 3:
         return [
-          ["Repeated root", "A repeated root is shared with the derivative.", x2 + " sq " + y2 + " mul"],
+          ["Repeated root", "A repeated root is shared with the derivative.", x3 + " sq " + y3 + " mul"],
           [
             "Chain press",
             "Read the result as a shifted square inside another square.",
-            x2 + " sq " + B5 + " sub sq"
+            x3 + " sq " + B5 + " sub sq"
           ],
           [
             "Slope factory",
             "Build a product first. Differentiate only at the end.",
-            x2 + " cube " + y2 + " sq mul diff"
+            x3 + " cube " + y3 + " sq mul diff"
           ],
           [
             "Change of variable",
             "Look for a polynomial in a simpler expression.",
-            x2 + " cube X sq " + B5 + " X mul sub comp"
+            x3 + " cube X sq " + B5 + " X mul sub comp"
           ],
           [
             "Three crossings",
             "Use integer roots of opposite signs. Divide out one linear factor at a time.",
-            x2 + " " + y2 + " mul X " + C5 + " add mul"
+            x3 + " " + y3 + " mul X " + C5 + " add mul"
           ],
           [
             "Even symmetry",
             "Replace X\xB2 by a new variable and factor the result.",
-            "X sq " + A4 + " add X sq " + B5 + " sub mul"
+            "X sq " + A5 + " add X sq " + B5 + " sub mul"
           ],
           [
             "Difference of cubes",
             "Subtract two monic cubics so that the leading terms cancel.",
-            x2 + " cube " + y2 + " cube sub"
+            x3 + " cube " + y3 + " cube sub"
           ],
           [
             "Scaled roots",
             "The rational root theorem helps when the leading coefficient is not one.",
-            A4 + " X mul 1 sub " + y2 + " sq mul"
+            A5 + " X mul 1 sub " + y3 + " sq mul"
           ]
-        ][f2];
+        ][f3];
       case 4:
-        return matrix(f2, a2, b2, j);
+        return matrix(f3, a2, b2, j);
       case 5:
         return [
-          ["Memory line", "Use a second-order linear recurrence starting at 0, 1.", A4 + " " + B5 + " rec"],
+          ["Memory line", "Use a second-order linear recurrence starting at 0, 1.", A5 + " " + B5 + " rec"],
           [
             "Cumulative pulse",
             "Undo a prefix sum by inspecting consecutive differences.",
-            A4 + " " + B5 + " rec sum"
+            A5 + " " + B5 + " rec sum"
           ],
           [
             "Geometric drift",
             "Separate exponential growth from a constant increment per tick.",
-            A4 + " prod " + B5 + " sum add"
+            A5 + " prod " + B5 + " sum add"
           ],
-          ["Rising factorial", "Look at the ratios of consecutive terms.", A4 + " sum " + B5 + " add prod"],
+          ["Rising factorial", "Look at the ratios of consecutive terms.", A5 + " sum " + B5 + " add prod"],
           [
             "Curved staircase",
             "Finite differences reduce polynomial growth by one degree.",
-            A4 + " sum " + B5 + " add sq sum"
+            A5 + " sum " + B5 + " add sq sum"
           ],
           [
             "Alternating signal",
             "Try a recurrence with a negative coefficient on the older term.",
-            A4 + " " + small(-b2) + " rec"
+            A5 + " " + small(-b2) + " rec"
           ],
           [
             "Difference signal",
             "A forward difference consumes one extra term at the start.",
-            A4 + " " + B5 + " rec delta"
+            A5 + " " + B5 + " rec delta"
           ],
-          ["Two clocks", "Check for a sum of two geometric progressions.", A4 + " prod " + B5 + " prod add"]
-        ][f2];
+          ["Two clocks", "Check for a sum of two geometric progressions.", A5 + " prod " + B5 + " prod add"]
+        ][f3];
       default: {
         const k = 1 + j % 7, h2 = 1 + Math.floor(j / 13) % 10, K2 = small(k), H3 = small(h2), e = K2 + " X mul exp", p4 = H3 + " X mul exp";
-        const solution = A4 + " " + p4 + " mul";
+        const solution = A5 + " " + p4 + " mul";
         return [
           [
             "Initial value",
@@ -4612,36 +5056,36 @@
           [
             "Product rule",
             "Differentiate a polynomial times an exponential in one step.",
-            x2 + " sq " + p4 + " mul diff"
+            x3 + " sq " + p4 + " mul diff"
           ],
           [
             "Zero constant",
             "Find a simple derivative of the target, then integrate from zero.",
-            p4 + " X " + A4 + " add mul integrate"
+            p4 + " X " + A5 + " add mul integrate"
           ],
           ["Two frequencies", "Separate the two exponential terms before adding.", exp + " " + p4 + " sub"],
           [
             "Resonance",
             "Try X times an exponential before differentiating twice.",
-            "X " + A4 + " add " + p4 + " mul diff diff"
+            "X " + A5 + " add " + p4 + " mul diff diff"
           ],
           [
             "Rescaling",
             "Compose an exponential polynomial with a linear inner function.",
-            x2 + " " + e + " mul " + small(1 + h2 % 4) + " X mul comp"
+            x3 + " " + e + " mul " + small(1 + h2 % 4) + " X mul comp"
           ],
-          ["Square pulse", "Look for a perfect square in exponential form.", p4 + " " + A4 + " sub sq"],
+          ["Square pulse", "Look for a perfect square in exponential form.", p4 + " " + A5 + " sub sq"],
           [
             "Repeated integral",
             "Differentiate twice to remove the two integration constants.",
-            p4 + " " + A4 + " mul integrate integrate"
+            p4 + " " + A5 + " mul integrate integrate"
           ]
-        ][f2];
+        ][f3];
       }
     }
   }
-  function candidate(d, f2, j) {
-    const [name2, lead, witness, rule2] = spec(d, f2, j);
+  function candidate(d, f3, j) {
+    const [name2, lead, witness, rule2] = spec(d, f3, j);
     let recipe = witness;
     if (d === 0 && !rule2) {
       const n4 = Number(str(reference(recipe)[0]));
@@ -4650,8 +5094,8 @@
         if (n5 < 0) return "1 " + scaled(1 - n5) + " sub";
         let best = "";
         for (let v2 = 2; v2 <= 9; v2++) {
-          const r3 = n5 % v2, t3 = scaled((n5 - r3) / v2) + " " + integer(v2) + " mul" + (r3 ? " " + integer(r3) + " add" : "");
-          if (!best || cost(t3) < cost(best)) best = t3;
+          const r3 = n5 % v2, t4 = scaled((n5 - r3) / v2) + " " + integer(v2) + " mul" + (r3 ? " " + integer(r3) + " add" : "");
+          if (!best || cost(t4) < cost(best)) best = t4;
         }
         return best;
       };
@@ -4676,7 +5120,7 @@
       goal: rule2?.goal ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)),
       paired: !!rule2?.otherRecipe,
       otherRecipe: rule2?.otherRecipe,
-      test: rule2?.test ?? ((x2) => !!target && eq(x2, target))
+      test: rule2?.test ?? ((x3) => !!target && eq(x3, target))
     };
   }
   function position(date) {
@@ -4685,17 +5129,17 @@
   }
   function legacyDaily(date) {
     if (!validDate(date) || date < firstDay) throw Error("Invalid calendar date");
-    const { domain: d, index: i2 } = position(date);
+    const { domain: d, index: i3 } = position(date);
     if (d === 7) {
-      const labSlot = labs[(i2 * 37 + 17) % 60], order4 = inputOrders[labSlot - 1];
+      const labSlot = labs[(i3 * 37 + 17) % 60], order5 = inputOrders[labSlot - 1];
       return {
-        ...order4,
+        ...order5,
         labSlot,
-        difficulty: order4.par <= 10 ? 1 : order4.par <= 20 ? 2 : order4.par <= 35 ? 3 : order4.par <= 50 ? 4 : 5
+        difficulty: order5.par <= 10 ? 1 : order5.par <= 20 ? 2 : order5.par <= 35 ? 3 : order5.par <= 50 ? 4 : 5
       };
     }
-    const order3 = calibrated({ ...candidate(d, i2 % (d === 4 ? 13 : 8), deck[d][i2]), par: budgets.days[d][i2] }, "day" + d + ":" + i2);
-    return { ...order3, difficulty: size(order3.par) };
+    const order4 = calibrated({ ...candidate(d, i3 % (d === 4 ? 13 : 8), deck[d][i3]), par: budgets.days[d][i3] }, "day" + d + ":" + i3);
+    return { ...order4, difficulty: size(order4.par) };
   }
   var qualityDayStart = "2026-12-27";
   var lab628DayStart = "2026-12-28";
@@ -4706,7 +5150,7 @@
     if (date >= structuralDayStart) {
       const round2 = Math.floor((dayOffset(date) - dayOffset(structuralDayStart)) / 8);
       if (domain3 === 7) return structuralLab(round2);
-      const { f: f2, j } = structuralPosition(domain3, round2), mission2 = structuralMission(domain3, f2, j);
+      const { f: f3, j } = structuralPosition(domain3, round2), mission2 = structuralMission(domain3, f3, j);
       return { ...mission2, difficulty: size(mission2.par) };
     }
     const round = Math.floor((dayOffset(date) - dayOffset(qualityDayStart)) / 8);
@@ -4818,15 +5262,15 @@
     "Invertible matrix",
     "Idempotent"
   ];
-  function accept(v2, f2) {
-    const [x2, y2] = v2.v[0];
-    switch (f2) {
+  function accept(v2, f3) {
+    const [x3, y3] = v2.v[0];
+    switch (f3) {
       case 1:
-        return v2.k === "sqrt" || v2.k === "n" && x2 > 0n;
+        return v2.k === "sqrt" || v2.k === "n" && x3 > 0n;
       case 2:
-        return v2.k === "n" && y2 === 1n && x2 % 2n === 0n;
+        return v2.k === "n" && y3 === 1n && x3 % 2n === 0n;
       case 3:
-        return v2.k === "n" && y2 === 1n;
+        return v2.k === "n" && y3 === 1n;
       case 4:
         return v2.k === "m" && !zero(op("det", v2));
       case 5:
@@ -4845,7 +5289,7 @@
     par,
     count
   });
-  var z2 = (...v2) => vec("c", ...v2);
+  var z3 = (...v2) => vec("c", ...v2);
   var p2 = (...v2) => vec("p", ...v2);
   var m = (...v2) => vec("m", ...v2);
   var classic = [
@@ -4895,10 +5339,10 @@
     exact("Fine balance", 1, num(5, 6), "Combine the reciprocals of 2 and 3.", 5),
     exact("Compound interest", 1, num(25, 4), "Square the sum of 1 and 3/2.", 6),
     exact("Precision work", 1, num(27, 8), "Cube a ratio of two adjacent integers.", 4),
-    exact("Imaginary cargo", 2, z2(2, 1), "Set one source to i and add 2.", 3),
-    exact("Mirror line", 2, z2(3, -2), "Build 3 + 2i and pass it through Conjugate. Subtraction also works.", 5),
-    exact("Quarter turn", 2, z2(-3, 4), "Square a complex number with real part 1 and imaginary part 2.", 6),
-    exact("True heading", 2, op("arg", z2(-1, 1)), "Feed i \u2212 1 to Argument. It lies in quadrant II.", 4),
+    exact("Imaginary cargo", 2, z3(2, 1), "Set one source to i and add 2.", 3),
+    exact("Mirror line", 2, z3(3, -2), "Build 3 + 2i and pass it through Conjugate. Subtraction also works.", 5),
+    exact("Quarter turn", 2, z3(-3, 4), "Square a complex number with real part 1 and imaginary part 2.", 6),
+    exact("True heading", 2, op("arg", z3(-1, 1)), "Feed i \u2212 1 to Argument. It lies in quadrant II.", 4),
     {
       name: "On the circle",
       d: 2,
@@ -4967,11 +5411,11 @@
     }
   ];
   var baseOrders = expand(classic);
-  baseOrders.forEach((m3, i2) => {
-    m3.par = budgets.campaign[i2];
-    Object.assign(m3, calibrated(m3, "base" + i2));
+  baseOrders.forEach((m3, i3) => {
+    m3.par = budgets.campaign[i3];
+    Object.assign(m3, calibrated(m3, "base" + i3));
     if (m3.lanes) {
-      const independent = budgets.independent[Math.floor(i2 / 32) * 8 + i2 % 32 - 24];
+      const independent = budgets.independent[Math.floor(i3 / 32) * 8 + i3 % 32 - 24];
       m3.twoStar = Math.max(Math.ceil(m3.par * 1.25), independent);
     }
   });
@@ -4985,8 +5429,10 @@
   var levels = [...baseOrders, ...inputOrders, ...industrialOrders, ...routingOrders, ...congruenceOrders, ...logisticsOrders, ...logisticsRevisionOrders, ...workshopOrders, signalExchange];
   var labSlotIndex = (slot2) => slot2 <= inputOrders.length ? baseOrders.length + slot2 - 1 : routingStart + slot2 - inputOrders.length - 1;
   var labSlotNumber = (index) => index >= routingStart ? inputOrders.length + index - routingStart + 1 : index - baseOrders.length + 1;
-  var lab628Orders = new Map([...lab628Tasks].map(([slot2, t3]) => [labSlotIndex(slot2), inputMission(t3)]));
-  var lab628Key = (i2) => "v628-order-" + i2;
+  var lab628Orders = new Map([...lab628Tasks].map(([slot2, t4]) => [labSlotIndex(slot2), inputMission(t4)]));
+  var lab628Key = (i3) => "v628-order-" + i3;
+  var lab629Orders = new Map([...object629Tasks].map(([slot2, t4]) => [labSlotIndex(slot2), inputMission(t4)]));
+  var lab629Key = (i3) => "v629-order-" + i3;
   var sandbox = {
     name: "Open workshop",
     d: 6,
@@ -5001,7 +5447,7 @@
     return exact(
       "Daily challenge",
       d,
-      [num(a2 * b2 + 7), num(a2 * a2 + 1, b2 + 3), z2(a2, -b2), p2(a2 * b2, a2 + b2, 1), m(1 + a2 * b2, a2, b2, 1)][d],
+      [num(a2 * b2 + 7), num(a2 * a2 + 1, b2 + 3), z3(a2, -b2), p2(a2 * b2, a2 + b2, 1), m(1 + a2 * b2, a2, b2, 1)][d],
       [
         "Multiply " + a2 + " by " + b2 + ", then add 7. Build 7 as 2 \xD7 3 + 1.",
         "Square " + a2 + " and add 1. Divide the result by " + (b2 + 3) + ".",
@@ -5018,33 +5464,33 @@
   }
   var dx = [1, 0, -1, 0];
   var dy = [0, 1, 0, -1];
-  var key = (x2, y2) => x2 + "," + y2;
-  function layout(i2, referenceFloor = false) {
+  var key = (x3, y3) => x3 + "," + y3;
+  function layout(i3, referenceFloor = false) {
     const cells = [];
-    const put = (x2, y2, id2 = "belt", dir2 = 0, res2) => cells.push({ x: x2, y: y2, id: id2, dir: dir2, res: res2 });
-    if (levels[i2]?.logistics) return logisticsFloor(levels[i2].logistics);
-    if (levels[i2]?.industrial) return industrialFloor(levels[i2]);
-    const task3 = levels[i2]?.task;
+    const put = (x3, y3, id3 = "belt", dir2 = 0, res2) => cells.push({ x: x3, y: y3, id: id3, dir: dir2, res: res2 });
+    if (levels[i3]?.logistics) return logisticsFloor(levels[i3].logistics);
+    if (levels[i3]?.industrial) return industrialFloor(levels[i3]);
+    const task3 = levels[i3]?.task;
     if (task3) return terminals(task3);
-    if (levels[i2]?.lanes)
-      return levels[i2].lanes.map((_, lane2) => ({
+    if (levels[i3]?.lanes)
+      return levels[i3].lanes.map((_, lane2) => ({
         x: 5,
-        y: referenceFloor ? lane2 * 48 - (levels[i2].d === 0 ? Math.min(lane2, 5) * 36 : 0) : lane2 * spacing,
+        y: referenceFloor ? lane2 * 48 - (levels[i3].d === 0 ? Math.min(lane2, 5) * 36 : 0) : lane2 * spacing,
         id: "hub",
         dir: 0,
         lane: lane2
       }));
-    i2 = legacyIndex(i2);
+    i3 = legacyIndex(i3);
     put(5, 0, "hub");
-    if (i2 >= 0 && i2 < 6 || i2 === 10 || i2 === 15 || i2 === 20) {
+    if (i3 >= 0 && i3 < 6 || i3 === 10 || i3 === 15 || i3 === 20) {
       for (const s2 of [-1, 1]) {
-        const r3 = i2 === 10 ? ["2", "i"] : i2 === 15 ? ["X", "1"] : i2 === 20 ? ["E12", "E21"] : ["2", "3"];
+        const r3 = i3 === 10 ? ["2", "i"] : i3 === 15 ? ["X", "1"] : i3 === 20 ? ["E12", "E21"] : ["2", "3"];
         put(-5, s2 * 2, "src", 0, r3[s2 === -1 ? 0 : 1]);
-        for (let x2 = -4; x2 < -1; x2++) put(x2, s2 * 2);
+        for (let x3 = -4; x3 < -1; x3++) put(x3, s2 * 2);
         for (let j = 2; j > 0; j--) put(-1, j * s2, "belt", s2 === 1 ? 3 : 1);
       }
-      if (i2 < 3) put(-1, 0, i2 === 2 ? "mul" : "add");
-      for (let x2 = 0; x2 < 5; x2++) if (!(i2 === 0 && x2 === 2)) put(x2, 0);
+      if (i3 < 3) put(-1, 0, i3 === 2 ? "mul" : "add");
+      for (let x3 = 0; x3 < 5; x3++) if (!(i3 === 0 && x3 === 2)) put(x3, 0);
     }
     return cells;
   }
@@ -5077,15 +5523,15 @@
           break;
         }
       }
-      for (const n4 of this.nodes.values()) n4.neighbors = dx.map((x2, d) => this.at(n4.x + x2, n4.y + dy[d]));
+      for (const n4 of this.nodes.values()) n4.neighbors = dx.map((x3, d) => this.at(n4.x + x3, n4.y + dy[d]));
       for (const n4 of this.nodes.values()) {
         n4.inlets = this.ports(n4);
         n4.arityCount = this.arity(n4);
       }
       for (const n4 of this.nodes.values()) {
         n4.targets = dx.map((_, d) => {
-          const t3 = this.outlet(n4, d);
-          return this.connected(n4, d, t3) ? t3 : void 0;
+          const t4 = this.outlet(n4, d);
+          return this.connected(n4, d, t4) ? t4 : void 0;
         });
         if (["split", "distributor", "overflow", "dual"].includes(n4.id))
           n4.activeExits = n4.exits.filter((d) => this.connected(n4, d));
@@ -5101,8 +5547,8 @@
     tunnelPairs = /* @__PURE__ */ new Map();
     tunnelOrigins = /* @__PURE__ */ new Map();
     time = 0;
-    at(x2, y2) {
-      return this.nodes.get(key(x2, y2));
+    at(x3, y3) {
+      return this.nodes.get(key(x3, y3));
     }
     near(n4, d) {
       const neighbors = n4.neighbors;
@@ -5124,7 +5570,7 @@
     ports(n4) {
       if (n4.id === "src" || n4.id === "feed") return [];
       if (n4.id === "tunnelOut") return this.tunnelOrigins.has(key(n4.x, n4.y)) ? [(n4.dir + 2) % 4] : [];
-      const ds = [3, 2, 1, 0].map((t3) => (t3 + n4.dir) % 4).filter((d) => {
+      const ds = [3, 2, 1, 0].map((t4) => (t4 + n4.dir) % 4).filter((d) => {
         const other = this.near(n4, d);
         return other && !this.outputs(n4).includes(d) && this.outputs(other).includes((d + 2) % 4) && other.id !== "tunnelIn";
       });
@@ -5141,11 +5587,11 @@
     arity(n4) {
       return n4.id === "dual" ? dualArity(n4) : n4.id === "pipeline" ? pipelineArity(n4) : n4.id === "hub" && this.mission.paired ? 2 : catalog[n4.id][2];
     }
-    connected(n4, d, t3 = this.outlet(n4, d)) {
-      return !!t3 && t3.inlets.includes((d + 2) % 4) && (t3.id !== "tunnelOut" || this.tunnelOrigins.get(key(t3.x, t3.y)) === n4);
+    connected(n4, d, t4 = this.outlet(n4, d)) {
+      return !!t4 && t4.inlets.includes((d + 2) % 4) && (t4.id !== "tunnelOut" || this.tunnelOrigins.get(key(t4.x, t4.y)) === n4);
     }
-    canTransfer(n4, d, t3 = this.outlet(n4, d)) {
-      return !!t3 && !t3.input.has((d + 2) % 4) && this.connected(n4, d, t3);
+    canTransfer(n4, d, t4 = this.outlet(n4, d)) {
+      return !!t4 && !t4.input.has((d + 2) % 4) && this.connected(n4, d, t4);
     }
     step(drain = false) {
       if (!this.headless) this.moves = [];
@@ -5260,8 +5706,8 @@
         }
         if (n4.id === "merger" || n4.id === "priorityMerger") {
           const ports2 = n4.priorityPorts ?? n4.inlets;
-          for (let i2 = 0; i2 < ports2.length; i2++) {
-            const j = ((n4.id === "priorityMerger" ? 0 : n4.turn ?? 0) + i2) % ports2.length, d = ports2[j], v2 = n4.input.get(d);
+          for (let i3 = 0; i3 < ports2.length; i3++) {
+            const j = ((n4.id === "priorityMerger" ? 0 : n4.turn ?? 0) + i3) % ports2.length, d = ports2[j], v2 = n4.input.get(d);
             if (!v2) continue;
             n4.input.delete(d);
             if (!this.headless) n4.receivedPorts = /* @__PURE__ */ new Map([[d, v2]]);
@@ -5367,7 +5813,7 @@
           if (n4.id === "hub") {
             n4.last = a2;
             n4.received = args;
-            const lane2 = n4.lane ?? 0, order3 = this.mission.lanes?.[lane2] ?? this.mission;
+            const lane2 = n4.lane ?? 0, order4 = this.mission.lanes?.[lane2] ?? this.mission;
             if (batch) {
               const ok2 = batch.receive(lane2, a2);
               if (!ok2) n4.err = batch.failure.reason;
@@ -5382,10 +5828,10 @@
               continue;
             }
             const index = n4.sent ?? 0;
-            if (order3.stream && index >= order3.stream.length) continue;
-            const ok = order3.stream ? eq(a2, order3.stream[index]) : order3.cycle ? eq(a2, order3.cycle[index % order3.cycle.length]) : order3.test(a2, b2);
-            if (!ok) n4.err = order3.stream || order3.cycle ? "Wrong term. Edit or restart the line." : "Rejected";
-            if (order3.stream && !ok) n4.sent = order3.stream.length;
+            if (order4.stream && index >= order4.stream.length) continue;
+            const ok = order4.stream ? eq(a2, order4.stream[index]) : order4.cycle ? eq(a2, order4.cycle[index % order4.cycle.length]) : order4.test(a2, b2);
+            if (!ok) n4.err = order4.stream || order4.cycle ? "Wrong term. Edit or restart the line." : "Rejected";
+            if (order4.stream && !ok) n4.sent = order4.stream.length;
             else if (ok) n4.sent = index + 1;
             this.deliver(ok, args, lane2);
             continue;
@@ -5416,10 +5862,10 @@
             if (!prev) continue;
             v2 = op("sub", a2, prev);
           } else if (n4.id === "rec") {
-            const seq4 = n4.seq ??= [];
-            v2 = seq4.length < 2 ? num(seq4.length) : add(mul(a2, seq4[1]), mul(b2, seq4[0]));
-            seq4.push(v2);
-            if (seq4.length > 2) seq4.shift();
+            const seq5 = n4.seq ??= [];
+            v2 = seq5.length < 2 ? num(seq5.length) : add(mul(a2, seq5[1]), mul(b2, seq5[0]));
+            seq5.push(v2);
+            if (seq5.length > 2) seq5.shift();
           } else if (n4.id === "test") v2 = num(eq(a2, b2) ? 1 : 0);
           else if (n4.id === "compare") v2 = compare(a2, b2, n4.mode ?? 0);
           else if (n4.id === "selector") v2 = flag(condition) ? a2 : b2;
@@ -5467,9 +5913,9 @@
           if (n4.readyAt !== void 0 && this.time < n4.readyAt) continue;
           const front = n4.targets[n4.dir];
           const d = n4.id === "overflow" ? front && !front.input.has((n4.dir + 2) % 4) ? n4.dir : (n4.dir + 1) % 4 : pending;
-          const t3 = n4.targets[d], back = (d + 2) % 4;
-          if (!t3 || t3.input.has(back)) continue;
-          t3.input.set(back, v2);
+          const t4 = n4.targets[d], back = (d + 2) % 4;
+          if (!t4 || t4.input.has(back)) continue;
+          t4.input.set(back, v2);
           n4.out.delete(pending);
           if (this.headless) {
             if (n4.transferTick !== this.time) {
@@ -5680,7 +6126,7 @@
     [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[0, 60], [3, 40]], [[4, 60], [6, 40], [8, 40], [9, 40]]]
   ];
   function expand2(recipe, formulas2) {
-    return recipe.split(" ").map((t3) => Object.hasOwn(formulas2, t3) ? expand2(formulas2[t3], formulas2) : t3).join(" ");
+    return recipe.split(" ").map((t4) => Object.hasOwn(formulas2, t4) ? expand2(formulas2[t4], formulas2) : t4).join(" ");
   }
   function foundryIndex(d, stage) {
     return d * 32 + 24 + stage;
@@ -5722,26 +6168,26 @@
   var lateFoundryPars = { "184": { "machines": 15, "compact": 181, "sources": 3 }, "185": { "machines": 22, "compact": 284, "sources": 6 }, "186": { "machines": 23, "compact": 367, "sources": 6 }, "187": { "machines": 38, "compact": 603, "sources": 9 }, "188": { "machines": 45, "compact": 686, "sources": 10 }, "189": { "machines": 56, "compact": 870, "sources": 14 }, "190": { "machines": 77, "compact": 1146, "sources": 19 }, "191": { "machines": 89, "compact": 1473, "sources": 20 }, "216": { "machines": 11, "compact": 131, "sources": 3 }, "217": { "machines": 18, "compact": 223, "sources": 6 }, "218": { "machines": 26, "compact": 462, "sources": 6 }, "219": { "machines": 46, "compact": 652, "sources": 9 }, "220": { "machines": 59, "compact": 880, "sources": 12 }, "221": { "machines": 93, "compact": 1830, "sources": 12 }, "222": { "machines": 129, "compact": 2466, "sources": 24 }, "223": { "machines": 144, "compact": 2785, "sources": 24 } };
 
   // src/late-foundries.ts
-  var A2 = "1 sum 3 sq 2 sub mod";
+  var A3 = "1 sum 3 sq 2 sub mod";
   var B3 = "1 sum 2 3 add mod";
-  var Q = A2 + " sq " + B3 + " add";
-  var W = A2 + " 2 3 add mul " + B3 + " add";
-  var Z2 = Q + " i prod mul";
+  var Q = A3 + " sq " + B3 + " add";
+  var W = A3 + " 2 3 add mul " + B3 + " add";
+  var Z3 = Q + " i prod mul";
   var J2 = "E21 E12 sub prod";
   var C3 = W + " " + J2 + " mul";
-  var S2 = "I " + A2 + " E12 mul add";
+  var S3 = "I " + A3 + " E12 mul add";
   var sequences = [
-    ["Seven-phase clock", A2, "n mod 7", 7, "Number the terms before reducing them modulo seven."],
+    ["Seven-phase clock", A3, "n mod 7", 7, "Number the terms before reducing them modulo seven."],
     ["Phase energy", Q, "(n mod 7)\xB2 + (n mod 5)", 35, "Both clocks can be shared with separate customers."],
     ["Five-phase clock", B3, "n mod 5", 5, "Extract the other phase of the energy calculation."],
-    ["Phase difference", A2 + " " + B3 + " sub", "(n mod 7) \u2212 (n mod 5)", 35, "Reuse both phase streams; preserve the order of subtraction."],
+    ["Phase difference", A3 + " " + B3 + " sub", "(n mod 7) \u2212 (n mod 5)", 35, "Reuse both phase streams; preserve the order of subtraction."],
     ["Packed phase", W, "5(n mod 7) + (n mod 5)", 35, "Encode two residues as one mixed-radix value."],
-    ["Rotating energy", Z2, "[(n mod 7)\xB2 + (n mod 5)] i\u207F", 140, "Multiply the energy by a repeating quarter-turn."],
-    ["In-phase signal", Z2 + " re", "Re([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract one component of the rotating energy."],
-    ["Quadrature signal", Z2 + " im", "Im([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract the complementary component without rebuilding the oscillator."],
+    ["Rotating energy", Z3, "[(n mod 7)\xB2 + (n mod 5)] i\u207F", 140, "Multiply the energy by a repeating quarter-turn."],
+    ["In-phase signal", Z3 + " re", "Re([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract one component of the rotating energy."],
+    ["Quadrature signal", Z3 + " im", "Im([(n mod 7)\xB2 + (n mod 5)] i\u207F)", 140, "Extract the complementary component without rebuilding the oscillator."],
     ["Rotation gear", J2, "J\u207F, J = E\u2082\u2081 \u2212 E\u2081\u2082", 4, "An accumulation in product mode can cycle through powers of a rotation."],
     ["Encoded rotations", C3, "[5(n mod 7) + (n mod 5)] J\u207F, J = E\u2082\u2081 \u2212 E\u2081\u2082", 140, "Combine the encoded phase and the matrix oscillator."],
-    ["Shear commutator", S2 + " " + J2 + " mul " + J2 + " " + S2 + " mul sub", "SJ\u207F \u2212 J\u207FS, S = I + (n mod 7) E\u2081\u2082, J = E\u2082\u2081 \u2212 E\u2081\u2082", 28, "The two multiplication orders share the same moving shear and rotation."],
+    ["Shear commutator", S3 + " " + J2 + " mul " + J2 + " " + S3 + " mul sub", "SJ\u207F \u2212 J\u207FS, S = I + (n mod 7) E\u2081\u2082, J = E\u2082\u2081 \u2212 E\u2081\u2082", 28, "The two multiplication orders share the same moving shear and rotation."],
     ["Rotation energy", C3 + " det", "det([5(n mod 7) + (n mod 5)] J\u207F), J = E\u2082\u2081 \u2212 E\u2081\u2082", 140, "Exploit the determinant of a scalar multiple of a rotation."]
   ];
   var F2 = "X sq 1 add 2 X mul exp mul";
@@ -5749,7 +6195,7 @@
   var P3 = F2 + " " + G2 + " mul";
   var R2 = P3 + " 1 2 sub X mul comp";
   var E2 = P3 + " " + R2 + " add 2 div";
-  var O = P3 + " " + R2 + " sub 2 div";
+  var O2 = P3 + " " + R2 + " sub 2 div";
   var functions = [
     ["Thermal response", F2, "", 0, "Produce a quadratic profile multiplied by an exponential."],
     ["Response slope", F2 + " diff", "", 0, "Derive the shared response."],
@@ -5760,9 +6206,9 @@
     ["Wronskian", F2 + " " + G2 + " diff mul " + F2 + " diff " + G2 + " mul sub", "", 0, "Combine the derivatives of both original signals in opposite products."],
     ["Accumulated coupling", P3 + " integrate", "", 0, "Integrate the coupled response from zero."],
     ["Symmetric response", E2, "", 0, "Reflect the coupled response across the vertical axis and average."],
-    ["Antisymmetric response", O, "", 0, "Reuse the reflected response, but take a half-difference."],
+    ["Antisymmetric response", O2, "", 0, "Reuse the reflected response, but take a half-difference."],
     ["Curvature of coupling", P3 + " diff diff", "", 0, "The coupled response supports higher derivatives."],
-    ["Balanced output", E2 + " diff " + O + " integrate add", "", 0, "Combine the derivative of the even part with the primitive of the odd part."]
+    ["Balanced output", E2 + " diff " + O2 + " integrate add", "", 0, "Combine the derivative of the even part with the primitive of the odd part."]
   ];
   var seqBriefs = [
     "Commission two indexed streams. Each starts at n = 1, repeats indefinitely and must arrive in exact order.",
@@ -5790,9 +6236,9 @@
       return { name: name2, d, goal: str(target), target, recipe, lead, hint: lead, test: (v2) => eq(v2, target), par: 0, count: 20 };
     }
     const terms2 = reference(recipe, period * 2);
-    if (!terms2.slice(period).every((v2, i2) => eq(v2, terms2[i2]))) throw Error("Nonperiodic product: " + name2);
+    if (!terms2.slice(period).every((v2, i3) => eq(v2, terms2[i3]))) throw Error("Nonperiodic product: " + name2);
     let length = period;
-    for (let k = 1; k < period; k++) if (period % k === 0 && terms2.every((v2, i2) => eq(v2, terms2[i2 % k]))) {
+    for (let k = 1; k < period; k++) if (period % k === 0 && terms2.every((v2, i3) => eq(v2, terms2[i3 % k]))) {
       length = k;
       break;
     }
@@ -5810,7 +6256,7 @@
       if (stage >= 5) quotas[4] = 25;
       if (stage >= 6) quotas[5] = 25;
       if (stage >= 7) quotas[6] = 25;
-      const reserve = quotas.map((q5, i2) => i2 === previous ? 25 : i2 > previous ? 20 : q5);
+      const reserve = quotas.map((q5, i3) => i3 === previous ? 25 : i3 > previous ? 20 : q5);
       const brief = (world2 ? funBriefs : seqBriefs)[stage];
       return {
         name: (world2 ? "Calculus refinery" : "Sequence clockworks") + " " + (stage + 1),
@@ -5837,7 +6283,7 @@
   var c = (a2, b2) => a2 + " " + b2 + " i mul add";
   var shear2 = (a2, upper = true) => "I " + a2 + " " + (upper ? "E12" : "E21") + " mul add";
   var matrix2 = (a2, b2, c6, d) => a2 + " " + b2 + " row " + c6 + " " + d + " row mat";
-  var z3 = c("2", "3");
+  var z4 = c("2", "3");
   var w = c("3", "2 2 mul");
   var u = c("2 3 add", "3 2 mul 2 mul");
   var a = "3 3 mul 2 mul";
@@ -5846,7 +6292,7 @@
   var r2 = "3 2 mul 1 sub 3 sq div";
   var g = "X 2 sub";
   var h = "X 3 add";
-  var t2 = g + " " + h + " mul";
+  var t3 = g + " " + h + " mul";
   var m2 = matrix2("2", "3", "1", "2");
   var n2 = shear2("3 2 add") + " " + shear2("2", false) + " mul";
   var plans = [
@@ -5882,44 +6328,44 @@
     ],
     [
       [2, "Mirror works", "Make one complex number and use its reflection for the second output.", c("3", "2"), c("3", "2") + " conj"],
-      [3, "Complex furnace", "Square one complex number, then recover both Cartesian components.", z3 + " sq", z3 + " sq re", z3 + " sq im"],
-      [4, "Phase analyser", "A rotation leaves the modulus unchanged. Use a common complex stream.", z3 + " arg", z3 + " i mul arg", z3 + " abs"],
+      [3, "Complex furnace", "Square one complex number, then recover both Cartesian components.", z4 + " sq", z4 + " sq re", z4 + " sq im"],
+      [4, "Phase analyser", "A rotation leaves the modulus unchanged. Use a common complex stream.", z4 + " arg", z4 + " i mul arg", z4 + " abs"],
       [5, "Unit vector works", "Find the integer vector with length thirteen; use its modulus for normalization.", u, u + " abs", u + " " + u + " abs div"],
-      [6, "Rotation workshop", "Use the same complex intermediate for a rotation and a reflection of its square.", z3 + " " + w + " mul i mul", z3 + " " + w + " mul sq conj"],
+      [6, "Rotation workshop", "Use the same complex intermediate for a rotation and a reflection of its square.", z4 + " " + w + " mul i mul", z4 + " " + w + " mul sq conj"],
       // Order 7 (inverse of 1+i) is a useful discovery in optimization.
-      [8, "Cartesian workshop", "One cube supplies the real part, the imaginary part and its squared length.", z3 + " cube re", z3 + " cube im", z3 + " cube abs sq"],
+      [8, "Cartesian workshop", "One cube supplies the real part, the imaginary part and its squared length.", z4 + " cube re", z4 + " cube im", z4 + " cube abs sq"],
       [9, "Reciprocal offset", "Subtract i mentally, then invert the resulting complex number.", "3 i sub inv i add"],
       [10, "Power and phase", "A shared complex power can be used to obtain distinct outputs.", w + " cube", w + " cube inv", w + " cube arg"],
-      [11, "Conjugate ratios", "Dividing by a complex number or its conjugate gives quotients of equal modulus.", z3 + " " + w + " div", z3 + " " + w + " conj div", z3 + " " + w + " div abs sq"],
-      [12, "Complex decomposition", "Recombine two ratios further downstream instead of building each coordinate separately.", z3 + " " + w + " div re", z3 + " " + w + " div im", z3 + " " + w + " div i add inv"],
+      [11, "Conjugate ratios", "Dividing by a complex number or its conjugate gives quotients of equal modulus.", z4 + " " + w + " div", z4 + " " + w + " conj div", z4 + " " + w + " div abs sq"],
+      [12, "Complex decomposition", "Recombine two ratios further downstream instead of building each coordinate separately.", z4 + " " + w + " div re", z4 + " " + w + " div im", z4 + " " + w + " div i add inv"],
       [13, "Direction and distance", "Use a shared point and its inverse to provide independent measurements.", u + " inv arg", u + " inv abs", u + " inv"],
       [14, "Gaussian reciprocal", "Find a complex number whose reciprocal yields both output coordinates.", "3 sq 2 i mul add inv", "3 sq 2 i mul add inv sq"],
-      [15, "Unit quotient", "The quotient of a number by its conjugate has unit modulus.", z3 + " " + z3 + " conj div", z3 + " " + z3 + " conj div sq"],
-      [16, "Roots and angles", "Extract the angle before and after squaring a common normalized stream.", z3 + " " + z3 + " abs div", z3 + " sq arg", z3 + " cube arg"],
-      [17, "Mixed coordinates", "Use a shared complex product and separate its real and imaginary parts.", z3 + " " + w + " mul re", z3 + " " + w + " mul im", z3 + " " + w + " mul inv"],
-      [18, "Fourth power works", "A shared fourth power feeds an inverse and a phase analyser.", z3 + " sq sq", z3 + " sq sq inv", z3 + " sq sq arg"],
-      [19, "Double mirror", "Use the reciprocal of a conjugate and compare it with the original ratio.", z3 + " " + w + " conj div", z3 + " " + w + " conj div inv", z3 + " " + w + " conj div conj"],
-      [20, "Complex cancellation", "The sums and differences of two Gaussian ratios share both inputs.", z3 + " inv " + w + " inv add", z3 + " inv " + w + " inv sub", z3 + " inv " + w + " inv mul"],
+      [15, "Unit quotient", "The quotient of a number by its conjugate has unit modulus.", z4 + " " + z4 + " conj div", z4 + " " + z4 + " conj div sq"],
+      [16, "Roots and angles", "Extract the angle before and after squaring a common normalized stream.", z4 + " " + z4 + " abs div", z4 + " sq arg", z4 + " cube arg"],
+      [17, "Mixed coordinates", "Use a shared complex product and separate its real and imaginary parts.", z4 + " " + w + " mul re", z4 + " " + w + " mul im", z4 + " " + w + " mul inv"],
+      [18, "Fourth power works", "A shared fourth power feeds an inverse and a phase analyser.", z4 + " sq sq", z4 + " sq sq inv", z4 + " sq sq arg"],
+      [19, "Double mirror", "Use the reciprocal of a conjugate and compare it with the original ratio.", z4 + " " + w + " conj div", z4 + " " + w + " conj div inv", z4 + " " + w + " conj div conj"],
+      [20, "Complex cancellation", "The sums and differences of two Gaussian ratios share both inputs.", z4 + " inv " + w + " inv add", z4 + " inv " + w + " inv sub", z4 + " inv " + w + " inv mul"],
       [21, "Orthogonal exports", "Scale a unit vector by a rational factor and rotate a second branch.", u + " " + u + " abs div 2 3 div mul", u + " " + u + " abs div i mul 3 2 div mul"],
-      [22, "Quadratic identity", "Use conjugation to factor a quadratic evaluated at a Gaussian point.", z3 + " sq " + z3 + " 3 mul sub 2 add", z3 + " sq " + z3 + " 3 mul sub 2 add inv"],
-      [23, "Long orbit works", "Reuse a sixth power, then derive two other exports from it.", z3 + " cube sq", z3 + " cube sq inv", z3 + " cube sq re"],
-      [24, "Interference plant", "Two nontrivial complex powers meet at a shared central stage.", z3 + " cube " + w + " sq div", z3 + " cube " + w + " sq div conj", z3 + " cube " + w + " sq div inv", z3 + " cube " + w + " sq div abs sq"]
+      [22, "Quadratic identity", "Use conjugation to factor a quadratic evaluated at a Gaussian point.", z4 + " sq " + z4 + " 3 mul sub 2 add", z4 + " sq " + z4 + " 3 mul sub 2 add inv"],
+      [23, "Long orbit works", "Reuse a sixth power, then derive two other exports from it.", z4 + " cube sq", z4 + " cube sq inv", z4 + " cube sq re"],
+      [24, "Interference plant", "Two nontrivial complex powers meet at a shared central stage.", z4 + " cube " + w + " sq div", z4 + " cube " + w + " sq div conj", z4 + " cube " + w + " sq div inv", z4 + " cube " + w + " sq div abs sq"]
     ],
     [
       [3, "Derivative workshop", "Use a single shifted cubic as an intermediate for both outputs.", h + " cube", h + " cube diff"],
       [4, "Factor floor II", "Factor the two polynomials and reuse the common linear factor.", g + " " + h + " mul", g + " " + g + " sq 1 add mul"],
       [5, "Root catalogue", "Use a polynomial with three distinct roots and its derivatives.", "X " + g + " mul " + h + " mul", "X " + g + " mul " + h + " mul diff", "X " + g + " mul " + h + " mul diff diff"],
-      [6, "Symmetric curve", "A shared quadratic supports two different translations.", t2 + " sq", t2 + " sq diff"],
-      [7, "Composition workshop", "Notice the common inner polynomial.", t2 + " sq 1 add", t2 + " cube 2 sub"],
+      [6, "Symmetric curve", "A shared quadratic supports two different translations.", t3 + " sq", t3 + " sq diff"],
+      [7, "Composition workshop", "Notice the common inner polynomial.", t3 + " sq 1 add", t3 + " cube 2 sub"],
       [8, "Hermite works", "A repeated factor produces a polynomial and two successive derivatives.", g + " cube " + h + " sq mul", g + " cube " + h + " sq mul diff", g + " cube " + h + " sq mul diff diff"],
-      [9, "Shift register", "Compose a common polynomial with two different linear arguments.", t2 + " cube X 1 add comp", t2 + " cube X 1 sub comp"],
+      [9, "Shift register", "Compose a common polynomial with two different linear arguments.", t3 + " cube X 1 add comp", t3 + " cube X 1 sub comp"],
       [10, "Even and odd", "Share a translated power across the sum and difference.", g + " cube " + h + " cube add", g + " cube " + h + " cube sub"],
-      [11, "Tangent network", "Build the polynomial once and evaluate the derivative at two points.", t2 + " cube", t2 + " cube diff 1 comp", t2 + " cube diff 3 comp"],
-      [12, "Nested composition", "Reuse a shared composition as a base for its derivative and square.", t2 + " " + t2 + " comp", t2 + " " + t2 + " comp diff", t2 + " " + t2 + " comp sq"],
+      [11, "Tangent network", "Build the polynomial once and evaluate the derivative at two points.", t3 + " cube", t3 + " cube diff 1 comp", t3 + " cube diff 3 comp"],
+      [12, "Nested composition", "Reuse a shared composition as a base for its derivative and square.", t3 + " " + t3 + " comp", t3 + " " + t3 + " comp diff", t3 + " " + t3 + " comp sq"],
       [13, "Double contact", "Build a polynomial with repeated roots and a translated copy.", g + " sq " + h + " sq mul", g + " sq " + h + " sq mul X 1 add comp"],
       [14, "Stationary points", "Start with a polynomial with repeated linear factors; differentiate before multiplying.", g + " cube " + h + " sq mul diff " + g + " mul", g + " cube " + h + " sq mul diff " + h + " mul"],
       [18, "Factor and differentiate", "All orders share two repeated linear factors.", g + " cube " + h + " cube mul", g + " cube " + h + " cube mul diff", g + " cube " + h + " cube mul diff diff"],
-      [19, "Interpolation plant", "Construct a polynomial with known zeros and evaluate its translate at a nonzero argument.", t2 + " X mul 2 div", t2 + " X mul 2 div X 1 add comp", t2 + " X mul 2 div diff"]
+      [19, "Interpolation plant", "Construct a polynomial with known zeros and evaluate its translate at a nonzero argument.", t3 + " X mul 2 div", t3 + " X mul 2 div X 1 add comp", t3 + " X mul 2 div diff"]
     ],
     [
       [3, "Nilpotent workshop", "Build a nonzero nilpotent matrix by conjugating a matrix unit.", shear2("2") + " E21 mul " + shear2("2") + " inv mul", shear2("2") + " E21 mul " + shear2("2") + " inv mul trans"],
@@ -5937,10 +6383,10 @@
       [23, "Cayley plant", "Use the same matrix to generate a polynomial in that matrix and its inverse.", n2 + " sq " + n2 + " 3 mul sub I add", n2 + " sq " + n2 + " 3 mul sub I add inv"]
     ]
   ];
-  var revisionKey = (i2) => "rev" + i2;
+  var revisionKey = (i3) => "rev" + i3;
   var revised = /* @__PURE__ */ new Map();
-  for (const [d, world2] of plans.entries()) for (const [order3, name2, lead, ...recipes] of world2) {
-    const index = d * 32 + order3 - 1, par = revisedPars[index] ?? 1, count = order3 <= 4 ? 8 : order3 <= 12 ? 10 : 12;
+  for (const [d, world2] of plans.entries()) for (const [order4, name2, lead, ...recipes] of world2) {
+    const index = d * 32 + order4 - 1, par = revisedPars[index] ?? 1, count = order4 <= 4 ? 8 : order4 <= 12 ? 10 : 12;
     const lanes2 = recipes.map((recipe, j) => {
       const target = reference(recipe)[0];
       return { name: recipes.length === 1 ? name2 : "Shipment " + (j + 1), d, goal: str(target), target, test: (a2) => eq(a2, target), hint: lead, lead, recipe, par, count };
@@ -5960,141 +6406,141 @@
 
   // src/campaign5.ts
   var val = (r3) => reference(r3)[0];
-  var n3 = (x2) => x2 < 0 ? "1 1 sub " + n3(-x2) + " sub" : x2 <= 3 && x2 >= 1 ? String(x2) : x2 === 0 ? "1 1 sub" : x2 % 3 ? n3(Math.floor(x2 / 3)) + " 3 mul " + n3(x2 % 3) + " add" : n3(x2 / 3) + " 3 mul";
+  var n3 = (x3) => x3 < 0 ? "1 1 sub " + n3(-x3) + " sub" : x3 <= 3 && x3 >= 1 ? String(x3) : x3 === 0 ? "1 1 sub" : x3 % 3 ? n3(Math.floor(x3 / 3)) + " 3 mul " + n3(x3 % 3) + " add" : n3(x3 / 3) + " 3 mul";
   var pow = (base2, k) => k === 1 ? base2 : k % 2 ? pow(base2, k - 1) + " " + base2 + " mul" : pow(base2, k / 2) + " " + pow(base2, k / 2) + " mul";
   var frac2 = (a2, b2) => n3(a2) + " " + n3(b2) + " div";
-  var z4 = (a2, b2) => n3(a2) + " " + n3(b2) + " i mul add";
+  var z5 = (a2, b2) => n3(a2) + " " + n3(b2) + " i mul add";
   var shift2 = (a2) => "X " + n3(a2) + " sub";
   var sh = (a2, upper = true) => "I " + n3(a2) + " " + (upper ? "E12" : "E21") + " mul add";
   var mat2 = (a2, b2, c6, d) => n3(a2) + " " + n3(b2) + " row " + n3(c6) + " " + n3(d) + " row mat";
   var bin = (a2, b2, op2) => a2 + " " + b2 + " " + op2;
   var sum = (a2, b2) => bin(a2, b2, "add");
-  var sub2 = (a2, b2) => bin(a2, b2, "sub");
+  var sub3 = (a2, b2) => bin(a2, b2, "sub");
   var prod = (a2, b2) => bin(a2, b2, "mul");
-  var div3 = (a2, b2) => bin(a2, b2, "div");
-  var sq3 = (a2) => a2 + " sq";
+  var div4 = (a2, b2) => bin(a2, b2, "div");
+  var sq4 = (a2) => a2 + " sq";
   var cube2 = (a2) => a2 + " cube";
   var inverse = (a2) => a2 + " inv";
-  var trans2 = (a2) => a2 + " trans";
+  var trans3 = (a2) => a2 + " trans";
   var same2 = (a2, b2) => eq(a2, b2);
-  var nonzero2 = (a2) => !zero(a2);
-  var int2 = (v2) => v2.k === "n" && v2.v[0][1] === 1n;
-  var positive3 = (v2) => int2(v2) && v2.v[0][0] > 0n;
+  var nonzero3 = (a2) => !zero(a2);
+  var int3 = (v2) => v2.k === "n" && v2.v[0][1] === 1n;
+  var positive3 = (v2) => int3(v2) && v2.v[0][0] > 0n;
   var pairEq = (a2, b2, s2, p4) => same2(add(a2, b2), s2) && same2(mul(a2, b2), p4);
-  var safe = (f2) => (a2, b2) => {
+  var safe = (f3) => (a2, b2) => {
     try {
-      return f2(a2, b2);
+      return f3(a2, b2);
     } catch {
       return false;
     }
   };
-  var component = (a2, i2, x2, y2 = 1) => {
-    const q5 = a2.v[i2];
-    return !!q5 && q5[0] * BigInt(y2) === BigInt(x2) * q5[1];
+  var component = (a2, i3, x3, y3 = 1) => {
+    const q5 = a2.v[i3];
+    return !!q5 && q5[0] * BigInt(y3) === BigInt(x3) * q5[1];
   };
-  var peval = (p4, x2) => op("comp", p4, num(x2));
-  var degree = (p4, k) => p4.k === "p" && p4.v.length === k + 1;
-  var rankOne2 = (m3) => m3.k === "m" && nonzero2(m3) && zero(op("det", m3));
+  var peval = (p4, x3) => op("comp", p4, num(x3));
+  var degree2 = (p4, k) => p4.k === "p" && p4.v.length === k + 1;
+  var rankOne2 = (m3) => m3.k === "m" && nonzero3(m3) && zero(op("det", m3));
   var proj = (m3) => rankOne2(m3) && same2(op("sq", m3), m3);
   var exact2 = (name2, lead, ...recipes) => ({ name: name2, lead, recipes });
-  var property = (name2, goal2, lead, recipe, test) => ({ name: name2, goal: goal2, lead, recipes: [recipe], test });
-  var pair = (name2, goal2, lead, a2, b2, test) => ({ name: name2, goal: goal2, lead, recipes: [a2, b2], test, paired: true });
+  var property = (name2, goal2, lead, recipe, test2) => ({ name: name2, goal: goal2, lead, recipes: [recipe], test: test2 });
+  var pair = (name2, goal2, lead, a2, b2, test2) => ({ name: name2, goal: goal2, lead, recipes: [a2, b2], test: test2, paired: true });
   var quadraticPair = (name2, lead, a2, b2, kind) => {
-    const A4 = val(a2), B5 = val(b2), S4 = add(A4, B5), P6 = mul(A4, B5);
-    return pair(name2, "A + B = " + str(S4) + "; AB = " + str(P6), lead, a2, b2, (x2, y2) => (kind === "integer" ? positive3(x2) && positive3(y2) : x2.k === kind && y2.k === kind) && pairEq(x2, y2, S4, P6));
+    const A5 = val(a2), B5 = val(b2), S5 = add(A5, B5), P6 = mul(A5, B5);
+    return pair(name2, "A + B = " + str(S5) + "; AB = " + str(P6), lead, a2, b2, (x3, y3) => (kind === "integer" ? positive3(x3) && positive3(y3) : x3.k === kind && y3.k === kind) && pairEq(x3, y3, S5, P6));
   };
   var p3 = pow("3", 5);
   var p22 = pow("2", 7);
   var u0 = sum(p3, p22);
-  var v0 = sub2(p3, p22);
+  var v0 = sub3(p3, p22);
   var q1 = frac2(7, 12);
   var q22 = frac2(5, 18);
   var q32 = frac2(11, 17);
   var q4 = frac2(13, 19);
-  var c13 = z4(3, 2);
-  var c2 = z4(2, -5);
-  var c3 = z4(4, 3);
-  var c42 = z4(5, -2);
-  var P4 = prod(sq3(shift2(2)), shift2(-3));
+  var c13 = z5(3, 2);
+  var c2 = z5(2, -5);
+  var c3 = z5(4, 3);
+  var c42 = z5(5, -2);
+  var P4 = prod(sq4(shift2(2)), shift2(-3));
   var Q2 = prod(shift2(-1), shift2(4));
   var R3 = prod(shift2(2), shift2(-5));
   var U2 = prod(sh(3), sh(2, false));
   var W2 = mat2(2, 3, 1, 2);
   var T2 = prod(sh(5, false), sh(-2));
-  var N = prod(prod(sh(3), "E21"), inverse(sh(3)));
+  var N2 = prod(prod(sh(3), "E21"), inverse(sh(3)));
   var J3 = prod(prod(U2, "E11"), inverse(U2));
   var challenges = [
     [
-      exact2("Power junction", "Factor the difference of two squares rather than expanding it.", prod(sum(pow("3", 3), pow("2", 3)), sub2(pow("3", 3), pow("2", 3)))),
+      exact2("Power junction", "Factor the difference of two squares rather than expanding it.", prod(sum(pow("3", 3), pow("2", 3)), sub3(pow("3", 3), pow("2", 3)))),
       quadraticPair("Packing dimensions", "The two positive dimensions are the roots of the same quadratic.", n3(21), n3(40), "integer"),
       exact2("Mixed radix", "Pack two independent quantities into one larger base.", sum(prod(n3(73), n3(64)), n3(29))),
       property("Residue specification", "500 < n < 800; n \u2261 2 (mod 7); n \u2261 4 (mod 11); n \u2261 3 (mod 13)", "First solve two congruences, then adjust by their common period.", n3(653), (a2) => positive3(a2) && a2.v[0][0] > 500n && a2.v[0][0] < 800n && a2.v[0][0] % 7n === 2n && a2.v[0][0] % 11n === 4n && a2.v[0][0] % 13n === 3n),
       pair("Difference of squares", "A + B = 77; A\xB2 \u2212 B\xB2 = 1155; A,B > 0", "Factor A\xB2 \u2212 B\xB2. The other factor gives the difference.", n3(46), n3(31), (a2, b2) => positive3(a2) && positive3(b2) && same2(add(a2, b2), num(77)) && same2(op("sub", op("sq", a2), op("sq", b2)), num(1155))),
       exact2("Euclidean warehouse", "The dividend and divisor share a useful intermediate; send a packed value and both reduction products.", u0, prod(u0, n3(19)), bin(prod(u0, n3(19)), n3(23), "quo"), bin(prod(u0, n3(19)), n3(23), "mod")),
       exact2("Nested factorization", "A sum of cubes can be manufactured from its factors.", sum(pow(n3(17), 3), pow(n3(23), 3))),
-      pair("Bezout coefficients", "137A + 241B = 1; |A| \u2264 120; A,B \u2208 \u2124", "Use the extended Euclidean algorithm. The bound selects one representative.", n3(95), n3(-54), (a2, b2) => int2(a2) && int2(b2) && a2.v[0][0] >= -120n && a2.v[0][0] <= 120n && same2(add(mul(num(137), a2), mul(num(241), b2)), num(1))),
-      exact2("Three prime powers", "A common outer factor connects three different exports.", prod(n3(31), sum(p3, p22)), prod(n3(31), sub2(p3, p22)), prod(n3(31), sum(p3, pow("2", 5)))),
+      pair("Bezout coefficients", "137A + 241B = 1; |A| \u2264 120; A,B \u2208 \u2124", "Use the extended Euclidean algorithm. The bound selects one representative.", n3(95), n3(-54), (a2, b2) => int3(a2) && int3(b2) && a2.v[0][0] >= -120n && a2.v[0][0] <= 120n && same2(add(mul(num(137), a2), mul(num(241), b2)), num(1))),
+      exact2("Three prime powers", "A common outer factor connects three different exports.", prod(n3(31), sum(p3, p22)), prod(n3(31), sub3(p3, p22)), prod(n3(31), sum(p3, pow("2", 5)))),
       property("Consecutive factors", "n = k(k+1)(k+2), 9000 < n < 12000; k \u2208 \u2115", "Bound k using the cube, then exploit the three consecutive terms.", prod(prod(n3(21), n3(22)), n3(23)), (a2) => positive3(a2) && a2.v[0][0] > 9000n && a2.v[0][0] < 12000n && [20n, 21n, 22n].some((k) => a2.v[0][0] === k * (k + 1n) * (k + 2n))),
-      exact2("Large-scale packing", "Recognize a binary place-value expansion with a signed correction.", sub2(prod(sum(pow("3", 7), n3(41)), pow("2", 9)), n3(53))),
+      exact2("Large-scale packing", "Recognize a binary place-value expansion with a signed correction.", sub3(prod(sum(pow("3", 7), n3(41)), pow("2", 9)), n3(53))),
       pair("Integer reconstruction", "A + B = 186; A \u2261 5 (mod 17); B \u2261 5 (mod 19); 30 < A,B < 150", "Translate the second congruence using the sum. Solve the resulting congruences for A.", n3(124), n3(62), (a2, b2) => positive3(a2) && positive3(b2) && same2(add(a2, b2), num(186)) && a2.v[0][0] > 30n && a2.v[0][0] < 150n && b2.v[0][0] > 30n && b2.v[0][0] < 150n && a2.v[0][0] % 17n === 5n && b2.v[0][0] % 19n === 5n)
     ],
     [
-      exact2("Harmonic bridge", "Use the product and sum of two base fractions.", div3(prod(prod("2", q1), q22), sum(q1, q22))),
+      exact2("Harmonic bridge", "Use the product and sum of two base fractions.", div4(prod(prod("2", q1), q22), sum(q1, q22))),
       quadraticPair("Rational roots", "Use the sum and product to solve a quadratic with rational roots.", q1, q22, "n"),
-      exact2("Bilinear balance", "A common numerator and denominator may cancel before constructing either.", div3(sub2(sq3(q32), sq3(q4)), sum(q32, q4)), div3(sum(q32, q4), sub2(q32, q4))),
+      exact2("Bilinear balance", "A common numerator and denominator may cancel before constructing either.", div4(sub3(sq4(q32), sq4(q4)), sum(q32, q4)), div4(sum(q32, q4), sub3(q32, q4))),
       property("Farey neighbours", "7/13 < x < 6/11; denominator \u2264 24", "The mediant is the first fraction between these neighbours.", frac2(13, 24), (a2) => a2.k === "n" && a2.v[0][1] <= 24n && 13n * a2.v[0][0] > 7n * a2.v[0][1] && 11n * a2.v[0][0] < 6n * a2.v[0][1]),
       exact2("Continued fraction tower", "Work from the bottom of the continued fraction.", sum("2", inverse(sum("3", inverse(sum("2", inverse(sum("1", inverse("3"))))))))),
       pair("Reciprocal constraints", "A \u2212 B = 11/30; 1/A \u2212 1/B = \u221233/8; A,B > 0", "The reciprocal difference determines the product. Solve a quadratic.", frac2(8, 15), frac2(1, 6), (a2, b2) => a2.k === "n" && b2.k === "n" && a2.v[0][0] > 0n && b2.v[0][0] > 0n && same2(op("sub", a2, b2), num(11, 30)) && same2(op("sub", op("inv", a2), op("inv", b2)), num(-33, 8))),
-      exact2("Egyptian exchange", "Use three distinct denominators and a shared partial sum.", sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), sub2(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), inverse(sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))))),
+      exact2("Egyptian exchange", "Use three distinct denominators and a shared partial sum.", sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), sub3(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))), inverse(sum(sum(inverse(n3(7)), inverse(n3(11))), inverse(n3(13))))),
       exact2("Mobius cascade", "Repeated translation and inversion transform the same ratio. Construct the two iterates.", inverse(sum("2", inverse(sum("3", q32)))), inverse(sum("2", inverse(sum("3", inverse(sum("2", inverse(sum("3", q32))))))))),
       pair("Linear mixing system", "3A + 5B = \u2212562/437; 7A \u2212 2B = 1545/437", "Solve the two simultaneous linear equations; reuse denominators when constructing the two fractions.", frac2(7, 19), frac2(-11, 23), (a2, b2) => a2.k === "n" && b2.k === "n" && same2(add(mul(num(3), a2), mul(num(5), b2)), num(-562, 437)) && same2(op("sub", mul(num(7), a2), mul(num(2), b2)), num(1545, 437))),
-      exact2("Difference of cubes", "Factor before building long numerator and denominator streams.", div3(sub2(cube2(q32), cube2(q4)), sub2(q32, q4))),
+      exact2("Difference of cubes", "Factor before building long numerator and denominator streams.", div4(sub3(cube2(q32), cube2(q4)), sub3(q32, q4))),
       quadraticPair("Signed rational roots", "The roots have opposite signs. The discriminant is a rational square.", frac2(-11, 14), frac2(17, 15), "n"),
-      exact2("Reciprocal network", "The first two exports combine into the third; look for a common denominator.", div3(sum(q32, q4), prod(q32, q4)), div3(sub2(q32, q4), prod(q32, q4)), div3(sum(q32, q4), sub2(q32, q4)))
+      exact2("Reciprocal network", "The first two exports combine into the third; look for a common denominator.", div4(sum(q32, q4), prod(q32, q4)), div4(sub3(q32, q4), prod(q32, q4)), div4(sum(q32, q4), sub3(q32, q4)))
     ],
     [
-      property("Oblique unit vector", "|z| = 1; Re(z) = 5/13; Im(z) > 0", "Use a Pythagorean triple or the quotient of conjugate Gaussian integers.", div3(z4(5, 12), n3(13)), (a2) => a2.k === "c" && component(a2, 0, 5, 13) && a2.v[1][0] > 0n && same2(op("abs", a2), num(1))),
-      exact2("Gaussian division", "Multiply by the conjugate, or build the quotient directly.", div3(cube2(c13), c2)),
+      property("Oblique unit vector", "|z| = 1; Re(z) = 5/13; Im(z) > 0", "Use a Pythagorean triple or the quotient of conjugate Gaussian integers.", div4(z5(5, 12), n3(13)), (a2) => a2.k === "c" && component(a2, 0, 5, 13) && a2.v[1][0] > 0n && same2(op("abs", a2), num(1))),
+      exact2("Gaussian division", "Multiply by the conjugate, or build the quotient directly.", div4(cube2(c13), c2)),
       // The short inversion discovery at order 7 is deliberately retained.
-      exact2("Inverse discovery placeholder", "Invert 1 + i.", inverse(z4(1, 1))),
-      exact2("Cartesian recovery", "A single compound complex stream supplies two real coordinates and its norm.", sq3(prod(c13, c3)) + " re", sq3(prod(c13, c3)) + " im", prod(c13, c3) + " abs sq"),
+      exact2("Inverse discovery placeholder", "Invert 1 + i.", inverse(z5(1, 1))),
+      exact2("Cartesian recovery", "A single compound complex stream supplies two real coordinates and its norm.", sq4(prod(c13, c3)) + " re", sq4(prod(c13, c3)) + " im", prod(c13, c3) + " abs sq"),
       // The reciprocal offset (3/10 + 11/10 i) at order 9 is retained.
-      exact2("Reciprocal offset placeholder", "Invert 3 \u2212 i and add i.", sum(inverse(z4(3, -1)), "i")),
+      exact2("Reciprocal offset placeholder", "Invert 3 \u2212 i and add i.", sum(inverse(z5(3, -1)), "i")),
       quadraticPair("Gaussian quadratic", "Find the two Gaussian integer roots from their sum and product.", c13, c42, "c"),
-      property("Gaussian square root", "z\xB2 = \u221248 + 286i; Re(z) > 0", "Use the equations for both Cartesian coordinates and the modulus.", z4(11, 13), (a2) => a2.k === "c" && a2.v[0][0] > 0n && same2(op("sq", a2), val(z4(-48, 286)))),
-      exact2("Orthogonal signal pair", "Normalize a Gaussian vector, rotate it by \u03C0/2 and scale the two streams differently.", prod(div3(c3, c3 + " abs"), frac2(7, 11)), prod(prod(div3(c3, c3 + " abs"), "i"), frac2(11, 7))),
-      property("Circle with offset", "|z \u2212 (11 + 3i)| = 17; Re(z) = 19; Im(z) < 0", "Find the second coordinate using the circle equation and a Pythagorean triple.", z4(19, -12), (a2) => a2.k === "c" && component(a2, 0, 19) && a2.v[1][0] < 0n && same2(op("abs", op("sub", a2, val(z4(11, 3)))), num(17))),
-      pair("Orthogonal Gaussian basis", "A + B = 7 + 9i; B = 2iA; A,B \u2208 \u2102", "Treat the second constraint as a linear relation in the first.", div3(z4(7, 9), z4(1, 2)), prod(div3(z4(7, 9), z4(1, 2)), z4(0, 2)), (a2, b2) => a2.k === "c" && b2.k === "c" && same2(add(a2, b2), val(z4(7, 9))) && same2(b2, mul(val(z4(0, 2)), a2))),
-      exact2("Norm and phase decomposition", "A common quotient supplies two nonlinear exports and its argument.", cube2(div3(prod(c13, c42), c3)), inverse(cube2(div3(prod(c13, c42), c3))), div3(prod(c13, c42), c3) + " arg"),
-      exact2("Complex interference network", "Factor the difference of two Gaussian squares and share both base signals.", sub2(sq3(c13), sq3(c42)), prod(sum(c13, c42), sum(c13, c42)), div3(sub2(c13, c42), sum(c13, c42)))
+      property("Gaussian square root", "z\xB2 = \u221248 + 286i; Re(z) > 0", "Use the equations for both Cartesian coordinates and the modulus.", z5(11, 13), (a2) => a2.k === "c" && a2.v[0][0] > 0n && same2(op("sq", a2), val(z5(-48, 286)))),
+      exact2("Orthogonal signal pair", "Normalize a Gaussian vector, rotate it by \u03C0/2 and scale the two streams differently.", prod(div4(c3, c3 + " abs"), frac2(7, 11)), prod(prod(div4(c3, c3 + " abs"), "i"), frac2(11, 7))),
+      property("Circle with offset", "|z \u2212 (11 + 3i)| = 17; Re(z) = 19; Im(z) < 0", "Find the second coordinate using the circle equation and a Pythagorean triple.", z5(19, -12), (a2) => a2.k === "c" && component(a2, 0, 19) && a2.v[1][0] < 0n && same2(op("abs", op("sub", a2, val(z5(11, 3)))), num(17))),
+      pair("Orthogonal Gaussian basis", "A + B = 7 + 9i; B = 2iA; A,B \u2208 \u2102", "Treat the second constraint as a linear relation in the first.", div4(z5(7, 9), z5(1, 2)), prod(div4(z5(7, 9), z5(1, 2)), z5(0, 2)), (a2, b2) => a2.k === "c" && b2.k === "c" && same2(add(a2, b2), val(z5(7, 9))) && same2(b2, mul(val(z5(0, 2)), a2))),
+      exact2("Norm and phase decomposition", "A common quotient supplies two nonlinear exports and its argument.", cube2(div4(prod(c13, c42), c3)), inverse(cube2(div4(prod(c13, c42), c3))), div4(prod(c13, c42), c3) + " arg"),
+      exact2("Complex interference network", "Factor the difference of two Gaussian squares and share both base signals.", sub3(sq4(c13), sq4(c42)), prod(sum(c13, c42), sum(c13, c42)), div4(sub3(c13, c42), sum(c13, c42)))
     ],
     [
-      property("Hermite construction", "Monic quartic; double roots at 2 and \u22123", "Use each linear factor twice.", prod(sq3(shift2(2)), sq3(shift2(-3))), (a2) => degree(a2, 4) && component(a2, 4, 1) && [2, -3].every((r3) => zero(peval(a2, r3)) && zero(peval(op("diff", a2), r3)))),
+      property("Hermite construction", "Monic quartic; double roots at 2 and \u22123", "Use each linear factor twice.", prod(sq4(shift2(2)), sq4(shift2(-3))), (a2) => degree2(a2, 4) && component(a2, 4, 1) && [2, -3].every((r3) => zero(peval(a2, r3)) && zero(peval(op("diff", a2), r3)))),
       exact2("Polynomial division by design", "Build the exact quotient polynomial before multiplying by the divisor.", prod(P4, Q2), P4 + " diff", Q2 + " diff"),
-      property("Interpolation from a slope", "deg P = 3; P(1)=P(4)=0; P\u2032(1)=\u22129; P(0)=8", "Write P as (X\u22121)(X\u22124) times an affine factor.", prod(prod(shift2(1), shift2(4)), sum("X", "2")), (a2) => degree(a2, 3) && zero(peval(a2, 1)) && zero(peval(a2, 4)) && same2(peval(op("diff", a2), 1), num(-9)) && same2(peval(a2, 0), num(8))),
+      property("Interpolation from a slope", "deg P = 3; P(1)=P(4)=0; P\u2032(1)=\u22129; P(0)=8", "Write P as (X\u22121)(X\u22124) times an affine factor.", prod(prod(shift2(1), shift2(4)), sum("X", "2")), (a2) => degree2(a2, 3) && zero(peval(a2, 1)) && zero(peval(a2, 4)) && same2(peval(op("diff", a2), 1), num(-9)) && same2(peval(a2, 0), num(8))),
       exact2("Composition in reverse", "Identify the quadratic inner polynomial from the coefficient pattern.", sum(cube2(Q2), prod(n3(3), Q2)), prod(Q2, Q2 + " diff")),
-      property("Symmetric antiderivative", "Monic quintic, odd; P\u2032(1)=P\u2032(\u22121)=0; P(1)=\u22122", "Use the odd monomials and solve the two linear conditions.", sub2(sub2("X sq sq X mul", "X cube"), prod("2", "X")), (a2) => degree(a2, 5) && component(a2, 5, 1) && [0, 2, 4].every((i2) => component(a2, i2, 0)) && zero(peval(op("diff", a2), 1)) && zero(peval(op("diff", a2), -1)) && same2(peval(a2, 1), num(-2))),
-      exact2("Finite difference calculus", "Shift the common polynomial by one and subtract; also export the second difference.", sub2(bin(cube2(Q2), sum("X", "1"), "comp"), cube2(Q2)), sum(sub2(bin(cube2(Q2), sum("X", "2"), "comp"), prod("2", bin(cube2(Q2), sum("X", "1"), "comp"))), cube2(Q2))),
-      property("Prescribed stationary points", "Monic quartic; P\u2032(\u22121)=P\u2032(2)=P\u2032(3)=0; P(0)=7", "Factor the derivative and match coefficients of the antiderivative.", sum(sum(sub2("X sq sq", prod(frac2(16, 3), "X cube")), prod(n3(2), "X sq")), sum(prod(n3(24), "X"), n3(7))), (a2) => degree(a2, 4) && component(a2, 4, 1) && [-1, 2, 3].every((r3) => zero(peval(op("diff", a2), r3))) && same2(peval(a2, 0), num(7))),
+      property("Symmetric antiderivative", "Monic quintic, odd; P\u2032(1)=P\u2032(\u22121)=0; P(1)=\u22122", "Use the odd monomials and solve the two linear conditions.", sub3(sub3("X sq sq X mul", "X cube"), prod("2", "X")), (a2) => degree2(a2, 5) && component(a2, 5, 1) && [0, 2, 4].every((i3) => component(a2, i3, 0)) && zero(peval(op("diff", a2), 1)) && zero(peval(op("diff", a2), -1)) && same2(peval(a2, 1), num(-2))),
+      exact2("Finite difference calculus", "Shift the common polynomial by one and subtract; also export the second difference.", sub3(bin(cube2(Q2), sum("X", "1"), "comp"), cube2(Q2)), sum(sub3(bin(cube2(Q2), sum("X", "2"), "comp"), prod("2", bin(cube2(Q2), sum("X", "1"), "comp"))), cube2(Q2))),
+      property("Prescribed stationary points", "Monic quartic; P\u2032(\u22121)=P\u2032(2)=P\u2032(3)=0; P(0)=7", "Factor the derivative and match coefficients of the antiderivative.", sum(sum(sub3("X sq sq", prod(frac2(16, 3), "X cube")), prod(n3(2), "X sq")), sum(prod(n3(24), "X"), n3(7))), (a2) => degree2(a2, 4) && component(a2, 4, 1) && [-1, 2, 3].every((r3) => zero(peval(op("diff", a2), r3))) && same2(peval(a2, 0), num(7))),
       exact2("Shifted factor identity", "A common factor must survive a translation; build both sides together.", prod(P4, R3), bin(prod(P4, R3), shift2(1), "comp"), bin(P4, R3, "comp")),
-      pair("Bezout pair", "A(X)(X\u22122) + B(X)(X\u22125) = 1; deg A = deg B = 1; A(0)=1", "Use a constant Bezout identity, then add a multiple of X\u22125 to A and subtract a multiple of X\u22122 from B.", sum(frac2(1, 3), prod(frac2(-2, 15), shift2(5))), sub2(frac2(-1, 3), prod(frac2(-2, 15), shift2(2))), (a2, b2) => degree(a2, 1) && degree(b2, 1) && same2(peval(a2, 0), num(1)) && same2(add(mul(a2, val(shift2(2))), mul(b2, val(shift2(5)))), num(1))),
-      exact2("Even\u2013odd decomposition", "Reflect a non-even polynomial in X, then combine the original and reflected streams.", div3(sum(prod(P4, Q2), bin(prod(P4, Q2), prod(n3(-1), "X"), "comp")), "2"), div3(sub2(prod(P4, Q2), bin(prod(P4, Q2), prod(n3(-1), "X"), "comp")), "2")),
-      property("Double contact interpolation", "Monic quartic; P(1)=P\u2032(1)=0; P(\u22121)=12; P\u2032(\u22121)=\u221220", "Factor out (X\u22121)\xB2 and solve for the remaining monic quadratic.", prod(sq3(shift2(1)), sum("X sq", "2")), (a2) => degree(a2, 4) && component(a2, 4, 1) && zero(peval(a2, 1)) && zero(peval(op("diff", a2), 1)) && same2(peval(a2, -1), num(12)) && same2(peval(op("diff", a2), -1), num(-20))),
-      exact2("Composite tooling", "Compose two different polynomials in both orders and export their derivative difference.", bin(P4, Q2, "comp"), bin(Q2, P4, "comp"), sub2(bin(P4, Q2, "comp"), bin(Q2, P4, "comp")) + " diff")
+      pair("Bezout pair", "A(X)(X\u22122) + B(X)(X\u22125) = 1; deg A = deg B = 1; A(0)=1", "Use a constant Bezout identity, then add a multiple of X\u22125 to A and subtract a multiple of X\u22122 from B.", sum(frac2(1, 3), prod(frac2(-2, 15), shift2(5))), sub3(frac2(-1, 3), prod(frac2(-2, 15), shift2(2))), (a2, b2) => degree2(a2, 1) && degree2(b2, 1) && same2(peval(a2, 0), num(1)) && same2(add(mul(a2, val(shift2(2))), mul(b2, val(shift2(5)))), num(1))),
+      exact2("Even\u2013odd decomposition", "Reflect a non-even polynomial in X, then combine the original and reflected streams.", div4(sum(prod(P4, Q2), bin(prod(P4, Q2), prod(n3(-1), "X"), "comp")), "2"), div4(sub3(prod(P4, Q2), bin(prod(P4, Q2), prod(n3(-1), "X"), "comp")), "2")),
+      property("Double contact interpolation", "Monic quartic; P(1)=P\u2032(1)=0; P(\u22121)=12; P\u2032(\u22121)=\u221220", "Factor out (X\u22121)\xB2 and solve for the remaining monic quadratic.", prod(sq4(shift2(1)), sum("X sq", "2")), (a2) => degree2(a2, 4) && component(a2, 4, 1) && zero(peval(a2, 1)) && zero(peval(op("diff", a2), 1)) && same2(peval(a2, -1), num(12)) && same2(peval(op("diff", a2), -1), num(-20))),
+      exact2("Composite tooling", "Compose two different polynomials in both orders and export their derivative difference.", bin(P4, Q2, "comp"), bin(Q2, P4, "comp"), sub3(bin(P4, Q2, "comp"), bin(Q2, P4, "comp")) + " diff")
     ],
     [
-      property("Oblique projector", "P\xB2 = P; rank P = 1; P\u2081\u2082 = 6/13; P\u2082\u2082 = 9/13", "Use a rank-one outer product with a normalized scalar product.", div3(mat2(4, 6, 6, 9), n3(13)), (a2) => proj(a2) && component(a2, 1, 6, 13) && component(a2, 3, 9, 13)),
-      property("Conjugated nilpotent", "N\xB2 = 0; N\u2082\u2081 = 2; N\u2081\u2081 = 6", "Conjugate a multiple of an elementary nilpotent by a shear.", prod(n3(2), N), (a2) => a2.k === "m" && same2(op("sq", a2), mul(num(0), I)) && component(a2, 2, 2) && component(a2, 0, 6)),
-      exact2("Noncommuting transmission", "Produce two matrix products and the commutator; retain the order of factors.", prod(U2, W2), prod(W2, U2), sub2(prod(U2, W2), prod(W2, U2))),
+      property("Oblique projector", "P\xB2 = P; rank P = 1; P\u2081\u2082 = 6/13; P\u2082\u2082 = 9/13", "Use a rank-one outer product with a normalized scalar product.", div4(mat2(4, 6, 6, 9), n3(13)), (a2) => proj(a2) && component(a2, 1, 6, 13) && component(a2, 3, 9, 13)),
+      property("Conjugated nilpotent", "N\xB2 = 0; N\u2082\u2081 = 2; N\u2081\u2081 = 6", "Conjugate a multiple of an elementary nilpotent by a shear.", prod(n3(2), N2), (a2) => a2.k === "m" && same2(op("sq", a2), mul(num(0), I)) && component(a2, 2, 2) && component(a2, 0, 6)),
+      exact2("Noncommuting transmission", "Produce two matrix products and the commutator; retain the order of factors.", prod(U2, W2), prod(W2, U2), sub3(prod(U2, W2), prod(W2, U2))),
       property("Trace and determinant", "tr A = 7; det A = 5; A\u2081\u2082 = 5; A\u2082\u2081 \u2260 0", "Use the two diagonal roots after choosing a nonzero off-diagonal entry.", mat2(2, 5, 1, 5), (a2) => a2.k === "m" && same2(op("tr", a2), num(7)) && same2(op("det", a2), num(5)) && component(a2, 1, 5) && a2.v[2][0] !== 0n),
       exact2("Inverse conjugation", "Conjugate a nontrivial matrix and export the conjugate and inverse.", prod(prod(U2, T2), inverse(U2)), inverse(prod(prod(U2, T2), inverse(U2)))),
       pair("Two-component inverse", "AB = I; A\u2081\u2082 = 7; A\u2082\u2081 = 4; tr A = 12; det A = 7", "Use determinant and trace to recover the diagonal, then form the adjugate.", mat2(5, 7, 4, 7), inverse(mat2(5, 7, 4, 7)), (a2, b2) => a2.k === "m" && b2.k === "m" && component(a2, 1, 7) && component(a2, 2, 4) && same2(op("tr", a2), num(12)) && same2(op("det", a2), num(7)) && same2(mul(a2, b2), I)),
-      exact2("Gram decomposition", "Transpose the shared matrix product; build both Gram matrices and their difference.", prod(trans2(T2), T2), prod(T2, trans2(T2)), sub2(prod(trans2(T2), T2), prod(T2, trans2(T2)))),
+      exact2("Gram decomposition", "Transpose the shared matrix product; build both Gram matrices and their difference.", prod(trans3(T2), T2), prod(T2, trans3(T2)), sub3(prod(trans3(T2), T2), prod(T2, trans3(T2)))),
       property("Nonorthogonal reflection", "A\xB2 = I; tr A = 0; A\u2081\u2082 = 12/5; A\u2082\u2081 = 4/15", "For a trace-zero matrix use a\xB2+bc=1.", frac2(3, 5) + " " + frac2(12, 5) + " row " + frac2(4, 15) + " " + frac2(-3, 5) + " row mat", (a2) => a2.k === "m" && same2(op("sq", a2), I) && zero(op("tr", a2)) && component(a2, 1, 12, 5) && component(a2, 2, 4, 15)),
-      pair("Complementary projections", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=\u22127/9; P\u2082\u2081=\u22122/9", "Construct one oblique projector from an outer product and subtract it from I.", div3(mat2(7, -7, -2, 2), n3(9)), sub2("I", div3(mat2(7, -7, -2, 2), n3(9))), (a2, b2) => proj(a2) && proj(b2) && same2(add(a2, b2), I) && zero(mul(a2, b2)) && component(a2, 1, -7, 9) && component(a2, 2, -2, 9)),
-      exact2("Cayley\u2013Hamilton network", "Use trace and determinant to reduce the polynomial in the same matrix.", cube2(U2), sub2(sq3(U2), prod(n3(7), U2)), inverse(sub2(cube2(U2), prod("2", U2)))),
+      pair("Complementary projections", "P+Q=I; PQ=0; rank P=rank Q=1; P\u2081\u2082=\u22127/9; P\u2082\u2081=\u22122/9", "Construct one oblique projector from an outer product and subtract it from I.", div4(mat2(7, -7, -2, 2), n3(9)), sub3("I", div4(mat2(7, -7, -2, 2), n3(9))), (a2, b2) => proj(a2) && proj(b2) && same2(add(a2, b2), I) && zero(mul(a2, b2)) && component(a2, 1, -7, 9) && component(a2, 2, -2, 9)),
+      exact2("Cayley\u2013Hamilton network", "Use trace and determinant to reduce the polynomial in the same matrix.", cube2(U2), sub3(sq4(U2), prod(n3(7), U2)), inverse(sub3(cube2(U2), prod("2", U2)))),
       property("Unimodular exchange", "det A = 1; A\u2081\u2082 = 13; A\u2082\u2081 = 8; tr A = 22", "Recover the two diagonal entries from their sum and product.", mat2(7, 13, 8, 15), (a2) => a2.k === "m" && same2(op("det", a2), num(1)) && same2(op("tr", a2), num(22)) && component(a2, 1, 13) && component(a2, 2, 8)),
-      exact2("Projector algebra", "Conjugate one rank-one projector, then build a complementary projection and an involution.", J3, sub2("I", J3), sub2(prod("2", J3), "I"))
+      exact2("Projector algebra", "Conjugate one rank-one projector, then build a complementary projection and an involution.", J3, sub3("I", J3), sub3(prod("2", J3), "I"))
     ]
   ];
   var product = (name2, recipe, lead) => [name2, recipe, lead];
@@ -6104,13 +6550,13 @@
   var r0 = frac2(17, 23);
   var r1 = frac2(11, 29);
   var rS = sum(r0, r1);
-  var rD = sub2(r0, r1);
+  var rD = sub3(r0, r1);
   var rP = prod(r0, r1);
-  var o0 = div3(z4(3, 2), z4(2, -1));
-  var o1 = z4(1, -2);
+  var o0 = div4(z5(3, 2), z5(2, -1));
+  var o1 = z5(1, -2);
   var oS = sum(o0, o1);
-  var oD = sub2(o0, o1);
-  var p02 = prod(sq3(shift2(1)), shift2(-2));
+  var oD = sub3(o0, o1);
+  var p02 = prod(sq4(shift2(1)), shift2(-2));
   var p12 = prod(shift2(3), shift2(-4));
   var p2p = bin(p02, p12, "comp");
   var m0 = prod(sh(4), sh(3, false));
@@ -6122,7 +6568,7 @@
     { name: "Gearworks", products: [
       product("Core stock", g0, "Share the sum of two prime powers."),
       product("Machined stock", prod(g0, g1), "Use the same stock and a common gear ratio."),
-      product("Trim parts", sub2(g0, g1), "Reuse the core and reduction charge."),
+      product("Trim parts", sub3(g0, g1), "Reuse the core and reduction charge."),
       product("Encoded batches", pack0, "Pack a base-64 block and a small tag."),
       product("Batch quotient", bin(pack0, n3(64), "quo"), "Recover the block through Euclidean division."),
       product("Batch residue", bin(pack0, n3(64), "mod"), "Recover the tag from the packing line."),
@@ -6134,20 +6580,20 @@
       product("Mixed pressure", rS, "Share the first ratio with a second pressure input."),
       product("Pressure gap", rD, "Both original ratios also supply the difference."),
       product("Contact pressure", rP, "Produce a product from the same two lines."),
-      product("Harmonic pressure", div3(prod("2", rP), rS), "Combine the pressure product and sum."),
+      product("Harmonic pressure", div4(prod("2", rP), rS), "Combine the pressure product and sum."),
       product("Return valve", inverse(rD), "Invert the differential pressure."),
-      product("Compensation ratio", div3(rD, rS), "Use the shared sum and difference."),
-      product("Calibrated return", inverse(sum(rP, div3(rD, rS))), "Combine the product and compensation ratio before inversion.")
+      product("Compensation ratio", div4(rD, rS), "Use the shared sum and difference."),
+      product("Calibrated return", inverse(sum(rP, div4(rD, rS))), "Combine the product and compensation ratio before inversion.")
     ] },
     { name: "Optical workshop", products: [
       product("Reference beam", o0, "Produce an exact Gaussian quotient."),
       product("Interference beam", oS, "Mix the reference beam with a second quotient."),
       product("Difference beam", oD, "Use both quotients at the subtractor."),
-      product("Quadratic signal", sq3(oS), "Duplicate the interference beam before squaring."),
-      product("Real channel", sq3(oS) + " re", "Extract the real part from the quadratic signal."),
-      product("Imaginary channel", sq3(oS) + " im", "Use the same quadratic signal."),
+      product("Quadratic signal", sq4(oS), "Duplicate the interference beam before squaring."),
+      product("Real channel", sq4(oS) + " re", "Extract the real part from the quadratic signal."),
+      product("Imaginary channel", sq4(oS) + " im", "Use the same quadratic signal."),
       product("Intensity", oS + " abs sq", "Squared modulus of the interference beam."),
-      product("Phase compensation", div3(oD, oS), "Divide the difference by the sum.")
+      product("Phase compensation", div4(oD, oS), "Divide the difference by the sum.")
     ] },
     { name: "Tooling workshop", products: [
       product("Base contour", p02, "Use a repeated linear factor."),
@@ -6156,18 +6602,18 @@
       product("Gear contour", p2p, "Compose the base contour with the new inner profile."),
       product("Gear slope", p2p + " diff", "Share the composed contour before differentiation."),
       product("Shifted contour", bin(p2p, shift2(2), "comp"), "Translate the composite profile."),
-      product("Even tooling", div3(sum(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reflect the gear contour and average the two streams."),
-      product("Odd tooling", div3(sub2(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reuse the same reflection and subtract.")
+      product("Even tooling", div4(sum(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reflect the gear contour and average the two streams."),
+      product("Odd tooling", div4(sub3(p2p, bin(p2p, prod(n3(-1), "X"), "comp")), "2"), "Reuse the same reflection and subtract.")
     ] },
     { name: "Transmission workshop", products: [
       product("Transmission", m0, "Compose two elementary shears."),
       product("Inverse transmission", inverse(m0), "Use the same transmission through inversion."),
-      product("Transposed transmission", trans2(m0), "Supply the transpose from the original stream."),
+      product("Transposed transmission", trans3(m0), "Supply the transpose from the original stream."),
       product("Forward gearing", mP, "Introduce a second transmission."),
       product("Reverse gearing", mQ, "Use both matrices in the opposite order."),
-      product("Commutator", sub2(mP, mQ), "Subtract two existing gearing streams."),
+      product("Commutator", sub3(mP, mQ), "Subtract two existing gearing streams."),
       product("Oblique filter", mJ, "Conjugate E11 by the forward transmission."),
-      product("Complementary filter", sub2("I", mJ), "Subtract the same rank-one filter from the identity.")
+      product("Complementary filter", sub3("I", mJ), "Subtract the same rank-one filter from the identity.")
     ] }
   ];
   var pilotSizes = [
@@ -6238,11 +6684,11 @@
   ];
   var campaign5 = /* @__PURE__ */ new Map();
   var pilotIndex = (d, phase2) => d * 32 + 16 + phase2;
-  var campaign5Key = (i2) => "v5-order-" + i2;
-  var activeOrderKey = (i2) => lab628Orders.has(i2) ? lab628Key(i2) : foundationCampaign.has(i2) ? foundationKey(i2) : campaign5.has(i2) ? campaign5Key(i2) : revised.has(i2) ? revisionKey(i2) : orderKey(i2);
-  var activeMission = (i2, base2) => lab628Orders.get(i2) ?? foundationCampaign.get(i2) ?? campaign5.get(i2) ?? revised.get(i2) ?? base2;
-  function challengeMission(d, i2, ch) {
-    const budget = campaign5Pars[i2]?.machines ?? 1, count = i2 % 32 < 8 ? 8 : 12;
+  var campaign5Key = (i3) => "v5-order-" + i3;
+  var activeOrderKey = (i3) => lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
+  var activeMission = (i3, base2) => lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base2;
+  function challengeMission(d, i3, ch) {
+    const budget = campaign5Pars[i3]?.machines ?? 1, count = i3 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
       return {
         name: ch.name,
@@ -6268,8 +6714,8 @@
     if (world2.length !== 12) throw Error("Missing campaign challenges " + d);
     for (const [j, ch] of world2.entries()) {
       if (d === 2 && (j === 2 || j === 4)) continue;
-      const i2 = d * 32 + 4 + j;
-      campaign5.set(i2, challengeMission(d, i2, ch));
+      const i3 = d * 32 + 4 + j;
+      campaign5.set(i3, challengeMission(d, i3, ch));
     }
   }
   var pilots = plants.map((plant, d) => {
@@ -6281,8 +6727,8 @@
     return pilotSizes[d].map((size2, stage) => {
       const previous = quota.length;
       while (quota.length < size2) quota.push(20);
-      for (const [i3, rate2] of raises[d][stage]) quota[i3] = rate2;
-      const i2 = pilotIndex(d, stage), par = campaign5Pars[i2]?.machines ?? 1;
+      for (const [i4, rate2] of raises[d][stage]) quota[i4] = rate2;
+      const i3 = pilotIndex(d, stage), par = campaign5Pars[i3]?.machines ?? 1;
       const m3 = {
         name: plant.name + " " + (stage + 1),
         d,
@@ -6290,16 +6736,16 @@
         lanes: products2.slice(0, size2),
         count: 20,
         par,
-        industrial: { index: -1, quotas: [...quota], ...pilotReserves[i2] ? { reserve: [...pilotReserves[i2]] } : {} },
-        foundry: { stage, previous, brief: phaseBriefs[d][stage], pilot: true, raised: raises[d][stage].map(([i3]) => i3) },
+        industrial: { index: -1, quotas: [...quota], ...pilotReserves[i3] ? { reserve: [...pilotReserves[i3]] } : {} },
+        foundry: { stage, previous, brief: phaseBriefs[d][stage], pilot: true, raised: raises[d][stage].map(([i4]) => i4) },
         hint: phaseBriefs[d][stage],
         test: () => false
       };
-      campaign5.set(i2, m3);
+      campaign5.set(i3, m3);
       return m3;
     });
   });
-  for (const [i2, m3] of qualityCampaign) campaign5.set(i2, m3);
+  for (const [i3, m3] of qualityCampaign) campaign5.set(i3, m3);
   function campaign5Floor(m3) {
     if (m3.foundry) return revisionFloor(m3);
     const c6 = revisionFloor(m3);
@@ -6317,26 +6763,26 @@
     seen = /* @__PURE__ */ new Map();
     value(v2) {
       if (!v2) return 0;
-      let id2 = this.objects.get(v2);
-      if (id2 === void 0) {
+      let id3 = this.objects.get(v2);
+      if (id3 === void 0) {
         const repr = v2.k + ":" + v2.v.map(([a2, b2]) => a2 + "/" + b2).join(",");
-        id2 = this.values.get(repr);
-        if (id2 === void 0) {
-          id2 = this.values.size + 1;
-          this.values.set(repr, id2);
+        id3 = this.values.get(repr);
+        if (id3 === void 0) {
+          id3 = this.values.size + 1;
+          this.values.set(repr, id3);
         }
-        this.objects.set(v2, id2);
+        this.objects.set(v2, id3);
       }
-      return id2;
+      return id3;
     }
     observe(window2) {
-      const f2 = this.factory, time = f2.time;
+      const f3 = this.factory, time = f3.time;
       const entries = (m3) => Array.from(m3, ([d, v2]) => [d, this.value(v2)]);
       const state2 = JSON.stringify([
-        time % f2.cadence,
-        f2.mission.depotService?.map((p4) => time % p4.length) ?? [],
-        f2.nodeList.map((n4) => {
-          const cycle = n4.id === "hub" ? (f2.mission.lanes?.[n4.lane ?? 0] ?? f2.mission).cycle : void 0;
+        time % f3.cadence,
+        f3.mission.depotService?.map((p4) => time % p4.length) ?? [],
+        f3.nodeList.map((n4) => {
+          const cycle = n4.id === "hub" ? (f3.mission.lanes?.[n4.lane ?? 0] ?? f3.mission).cycle : void 0;
           const cursor = n4.id === "hub" ? cycle ? (n4.sent ?? 0) % cycle.length : 0 : n4.sent ?? 0;
           return [
             entries(n4.input),
@@ -6420,10 +6866,10 @@
     }
     repeat(snapshot2, repeats, ticks) {
       const fields = ["sent", "blocked", "busy", "active", "faults", "service"];
-      this.pairs.forEach(({ m: m3 }, i2) => {
-        const before = snapshot2[i2];
-        fields.forEach((f2, j) => {
-          m3[f2] += (m3[f2] - before[j]) * repeats;
+      this.pairs.forEach(({ m: m3 }, i3) => {
+        const before = snapshot2[i3];
+        fields.forEach((f3, j) => {
+          m3[f3] += (m3[f3] - before[j]) * repeats;
         });
         [m3.outletSent, m3.held, m3.waiting].forEach((a2, k) => a2.forEach((v2, d) => {
           a2[d] += (v2 - before[6 + k * 4 + d]) * repeats;
@@ -6435,9 +6881,9 @@
     topology() {
       if (this.graph) return this.graph;
       const vertices = /* @__PURE__ */ new Map(), hubs = /* @__PURE__ */ new Map();
-      const id2 = (n4, d) => key(n4.x, n4.y) + (n4.id === "cross" ? ":" + d : "");
+      const id3 = (n4, d) => key(n4.x, n4.y) + (n4.id === "cross" ? ":" + d : "");
       for (const { n: n4, m: m3 } of this.pairs) for (const d of n4.id === "cross" ? n4.exits : [void 0]) {
-        const v2 = { id: id2(n4, d), n: n4, m: m3, exit: d, prev: [], next: /* @__PURE__ */ new Map() };
+        const v2 = { id: id3(n4, d), n: n4, m: m3, exit: d, prev: [], next: /* @__PURE__ */ new Map() };
         vertices.set(v2.id, v2);
         if (n4.id === "hub") hubs.set(n4.lane ?? 0, v2);
       }
@@ -6446,10 +6892,10 @@
         for (const d of v2.exit !== void 0 ? [v2.exit] : n4.activeExits ?? n4.exits) {
           const target = n4.targets?.[d];
           if (!target) continue;
-          const t3 = vertices.get(id2(target, d));
-          if (t3) {
-            v2.next.set(d, t3);
-            t3.prev.push(v2);
+          const t4 = vertices.get(id3(target, d));
+          if (t4) {
+            v2.next.set(d, t4);
+            t4.prev.push(v2);
           }
         }
       }
@@ -6461,21 +6907,21 @@
       const { vertices, hubs } = this.topology(), hub2 = hubs.get(lane2);
       const upstream = /* @__PURE__ */ new Set(), stack = lane2 < 0 ? [...vertices.values()] : hub2 ? [hub2] : [];
       for (const v2 of stack) upstream.add(v2);
-      for (let i2 = 0; i2 < stack.length; i2++) for (const p4 of stack[i2].prev) if (!upstream.has(p4)) {
+      for (let i3 = 0; i3 < stack.length; i3++) for (const p4 of stack[i3].prev) if (!upstream.has(p4)) {
         upstream.add(p4);
         stack.push(p4);
       }
       const related = new Set(upstream), queue = [...upstream];
       const held = (v2, d) => v2.m.held[d] >= Math.max(1, this.ticks * 0.2);
-      for (let i2 = 0; i2 < queue.length; i2++) {
-        const v2 = queue[i2];
-        for (const [d, t3] of v2.next) if ((held(v2, d) || v2.n.id === "overflow" && v2.m.blocked >= this.ticks * 0.2) && !related.has(t3)) {
-          related.add(t3);
-          queue.push(t3);
+      for (let i3 = 0; i3 < queue.length; i3++) {
+        const v2 = queue[i3];
+        for (const [d, t4] of v2.next) if ((held(v2, d) || v2.n.id === "overflow" && v2.m.blocked >= this.ticks * 0.2) && !related.has(t4)) {
+          related.add(t4);
+          queue.push(t4);
         }
       }
       const causes = [], seen = /* @__PURE__ */ new Set(), tiles = /* @__PURE__ */ new Set(), crossings = /* @__PURE__ */ new Map();
-      const add3 = (v2, kind, observed, title2, detail) => {
+      const add4 = (v2, kind, observed, title2, detail) => {
         const k = key(v2.n.x, v2.n.y) + ":" + kind;
         if (seen.has(k)) return;
         seen.add(k);
@@ -6483,38 +6929,38 @@
       };
       const percent = (n4) => Math.round(n4 / Math.max(1, this.ticks) * 100) + "%";
       for (const v2 of related) {
-        const { n: n4, m: m3 } = v2, pos = key(n4.x, n4.y);
-        tiles.add(pos);
+        const { n: n4, m: m3 } = v2, pos2 = key(n4.x, n4.y);
+        tiles.add(pos2);
         if (v2.exit !== void 0) {
-          const a2 = crossings.get(pos) ?? [];
+          const a2 = crossings.get(pos2) ?? [];
           a2.push(v2.exit);
-          crossings.set(pos, a2);
+          crossings.set(pos2, a2);
         }
-        if (m3.faults) add3(v2, "fault", true, n4.id === "hub" ? "Rejected shipment" : "Machine error", m3.error ?? "Error observed during measurement");
-        if (v2.exit !== void 0 && upstream.has(v2) && !v2.prev.length) add3(v2, "missing", true, "Missing crossing input", "The " + sides[(v2.exit + 2) % 4] + " inlet of this channel has no upstream connection.");
-        if (m3.missing) add3(v2, "missing", true, "Missing connection", m3.missing + " required input connection" + (m3.missing === 1 ? " is" : "s are") + " absent.");
-        if (m3.service) add3(v2, "service", true, "Depot collection closed", "Cargo queued during " + percent(m3.service) + " of test ticks while this depot was closed. Check the shared supply and buffering.");
+        if (m3.faults) add4(v2, "fault", true, n4.id === "hub" ? "Rejected shipment" : "Machine error", m3.error ?? "Error observed during measurement");
+        if (v2.exit !== void 0 && upstream.has(v2) && !v2.prev.length) add4(v2, "missing", true, "Missing crossing input", "The " + sides[(v2.exit + 2) % 4] + " inlet of this channel has no upstream connection.");
+        if (m3.missing) add4(v2, "missing", true, "Missing connection", m3.missing + " required input connection" + (m3.missing === 1 ? " is" : "s are") + " absent.");
+        if (m3.service) add4(v2, "service", true, "Depot collection closed", "Cargo queued during " + percent(m3.service) + " of test ticks while this depot was closed. Check the shared supply and buffering.");
         if (n4.id !== "overflow") {
           for (const d of v2.exit !== void 0 ? [v2.exit] : n4.exits)
-            if (held(v2, d) && !v2.next.has(d)) add3(v2, "outlet", true, "Output has no receiver", "The " + sides[d] + " outlet held cargo during " + percent(m3.held[d]) + " of test ticks.");
+            if (held(v2, d) && !v2.next.has(d)) add4(v2, "outlet", true, "Output has no receiver", "The " + sides[d] + " outlet held cargo during " + percent(m3.held[d]) + " of test ticks.");
         }
-        const incomingPressure = v2.prev.some((p4) => [...p4.next].some(([d, t3]) => t3 === v2 && (held(p4, d) || p4.n.id === "overflow" && p4.m.blocked >= this.ticks * 0.2)));
-        if (m3.busy >= this.ticks * 0.25 && incomingPressure) add3(v2, "processing", false, "Processing capacity to inspect", percent(m3.busy) + " of ticks spent machining, with held upstream output. This may limit throughput.");
+        const incomingPressure = v2.prev.some((p4) => [...p4.next].some(([d, t4]) => t4 === v2 && (held(p4, d) || p4.n.id === "overflow" && p4.m.blocked >= this.ticks * 0.2)));
+        if (m3.busy >= this.ticks * 0.25 && incomingPressure) add4(v2, "processing", false, "Processing capacity to inspect", percent(m3.busy) + " of ticks spent machining, with held upstream output. This may limit throughput.");
         if (!routing.has(n4.id) && n4.id !== "hub" && !m3.missing && !m3.faults && incomingPressure) {
           const d = n4.inlets.filter((d2) => m3.waiting[d2] >= this.ticks * 0.25).sort((a2, b2) => m3.waiting[b2] - m3.waiting[a2])[0];
-          if (d !== void 0) add3(v2, "starvation", false, "Uneven input supply", "The " + sides[d] + " input was empty during " + percent(m3.waiting[d]) + " of ticks while no result was held. Another incoming branch backed up.");
+          if (d !== void 0) add4(v2, "starvation", false, "Uneven input supply", "The " + sides[d] + " input was empty during " + percent(m3.waiting[d]) + " of ticks while no result was held. Another incoming branch backed up.");
         }
       }
       if (!causes.some((c6) => c6.observed)) {
         if (!causes.length) for (const v2 of upstream) {
           const { n: n4, m: m3 } = v2;
           if ((n4.id === "src" || n4.id === "feed") && m3.sent > 0 && m3.blocked < this.ticks * 0.2)
-            add3(v2, "supply", false, "Supply rate to inspect", Math.round(60 * m3.sent / Math.max(1, this.ticks)) + " emitted per 60 ticks. Check whether enough of this stream reaches the selected depot.");
+            add4(v2, "supply", false, "Supply rate to inspect", Math.round(60 * m3.sent / Math.max(1, this.ticks)) + " emitted per 60 ticks. Check whether enough of this stream reaches the selected depot.");
         }
         for (const v2 of related) {
           const ports = v2.exit !== void 0 ? [v2.exit] : v2.n.exits;
           if (ports.some((d) => held(v2, d)) && !ports.some((d) => held(v2, d) && v2.next.has(d) && [...v2.next.get(d).next.keys()].some((k) => held(v2.next.get(d), k))))
-            add3(v2, "congestion", false, "Held output near the end of a queue", "A held outlet was observed, but no unique downstream cause could be established.");
+            add4(v2, "congestion", false, "Held output near the end of a queue", "A held outlet was observed, but no unique downstream cause could be established.");
         }
       }
       causes.sort((a2, b2) => causeRank[a2.kind] - causeRank[b2.kind] || a2.y - b2.y || a2.x - b2.x);
@@ -6616,10 +7062,10 @@
     });
   }
   function unpack2(tiles) {
-    return tiles.map(([x2, y2, id2, dir2, res2, lane2, flip, mode, program2]) => ({
-      x: x2,
-      y: y2,
-      id: id2,
+    return tiles.map(([x3, y3, id3, dir2, res2, lane2, flip, mode, program2]) => ({
+      x: x3,
+      y: y3,
+      id: id3,
       dir: dir2,
       ...res2 != null ? { res: res2 } : {},
       ...lane2 != null ? { lane: lane2 } : {},
@@ -6667,7 +7113,7 @@
     if (!b2 || a2.cadence !== b2.cadence) return true;
     const min = minCount(a2.counts) - minCount(b2.counts);
     if (min) return min > 0;
-    const sum2 = a2.counts.reduce((x2, y2) => x2 + y2, 0) - b2.counts.reduce((x2, y2) => x2 + y2, 0);
+    const sum2 = a2.counts.reduce((x3, y3) => x3 + y3, 0) - b2.counts.reduce((x3, y3) => x3 + y3, 0);
     return sum2 ? sum2 > 0 : a2.plan.cost < b2.plan.cost || a2.plan.cost === b2.plan.cost && a2.footprint < b2.footprint;
   }
   function legacyWarmupFor(factory) {
@@ -6678,22 +7124,22 @@
       for (const d of n4.id === "cross" ? n4.exits : [n4.dir]) vertices.set(channel(n4, d), { weight, next: [], degree: 0, depth: weight });
     }
     for (const n4 of factory.nodes.values()) for (const d of n4.exits) {
-      const t3 = factory.outlet(n4, d);
-      if (!t3?.inlets.includes((d + 2) % 4)) continue;
-      const from = vertices.get(channel(n4, d)), to = channel(t3, d);
+      const t4 = factory.outlet(n4, d);
+      if (!t4?.inlets.includes((d + 2) % 4)) continue;
+      const from = vertices.get(channel(n4, d)), to = channel(t4, d);
       if (!vertices.has(to)) continue;
       from.next.push(to);
       vertices.get(to).degree++;
     }
     const queue = [...vertices.keys()].filter((k) => vertices.get(k).degree === 0);
     let longest = 0;
-    for (let i2 = 0; i2 < queue.length; i2++) {
-      const n4 = vertices.get(queue[i2]);
+    for (let i3 = 0; i3 < queue.length; i3++) {
+      const n4 = vertices.get(queue[i3]);
       longest = Math.max(longest, n4.depth);
       for (const k of n4.next) {
-        const t3 = vertices.get(k);
-        t3.depth = Math.max(t3.depth, n4.depth + t3.weight);
-        if (--t3.degree === 0) queue.push(k);
+        const t4 = vertices.get(k);
+        t4.depth = Math.max(t4.depth, n4.depth + t4.weight);
+        if (--t4.degree === 0) queue.push(k);
       }
     }
     return queue.length === vertices.size ? Math.max(120, 2 * longest + 60) : Math.max(60, factory.cells.length * 2 + 30);
@@ -6712,9 +7158,9 @@
       }
     }
     for (const n4 of factory.nodes.values()) for (const d of n4.activeExits ?? n4.exits) {
-      const t3 = factory.outlet(n4, d);
-      if (!t3?.inlets.includes((d + 2) % 4) || t3.id === "tunnelOut" && factory.tunnelPartner(t3) !== n4) continue;
-      const from = vertices.get(channel(n4, d)), to = vertices.get(channel(t3, d));
+      const t4 = factory.outlet(n4, d);
+      if (!t4?.inlets.includes((d + 2) % 4) || t4.id === "tunnelOut" && factory.tunnelPartner(t4) !== n4) continue;
+      const from = vertices.get(channel(n4, d)), to = vertices.get(channel(t4, d));
       if (!from || !to) continue;
       from.next.push(to);
       to.prev.push(from);
@@ -6725,8 +7171,8 @@
       if (seen.has(depot)) continue;
       const component2 = [depot];
       seen.add(depot);
-      for (let i2 = 0; i2 < component2.length; i2++) {
-        const v2 = component2[i2];
+      for (let i3 = 0; i3 < component2.length; i3++) {
+        const v2 = component2[i3];
         for (const other of [...v2.prev, ...v2.next]) if (!seen.has(other)) {
           seen.add(other);
           component2.push(other);
@@ -6736,12 +7182,12 @@
       }
       const queue = component2.filter((v2) => !v2.degree);
       let longest = 0;
-      for (let i2 = 0; i2 < queue.length; i2++) {
-        const v2 = queue[i2];
+      for (let i3 = 0; i3 < queue.length; i3++) {
+        const v2 = queue[i3];
         longest = Math.max(longest, v2.depth);
-        for (const t3 of v2.next) {
-          t3.depth = Math.max(t3.depth, v2.depth + t3.weight);
-          if (--t3.degree === 0) queue.push(t3);
+        for (const t4 of v2.next) {
+          t4.depth = Math.max(t4.depth, v2.depth + t4.weight);
+          if (--t4.degree === 0) queue.push(t4);
         }
       }
       if (queue.length !== component2.length) {
@@ -6837,9 +7283,9 @@
         return;
       }
       if (this.phase > 0) {
-        const t3 = this.currentTest;
-        t3.step();
-        if (t3.done) {
+        const t4 = this.currentTest;
+        t4.step();
+        if (t4.done) {
           if (this.phase === this.regimeTests.length) this.done = true;
           else this.phase++;
         }
@@ -6857,17 +7303,17 @@
       const elapsed = (this.factory.time - this.warmup) / windowTicks;
       const prior = this.periodicity.observe(elapsed);
       const windows = this.allWindows;
-      if (prior !== void 0 && prior < elapsed && !this.rejected && windows.slice(prior, elapsed).every((w2) => w2.every((n4, i2) => n4 >= this.mission.industrial.quotas[i2]))) {
+      if (prior !== void 0 && prior < elapsed && !this.rejected && windows.slice(prior, elapsed).every((w2) => w2.every((n4, i3) => n4 >= this.mission.industrial.quotas[i3]))) {
         const period = elapsed - prior;
         this.period = period;
         const remaining = windows.length - elapsed;
         const snapshot2 = this.snapshots.get(prior);
         if (this.accelerate && remaining > 0 && remaining % period === 0 && (!this.diagnostics || snapshot2)) {
-          for (let i2 = elapsed; i2 < windows.length; i2++) {
-            const source2 = windows[prior + (i2 - elapsed) % period];
+          for (let i3 = elapsed; i3 < windows.length; i3++) {
+            const source2 = windows[prior + (i3 - elapsed) % period];
             for (let lane2 = 0; lane2 < source2.length; lane2++) {
-              windows[i2][lane2] = source2[lane2];
-              if (i2 < windowCount) this.counts[lane2] += source2[lane2];
+              windows[i3][lane2] = source2[lane2];
+              if (i3 < windowCount) this.counts[lane2] += source2[lane2];
             }
           }
           const ticks = remaining * windowTicks;
@@ -6892,35 +7338,35 @@
       const s2 = this.mission.logistics;
       if (!s2) return;
       if (this.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < s2.minTotal)) return "Total freight quota: " + s2.minTotal + " per window.";
-      for (let i2 = 0; i2 < s2.customers.length; i2++) for (const [origin, n4] of Object.entries(s2.customers[i2].minimum ?? {})) {
-        const worst = Math.min(...this.origins.map((w2) => w2[i2][+origin]));
-        if (worst < n4) return "D" + (i2 + 1) + " requires " + n4 + " from S" + (+origin + 1) + " per window; lowest was " + worst + ".";
+      for (let i3 = 0; i3 < s2.customers.length; i3++) for (const [origin, n4] of Object.entries(s2.customers[i3].minimum ?? {})) {
+        const worst = Math.min(...this.origins.map((w2) => w2[i3][+origin]));
+        if (worst < n4) return "D" + (i3 + 1) + " requires " + n4 + " from S" + (+origin + 1) + " per window; lowest was " + worst + ".";
       }
       return void 0;
     }
     get operationQualified() {
-      return this.done && !this.operationIssue && this.rejected === 0 && (this.mission.industrial ? this.allWindows.every((w2) => w2.every((n4, i2) => n4 >= this.mission.industrial.quotas[i2])) : minCount(this.counts) >= this.mission.count);
+      return this.done && !this.operationIssue && this.rejected === 0 && (this.mission.industrial ? this.allWindows.every((w2) => w2.every((n4, i3) => n4 >= this.mission.industrial.quotas[i3])) : minCount(this.counts) >= this.mission.count);
     }
     get logisticsIssue() {
       if (this.layoutError) return this.layoutError;
       if (this.freightError) return this.freightError;
-      if (this.done) for (let i2 = 0; i2 < this.regimeTests.length; i2++) {
-        const t3 = this.regimeTests[i2];
-        if (!t3.qualified) return this.mission.logistics.regimes[i2].name + ": " + (t3.logisticsIssue ?? "Depot rate below quota");
+      if (this.done) for (let i3 = 0; i3 < this.regimeTests.length; i3++) {
+        const t4 = this.regimeTests[i3];
+        if (!t4.qualified) return this.mission.logistics.regimes[i3].name + ": " + (t4.logisticsIssue ?? "Depot rate below quota");
       }
       return this.operationIssue;
     }
     get qualified() {
-      return this.done && !this.logisticsIssue && this.rejected === 0 && (this.mission.industrial ? this.allWindows.every((w2) => w2.every((n4, i2) => n4 >= this.mission.industrial.quotas[i2])) : minCount(this.counts) >= this.mission.count);
+      return this.done && !this.logisticsIssue && this.rejected === 0 && (this.mission.industrial ? this.allWindows.every((w2) => w2.every((n4, i3) => n4 >= this.mission.industrial.quotas[i3])) : minCount(this.counts) >= this.mission.count);
     }
     record() {
       if (!this.qualified) return;
-      return { cadence: benchmarkCadence, ...this.mission.industrial && !this.legacyProtocol ? { commissionVersion } : {}, ...this.stabilityWindows.length ? { stabilityWindows: this.stabilityWindows.map((w2) => [...w2]) } : {}, ...this.mission.processing ? { timingVersion } : {}, ...this.mission.industrial?.balanceVersion ? { balanceVersion: this.mission.industrial.balanceVersion } : {}, counts: [...this.counts], ...this.mission.logistics ? { freightOrigins: this.origins } : {}, ...this.regimeTests.length ? { freightRegimes: this.regimeTests.map((t3, i2) => ({ name: this.mission.logistics.regimes[i2].name, windows: t3.windows, origins: t3.origins })) } : {}, ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
+      return { cadence: benchmarkCadence, ...this.mission.industrial && !this.legacyProtocol ? { commissionVersion } : {}, ...this.stabilityWindows.length ? { stabilityWindows: this.stabilityWindows.map((w2) => [...w2]) } : {}, ...this.mission.processing ? { timingVersion } : {}, ...this.mission.industrial?.balanceVersion ? { balanceVersion: this.mission.industrial.balanceVersion } : {}, counts: [...this.counts], ...this.mission.logistics ? { freightOrigins: this.origins } : {}, ...this.regimeTests.length ? { freightRegimes: this.regimeTests.map((t4, i3) => ({ name: this.mission.logistics.regimes[i3].name, windows: t4.windows, origins: t4.origins })) } : {}, ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
     }
   };
 
   // src/scoring.ts
-  var scoreVersion = 44;
+  var scoreVersion = 45;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -6934,11 +7380,11 @@
     return best !== void 0 && !timingCurrent(s2?.production, m3) ? Infinity : best;
   }
   function recordsFor(store, key2) {
-    return levels.map((_, i2) => {
-      const raw2 = store.getItem(key2 + orderKey(i2));
-      if (raw2) {
+    return levels.map((_, i3) => {
+      const raw3 = store.getItem(key2 + orderKey(i3));
+      if (raw3) {
         try {
-          return recordOf(JSON.parse(raw2));
+          return recordOf(JSON.parse(raw3));
         } catch {
         }
       }
@@ -6947,62 +7393,62 @@
   }
   function campaignScores(store, key2) {
     const records2 = recordsFor(store, key2);
-    const grades2 = records2.map((best, i2) => rating(best, levels[i2]));
-    for (const [i2, m3] of revised) {
+    const grades2 = records2.map((best, i3) => rating(best, levels[i3]));
+    for (const [i3, m3] of revised) {
       let best;
       try {
-        best = currentRecordOf(JSON.parse(store.getItem(key2 + revisionKey(i2)) ?? "null"), m3);
+        best = currentRecordOf(JSON.parse(store.getItem(key2 + revisionKey(i3)) ?? "null"), m3);
       } catch {
       }
-      if (best !== void 0) records2[i2] = records2[i2] ?? best;
-      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+      if (best !== void 0) records2[i3] = records2[i3] ?? best;
+      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
     }
-    for (const [i2, m3] of campaign5) {
+    for (const [i3, m3] of campaign5) {
       let best;
       try {
-        best = recordOf(JSON.parse(store.getItem(key2 + campaign5Key(i2)) ?? "null"));
+        best = recordOf(JSON.parse(store.getItem(key2 + campaign5Key(i3)) ?? "null"));
       } catch {
       }
-      if (best !== void 0) records2[i2] = records2[i2] ?? best;
-      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+      if (best !== void 0) records2[i3] = records2[i3] ?? best;
+      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
     }
-    for (const [i2, m3] of foundationCampaign) {
+    for (const [i3, m3] of foundationCampaign) {
       let best;
       try {
-        best = recordOf(JSON.parse(store.getItem(key2 + foundationKey(i2)) ?? "null"));
+        best = recordOf(JSON.parse(store.getItem(key2 + foundationKey(i3)) ?? "null"));
       } catch {
       }
-      if (best !== void 0) records2[i2] = records2[i2] ?? best;
-      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+      if (best !== void 0) records2[i3] = records2[i3] ?? best;
+      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
     }
-    for (const [i2, m3] of lab628Orders) {
+    for (const [i3, m3] of [...lab628Orders, ...lab629Orders]) {
       let best;
       try {
-        best = currentRecordOf(JSON.parse(store.getItem(key2 + lab628Key(i2)) ?? "null"), m3);
+        best = currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i3)) ?? "null"), m3);
       } catch {
       }
-      if (best !== void 0) records2[i2] = records2[i2] ?? best;
-      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+      if (best !== void 0) records2[i3] = records2[i3] ?? best;
+      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
     }
     return { records: records2, grades: grades2 };
   }
   function regrade(p4, records2, grades2) {
     const prior = p4.stars;
-    p4.stars = grades2 ? grades2.reduce((a2, b2) => a2 + b2, 0) : records2.reduce((sum2, best, i2) => sum2 + rating(best, levels[i2]), 0);
+    p4.stars = grades2 ? grades2.reduce((a2, b2) => a2 + b2, 0) : records2.reduce((sum2, best, i3) => sum2 + rating(best, levels[i3]), 0);
     p4.starCredits = Math.max(p4.starCredits ?? 0, Math.floor(prior / 10), Math.floor(p4.stars / 10));
     p4.scoreVersion = scoreVersion;
   }
-  var visibleOrder = (i2) => !!levels[i2] && !(i2 >= logisticsStart && i2 < logisticsRevisionStart) && (!levels[i2].task || labIds.includes(labSlotNumber(i2)));
+  var visibleOrder = (i3) => !!levels[i3] && !(i3 >= logisticsStart && i3 < logisticsRevisionStart) && (!levels[i3].task || labIds.includes(labSlotNumber(i3)));
   function currentScores(store, key2) {
-    const records2 = levels.map((_, i2) => {
-      if (!visibleOrder(i2)) return void 0;
+    const records2 = levels.map((_, i3) => {
+      if (!visibleOrder(i3)) return void 0;
       try {
-        return currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i2)) ?? "null"), activeMission(i2, levels[i2]));
+        return currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i3)) ?? "null"), activeMission(i3, levels[i3]));
       } catch {
         return void 0;
       }
     });
-    const grades2 = records2.map((best, i2) => rating(best, activeMission(i2, levels[i2])));
+    const grades2 = records2.map((best, i3) => rating(best, activeMission(i3, levels[i3])));
     return { records: records2, grades: grades2 };
   }
   var goldenStar = (best, par) => best !== void 0 && Number.isSafeInteger(best) && best >= 0 && best < par;
@@ -7012,13 +7458,13 @@
   var largeFoundryIndex = (domain3) => domain3 * 32 + 24;
   function commissioned(s2, m3) {
     const r3 = s2?.production, q5 = m3.industrial?.quotas;
-    return !!(q5 && s2?.plan && r3?.plan?.tiles?.length && recordOf(s2) !== void 0 && timingCurrent(r3, m3) && (r3.commissionVersion === void 0 || r3.commissionVersion === commissionVersion) && r3.cadence === benchmarkCadence && r3.windows?.length === windowCount && testedWindows(r3).every((w2) => w2.length === q5.length && w2.every((n4, i2) => Number.isInteger(n4) && n4 >= q5[i2] && n4 <= windowTicks)));
+    return !!(q5 && s2?.plan && r3?.plan?.tiles?.length && recordOf(s2) !== void 0 && timingCurrent(r3, m3) && (r3.commissionVersion === void 0 || r3.commissionVersion === commissionVersion) && r3.cadence === benchmarkCadence && r3.windows?.length === windowCount && testedWindows(r3).every((w2) => w2.length === q5.length && w2.every((n4, i3) => Number.isInteger(n4) && n4 >= q5[i3] && n4 <= windowTicks)));
   }
   function synthesisResults(store, prefix2) {
     return Array.from({ length: 7 }, (_, d) => {
-      for (let i2 = synthesisIndex(d); i2 < synthesisIndex(d) + 8; i2++) {
+      for (let i3 = synthesisIndex(d); i3 < synthesisIndex(d) + 8; i3++) {
         try {
-          if (commissioned(JSON.parse(store.getItem(prefix2 + activeOrderKey(i2)) ?? "null"), activeMission(i2, levels[i2]))) return true;
+          if (commissioned(JSON.parse(store.getItem(prefix2 + activeOrderKey(i3)) ?? "null"), activeMission(i3, levels[i3]))) return true;
         } catch {
         }
       }
@@ -7052,12 +7498,12 @@
     if (version2 === legacyLoadTrialVersion ? !supportsLegacyLoadTrial(m3) : version2 !== loadTrialVersion || !supportsLoadTrial(m3)) return [];
     const n4 = m3.lanes.length, max = Math.max(...m3.industrial.quotas.filter((q5) => q5 < 55));
     const open = Math.min(windowTicks, Math.max(30, max + 5));
-    const mask = (lane2, regime) => Array.from({ length: windowTicks }, (_, t3) => {
+    const mask = (lane2, regime) => Array.from({ length: windowTicks }, (_, t4) => {
       const phase2 = regime ? 0 : Math.floor(lane2 * windowTicks / n4);
-      const pos = (t3 + phase2) % windowTicks;
-      return m3.industrial.quotas[lane2] >= 55 || pos < open;
+      const pos2 = (t4 + phase2) % windowTicks;
+      return m3.industrial.quotas[lane2] >= 55 || pos2 < open;
     }).map((v2) => v2 ? "1" : "0").join("");
-    return (version2 === legacyLoadTrialVersion ? [0, 1] : [1]).map((r3) => ({ ...m3, depotService: Array.from({ length: n4 }, (_, i2) => mask(i2, r3)) }));
+    return (version2 === legacyLoadTrialVersion ? [0, 1] : [1]).map((r3) => ({ ...m3, depotService: Array.from({ length: n4 }, (_, i3) => mask(i3, r3)) }));
   }
   var LoadTrial = class {
     constructor(cells, m3, measureFlow = false, version2 = loadTrialVersion) {
@@ -7088,8 +7534,8 @@
       }
     }
     record() {
-      if (!this.done || !this.tests.every((t3) => t3.qualified)) return;
-      return { version: this.version, plan: { cost: costOf(this.cells), tiles: pack(this.cells) }, windows: this.tests.map((t3) => t3.allWindows.map((w2) => [...w2])) };
+      if (!this.done || !this.tests.every((t4) => t4.qualified)) return;
+      return { version: this.version, plan: { cost: costOf(this.cells), tiles: pack(this.cells) }, windows: this.tests.map((t4) => t4.allWindows.map((w2) => [...w2])) };
     }
   };
   function loadTrialView(r3, m3) {
@@ -7147,84 +7593,84 @@
   }
   function shuffle(values, roll) {
     const list = [...values];
-    for (let i2 = list.length - 1; i2 > 0; i2--) {
-      const j = roll(i2 + 1);
-      [list[i2], list[j]] = [list[j], list[i2]];
+    for (let i3 = list.length - 1; i3 > 0; i3--) {
+      const j = roll(i3 + 1);
+      [list[i3], list[j]] = [list[j], list[i3]];
     }
     return list;
   }
-  var unique2 = (pairs4) => [...new Map(pairs4.map((p4) => [p4.join(","), p4])).values()];
-  function validationSuite(t3, seed) {
+  var unique3 = (pairs4) => [...new Map(pairs4.map((p4) => [p4.join(","), p4])).values()];
+  function validationSuite(t4, seed) {
     const roll = rng(seed);
     let scenarios, description;
-    if (t3.history) {
-      const domain3 = t3.domain, n4 = batchLength(t3);
+    if (t4.history) {
+      const domain3 = t4.domain, n4 = batchLength(t4);
       const min = domain3[0], max = domain3.at(-1);
-      const zero2 = domain3.find(([x2, y2]) => x2 === 0 && y2 === 0) ?? min;
+      const zero2 = domain3.find(([x3, y3]) => x3 === 0 && y3 === 0) ?? min;
       const complete = shuffle(domain3, roll);
       const blocks = [];
-      for (let i2 = 0; i2 < complete.length; i2 += n4)
-        blocks.push(Array.from({ length: n4 }, (_, j) => complete[(i2 + j) % complete.length]));
+      for (let i3 = 0; i3 < complete.length; i3 += n4)
+        blocks.push(Array.from({ length: n4 }, (_, j) => complete[(i3 + j) % complete.length]));
       const all = (p4) => Array.from({ length: n4 }, () => p4);
       scenarios = [
         all(min),
         all(max),
         all(zero2),
-        Array.from({ length: n4 }, (_, i2) => i2 % 2 ? max : min),
-        Array.from({ length: n4 }, (_, i2) => i2 % 2 ? min : max),
-        Array.from({ length: n4 }, (_, i2) => domain3[i2 % domain3.length]),
-        Array.from({ length: n4 }, (_, i2) => domain3[domain3.length - 1 - i2 % domain3.length]),
+        Array.from({ length: n4 }, (_, i3) => i3 % 2 ? max : min),
+        Array.from({ length: n4 }, (_, i3) => i3 % 2 ? min : max),
+        Array.from({ length: n4 }, (_, i3) => domain3[i3 % domain3.length]),
+        Array.from({ length: n4 }, (_, i3) => domain3[domain3.length - 1 - i3 % domain3.length]),
         // Share a long prefix, then diverge. Also exercise long runs, a
         // return to a previous symbol and a zero in a noninitial position.
-        Array.from({ length: n4 }, (_, i2) => i2 < n4 - 1 ? min : max),
-        Array.from({ length: n4 }, (_, i2) => i2 < n4 - 2 ? min : i2 === n4 - 2 ? max : zero2),
-        Array.from({ length: n4 }, (_, i2) => i2 === Math.floor(n4 / 2) ? zero2 : max),
-        Array.from({ length: n4 }, (_, i2) => i2 < Math.floor(n4 / 3) || i2 >= Math.floor(2 * n4 / 3) ? min : max),
+        Array.from({ length: n4 }, (_, i3) => i3 < n4 - 1 ? min : max),
+        Array.from({ length: n4 }, (_, i3) => i3 < n4 - 2 ? min : i3 === n4 - 2 ? max : zero2),
+        Array.from({ length: n4 }, (_, i3) => i3 === Math.floor(n4 / 2) ? zero2 : max),
+        Array.from({ length: n4 }, (_, i3) => i3 < Math.floor(n4 / 3) || i3 >= Math.floor(2 * n4 / 3) ? min : max),
         ...blocks,
         ...Array.from({ length: 8 }, () => Array.from({ length: n4 }, () => domain3[roll(domain3.length)]))
       ];
-      if (t3.routing) {
-        const size2 = t3.routing.period, combinations = domain3.length ** size2;
+      if (t4.routing) {
+        const size2 = t4.routing.period, combinations = domain3.length ** size2;
         const alphabet = combinations <= 1500 ? domain3 : [min, zero2, max];
         const count = alphabet.length ** size2;
         const allBlocks = Array.from({ length: count }, (_, code) => Array.from({ length: size2 }, (_2, j) => alphabet[Math.floor(code / alphabet.length ** j) % alphabet.length]));
         const perm = shuffle(allBlocks, roll), blocksPerHistory = n4 / size2;
-        for (let i2 = 0; i2 < perm.length; i2 += blocksPerHistory) scenarios.push(Array.from({ length: blocksPerHistory }, (_, j) => perm[(i2 + j) % perm.length]).flat());
+        for (let i3 = 0; i3 < perm.length; i3 += blocksPerHistory) scenarios.push(Array.from({ length: blocksPerHistory }, (_, j) => perm[(i3 + j) % perm.length]).flat());
       }
-      if (domain3.length === 2 && !t3.routing) for (let k = 0; k < 64; k++)
+      if (domain3.length === 2 && !t4.routing) for (let k = 0; k < 64; k++)
         scenarios.push(Array.from({ length: n4 }, (_, j) => domain3[j < 6 ? k >> j & 1 : roll(2)]));
       scenarios = [...new Map(scenarios.map((s2) => [s2.map((p4) => p4.join(",")).join(";"), s2])).values()];
       description = scenarios.length + " independent histories";
-    } else if (t3.domain || t3.euclid || !t3.pair) {
+    } else if (t4.domain || t4.euclid || !t4.pair) {
       let domain3;
-      if (t3.domain) domain3 = t3.domain;
-      else if (t3.euclid) domain3 = Array.from({ length: 12 }, (_, i2) => i2 + 1).flatMap((x2) => Array.from({ length: x2 }, (_, i2) => [x2, i2 + 1]));
-      else domain3 = Array.from({ length: 1e3 }, (_, x2) => [x2, 0]);
+      if (t4.domain) domain3 = t4.domain;
+      else if (t4.euclid) domain3 = Array.from({ length: 12 }, (_, i3) => i3 + 1).flatMap((x3) => Array.from({ length: x3 }, (_, i3) => [x3, i3 + 1]));
+      else domain3 = Array.from({ length: 1e3 }, (_, x3) => [x3, 0]);
       scenarios = [shuffle(domain3, roll)];
-      if (t3.dispatch && t3.outputs.length === 1) {
-        const matches = domain3.filter(([x2, y2]) => t3.dispatch(x2, y2) === 0), rejects = domain3.filter(([x2, y2]) => t3.dispatch(x2, y2) < 0);
+      if (t4.dispatch && t4.outputs.length === 1) {
+        const matches = domain3.filter(([x3, y3]) => t4.dispatch(x3, y3) === 0), rejects = domain3.filter(([x3, y3]) => t4.dispatch(x3, y3) < 0);
         if (matches.length && rejects.length) {
           scenarios.push(
-            Array.from({ length: 10 }, (_, i2) => rejects[i2 % rejects.length]),
-            Array.from({ length: 10 }, (_, i2) => matches[Math.floor(i2 / 2) % matches.length]),
-            Array.from({ length: 12 }, (_, i2) => i2 % 2 ? matches[(i2 >> 1) % matches.length] : rejects[(i2 >> 1) % rejects.length])
+            Array.from({ length: 10 }, (_, i3) => rejects[i3 % rejects.length]),
+            Array.from({ length: 10 }, (_, i3) => matches[Math.floor(i3 / 2) % matches.length]),
+            Array.from({ length: 12 }, (_, i3) => i3 % 2 ? matches[(i3 >> 1) % matches.length] : rejects[(i3 >> 1) % rejects.length])
           );
         }
       }
       description = domain3.length + " inputs \xB7 full domain" + (scenarios.length > 1 ? " + independent batches" : "");
     } else {
-      const xs = [1, 2, 3, 7, 9, 10, 99, 100, 998, 999].flatMap((x2) => t3.signed ? [x2, -x2] : [x2]);
-      const pairs4 = xs.flatMap((x2) => [2, 3, 4, 10, 38, 39].map((y2) => [x2, y2]));
+      const xs = [1, 2, 3, 7, 9, 10, 99, 100, 998, 999].flatMap((x3) => t4.signed ? [x3, -x3] : [x3]);
+      const pairs4 = xs.flatMap((x3) => [2, 3, 4, 10, 38, 39].map((y3) => [x3, y3]));
       const seen = new Set(pairs4.map((p4) => p4.join(",")));
       while (pairs4.length < 320) {
-        const x2 = (1 + roll(999)) * (t3.signed && roll(2) ? -1 : 1), y2 = 2 + roll(38);
-        const k = x2 + "," + y2;
+        const x3 = (1 + roll(999)) * (t4.signed && roll(2) ? -1 : 1), y3 = 2 + roll(38);
+        const k = x3 + "," + y3;
         if (!seen.has(k)) {
           seen.add(k);
-          pairs4.push([x2, y2]);
+          pairs4.push([x3, y3]);
         }
       }
-      scenarios = [shuffle(unique2(pairs4), roll)];
+      scenarios = [shuffle(unique3(pairs4), roll)];
       description = scenarios[0].length + " boundary and sampled inputs";
     }
     return { scenarios, description, total: scenarios.reduce((n4, r3) => n4 + r3.length, 0) };
@@ -7274,8 +7720,8 @@
     }
     step() {
       if (this.complete || this.issue) return;
-      const f2 = this.factory, b2 = f2.batch;
-      f2.step(b2.complete);
+      const f3 = this.factory, b2 = f3.batch;
+      f3.step(b2.complete);
       if (b2.failure) {
         this.fail(b2.failure.reason, b2.failure.lane, b2.failure.row);
         return;
@@ -7292,9 +7738,9 @@
       const delivered = b2.shipments + (b2.task.dispatch ? b2.inputProgress : 0);
       if (delivered !== this.lastDelivered) {
         this.lastDelivered = delivered;
-        this.lastProgress = f2.time;
+        this.lastProgress = f3.time;
       }
-      if (f2.time - this.lastProgress > Math.max(240, this.cells.length * 3) || f2.time > Math.max(600, this.cells.length * 4 + b2.rows.length * 120)) {
+      if (f3.time - this.lastProgress > Math.max(240, this.cells.length * 3) || f3.time > Math.max(600, this.cells.length * 4 + b2.rows.length * 120)) {
         const lane2 = b2.next.indexOf(Math.min(...b2.next));
         this.fail("Test timed out. Check for blocked inputs or long feedback loops.", lane2, b2.next[lane2]);
       }
@@ -7308,16 +7754,16 @@
   var growthPars = [{ "machines": 12, "compact": 122, "sources": 6 }, { "machines": 29, "compact": 455, "sources": 6 }, { "machines": 46, "compact": 676, "sources": 6 }, { "machines": 64, "compact": 1176, "sources": 9 }, { "machines": 90, "compact": 1370, "sources": 17 }, { "machines": 118, "compact": 1915, "sources": 26 }, { "machines": 140, "compact": 2237, "sources": 39 }, { "machines": 170, "compact": 2801, "sources": 51 }, { "machines": 201, "compact": 3671, "sources": 51 }, { "machines": 271, "compact": 5180, "sources": 75 }];
 
   // src/engineering.ts
-  var sourceCount = (r3) => r3.plan.tiles?.filter((t3) => t3[2] === "src").length ?? Infinity;
-  var reserveQuotas = (m3) => m3.industrial.reserve ?? (m3.logistics ? m3.industrial.quotas : m3.industrial.quotas.map((n4, i2) => m3.growthStage !== void 0 && i2 < m3.industrial.quotas.length - 2 || m3.foundry && i2 < m3.foundry.previous && !(m3.foundry.pilot && m3.foundry.previous === m3.industrial.quotas.length && m3.foundry.raised?.includes(i2)) ? n4 : Math.min(quotaCeiling(m3), n4 + quotaUnit(m3))));
+  var sourceCount = (r3) => r3.plan.tiles?.filter((t4) => t4[2] === "src").length ?? Infinity;
+  var reserveQuotas = (m3) => m3.industrial.reserve ?? (m3.logistics ? m3.industrial.quotas : m3.industrial.quotas.map((n4, i3) => m3.growthStage !== void 0 && i3 < m3.industrial.quotas.length - 2 || m3.foundry && i3 < m3.foundry.previous && !(m3.foundry.pilot && m3.foundry.previous === m3.industrial.quotas.length && m3.foundry.raised?.includes(i3)) ? n4 : Math.min(quotaCeiling(m3), n4 + quotaUnit(m3))));
   function reserveScore(record, m3) {
     if (!timingCurrent(record, m3) || !record?.windows || record.cadence !== benchmarkCadence) return 0;
     const quota = m3.industrial.quotas, targets = reserveQuotas(m3);
-    const ratios = quota.map((n4, i2) => targets[i2] === n4 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i2])) - n4) / (targets[i2] - n4))));
+    const ratios = quota.map((n4, i3) => targets[i3] === n4 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i3])) - n4) / (targets[i3] - n4))));
     return Math.min(...ratios);
   }
   function hasReserve(record, m3) {
-    return reserveQuotas(m3).some((n4, i2) => n4 > m3.industrial.quotas[i2]) && timingCurrent(record, m3) && !!record?.windows && record.cadence === benchmarkCadence && testedWindows(record).every((w2) => w2.every((n4, i2) => n4 >= reserveQuotas(m3)[i2]));
+    return reserveQuotas(m3).some((n4, i3) => n4 > m3.industrial.quotas[i3]) && timingCurrent(record, m3) && !!record?.windows && record.cadence === benchmarkCadence && testedWindows(record).every((w2) => w2.every((n4, i3) => n4 >= reserveQuotas(m3)[i3]));
   }
   var throughput = (r3) => r3.counts.reduce((sum2, n4) => sum2 + n4, 0);
   function betterIndustrialRate(candidate2, prior, m3) {
@@ -7357,7 +7803,7 @@
     const index = cells.findIndex((c6) => sameTile(c6, from));
     if (index < 0 || !Number.isSafeInteger(to.x) || !Number.isSafeInteger(to.y) || cells.some((c6) => sameTile(c6, to)))
       return;
-    return cells.map((c6, i2) => i2 === index ? { ...c6, x: to.x, y: to.y } : c6);
+    return cells.map((c6, i3) => i3 === index ? { ...c6, x: to.x, y: to.y } : c6);
   }
   function depotAt(cells, lane2 = 0) {
     return cells.find((c6) => c6.id === "hub" && (c6.lane ?? 0) === lane2);
@@ -7370,7 +7816,7 @@
   function extendPlant(previous, floor3, automatic = true) {
     const oldHubs = previous.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
     const targets = floor3.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
-    if (!oldHubs.length || oldHubs.length >= targets.length || oldHubs.some((h2, i2) => h2.lane !== targets[i2].lane))
+    if (!oldHubs.length || oldHubs.length >= targets.length || oldHubs.some((h2, i3) => h2.lane !== targets[i3].lane))
       return;
     const cells = [...previous, ...floor3.filter((c6) => c6.id !== "hub")].map((c6) => ({ ...c6 }));
     const keys = new Set(cells.map(tileKey));
@@ -7387,10 +7833,10 @@
       };
       if (clear(preferred)) spot = preferred;
       for (let r3 = 1; !spot; r3++) {
-        for (let x2 = -r3; x2 <= r3 && !spot; x2++)
-          for (let y2 = -r3; y2 <= r3 && !spot; y2++) {
-            if (Math.max(Math.abs(x2), Math.abs(y2)) !== r3) continue;
-            const p4 = { x: preferred.x + x2, y: preferred.y + y2 };
+        for (let x3 = -r3; x3 <= r3 && !spot; x3++)
+          for (let y3 = -r3; y3 <= r3 && !spot; y3++) {
+            if (Math.max(Math.abs(x3), Math.abs(y3)) !== r3) continue;
+            const p4 = { x: preferred.x + x3, y: preferred.y + y3 };
             if (clear(p4)) spot = p4;
           }
       }
@@ -7420,10 +7866,10 @@
   var growthId = -4;
   var growthSlot = "growth";
   var reviewSlot = (stage) => "growth-review-" + stage;
-  var A3 = "3 2 mul 1 add 3 mul";
+  var A4 = "3 2 mul 1 add 3 mul";
   var B4 = "A 2 2 mul mul";
   var C4 = "A 3 2 mul 1 add mul";
-  var D2 = "A B mul";
+  var D3 = "A B mul";
   var E3 = "3 2 mul 1 add 3 2 2 mul mul div";
   var F3 = "B inv";
   var G3 = "E sq";
@@ -7432,16 +7878,16 @@
   var J4 = "I sq";
   var K = "I conj";
   var L2 = "I 1 i add div";
-  var M4 = "X E add sq";
-  var N2 = "M diff";
-  var O2 = "M X F sub mul";
+  var M5 = "X E add sq";
+  var N3 = "M diff";
+  var O3 = "M X F sub mul";
   var P5 = "O diff";
   var Q3 = "A E row 1 F row mat";
   var R4 = "Q inv";
-  var S3 = "Q trans Q mul";
-  var formulas = { A: A3, B: B4, C: C4, D: D2, E: E3, F: F3, G: G3, H: H2, I: I2, J: J4, K, L: L2, M: M4, N: N2, O: O2, P: P5, Q: Q3, R: R4, S: S3, T: "Q @I E12 add mul R mul" };
+  var S4 = "Q trans Q mul";
+  var formulas = { A: A4, B: B4, C: C4, D: D3, E: E3, F: F3, G: G3, H: H2, I: I2, J: J4, K, L: L2, M: M5, N: N3, O: O3, P: P5, Q: Q3, R: R4, S: S4, T: "Q @I E12 add mul R mul" };
   function expand3(s2) {
-    return s2.split(" ").map((t3) => t3 === "@I" ? "I" : formulas[t3] ? expand3(formulas[t3]) : t3).join(" ");
+    return s2.split(" ").map((t4) => t4 === "@I" ? "I" : formulas[t4] ? expand3(formulas[t4]) : t4).join(" ");
   }
   var growthStages = [
     { name: "Foundry startup", domain: 0, products: ["A", "B"], titles: ["Forged cores", "Rail sections"], raised: [], brief: "Establish the first two production lines.", hint: "One common intermediate supplies both customers." },
@@ -7458,12 +7904,12 @@
   var growthRecipes = growthStages.map((s2) => s2.products.map(expand3));
   var growthOrders = growthStages.map((s2, stage) => {
     const quotas = [], lanes2 = [];
-    for (let i2 = 0; i2 <= stage; i2++) {
-      const g2 = growthStages[i2];
+    for (let i3 = 0; i3 <= stage; i3++) {
+      const g2 = growthStages[i3];
       quotas.push(20, 20);
       for (const [pair2, n4] of g2.raised) quotas[pair2 * 2] = quotas[pair2 * 2 + 1] = n4;
       for (let j = 0; j < 2; j++) {
-        const recipe = growthRecipes[i2][j], target = reference(recipe)[0];
+        const recipe = growthRecipes[i3][j], target = reference(recipe)[0];
         lanes2.push({ name: g2.titles[j], d: g2.domain, recipe, target, goal: str(target), test: (v2) => eq(v2, target), par: 0, count: 20, lead: g2.hint, hint: g2.hint });
       }
     }
@@ -7528,8 +7974,8 @@
     return { contracts: masks.length, total: masks.reduce((sum2, m3) => sum2 + awardCount(m3), 0), counts: achievements.map((a2) => masks.filter((m3) => !!(m3 & a2.bit)).length) };
   }
   var currentCatalogue;
-  var currentKeys = () => currentCatalogue ??= new Map(levels.flatMap((m3, i2) => visibleOrder(i2) ? [[activeOrderKey(i2), { mission: activeMission(i2, m3), index: i2 }]] : []));
-  var previousLabKeys = () => new Map([...lab628Orders.keys(), labSlotIndex(107)].map((i2) => [orderKey(i2), levels[i2]]));
+  var currentKeys = () => currentCatalogue ??= new Map(levels.flatMap((m3, i3) => visibleOrder(i3) ? [[activeOrderKey(i3), { mission: activeMission(i3, m3), index: i3 }]] : []));
+  var previousLabKeys = () => new Map([...lab628Orders.keys(), ...lab629Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), levels[i3]]));
   var frontierKey = (stage) => "growth-phase-" + stage;
   function validAchievementLedger(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -7544,7 +7990,7 @@
     return m3.par >= 4 && costOf(cells) <= m3.par && cells.length > 0 && cells.every((c6) => !["belt", "cross", "tunnelIn", "tunnelOut"].includes(c6.id)) ? 4 : 0;
   }
   function qualified(r3, m3) {
-    if (!m3.industrial || !r3 || !timingCurrent(r3, m3) || r3.cadence !== benchmarkCadence || !r3.plan?.tiles?.length || r3.footprint !== r3.plan.tiles.length || !r3.windows || r3.windows.length !== windowCount || !testedWindows(r3).every((w2) => w2.length === m3.industrial.quotas.length && w2.every((n4, i2) => Number.isInteger(n4) && n4 >= m3.industrial.quotas[i2] && n4 <= windowTicks))) return false;
+    if (!m3.industrial || !r3 || !timingCurrent(r3, m3) || r3.cadence !== benchmarkCadence || !r3.plan?.tiles?.length || r3.footprint !== r3.plan.tiles.length || !r3.windows || r3.windows.length !== windowCount || !testedWindows(r3).every((w2) => w2.length === m3.industrial.quotas.length && w2.every((n4, i3) => Number.isInteger(n4) && n4 >= m3.industrial.quotas[i3] && n4 <= windowTicks))) return false;
     if (r3.plan.cost !== costOf(unpack2(r3.plan.tiles))) return false;
     return true;
   }
@@ -7557,7 +8003,7 @@
     if (goal2 && records2.some((r3) => r3.footprint <= goal2.compact)) mask |= 8;
     if (!m3.logistics && goal2 && records2.some((r3) => sourceCount(r3) <= goal2.sources)) mask |= 16;
     const reserve = reserveQuotas(m3);
-    if (!m3.logistics && reserve.some((n4, i2) => n4 > m3.industrial.quotas[i2]) && records2.some((r3) => testedWindows(r3).every((w2) => w2.every((n4, i2) => n4 >= reserve[i2])))) mask |= 32;
+    if (!m3.logistics && reserve.some((n4, i3) => n4 > m3.industrial.quotas[i3]) && records2.some((r3) => testedWindows(r3).every((w2) => w2.every((n4, i3) => n4 >= reserve[i3])))) mask |= 32;
     if (records2.some((r3) => directAward(m3, unpack2(r3.plan.tiles)))) mask |= 4;
     return mask;
   }
@@ -7577,11 +8023,11 @@
         return cert.complete;
       }
       const counts2 = Array(m3.lanes?.length ?? 1).fill(0);
-      const f2 = new Factory(c6, m3, (ok, _, lane2) => {
+      const f3 = new Factory(c6, m3, (ok, _, lane2) => {
         if (ok) counts2[lane2]++;
       }, e.cadence, 1, void 0, true);
       const limit = Math.max(500, c6.length * 4 + m3.count * 120);
-      for (let i2 = 0; i2 < limit && counts2.some((n4) => n4 < m3.count); i2++) f2.step();
+      for (let i3 = 0; i3 < limit && counts2.some((n4) => n4 < m3.count); i3++) f3.step();
       return counts2.every((n4) => n4 >= m3.count);
     } catch {
       return false;
@@ -7666,10 +8112,10 @@
       }
     }
     const growth2 = read2(growthSlot)?.growth;
-    if (growth2?.records && Array.isArray(growth2.records)) for (let i2 = 0; i2 < Math.min(growth2.records.length, growthOrders.length); i2++) {
-      const m3 = growthOrders[i2], record = growth2.records[i2], archive = growth2.archives?.[i2];
+    if (growth2?.records && Array.isArray(growth2.records)) for (let i3 = 0; i3 < Math.min(growth2.records.length, growthOrders.length); i3++) {
+      const m3 = growthOrders[i3], record = growth2.records[i3], archive = growth2.archives?.[i3];
       try {
-        const key2 = frontierKey(i2);
+        const key2 = frontierKey(i3);
         if (!qualified(record, m3)) {
           if (record && !timingCurrent(record, m3)) addAwards(result, key2, oldMask(key2) & 63);
           continue;
@@ -7681,9 +8127,9 @@
     return result;
   }
   function achievementLabel(key2) {
-    const order3 = currentKeys().get(key2);
-    if (order3) {
-      const m3 = order3.mission;
+    const order4 = currentKeys().get(key2);
+    if (order4) {
+      const m3 = order4.mission;
       return { title: m3.name, kind: m3.logistics ? "Logistics Lab" : m3.task ? "Input Lab" : m3.industrial && !m3.foundry ? "Industrial Contracts" : "Campaign" };
     }
     const old = previousLabKeys().get(key2);
@@ -7705,9 +8151,9 @@
     for (const [from, ch] of channels) {
       const n4 = ch.n;
       for (const d of n4.id === "cross" ? [ch.d] : n4.exits) {
-        const t3 = sim2.outlet(n4, d), port = (d + 2) % 4;
-        if (!t3 || t3.id === "src" || t3.id === "feed" || !t3.inlets.includes(port) || t3.id === "tunnelOut" && sim2.inletSource(t3, port) !== n4) continue;
-        const to = channel(t3, d), next = channels.get(to);
+        const t4 = sim2.outlet(n4, d), port = (d + 2) % 4;
+        if (!t4 || t4.id === "src" || t4.id === "feed" || !t4.inlets.includes(port) || t4.id === "tunnelOut" && sim2.inletSource(t4, port) !== n4) continue;
+        const to = channel(t4, d), next = channels.get(to);
         if (!next) continue;
         const edge = { from, to, port };
         ch.out.push(edge);
@@ -7715,8 +8161,8 @@
       }
     }
     const connected = /* @__PURE__ */ new Set(), queue = [...channels].filter(([_, c6]) => c6.n.id === "hub").map(([k]) => k);
-    for (let i2 = 0; i2 < queue.length; i2++) {
-      const k = queue[i2];
+    for (let i3 = 0; i3 < queue.length; i3++) {
+      const k = queue[i3];
       if (connected.has(k)) continue;
       connected.add(k);
       for (const e of channels.get(k).in) if (!connected.has(e.from)) queue.push(e.from);
@@ -7728,8 +8174,8 @@
       const indegree = new Map([...channels].map(([k, c6]) => [k, c6.in.length]));
       const work = [...indegree].filter(([_, v2]) => v2 === 0).map(([k]) => k), values = /* @__PURE__ */ new Map();
       const groups = /* @__PURE__ */ new Map();
-      for (let i2 = 0; i2 < work.length; i2++) {
-        const k = work[i2], c6 = channels.get(k), n4 = c6.n;
+      for (let i3 = 0; i3 < work.length; i3++) {
+        const k = work[i3], c6 = channels.get(k), n4 = c6.n;
         const args = c6.in.slice().sort((a2, b2) => n4.inlets.indexOf(a2.port) - n4.inlets.indexOf(b2.port)).map((e) => values.get(e.from));
         let v2;
         try {
@@ -7739,7 +8185,7 @@
             else if (["merger", "priorityMerger"].includes(n4.id) && args.every((a2) => eq(a2, args[0]))) v2 = args[0];
             else if (n4.id === "constant" && args.length === 1) v2 = calculateConstant(n4, args[0]);
             else if (n4.id === "pipeline" && (args.length === 1 || args.length === 2)) v2 = calculatePipeline(n4, args[0], args[1]);
-            else if (n4.id === "program" && args.length === 1 && n4.program?.length && n4.program.every((p4) => pure.has(p4))) v2 = n4.program.reduce((x2, p4) => op(p4, x2), args[0]);
+            else if (n4.id === "program" && args.length === 1 && n4.program?.length && n4.program.every((p4) => pure.has(p4))) v2 = n4.program.reduce((x3, p4) => op(p4, x3), args[0]);
             else if (pure.has(n4.id) && args.length === catalog[n4.id][2]) v2 = op(n4.id, args[0], args[1]);
           }
         } catch {
@@ -7782,26 +8228,26 @@
   function normalizeBlock(cells) {
     const keep = cloneCells(cells.filter((c6) => !fixed(c6)));
     if (!keep.length) return [];
-    const x2 = Math.min(...keep.map((c6) => c6.x)), y2 = Math.min(...keep.map((c6) => c6.y));
-    return keep.map((c6) => ({ ...c6, x: c6.x - x2, y: c6.y - y2 }));
+    const x3 = Math.min(...keep.map((c6) => c6.x)), y3 = Math.min(...keep.map((c6) => c6.y));
+    return keep.map((c6) => ({ ...c6, x: c6.x - x3, y: c6.y - y3 }));
   }
   function rotateBlock(cells) {
     if (!cells.length) return [];
     const { height } = dimensions(cells);
     return normalizeBlock(cells.map((c6) => ({ ...c6, x: height - 1 - c6.y, y: c6.x, dir: (c6.dir + 1) % 4 })));
   }
-  function createBlueprint(id2, name2, cells) {
-    const result = { id: id2, name: name2.trim(), tiles: pack(normalizeBlock(cells)) };
+  function createBlueprint(id3, name2, cells) {
+    const result = { id: id3, name: name2.trim(), tiles: pack(normalizeBlock(cells)) };
     if (!validBlueprint(result)) throw Error("Choose a name and a valid block of equipment.");
     return result;
   }
   var integer2 = (n4, min, max) => Number.isSafeInteger(n4) && Number(n4) >= min && Number(n4) <= max;
-  var unaryProgram = (id2) => Object.hasOwn(catalog, id2) && catalog[id2][2] === 1 && !["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub", ...controlIds].includes(id2);
+  var unaryProgram = (id3) => Object.hasOwn(catalog, id3) && catalog[id3][2] === 1 && !["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub", ...controlIds].includes(id3);
   function validBlueprint(b2) {
     if (!b2 || typeof b2 !== "object") return false;
-    const { id: id2, name: name2, tiles } = b2;
-    if (typeof id2 !== "string" || !/^[a-z0-9-]{1,60}$/.test(id2) || typeof name2 !== "string" || !name2.trim() || name2.length > 60 || !Array.isArray(tiles) || !tiles.length || tiles.length > constructionLimit) return false;
-    if (tiles.some((t3) => !Array.isArray(t3) || t3.length < 4 || t3.length > 9 || t3[8] !== void 0 && t3[8] !== null && !Array.isArray(t3[8]))) return false;
+    const { id: id3, name: name2, tiles } = b2;
+    if (typeof id3 !== "string" || !/^[a-z0-9-]{1,60}$/.test(id3) || typeof name2 !== "string" || !name2.trim() || name2.length > 60 || !Array.isArray(tiles) || !tiles.length || tiles.length > constructionLimit) return false;
+    if (tiles.some((t4) => !Array.isArray(t4) || t4.length < 4 || t4.length > 9 || t4[8] !== void 0 && t4[8] !== null && !Array.isArray(t4[8]))) return false;
     let cells;
     try {
       cells = unpack2(tiles);
@@ -7850,8 +8296,8 @@
   function blueprintArray(cells, columns, rows2, gap3) {
     if (!cells.length || cells.some(fixed) || !integer2(columns, 1, 8) || !integer2(rows2, 1, 8) || !integer2(gap3, 0, 12) || cells.length * columns * rows2 > constructionLimit) return;
     const module = normalizeBlock(cells), { width, height } = dimensions(module), result = [];
-    for (let y2 = 0; y2 < rows2; y2++) for (let x2 = 0; x2 < columns; x2++) for (const c6 of cloneCells(module))
-      result.push({ ...c6, x: c6.x + x2 * (width + gap3), y: c6.y + y2 * (height + gap3) });
+    for (let y3 = 0; y3 < rows2; y3++) for (let x3 = 0; x3 < columns; x3++) for (const c6 of cloneCells(module))
+      result.push({ ...c6, x: c6.x + x3 * (width + gap3), y: c6.y + y3 * (height + gap3) });
     return result;
   }
 
@@ -7901,8 +8347,8 @@
       let migrated = false;
       try {
         migrated = legacy?.getItem(migrationFlag) === "1";
-        if (legacy) for (let i2 = 0; i2 < legacy.length; i2++) {
-          const key2 = legacy.key(i2);
+        if (legacy) for (let i3 = 0; i3 < legacy.length; i3++) {
+          const key2 = legacy.key(i3);
           if (key2?.startsWith("mf:") && key2 !== migrationFlag) {
             const v2 = legacy.getItem(key2);
             if (v2 !== null) old.set(key2, v2);
@@ -7945,8 +8391,8 @@
           const data = /* @__PURE__ */ new Map();
           records2.onsuccess = () => {
             if (keys.readyState !== "done") return;
-            for (let i2 = 0; i2 < keys.result.length; i2++) {
-              const k = keys.result[i2], v2 = records2.result[i2];
+            for (let i3 = 0; i3 < keys.result.length; i3++) {
+              const k = keys.result[i3], v2 = records2.result[i3];
               if (typeof k === "string" && typeof v2 === "string") data.set(k, v2);
             }
             if (!data.has(schema)) {
@@ -8095,7 +8541,7 @@
     removeLegacy(prefix2) {
       if (this.mode !== "indexeddb" || !this.fallback) return;
       try {
-        const keys = Array.from({ length: this.fallback.length }, (_, i2) => this.fallback.key(i2));
+        const keys = Array.from({ length: this.fallback.length }, (_, i3) => this.fallback.key(i3));
         for (const k of keys) if (k?.startsWith(prefix2)) this.fallback.removeItem(k);
         const old = JSON.parse(this.fallback.getItem(profileIndex) ?? "null");
         if (Array.isArray(old)) this.fallback.setItem(profileIndex, JSON.stringify(old.filter((p4) => p4?.key !== prefix2)));
@@ -8116,8 +8562,8 @@
     const w2 = Math.max(12, x1 - x0 + 5), h2 = Math.max(9, y1 - y0 + 5), scale2 = Math.min(width / w2, height / h2);
     return { scale: scale2, left: width / 2 - (x0 + x1) / 2 * scale2, top: height / 2 - (y0 + y1) / 2 * scale2, width, height };
   }
-  function mapPoint(p4, x2, y2) {
-    return { x: (x2 - p4.left) / p4.scale, y: (y2 - p4.top) / p4.scale };
+  function mapPoint(p4, x3, y3) {
+    return { x: (x3 - p4.left) / p4.scale, y: (y3 - p4.top) / p4.scale };
   }
   function cameraView(cam2, width, height) {
     return { x: (width / 2 - cam2.x) / cam2.s, y: (height / 2 - cam2.y) / cam2.s, s: cam2.s };
@@ -8135,13 +8581,13 @@
     ctx2.fillStyle = "#e3e7df";
     ctx2.fillRect(0, 0, p4.width, p4.height);
     if (site?.bounds) {
-      const [x2, y2, z5, w2] = site.bounds;
+      const [x3, y3, z6, w2] = site.bounds;
       ctx2.fillStyle = "#74827d44";
       ctx2.fillRect(0, 0, p4.width, p4.height);
       ctx2.fillStyle = "#e3e7df";
-      ctx2.fillRect(left + (x2 - 0.5) * scale2, top + (y2 - 0.5) * scale2, (z5 - x2 + 1) * scale2, (w2 - y2 + 1) * scale2);
+      ctx2.fillRect(left + (x3 - 0.5) * scale2, top + (y3 - 0.5) * scale2, (z6 - x3 + 1) * scale2, (w2 - y3 + 1) * scale2);
       ctx2.strokeStyle = "#6e8580";
-      ctx2.strokeRect(left + (x2 - 0.5) * scale2, top + (y2 - 0.5) * scale2, (z5 - x2 + 1) * scale2, (w2 - y2 + 1) * scale2);
+      ctx2.strokeRect(left + (x3 - 0.5) * scale2, top + (y3 - 0.5) * scale2, (z6 - x3 + 1) * scale2, (w2 - y3 + 1) * scale2);
       ctx2.fillStyle = "#c2a27d";
       for (const [a2, b2, d, e] of site.walls ?? []) ctx2.fillRect(left + (a2 - 0.5) * scale2, top + (b2 - 0.5) * scale2, (d - a2 + 1) * scale2, (e - b2 + 1) * scale2);
     }
@@ -8149,9 +8595,9 @@
     const tile = Math.max(1.15, Math.min(11, scale2 * 0.86));
     for (const c6 of cells) {
       if (c6.id === "hub" || c6.id === "feed") continue;
-      const { x: x2, y: y2 } = marker(c6);
+      const { x: x3, y: y3 } = marker(c6);
       ctx2.fillStyle = c6.id === "belt" || c6.id === "cross" ? "#61777b" : c6.id === "src" ? "#248b74" : "#cb7440";
-      ctx2.fillRect(x2 - tile / 2, y2 - tile / 2, tile, tile);
+      ctx2.fillRect(x3 - tile / 2, y3 - tile / 2, tile, tile);
     }
   }
   function drawMinimapOverlay(ctx2, p4, terminals2, cam2, width, height, focus, failed) {
@@ -8161,39 +8607,39 @@
     ctx2.fillStyle = "#c44938";
     for (const c6 of failed) {
       if (c6.id === "hub" || c6.id === "feed") continue;
-      const { x: x3, y: y3 } = marker(c6);
-      ctx2.fillRect(x3 - tile / 2, y3 - tile / 2, tile, tile);
+      const { x: x4, y: y4 } = marker(c6);
+      ctx2.fillRect(x4 - tile / 2, y4 - tile / 2, tile, tile);
     }
     const v2 = cameraView(cam2, width, height);
-    const x2 = left + (v2.x - width / (2 * cam2.s)) * scale2, y2 = top + (v2.y - height / (2 * cam2.s)) * scale2, w2 = width / cam2.s * scale2, h2 = height / cam2.s * scale2;
+    const x3 = left + (v2.x - width / (2 * cam2.s)) * scale2, y3 = top + (v2.y - height / (2 * cam2.s)) * scale2, w2 = width / cam2.s * scale2, h2 = height / cam2.s * scale2;
     ctx2.fillStyle = "#fbfff838";
-    ctx2.fillRect(x2, y2, w2, h2);
+    ctx2.fillRect(x3, y3, w2, h2);
     ctx2.strokeStyle = "#167b65";
     ctx2.lineWidth = 1.5;
-    ctx2.strokeRect(x2, y2, w2, h2);
+    ctx2.strokeRect(x3, y3, w2, h2);
     for (const c6 of terminals2) {
-      const { x: x3, y: y3 } = marker(c6), r3 = Math.max(3, Math.min(6, scale2 * 0.5));
+      const { x: x4, y: y4 } = marker(c6), r3 = Math.max(3, Math.min(6, scale2 * 0.5));
       ctx2.beginPath();
-      ctx2.arc(x3, y3, r3, 0, Math.PI * 2);
+      ctx2.arc(x4, y4, r3, 0, Math.PI * 2);
       ctx2.fillStyle = c6.id === "hub" ? "#ffc63d" : "#5cc3ff";
       ctx2.fill();
       ctx2.strokeStyle = c6.id === "hub" && (c6.lane ?? 0) === focus ? "#26363a" : "#6d7773";
       ctx2.lineWidth = c6.id === "hub" && (c6.lane ?? 0) === focus ? 2 : 1;
       ctx2.stroke();
-      if (scale2 >= 3 || terminals2.every((t3) => t3 === c6 || Math.hypot(t3.x - c6.x, t3.y - c6.y) * scale2 >= 13)) {
+      if (scale2 >= 3 || terminals2.every((t4) => t4 === c6 || Math.hypot(t4.x - c6.x, t4.y - c6.y) * scale2 >= 13)) {
         ctx2.font = "700 9px Space, sans-serif";
         ctx2.textAlign = "left";
         ctx2.textBaseline = "middle";
         ctx2.fillStyle = "#243139";
         const text = c6.id === "hub" ? c6.lane === void 0 ? "D" : "D" + (c6.lane + 1) : c6.res ?? "X";
-        const tx = x3 + r3 + 2;
+        const tx = x4 + r3 + 2;
         if (tx + ctx2.measureText(text).width > p4.width) {
           ctx2.textAlign = "right";
-          ctx2.fillText(text, x3 - r3 - 2, y3);
-        } else ctx2.fillText(text, tx, y3);
+          ctx2.fillText(text, x4 - r3 - 2, y4);
+        } else ctx2.fillText(text, tx, y4);
       }
     }
-    if (x2 + w2 < 0 || y2 + h2 < 0 || x2 > p4.width || y2 > p4.height) {
+    if (x3 + w2 < 0 || y3 + h2 < 0 || x3 > p4.width || y3 > p4.height) {
       ctx2.fillStyle = "#243139";
       ctx2.font = "700 10px Space, sans-serif";
       ctx2.textAlign = "center";
@@ -8203,11 +8649,12 @@
   }
 
   // src/backups.ts
-  var ordersBySlot = new Map(levels.map((m3, i2) => [orderKey(i2), m3]));
-  for (const [i2, m3] of revised) ordersBySlot.set(revisionKey(i2), m3);
-  for (const [i2, m3] of campaign5) ordersBySlot.set(campaign5Key(i2), m3);
-  for (const [i2, m3] of foundationCampaign) ordersBySlot.set(foundationKey(i2), m3);
-  for (const [i2, m3] of lab628Orders) ordersBySlot.set(lab628Key(i2), m3);
+  var ordersBySlot = new Map(levels.map((m3, i3) => [orderKey(i3), m3]));
+  for (const [i3, m3] of revised) ordersBySlot.set(revisionKey(i3), m3);
+  for (const [i3, m3] of campaign5) ordersBySlot.set(campaign5Key(i3), m3);
+  for (const [i3, m3] of foundationCampaign) ordersBySlot.set(foundationKey(i3), m3);
+  for (const [i3, m3] of lab628Orders) ordersBySlot.set(lab628Key(i3), m3);
+  for (const [i3, m3] of lab629Orders) ordersBySlot.set(lab629Key(i3), m3);
   var orderSlots = new Set(ordersBySlot.keys());
   var dateSlot = (s2) => /^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s2) && validDate(s2.slice(-10));
   var reviewStage = (s2) => {
@@ -8216,18 +8663,18 @@
   };
   var workshopSlot = (s2) => s2 === growthSlot || reviewStage(s2) !== void 0 || orderSlots.has(s2) || /^map-[123]$/.test(s2) || dateSlot(s2) || s2.startsWith("build[") && s2.length <= 1805;
   var object = (a2) => typeof a2 === "object" && a2 !== null && !Array.isArray(a2);
-  var int3 = (n4, min, max) => Number.isSafeInteger(n4) && Number(n4) >= min && Number(n4) <= max;
-  var numberField = (o, k, min, max) => o[k] === void 0 || int3(o[k], min, max);
+  var int4 = (n4, min, max) => Number.isSafeInteger(n4) && Number(n4) >= min && Number(n4) <= max;
+  var numberField = (o, k, min, max) => o[k] === void 0 || int4(o[k], min, max);
   function validCells(cells) {
     if (!Array.isArray(cells) || !cells.length || cells.length > constructionLimit) return false;
     const keys = /* @__PURE__ */ new Set(), hubs = /* @__PURE__ */ new Set(), feeds = /* @__PURE__ */ new Set();
     for (const c6 of cells) {
-      if (!object(c6) || !int3(c6.x, -1e9, 1e9) || !int3(c6.y, -1e9, 1e9) || typeof c6.id !== "string" || !Object.hasOwn(catalog, c6.id) || !int3(c6.dir, 0, 3) || !numberField(c6, "lane", 0, Math.max(31, growthMaxDepots - 1)) || !numberField(c6, "mode", 0, (modeCount(c6.id) ?? filters.length) - 1) || c6.flip !== void 0 && typeof c6.flip !== "boolean") return false;
+      if (!object(c6) || !int4(c6.x, -1e9, 1e9) || !int4(c6.y, -1e9, 1e9) || typeof c6.id !== "string" || !Object.hasOwn(catalog, c6.id) || !int4(c6.dir, 0, 3) || !numberField(c6, "lane", 0, Math.max(31, growthMaxDepots - 1)) || !numberField(c6, "mode", 0, (modeCount(c6.id) ?? filters.length) - 1) || c6.flip !== void 0 && typeof c6.flip !== "boolean") return false;
       if ((c6.id === "src" || c6.id === "register") && c6.res !== void 0 && !resources(6).includes(c6.res) && !/^[-+]?\d{1,9}$/.test(String(c6.res))) return false;
       if (c6.id === "src" && typeof c6.res !== "string") return false;
       if (processorProblem(c6, 6)) return false;
       if (c6.id === "feed") {
-        if (!int3(c6.lane, 0, 31) || c6.res !== "S" + (c6.lane + 1) && (c6.lane > 1 || c6.res !== (c6.lane ? "Y" : "X")) || feeds.has(c6.lane)) return false;
+        if (!int4(c6.lane, 0, 31) || c6.res !== "S" + (c6.lane + 1) && (c6.lane > 1 || c6.res !== (c6.lane ? "Y" : "X")) || feeds.has(c6.lane)) return false;
         feeds.add(c6.lane);
       }
       if (c6.id === "hub") {
@@ -8235,7 +8682,7 @@
         if (hubs.has(lane2)) return false;
         hubs.add(lane2);
       }
-      if (c6.program !== void 0 && (!Array.isArray(c6.program) || c6.program.length > 4 || c6.program.some((id2) => typeof id2 !== "string" || !Object.hasOwn(catalog, id2) || catalog[id2][2] !== 1 || ["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub", ...controlIds].includes(id2)))) return false;
+      if (c6.program !== void 0 && (!Array.isArray(c6.program) || c6.program.length > 4 || c6.program.some((id3) => typeof id3 !== "string" || !Object.hasOwn(catalog, id3) || catalog[id3][2] !== 1 || ["program", "belt", "split", "lag", "sum", "filter", "register", "delta", "hub", ...controlIds].includes(id3)))) return false;
       const k = c6.x + "," + c6.y;
       if (keys.has(k)) return false;
       keys.add(k);
@@ -8262,19 +8709,19 @@
     return !expected || cells.filter((c6) => c6.id === "hub").length === expected.hubs && cells.filter((c6) => c6.id === "feed").length === expected.feeds;
   }
   function validProduction(r3, slot2, expected, mission2) {
-    if (!object(r3) || r3.commissionVersion !== void 0 && r3.commissionVersion !== commissionVersion || r3.timingVersion !== void 0 && r3.timingVersion !== timingVersion || r3.cadence !== void 0 && r3.cadence !== benchmarkCadence || !Array.isArray(r3.counts) || r3.counts.length !== (expected?.hubs ?? 1) || r3.counts.some((n4) => !int3(n4, 1, sampleTicks)) || !object(r3.plan) || !int3(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || !int3(r3.footprint, 1, constructionLimit) || r3.plan.tiles.length !== r3.footprint || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
+    if (!object(r3) || r3.commissionVersion !== void 0 && r3.commissionVersion !== commissionVersion || r3.timingVersion !== void 0 && r3.timingVersion !== timingVersion || r3.cadence !== void 0 && r3.cadence !== benchmarkCadence || !Array.isArray(r3.counts) || r3.counts.length !== (expected?.hubs ?? 1) || r3.counts.some((n4) => !int4(n4, 1, sampleTicks)) || !object(r3.plan) || !int4(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || !int4(r3.footprint, 1, constructionLimit) || r3.plan.tiles.length !== r3.footprint || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
     const industry = (mission2 ?? ordersBySlot.get(slot2))?.industrial;
     if (r3.balanceVersion !== void 0 && r3.balanceVersion !== industry?.balanceVersion) return false;
     const validQuotas = industry && (r3.balanceVersion === void 0 ? industry.previousQuotas ?? industry.quotas : industry.quotas);
     if (industry) {
-      if (r3.cadence !== benchmarkCadence || !Array.isArray(r3.windows) || r3.windows.length !== windowCount || r3.windows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n4, i2) => !int3(n4, validQuotas[i2], windowTicks))) || r3.counts.some((n4, i2) => n4 !== r3.windows.reduce((sum2, w2) => sum2 + w2[i2], 0))) return false;
+      if (r3.cadence !== benchmarkCadence || !Array.isArray(r3.windows) || r3.windows.length !== windowCount || r3.windows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n4, i3) => !int4(n4, validQuotas[i3], windowTicks))) || r3.counts.some((n4, i3) => n4 !== r3.windows.reduce((sum2, w2) => sum2 + w2[i3], 0))) return false;
     }
-    if (r3.stabilityWindows !== void 0 && (!industry || r3.commissionVersion !== commissionVersion || !Array.isArray(r3.stabilityWindows) || r3.stabilityWindows.length !== stabilityWindowCount || r3.stabilityWindows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n4, i2) => !int3(n4, validQuotas[i2], windowTicks))))) return false;
+    if (r3.stabilityWindows !== void 0 && (!industry || r3.commissionVersion !== commissionVersion || !Array.isArray(r3.stabilityWindows) || r3.stabilityWindows.length !== stabilityWindowCount || r3.stabilityWindows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n4, i3) => !int4(n4, validQuotas[i3], windowTicks))))) return false;
     const logistics = (mission2 ?? ordersBySlot.get(slot2))?.logistics;
     if (logistics && r3.stabilityWindows !== void 0) return false;
     if (logistics) {
       const o = r3.freightOrigins;
-      if (!Array.isArray(o) || o.length !== windowCount || o.some((w2, j) => !Array.isArray(w2) || w2.length !== logistics.customers.length || w2.some((a2, i2) => !Array.isArray(a2) || a2.length !== logistics.sources.length || a2.some((n4, k) => !int3(n4, 0, windowTicks) || !logistics.customers[i2].allowed.includes(k) && n4 !== 0) || a2.reduce((s2, n4) => s2 + n4, 0) !== (logistics.customers[i2].product !== void 0 ? 0 : r3.windows[j][i2]) || Object.entries(logistics.customers[i2].minimum ?? {}).some(([k, n4]) => a2[+k] < n4))) || r3.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < logistics.minTotal)) return false;
+      if (!Array.isArray(o) || o.length !== windowCount || o.some((w2, j) => !Array.isArray(w2) || w2.length !== logistics.customers.length || w2.some((a2, i3) => !Array.isArray(a2) || a2.length !== logistics.sources.length || a2.some((n4, k) => !int4(n4, 0, windowTicks) || !logistics.customers[i3].allowed.includes(k) && n4 !== 0) || a2.reduce((s2, n4) => s2 + n4, 0) !== (logistics.customers[i3].product !== void 0 ? 0 : r3.windows[j][i3]) || Object.entries(logistics.customers[i3].minimum ?? {}).some(([k, n4]) => a2[+k] < n4))) || r3.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < logistics.minTotal)) return false;
     }
     try {
       const c6 = unpack2(r3.plan.tiles);
@@ -8286,16 +8733,16 @@
         if (requires !== !!r3.stabilityWindows) return false;
       }
       if (m3?.lanes?.some((l) => l.cycle)) {
-        const test = new ProductionTest(c6, m3);
-        while (!test.done) test.step();
-        const actual = test.record();
+        const test2 = new ProductionTest(c6, m3);
+        while (!test2.done) test2.step();
+        const actual = test2.record();
         if (!actual || JSON.stringify(actual.windows) !== JSON.stringify(r3.windows) || JSON.stringify(actual.stabilityWindows) !== JSON.stringify(r3.stabilityWindows)) return false;
       }
       if (logistics?.revision) {
         const m4 = mission2 ?? ordersBySlot.get(slot2);
-        const test = new ProductionTest(c6, m4, false, 0, r3.commissionVersion === void 0);
-        while (!test.done) test.step();
-        const actual = test.record();
+        const test2 = new ProductionTest(c6, m4, false, 0, r3.commissionVersion === void 0);
+        while (!test2.done) test2.step();
+        const actual = test2.record();
         if (!actual || JSON.stringify(actual.windows) !== JSON.stringify(r3.windows) || JSON.stringify(actual.freightOrigins) !== JSON.stringify(r3.freightOrigins) || JSON.stringify(actual.freightRegimes) !== JSON.stringify(r3.freightRegimes)) return false;
       }
     } catch {
@@ -8304,13 +8751,13 @@
     return true;
   }
   function validWorkshop(v2, slot2) {
-    if (!object(v2) || v2.commissionVersion !== void 0 && v2.commissionVersion !== commissionVersion || !validCells(v2.cells) || !int3(v2.count ?? 0, 0, 1e9) || v2.done !== void 0 && typeof v2.done !== "boolean" || v2.cleared !== void 0 && typeof v2.cleared !== "boolean" || !numberField(v2, "best", 0, constructionLimit) || !numberField(v2, "finishedCost", 0, constructionLimit) || !numberField(v2, "seed", 0, 4294967295) || !numberField(v2, "compactBest", 1, constructionLimit) || v2.view !== void 0 && !validView(v2.view) || v2.viewpoints !== void 0 && (!Array.isArray(v2.viewpoints) || v2.viewpoints.length > 12 || v2.viewpoints.some((m4) => !object(m4) || typeof m4.name !== "string" || !m4.name.trim() || m4.name.length > 24 || !validView(m4.view)))) return false;
+    if (!object(v2) || v2.commissionVersion !== void 0 && v2.commissionVersion !== commissionVersion || !validCells(v2.cells) || !int4(v2.count ?? 0, 0, 1e9) || v2.done !== void 0 && typeof v2.done !== "boolean" || v2.cleared !== void 0 && typeof v2.cleared !== "boolean" || !numberField(v2, "best", 0, constructionLimit) || !numberField(v2, "finishedCost", 0, constructionLimit) || !numberField(v2, "seed", 0, 4294967295) || !numberField(v2, "compactBest", 1, constructionLimit) || v2.view !== void 0 && !validView(v2.view) || v2.viewpoints !== void 0 && (!Array.isArray(v2.viewpoints) || v2.viewpoints.length > 12 || v2.viewpoints.some((m4) => !object(m4) || typeof m4.name !== "string" || !m4.name.trim() || m4.name.length > 24 || !validView(m4.view)))) return false;
     const growth2 = slot2 === growthSlot ? v2.growth : void 0;
     if (slot2 === growthSlot) {
       if (!object(growth2) || !validGrowthStage(growth2.stage) || !Array.isArray(growth2.records) || !Array.isArray(growth2.archives) || growth2.records.length < growth2.stage || growth2.records.length > growth2.stage + 1 || growth2.archives.length !== growth2.records.length) return false;
-      for (let i2 = 0; i2 < growth2.records.length; i2++) {
-        const m4 = growthOrders[i2], term = { hubs: m4.lanes.length, feeds: 0 }, archive = growth2.archives[i2];
-        if (!validProduction(growth2.records[i2], slot2, term, m4) || !object(archive) || !validProduction(archive.production, slot2, term, m4) || !object(archive.engineering) || Object.keys(archive.engineering).some((k) => !["compact", "supply"].includes(k)) || !archive.engineering.compact || !archive.engineering.supply || !Object.values(archive.engineering).every((r3) => validProduction(r3, slot2, term, m4))) return false;
+      for (let i3 = 0; i3 < growth2.records.length; i3++) {
+        const m4 = growthOrders[i3], term = { hubs: m4.lanes.length, feeds: 0 }, archive = growth2.archives[i3];
+        if (!validProduction(growth2.records[i3], slot2, term, m4) || !object(archive) || !validProduction(archive.production, slot2, term, m4) || !object(archive.engineering) || Object.keys(archive.engineering).some((k) => !["compact", "supply"].includes(k)) || !archive.engineering.compact || !archive.engineering.supply || !Object.values(archive.engineering).every((r3) => validProduction(r3, slot2, term, m4))) return false;
       }
       const current = growth2.records[growth2.stage];
       if ((v2.done || v2.cleared || v2.best > 0 || v2.plan || v2.production || v2.engineering) && !current) return false;
@@ -8320,9 +8767,9 @@
     const m3 = slot2 === growthSlot ? growthOrders[growth2.stage] : review !== void 0 ? growthOrders[review] : ordersBySlot.get(slot2);
     const expected = slot2 === growthSlot || review !== void 0 ? { hubs: m3.lanes.length, feeds: 0 } : expectedTerminals(slot2);
     if (!topology(v2.cells, expected) || !processorFloor(v2.cells, slot2, m3) || m3?.logistics && floorProblem(m3.logistics, v2.cells)) return false;
-    if (v2.probes !== void 0 && (!Array.isArray(v2.probes) || v2.probes.length > 5 || v2.probes.some((a2) => !Array.isArray(a2) || a2.length < 1 || a2.length > 6 || a2.some((n4) => !int3(n4, -1e9, 1e9))))) return false;
+    if (v2.probes !== void 0 && (!Array.isArray(v2.probes) || v2.probes.length > 5 || v2.probes.some((a2) => !Array.isArray(a2) || a2.length < 1 || a2.length > 6 || a2.some((n4) => !int4(n4, -1e9, 1e9))))) return false;
     if (v2.plan !== void 0) {
-      if (!object(v2.plan) || !int3(v2.plan.cost, 0, constructionLimit) || v2.plan.certified !== void 0 && typeof v2.plan.certified !== "boolean") return false;
+      if (!object(v2.plan) || !int4(v2.plan.cost, 0, constructionLimit) || v2.plan.certified !== void 0 && typeof v2.plan.certified !== "boolean") return false;
       if (v2.plan.tiles !== void 0 && (!Array.isArray(v2.plan.tiles) || v2.plan.tiles.length > constructionLimit || v2.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9))) return false;
       try {
         const cells = v2.plan.tiles ? unpack2(v2.plan.tiles) : v2.cells;
@@ -8333,7 +8780,7 @@
     }
     if (v2.masteryEvidence !== void 0) {
       const e = v2.masteryEvidence;
-      if (!m3 || !object(e) || !object(e.plan) || !int3(e.plan.cost, 0, constructionLimit) || !Array.isArray(e.plan.tiles) || e.plan.tiles.length > constructionLimit || e.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
+      if (!m3 || !object(e) || !object(e.plan) || !int4(e.plan.cost, 0, constructionLimit) || !Array.isArray(e.plan.tiles) || e.plan.tiles.length > constructionLimit || e.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
       try {
         const c6 = unpack2(e.plan.tiles);
         if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, m3) || !validMasteryEvidence(m3, slot2, { plan: { cost: e.plan.cost, tiles: e.plan.tiles, certified: e.plan.certified }, cadence: e.cadence }, true)) return false;
@@ -8345,13 +8792,13 @@
     if (v2.production !== void 0 && !validProduction(v2.production, slot2, expected, m3)) return false;
     if (v2.loadTrial !== void 0) {
       const r3 = v2.loadTrial;
-      if (!m3 || !object(r3) || !(r3.version === loadTrialVersion && supportsLoadTrial(m3) || r3.version === legacyLoadTrialVersion && supportsLegacyLoadTrial(m3)) || !object(r3.plan) || !int3(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || r3.plan.tiles.length > constructionLimit || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
+      if (!m3 || !object(r3) || !(r3.version === loadTrialVersion && supportsLoadTrial(m3) || r3.version === legacyLoadTrialVersion && supportsLegacyLoadTrial(m3)) || !object(r3.plan) || !int4(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || r3.plan.tiles.length > constructionLimit || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
       try {
         const cells = unpack2(r3.plan.tiles);
         if (!validCells(cells) || !topology(cells, expected) || !processorFloor(cells, slot2, m3) || costOf(cells) !== r3.plan.cost) return false;
-        const t3 = new LoadTrial(cells, m3, false, r3.version);
-        while (!t3.done) t3.step();
-        const actual = t3.record();
+        const t4 = new LoadTrial(cells, m3, false, r3.version);
+        while (!t4.done) t4.step();
+        const actual = t4.record();
         if (!actual || JSON.stringify(actual.windows) !== JSON.stringify(r3.windows)) return false;
       } catch {
         return false;
@@ -8384,15 +8831,15 @@
     const b2 = JSON.parse(text);
     if (!object(b2) || b2.format !== "mathematica-factory-save" || b2.schema !== 1 || !object(b2.profile) || !Array.isArray(b2.entries) || b2.entries.length > 2e4) throw Error("Not a supported Mathematica Factory backup.");
     const p4 = b2.profile;
-    if (typeof p4.name !== "string" || !p4.name.trim() || p4.name.length > 128 || (!int3(p4.active, growthId, levels.length - 1) || p4.active === -3) || !int3(p4.legacy, 0, 6) || !int3(p4.stars, 0, 1e4) || !numberField(p4, "starCredits", 0, 1e4) || p4.campaignPath !== void 0 && typeof p4.campaignPath !== "boolean" || p4.campaign5 !== void 0 && typeof p4.campaign5 !== "boolean" || p4.activeEdition !== void 0 && !["current", "revision4", "original"].includes(p4.activeEdition) || p4.dailySlot !== void 0 && (typeof p4.dailySlot !== "string" || !dateSlot(p4.dailySlot))) throw Error("Invalid profile metadata.");
+    if (typeof p4.name !== "string" || !p4.name.trim() || p4.name.length > 128 || (!int4(p4.active, growthId, levels.length - 1) || p4.active === -3) || !int4(p4.legacy, 0, 6) || !int4(p4.stars, 0, 1e4) || !numberField(p4, "starCredits", 0, 1e4) || p4.campaignPath !== void 0 && typeof p4.campaignPath !== "boolean" || p4.campaign5 !== void 0 && typeof p4.campaign5 !== "boolean" || p4.activeEdition !== void 0 && !["current", "revision4", "original"].includes(p4.activeEdition) || p4.dailySlot !== void 0 && (typeof p4.dailySlot !== "string" || !dateSlot(p4.dailySlot))) throw Error("Invalid profile metadata.");
     const seen = /* @__PURE__ */ new Set();
     for (const row of b2.entries) {
       if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || typeof row[1] !== "string" || seen.has(row[0])) throw Error("Invalid or duplicate save entry.");
-      const [key2, raw2] = row;
+      const [key2, raw3] = row;
       seen.add(key2);
       let value;
       try {
-        value = JSON.parse(raw2);
+        value = JSON.parse(raw3);
       } catch {
         throw Error("Unreadable entry: " + key2.slice(0, 40));
       }
@@ -8404,7 +8851,7 @@
       } else if (key2 === "achievements") {
         if (object(value)) {
           const oldSlots = new Set([...qualityCampaign.keys(), ...lateFoundrySlots, ...foundationCampaign.keys()].map(orderKey));
-          value = Object.fromEntries(Object.entries(value).filter(([k, mask]) => !oldSlots.has(k) || !int3(mask, 1, 63)));
+          value = Object.fromEntries(Object.entries(value).filter(([k, mask]) => !oldSlots.has(k) || !int4(mask, 1, 63)));
         }
         valid = validAchievementLedger(value);
         if (valid) row[1] = JSON.stringify(value);
@@ -8413,9 +8860,9 @@
       else if (key2 === "graphics") valid = ["auto", "full", "economy"].includes(value);
       else if (key2 === "minimap") valid = ["auto", "always", "off", "hidden"].includes(value);
       else if (key2 === "research") valid = validResearch(value);
-      else if (key2 === "active") valid = int3(value, growthId, levels.length - 1);
-      else if (key2 === "lastCampaign") valid = int3(value, 0, 223);
-      else if (key2 === "hints") valid = object(value) && Object.entries(value).every(([k, n4]) => (orderSlots.has(k) || dateSlot(k) || /^growth-phase-\d+$/.test(k) && validGrowthStage(Number(k.slice(13)))) && int3(n4, 0, 3));
+      else if (key2 === "active") valid = int4(value, growthId, levels.length - 1);
+      else if (key2 === "lastCampaign") valid = int4(value, 0, 223);
+      else if (key2 === "hints") valid = object(value) && Object.entries(value).every(([k, n4]) => (orderSlots.has(k) || dateSlot(k) || /^growth-phase-\d+$/.test(k) && validGrowthStage(Number(k.slice(13)))) && int4(n4, 0, 3));
       if (!valid) throw Error("Invalid save entry: " + key2.slice(0, 40));
     }
     for (const [key2] of b2.entries) {
@@ -8428,7 +8875,7 @@
     return makeBackup({
       name: p4.name.trim(),
       last: Date.now(),
-      completed: int3(p4.completed, 0, 1e4) ? p4.completed : 0,
+      completed: int4(p4.completed, 0, 1e4) ? p4.completed : 0,
       active: p4.active,
       legacy: p4.legacy,
       stars: p4.stars,
@@ -8467,9 +8914,10 @@
   function buy(earned, owned, slot2, tier) {
     const v5 = /^v5-order-(\d+)$/.exec(slot2);
     const currentOrder = v5 && campaign5.has(Number(v5[1])) && campaign5Key(Number(v5[1])) === slot2;
-    const f2 = /^v623-order-(\d+)$/.exec(slot2), foundationOrder = f2 && foundationCampaign.has(Number(f2[1])) && foundationKey(Number(f2[1])) === slot2;
+    const f3 = /^v623-order-(\d+)$/.exec(slot2), foundationOrder = f3 && foundationCampaign.has(Number(f3[1])) && foundationKey(Number(f3[1])) === slot2;
     const l = /^v628-order-(\d+)$/.exec(slot2), labOrder = l && lab628Orders.has(Number(l[1])) && lab628Key(Number(l[1])) === slot2;
-    if (!labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    const o = /^v629-order-(\d+)$/.exec(slot2), objectOrder = o && lab629Orders.has(Number(o[1])) && lab629Key(Number(o[1])) === slot2;
+    if (!objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
     const mask = owned[slot2] ?? 0;
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
@@ -8767,7 +9215,7 @@
     }
     if (m3.task) {
       if (m3.task.lead) return [m3.task.lead, m3.task.hint];
-      const j = inputOrders.findIndex((order3) => order3.task === m3.task);
+      const j = inputOrders.findIndex((order4) => order4.task === m3.task);
       return [labLeads[j], labBuilds[j]];
     }
     if (m3.name === "Daily challenge") {
@@ -8797,22 +9245,22 @@
         m3.hint + (m3.d === 0 ? " " + extra[j] : m3.d === 1 ? " Use the reciprocal of the base denominator." : m3.d === 3 ? " The linear multiplier is " + [5, 8, 7, 11, 10, 13][j] + "." : "")
       ];
     }
-    const i2 = baseOrders.indexOf(m3);
-    const basic = leads[m3.d][i2 % 32];
-    if (i2 === 99)
+    const i3 = baseOrders.indexOf(m3);
+    const basic = leads[m3.d][i3 % 32];
+    if (i3 === 99)
       return [
         basic,
         "Build U = 2X + 2. Split U and add X to one copy. Multiply the two streams to get U(U + X)."
       ];
-    if (i2 === 100) return [basic, "Cube X and subtract a separate X. The roots are \u22121, 0 and 1."];
-    if (i2 === 65) return [basic, "Multiply 2 by i, then subtract that result from 3. Put 3 on A."];
+    if (i3 === 100) return [basic, "Cube X and subtract a separate X. The roots are \u22121, 0 and 1."];
+    if (i3 === 65) return [basic, "Multiply 2 by i, then subtract that result from 3. Put 3 on A."];
     if (!m3.recipe) return [basic, m3.hint];
     const note = m3.recipe.includes("prod") ? " Set Accumulator to Product for running products." : m3.recipe.includes("sum") ? " Use Accumulator in Sum mode." : m3.recipe.includes("rec") ? " Set the recurrence inputs in the order shown." : m3.recipe.includes("comp") ? " Connect the outer function to A of Compose." : "";
     return [basic, "Build from the inside out.\n" + construction(m3.recipe) + note];
   }
 
   // src/notation.ts
-  function entry2([n4, d]) {
+  function entry3([n4, d]) {
     const sign3 = n4 < 0n ? "\u2212" : "";
     const mag = String(n4 < 0n ? -n4 : n4);
     const number = d === 1n ? mag : '<span class="ratio"><span>' + mag + "</span><span>" + d + "</span></span>";
@@ -8827,19 +9275,19 @@
     const rows2 = v2.k === "m" ? 2 : 1;
     const cells = v2.v.map(([n4, d]) => String(n4) + (d === 1n ? "" : "/" + d));
     const description = (rows2 === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows2 === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
-    const content = arrayFrame(v2.v.map(entry2).join(""), description);
+    const content = arrayFrame(v2.v.map(entry3).join(""), description);
     if (!expand4) return content;
     return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
   }
-  function plot(f2) {
-    if (f2?.k !== "f") return "";
-    const points4 = samples(f2, 160);
+  function plot(f3) {
+    if (f3?.k !== "f") return "";
+    const points4 = samples(f3, 160);
     const low = Math.min(0, ...points4), high = Math.max(0, ...points4);
     if (!Number.isFinite(high - low) || high === low) return "";
-    const y2 = (v2) => 8 + 83 * (high - v2) / (high - low);
-    const ticks = [0, 1, 2, 3, 4].map((i2) => '<path d="M' + (54 + 57 * i2) + " 8v83 M54 " + (8 + 20.75 * i2) + 'h228"/>').join("");
-    const curve = points4.map((v2, i2) => (54 + i2 * 228 / 160).toFixed(2) + "," + y2(v2).toFixed(2)).join(" ");
-    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y2(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y2(points4[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
+    const y3 = (v2) => 8 + 83 * (high - v2) / (high - low);
+    const ticks = [0, 1, 2, 3, 4].map((i3) => '<path d="M' + (54 + 57 * i3) + " 8v83 M54 " + (8 + 20.75 * i3) + 'h228"/>').join("");
+    const curve = points4.map((v2, i3) => (54 + i3 * 228 / 160).toFixed(2) + "," + y3(v2).toFixed(2)).join(" ");
+    return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y3(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y3(points4[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
   }
 
   // src/spatial.ts
@@ -8856,15 +9304,15 @@
     }
     buckets = /* @__PURE__ */ new Map();
     all = [];
-    key(x2, y2) {
-      return x2 + "," + y2;
+    key(x3, y3) {
+      return x3 + "," + y3;
     }
     query(x0, x1, y0, y1) {
       const a2 = Math.floor(x0 / this.size), b2 = Math.floor(x1 / this.size), c6 = Math.floor(y0 / this.size), d = Math.floor(y1 / this.size);
       const inside = (v2) => v2.x >= x0 && v2.x <= x1 && v2.y >= y0 && v2.y <= y1;
       if ((b2 - a2 + 1) * (d - c6 + 1) > this.buckets.size * 2) return this.all.filter(inside);
       const out = [];
-      for (let x2 = a2; x2 <= b2; x2++) for (let y2 = c6; y2 <= d; y2++) for (const v2 of this.buckets.get(this.key(x2, y2)) ?? []) if (inside(v2)) out.push(v2);
+      for (let x3 = a2; x3 <= b2; x3++) for (let y3 = c6; y3 <= d; y3++) for (const v2 of this.buckets.get(this.key(x3, y3)) ?? []) if (inside(v2)) out.push(v2);
       return out;
     }
   };
@@ -8873,9 +9321,9 @@
   var ink = "#233139";
   var white = "#fffcf0";
   var c5;
-  function rect(x2, y2, w2, h2, r3, color, l = 0, stroke2 = ink) {
+  function rect(x3, y3, w2, h2, r3, color, l = 0, stroke2 = ink) {
     c5.beginPath();
-    c5.roundRect(x2, y2, w2, h2, r3);
+    c5.roundRect(x3, y3, w2, h2, r3);
     c5.fillStyle = color;
     c5.fill();
     if (l) {
@@ -8898,24 +9346,24 @@
       c5.fill();
     }
   }
-  function label(t3, x2, y2, s2, color, w2 = 100, font = "Space") {
+  function label(t4, x3, y3, s2, color, w2 = 100, font = "Space") {
     c5.font = "700 " + s2 + "px " + font + ", sans-serif";
     c5.textAlign = "center";
     c5.textBaseline = "middle";
     c5.fillStyle = color;
-    c5.fillText(t3, x2, y2, w2);
+    c5.fillText(t4, x3, y3, w2);
   }
-  function bolt(x2, y2) {
-    rect(x2 - 3.1, y2 - 3.1, 6.2, 6.2, 3, "#59666a", 1.3);
-    rect(x2 - 1.6, y2 - 2, 3.2, 3, 1.5, "#c6d1c9");
+  function bolt(x3, y3) {
+    rect(x3 - 3.1, y3 - 3.1, 6.2, 6.2, 3, "#59666a", 1.3);
+    rect(x3 - 1.6, y3 - 2, 3.2, 3, 1.5, "#c6d1c9");
   }
-  function stripes(y2, w2) {
-    rect(-w2 / 2, y2, w2, 8, 2, ink);
-    for (let i2 = -w2 / 2; i2 < w2 / 2 - 9; i2 += 12) path([i2, y2 + 8, i2 + 5, y2, i2 + 11, y2, i2 + 6, y2 + 8], "#ffca47");
+  function stripes(y3, w2) {
+    rect(-w2 / 2, y3, w2, 8, 2, ink);
+    for (let i3 = -w2 / 2; i3 < w2 / 2 - 9; i3 += 12) path([i3, y3 + 8, i3 + 5, y3, i3 + 11, y3, i3 + 6, y3 + 8], "#ffca47");
   }
-  function crate(x2, y2, s2, col) {
+  function crate(x3, y3, s2, col) {
     c5.save();
-    c5.translate(x2, y2);
+    c5.translate(x3, y3);
     c5.scale(s2, s2);
     path([-18, -10, 0, -20, 18, -10, 18, 10, 0, 20, -18, 10, -18, -10, 0, 0, 18, -10], col, 3.5);
     path([0, 0, 0, 20], col, 3.5);
@@ -8932,25 +9380,25 @@
     ["#ffb37a", "#a45636", "#ffebaa"]
   ];
   function block(n4, hot = false, error = false) {
-    const { id: id2, dir: dir2 } = n4;
-    if (id2 === "cross") {
+    const { id: id3, dir: dir2 } = n4;
+    if (id3 === "cross") {
       c5.save();
       c5.rotate(dir2 * Math.PI / 2);
-      for (let i2 = 0; i2 < 2; i2++) {
+      for (let i3 = 0; i3 < 2; i3++) {
         rect(-50, -24, 100, 48, 3, ink);
-        rect(-50, -20, 100, 40, 2, i2 ? "#387277" : "#45565f");
+        rect(-50, -20, 100, 40, 2, i3 ? "#387277" : "#45565f");
         for (const sign3 of [-1, 1]) {
-          rect(-45, sign3 * 17 - 2, 90, 4, 0, i2 ? "#7ce4d9" : "#ffce77");
-          const x2 = sign3 * 35;
-          path([x2 - 5, -8, x2 + 3, 0, x2 - 5, 8], white, 4);
+          rect(-45, sign3 * 17 - 2, 90, 4, 0, i3 ? "#7ce4d9" : "#ffce77");
+          const x3 = sign3 * 35;
+          path([x3 - 5, -8, x3 + 3, 0, x3 - 5, 8], white, 4);
         }
         c5.rotate(Math.PI / 2);
       }
       c5.restore();
       return;
     }
-    const hub2 = id2 === "hub", src = id2 === "src" || id2 === "feed", logic = ["filter", "sum", "split", ...controlIds].includes(id2);
-    const [base2, dark, hi] = hub2 ? ["#ffc63d", "#d28228", "#ffea84"] : id2 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : id2 === "constant" || id2 === "dual" || id2 === "multiplexer" || id2 === "pipeline" ? ["#bf9ce2", "#72509e", "#f2dcff"] : ["distributor", "priorityMerger", "overflow", "tunnelIn", "tunnelOut"].includes(id2) ? ["#a8b8dc", "#556c9d", "#e3eaff"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id2][3]];
+    const hub2 = id3 === "hub", src = id3 === "src" || id3 === "feed", logic = ["filter", "sum", "split", ...controlIds].includes(id3);
+    const [base2, dark, hi] = hub2 ? ["#ffc63d", "#d28228", "#ffea84"] : id3 === "feed" ? ["#5cc3ff", "#306694", "#bbeaff"] : src ? ["#59c9ad", "#26857c", "#aeefd4"] : id3 === "constant" || id3 === "dual" || id3 === "multiplexer" || id3 === "pipeline" ? ["#bf9ce2", "#72509e", "#f2dcff"] : ["distributor", "priorityMerger", "overflow", "tunnelIn", "tunnelOut"].includes(id3) ? ["#a8b8dc", "#556c9d", "#e3eaff"] : logic ? ["#90acbc", "#607383", "#dce9ea"] : colors[catalog[id3][3]];
     c5.save();
     if (hub2) c5.scale(1.13, 1.13);
     rect(-42, -33, 90, 84, 12, "#23303436");
@@ -8959,10 +9407,10 @@
     rect(-43, -45, 86, 77, 9, base2, 3.5);
     rect(-39, -41, 78, 9, 5, hi);
     rect(-39, -34, 78, 5, 0, base2);
-    for (let i2 of [-1, 1]) {
-      rect(i2 * 30 - 7, 35, 14, 7, 1, ink);
-      bolt(i2 * 35, -36);
-      bolt(i2 * 35, 24);
+    for (let i3 of [-1, 1]) {
+      rect(i3 * 30 - 7, 35, 14, 7, 1, ink);
+      bolt(i3 * 35, -36);
+      bolt(i3 * 35, 24);
     }
     if (hub2) {
       stripes(-40, 58);
@@ -8974,7 +9422,7 @@
       else crate(0, -6, 0.88, "#fff6d5");
     } else {
       rect(-26, -40, 52, 7, 3, dark);
-      for (let i2 = -19; i2 <= 19; i2 += 7) rect(i2, -39, 4, 5, 1.5, ink);
+      for (let i3 = -19; i3 <= 19; i3 += 7) rect(i3, -39, 4, 5, 1.5, ink);
       rect(-30, -28, 60, 46, 6, dark, 2.4);
       rect(-29, -30, 58, 45, 6, src ? "#213f41" : white, 3);
       if (src) {
@@ -8989,23 +9437,23 @@
           "Mono"
         );
       } else {
-        const t3 = id2 === "sum" && n4.mode ? "\u03A0" : id2 === "compare" ? comparisons[n4.mode ?? 0] : catalog[id2][1];
-        if (["split", "merger", "switch", "distributor", "priorityMerger", "overflow"].includes(id2)) {
+        const t4 = id3 === "sum" && n4.mode ? "\u03A0" : id3 === "compare" ? comparisons[n4.mode ?? 0] : catalog[id3][1];
+        if (["split", "merger", "switch", "distributor", "priorityMerger", "overflow"].includes(id3)) {
           c5.save();
           c5.translate(0, -7);
           c5.rotate(dir2 * Math.PI / 2);
-          if (id2 === "merger" || id2 === "priorityMerger") c5.rotate(Math.PI);
+          if (id3 === "merger" || id3 === "priorityMerger") c5.rotate(Math.PI);
           path([-16, 0, 16, 0], ink, 4);
-          if (id2 !== "switch" && id2 !== "overflow") path([-6, 0, 5, -11, 14, -11], ink, 4);
+          if (id3 !== "switch" && id3 !== "overflow") path([-6, 0, 5, -11, 14, -11], ink, 4);
           path([-6, 0, 5, 11, 14, 11], ink, 4);
-          if (id2 === "switch") path([-6, -13, -6, -5], "#208675", 4);
-          if (id2 === "distributor") {
+          if (id3 === "switch") path([-6, -13, -6, -5], "#208675", 4);
+          if (id3 === "distributor") {
             label("1", -8, -10, 12, "#405b9f", 15);
             label("2", -8, 11, 12, "#405b9f", 15);
           }
-          if (id2 === "priorityMerger" || id2 === "overflow") path([-10, 0, 13, 0], "#4168a1", 5);
+          if (id3 === "priorityMerger" || id3 === "overflow") path([-10, 0, 13, 0], "#4168a1", 5);
           c5.restore();
-        } else if (id2 === "multiplexer") {
+        } else if (id3 === "multiplexer") {
           c5.save();
           c5.translate(0, -7);
           c5.rotate(dir2 * Math.PI / 2);
@@ -9016,7 +9464,7 @@
           label("B", -13, -9, 13, "#72509e", 15);
           label("C", -10, 13, 13, "#72509e", 15);
           c5.restore();
-        } else if (id2 === "dual") {
+        } else if (id3 === "dual") {
           const marks = dualModes[n4.mode ?? 0]?.marks ?? dualModes[0].marks;
           c5.save();
           c5.translate(0, -7);
@@ -9026,23 +9474,23 @@
           label(marks[0], 14, -16, 16, "#72509e", 19);
           label(marks[1], -7, 12, 16, "#72509e", 19);
           c5.restore();
-        } else if (id2 === "pipeline") {
+        } else if (id3 === "pipeline") {
           const mark = pipelineModes[n4.mode ?? 0]?.mark ?? "\xB2";
           rect(-24, -22, 22, 32, 4, "#e4d7f4", 2);
           rect(2, -22, 22, 32, 4, "#e4d7f4", 2);
           label(mark, -13, -6, 19, ink, 20);
           label(mark, 13, -6, 19, ink, 20);
-        } else if (id2 === "constant") {
+        } else if (id3 === "constant") {
           const mark = constantModes[n4.mode ?? 0]?.mark ?? "+", value = (n4.res ?? constantDefault).replace(/^E([12])([12])$/, (_, a2, b2) => "E" + (a2 === "1" ? "\u2081" : "\u2082") + (b2 === "1" ? "\u2081" : "\u2082"));
           label(n4.flip ? value + mark + "x" : "x" + mark + value, 0, -6, 26, ink, 49, "Mono");
-        } else if (["add", "mul", "sub"].includes(id2)) {
+        } else if (["add", "mul", "sub"].includes(id3)) {
           c5.save();
           c5.translate(0, -7);
-          if (id2 === "mul") c5.rotate(Math.PI / 4);
+          if (id3 === "mul") c5.rotate(Math.PI / 4);
           rect(-15, -3.6, 30, 7.2, 2, ink);
-          if (id2 !== "sub") rect(-3.6, -15, 7.2, 30, 2, ink);
+          if (id3 !== "sub") rect(-3.6, -15, 7.2, 30, 2, ink);
           c5.restore();
-        } else label(t3, 0, -6, t3.length > 1 ? 26 : 34, ink, 49);
+        } else label(t4, 0, -6, t4.length > 1 ? 26 : 34, ink, 49);
       }
       rect(-24, 20, 48, 8, 3, ink);
       for (let j = 0; j < 4; j++)
@@ -9052,7 +9500,7 @@
       c5.rotate(dir2 * Math.PI / 2);
       rect(37, -16, 13, 32, 3, "#697980", 2.8);
       path([40, -9, 48, 0, 40, 9], white);
-      if (id2 === "switch" || id2 === "overflow" || id2 === "dual") {
+      if (id3 === "switch" || id3 === "overflow" || id3 === "dual") {
         c5.rotate(Math.PI / 2);
         rect(37, -16, 13, 32, 3, "#697980", 2.8);
         path([40, -9, 48, 0, 40, 9], white);
@@ -9082,9 +9530,9 @@
     for (const d of sides2) {
       c5.save();
       c5.rotate(d * Math.PI / 2);
-      for (let i2 = 14 + (d === n4.dir ? phase2 : 1 - phase2) * 16; i2 < 51; i2 += 16) {
-        rect(i2 - 2, -20, 4, 40, 1, "#344249");
-        rect(i2 + 2, -20, 1.5, 40, 1, "#718084");
+      for (let i3 = 14 + (d === n4.dir ? phase2 : 1 - phase2) * 16; i3 < 51; i3 += 16) {
+        rect(i3 - 2, -20, 4, 40, 1, "#344249");
+        rect(i3 + 2, -20, 1.5, 40, 1, "#718084");
       }
       for (const s2 of [-1, 1]) {
         rect(24, 27 * s2 - 2.6, 19, 5.2, 1.5, ink);
@@ -9097,19 +9545,19 @@
     path([-5, -12, 6, 0, -5, 12], inlet === void 0 ? "#c4ceca" : "#79f5d2", 5);
     c5.restore();
   }
-  function icon(id2, res2 = "2", dir2 = 0) {
+  function icon(id3, res2 = "2", dir2 = 0) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 120;
     c5 = canvas.getContext("2d");
     c5.translate(60, 60);
     c5.lineJoin = "round";
     c5.lineCap = "round";
-    const n4 = { id: id2, x: 0, y: 0, dir: dir2, res: res2 };
-    if (id2 === "belt") belt(n4, [], 0);
+    const n4 = { id: id3, x: 0, y: 0, dir: dir2, res: res2 };
+    if (id3 === "belt") belt(n4, [], 0);
     else block(n4);
     return canvas.toDataURL();
   }
-  function arrayChip(v2, x2, y2, zoom2) {
+  function arrayChip(v2, x3, y3, zoom2) {
     const rows2 = v2.k === "m" ? 2 : 1;
     const fraction = v2.v.some(([, d]) => d !== 1n);
     const cells = v2.v.map(([n4, d]) => [String(n4).replace("-", "\u2212"), String(d)]);
@@ -9120,7 +9568,7 @@
     const column = full ? Math.max(20, Math.ceil(digits2 * size2 * 0.62) + 5) : 14;
     const w2 = 2 * column + 25, h2 = rows2 * rowHeight + 10;
     c5.save();
-    c5.translate(x2, y2 - 4);
+    c5.translate(x3, y3 - 4);
     rect(-w2 / 2, -h2 / 2 + 6, w2, h2, 7, "#16222665");
     rect(-w2 / 2, -h2 / 2 + 3, w2, h2, 7, "#77ad9d", 2.4);
     rect(-w2 / 2, -h2 / 2, w2, h2, 7, "#e1fff1", 2.4);
@@ -9132,8 +9580,8 @@
       c5.lineWidth = 2.2;
       c5.stroke();
     }
-    cells.forEach(([a2, b2], i2) => {
-      const px = (i2 % 2 - 0.5) * column, py = (Math.floor(i2 / 2) - (rows2 - 1) / 2) * rowHeight;
+    cells.forEach(([a2, b2], i3) => {
+      const px = (i3 % 2 - 0.5) * column, py = (Math.floor(i3 / 2) - (rows2 - 1) / 2) * rowHeight;
       if (!full) rect(px - 3.8, py - 3.8, 7.6, 7.6, 1.3, ink);
       else if (b2 === "1") label(a2, px, py + 0.5, size2, ink, column - 2, "Mono");
       else {
@@ -9145,17 +9593,17 @@
     });
     c5.restore();
   }
-  function chip(v2, x2, y2, zoom2) {
-    if (v2.k === "m" || v2.k === "row") return arrayChip(v2, x2, y2, zoom2);
-    const t3 = str(v2), w2 = t3.length <= 1 ? 38 : t3.length === 2 ? 47 : 66;
-    rect(x2 - w2 / 2, y2 - 14, w2, 36, 7, "#16222680");
-    rect(x2 - w2 / 2, y2 - 20, w2, 37, 7, "#c2bb9d", 2.5);
-    rect(x2 - w2 / 2, y2 - 22, w2, 34, 6, "#fff7de", 2.5);
+  function chip(v2, x3, y3, zoom2) {
+    if (v2.k === "m" || v2.k === "row") return arrayChip(v2, x3, y3, zoom2);
+    const t4 = str(v2), w2 = t4.length <= 1 ? 38 : t4.length === 2 ? 47 : 66;
+    rect(x3 - w2 / 2, y3 - 14, w2, 36, 7, "#16222680");
+    rect(x3 - w2 / 2, y3 - 20, w2, 37, 7, "#c2bb9d", 2.5);
+    rect(x3 - w2 / 2, y3 - 22, w2, 34, 6, "#fff7de", 2.5);
     label(
-      t3.length > 6 ? { f: "\u0192", m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v2.k] : t3,
-      x2,
-      y2 - 4,
-      t3.length < 4 ? 24 : 19,
+      t4.length > 6 ? { f: "\u0192", m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v2.k] : t4,
+      x3,
+      y3 - 4,
+      t4.length < 4 ? 24 : 19,
       ink,
       w2 - 5,
       "Mono"
@@ -9191,24 +9639,24 @@
     }
     c5.drawImage(image, -60, -60, 120, 120);
   }
-  function visibleNodes(f2, x0, x1, y0, y1) {
-    let index = spatial.get(f2);
+  function visibleNodes(f3, x0, x1, y0, y1) {
+    let index = spatial.get(f3);
     if (!index) {
-      index = new SpatialIndex(f2.nodes.values());
-      spatial.set(f2, index);
+      index = new SpatialIndex(f3.nodes.values());
+      spatial.set(f3, index);
     }
     return index.query(x0, x1, y0, y1);
   }
-  function visibleMoves(f2, x0, x1, y0, y1) {
-    if (f2.moves.length < 500) return f2.moves.filter((m3) => m3.x >= x0 && m3.x <= x1 && m3.y >= y0 && m3.y <= y1);
-    let entry3 = motionIndexes.get(f2);
-    if (entry3?.moves !== f2.moves) {
-      entry3 = { moves: f2.moves, index: new SpatialIndex(f2.moves) };
-      motionIndexes.set(f2, entry3);
+  function visibleMoves(f3, x0, x1, y0, y1) {
+    if (f3.moves.length < 500) return f3.moves.filter((m3) => m3.x >= x0 && m3.x <= x1 && m3.y >= y0 && m3.y <= y1);
+    let entry4 = motionIndexes.get(f3);
+    if (entry4?.moves !== f3.moves) {
+      entry4 = { moves: f3.moves, index: new SpatialIndex(f3.moves) };
+      motionIndexes.set(f3, entry4);
     }
-    return entry3.index.query(x0, x1, y0, y1);
+    return entry4.index.query(x0, x1, y0, y1);
   }
-  function paint(ctx2, W3, H3, cam2, f2, t3, hover2, gap3, showLabels, quality = "auto") {
+  function paint(ctx2, W3, H3, cam2, f3, t4, hover2, gap3, showLabels, quality = "auto") {
     c5 = ctx2;
     c5.lineJoin = "round";
     c5.lineCap = "round";
@@ -9222,20 +9670,20 @@
     const stride = s2 < 20 ? 5 * Math.ceil(8 / s2) : 1;
     if (stride > 1) {
       c5.beginPath();
-      for (let x2 = Math.floor(x0 / stride) * stride; x2 <= x1; x2 += stride) {
-        c5.moveTo(x2 * 100 - 50, y0 * 100 - 50);
-        c5.lineTo(x2 * 100 - 50, y1 * 100 + 50);
+      for (let x3 = Math.floor(x0 / stride) * stride; x3 <= x1; x3 += stride) {
+        c5.moveTo(x3 * 100 - 50, y0 * 100 - 50);
+        c5.lineTo(x3 * 100 - 50, y1 * 100 + 50);
       }
-      for (let y2 = Math.floor(y0 / stride) * stride; y2 <= y1; y2 += stride) {
-        c5.moveTo(x0 * 100 - 50, y2 * 100 - 50);
-        c5.lineTo(x1 * 100 + 50, y2 * 100 - 50);
+      for (let y3 = Math.floor(y0 / stride) * stride; y3 <= y1; y3 += stride) {
+        c5.moveTo(x0 * 100 - 50, y3 * 100 - 50);
+        c5.lineTo(x1 * 100 + 50, y3 * 100 - 50);
       }
       c5.strokeStyle = "#cbd0c8";
       c5.lineWidth = 5;
       c5.stroke();
-    } else for (let x2 = Math.floor(x0 / stride) * stride; x2 <= x1; x2 += stride)
-      for (let y2 = Math.floor(y0 / stride) * stride; y2 <= y1; y2 += stride) {
-        const h2 = Math.abs(Math.sin(39 * x2 + 97 * y2) * 75237) % 1, a2 = 100 * x2 - 50, b2 = 100 * y2 - 50;
+    } else for (let x3 = Math.floor(x0 / stride) * stride; x3 <= x1; x3 += stride)
+      for (let y3 = Math.floor(y0 / stride) * stride; y3 <= y1; y3 += stride) {
+        const h2 = Math.abs(Math.sin(39 * x3 + 97 * y3) * 75237) % 1, a2 = 100 * x3 - 50, b2 = 100 * y3 - 50;
         if (stride > 1) {
           path([a2, b2 + 100 * stride, a2, b2, a2 + 100 * stride, b2], "#cbd0c8", 5);
           continue;
@@ -9250,10 +9698,10 @@
             for (let j = 0; j < 3; j++) rect(a2 + 18 + j * 10, b2 + 28 - 6 * (j % 2), 4, 4, 2, "#c1c9be");
         }
       }
-    const site = f2.mission.logistics;
+    const site = f3.mission.logistics;
     if (site?.bounds) {
-      const [a2, b2, d, e] = site.bounds, fill = (x2, y2, w2, h2) => {
-        if (w2 > 0 && h2 > 0) c5.fillRect(x2 * 100 - 50, y2 * 100 - 50, w2 * 100, h2 * 100);
+      const [a2, b2, d, e] = site.bounds, fill = (x3, y3, w2, h2) => {
+        if (w2 > 0 && h2 > 0) c5.fillRect(x3 * 100 - 50, y3 * 100 - 50, w2 * 100, h2 * 100);
       };
       c5.fillStyle = "#74827d44";
       fill(x0, y0, Math.max(0, a2 - x0), y1 - y0 + 1);
@@ -9263,35 +9711,35 @@
       c5.strokeStyle = "#6e8580";
       c5.lineWidth = 4;
       c5.strokeRect(a2 * 100 - 50, b2 * 100 - 50, (d - a2 + 1) * 100, (e - b2 + 1) * 100);
-      for (const [x2, y2, z5, w2] of site.walls ?? []) {
+      for (const [x3, y3, z6, w2] of site.walls ?? []) {
         c5.fillStyle = "#c2a27d";
-        fill(x2, y2, z5 - x2 + 1, w2 - y2 + 1);
+        fill(x3, y3, z6 - x3 + 1, w2 - y3 + 1);
         c5.save();
         c5.beginPath();
-        c5.rect(x2 * 100 - 50, y2 * 100 - 50, (z5 - x2 + 1) * 100, (w2 - y2 + 1) * 100);
+        c5.rect(x3 * 100 - 50, y3 * 100 - 50, (z6 - x3 + 1) * 100, (w2 - y3 + 1) * 100);
         c5.clip();
         c5.strokeStyle = "#92795e";
         c5.lineWidth = 5;
-        for (let k = x2 - w2; k <= z5 - y2 + 1; k++) for (let j = y2; j <= w2; j++) path([(k + j) * 100 - 50, j * 100 - 50, (k + j + 1) * 100 - 50, (j + 1) * 100 - 50], "#92795e", 4);
+        for (let k = x3 - w2; k <= z6 - y3 + 1; k++) for (let j = y3; j <= w2; j++) path([(k + j) * 100 - 50, j * 100 - 50, (k + j + 1) * 100 - 50, (j + 1) * 100 - 50], "#92795e", 4);
         c5.restore();
         c5.strokeStyle = "#84684c";
         c5.lineWidth = 4;
-        c5.strokeRect(x2 * 100 - 50, y2 * 100 - 50, (z5 - x2 + 1) * 100, (w2 - y2 + 1) * 100);
+        c5.strokeRect(x3 * 100 - 50, y3 * 100 - 50, (z6 - x3 + 1) * 100, (w2 - y3 + 1) * 100);
       }
     }
-    for (let x2 of [-7, 6])
-      for (let y2 of [-3, 3]) {
+    for (let x3 of [-7, 6])
+      for (let y3 of [-3, 3]) {
         c5.save();
-        c5.translate(x2 * 100, y2 * 100);
+        c5.translate(x3 * 100, y3 * 100);
         for (let j = 0; j < 5; j++)
           path([j * 18, 0, j * 18 + 12, -20, j * 18 + 20, -20, j * 18 + 8, 0], "#c5cabb");
         c5.restore();
       }
-    if (!f2.batch)
-      for (let x2 of [430, 570])
-        for (let y2 of [-70, 70]) {
-          const i2 = x2 === 430 ? 1 : -1, j = y2 > 0 ? -1 : 1;
-          path([x2 + i2 * 23, y2, x2, y2, x2, y2 + j * 23], "#a5aca1", 5);
+    if (!f3.batch)
+      for (let x3 of [430, 570])
+        for (let y3 of [-70, 70]) {
+          const i3 = x3 === 430 ? 1 : -1, j = y3 > 0 ? -1 : 1;
+          path([x3 + i3 * 23, y3, x3, y3, x3, y3 + j * 23], "#a5aca1", 5);
         }
     if (gap3) {
       rect(153, -46, 94, 92, 9, "#ffb87966");
@@ -9307,7 +9755,7 @@
       fn();
       c5.restore();
     };
-    const nodes = visibleNodes(f2, x0, x1, y0, y1);
+    const nodes = visibleNodes(f3, x0, x1, y0, y1);
     function marker(n4) {
       if (n4.id !== "hub" || n4.lane === void 0) return;
       here(n4, () => {
@@ -9332,21 +9780,21 @@
       return;
     }
     const raster = s2 <= 100 && quality !== "full";
-    const frame = Math.floor(t3 * 6.25 % 1 * 8);
+    const frame = Math.floor(t4 * 6.25 % 1 * 8);
     for (const n4 of nodes) if (n4.id === "belt") here(n4, () => {
       if (raster) sprite("belt/" + n4.dir + "/" + (n4.mode ?? 0) + "/" + n4.inlets.join(",") + "/" + frame, () => belt(n4, n4.inlets, frame / 8));
-      else belt(n4, n4.inlets, t3 * 6.25 % 1);
+      else belt(n4, n4.inlets, t4 * 6.25 % 1);
     });
-    for (const m3 of visibleMoves(f2, x0 - 1, x1 + 1, y0 - 1, y1 + 1))
-      chip(m3.v, (m3.x + dx[m3.d] * t3) * 100, (m3.y + dy[m3.d] * t3) * 100, s2 / 100);
+    for (const m3 of visibleMoves(f3, x0 - 1, x1 + 1, y0 - 1, y1 + 1))
+      chip(m3.v, (m3.x + dx[m3.d] * t4) * 100, (m3.y + dy[m3.d] * t4) * 100, s2 / 100);
     for (const n4 of nodes) if (n4.id === "belt" && n4.out.size) chip(n4.last, n4.x * 100, n4.y * 100, s2 / 100);
     for (const n4 of nodes)
       if (n4.id !== "belt")
         here(n4, () => {
-          const hot = n4.tick !== void 0 && f2.time - n4.tick < 1;
+          const hot = n4.tick !== void 0 && f3.time - n4.tick < 1;
           if (raster) sprite(JSON.stringify([n4.id, n4.dir, n4.res, n4.lane, n4.mode, n4.flip, hot, !!n4.err]), () => block(n4, hot, !!n4.err));
           else block(n4, hot, !!n4.err);
-          if (s2 > 35 && showLabels && !f2.at(n4.x, n4.y + 1) && n4.dir !== 1) {
+          if (s2 > 35 && showLabels && !f3.at(n4.x, n4.y + 1) && n4.dir !== 1) {
             const name2 = n4.id === "feed" ? "INPUT " + n4.res : catalog[n4.id][0].toUpperCase();
             label(name2, 0, n4.id === "hub" ? 75 : 69, Math.min(21, 1350 / s2), "#52605f", 116, "Mono");
           }
@@ -9358,15 +9806,15 @@
     if (s2 < 30) for (const n4 of nodes) marker(n4);
     if (s2 >= 46) {
       for (const n4 of nodes)
-        if (n4.id !== "cross" && f2.arity(n4) === 2) {
+        if (n4.id !== "cross" && f3.arity(n4) === 2) {
           const ports = n4.inlets;
           if (ports.length !== 2) continue;
           here(
             n4,
-            () => ports.forEach((side, i2) => {
-              const x2 = dx[side] * 46, y2 = dy[side] * 46;
-              rect(x2 - 12, y2 - 12, 24, 24, 6, i2 ? "#6c4a99" : "#175e80", 2, white);
-              label(i2 ? "B" : "A", x2, y2 + 1, 19, white, 20, "Mono");
+            () => ports.forEach((side, i3) => {
+              const x3 = dx[side] * 46, y3 = dy[side] * 46;
+              rect(x3 - 12, y3 - 12, 24, 24, 6, i3 ? "#6c4a99" : "#175e80", 2, white);
+              label(i3 ? "B" : "A", x3, y3 + 1, 19, white, 20, "Mono");
             })
           );
         }
@@ -9376,7 +9824,7 @@
       here(n4, () => {
         const del = n4.id === "erase";
         rect(-48, -48, 96, 96, 6, del ? "#f450382a" : "#ffffff42", 3, del ? "#da4531" : "#ed742b");
-        if (catalog[n4.id] && !f2.at(n4.x, n4.y)) {
+        if (catalog[n4.id] && !f3.at(n4.x, n4.y)) {
           c5.globalAlpha = 0.6;
           if (n4.id === "belt") belt(n4, [], 0);
           else block(n4);
@@ -9387,7 +9835,7 @@
   }
 
   // src/main.ts
-  var $ = (id2) => document.getElementById(id2);
+  var $ = (id3) => document.getElementById(id3);
   var world = $("world");
   var ctx = world.getContext("2d");
   var modal = $("modal");
@@ -9424,14 +9872,14 @@
     daily: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M9 15l2 2 4-4",
     edit: "M3 21l5-1 13-13-4-4L4 16zM14 6l4 4"
   };
-  var svg = (id2) => '<svg viewBox="0 0 24 24" fill="' + (["pause", "play"].includes(id2) ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[id2] + '"/></svg>';
+  var svg = (id3) => '<svg viewBox="0 0 24 24" fill="' + (["pause", "play"].includes(id3) ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[id3] + '"/></svg>';
   var esc = (s2) => s2.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-  var btn = (a2, html, t3 = "", cl = "") => '<button class="' + cl + '" data-a="' + a2 + '" ' + (t3 ? 'title="' + t3 + '" aria-label="' + t3 + '"' : "") + ">" + html + "</button>";
-  var ib = (a2, t3) => btn(a2, svg(a2), t3);
+  var btn = (a2, html, t4 = "", cl = "") => '<button class="' + cl + '" data-a="' + a2 + '" ' + (t4 ? 'title="' + t4 + '" aria-label="' + t4 + '"' : "") + ">" + html + "</button>";
+  var ib = (a2, t4) => btn(a2, svg(a2), t4);
   var iconCache = /* @__PURE__ */ new Map();
-  var img = (id2, res2 = "2", dir2 = 0) => {
-    const key2 = [id2, res2, dir2].join(":");
-    if (!iconCache.has(key2)) iconCache.set(key2, icon(id2, res2, dir2));
+  var img = (id3, res2 = "2", dir2 = 0) => {
+    const key2 = [id3, res2, dir2].join(":");
+    if (!iconCache.has(key2)) iconCache.set(key2, icon(id3, res2, dir2));
     return '<img alt="" src="' + iconCache.get(key2) + '">';
   };
   var toastId = 0;
@@ -9454,19 +9902,19 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.8";
+  var version = "6.2.9";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
-  function read(id2, def) {
+  function read(id3, def) {
     try {
-      return repriceWorkshop(JSON.parse(dataStore.getItem(prefix + id2) ?? "null")) ?? def;
+      return repriceWorkshop(JSON.parse(dataStore.getItem(prefix + id3) ?? "null")) ?? def;
     } catch {
       return def;
     }
   }
-  function write(id2, v2) {
-    dataStore.setMany([[prefix + id2, JSON.stringify(v2)]]);
+  function write(id3, v2) {
+    dataStore.setMany([[prefix + id3, JSON.stringify(v2)]]);
   }
   function refreshStorageStatus() {
     const warning = $("storeWarning");
@@ -9476,11 +9924,11 @@
     if (label2) label2.textContent = dataStore.status;
   }
   dataStore.onChange = refreshStorageStatus;
-  var floor2 = (i2) => i2 === growthId ? growthFloor(mission.growthStage ?? 0) : mission.task ? terminals(mission.task) : i2 === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i2);
-  var fresh = (i2) => ({ cells: floor2(i2), count: 0, done: false });
-  var isV5 = () => id >= 0 && (campaign5.has(id) && slot === campaign5Key(id) || foundationCampaign.has(id) && slot === foundationKey(id));
-  var isRevised = () => isV5() || id >= 0 && revised.has(id) && slot === revisionKey(id);
-  var id = 0;
+  var floor2 = (i3) => i3 === growthId ? growthFloor(mission.growthStage ?? 0) : mission.task ? terminals(mission.task) : i3 === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i3);
+  var fresh = (i3) => ({ cells: floor2(i3), count: 0, done: false });
+  var isV5 = () => id2 >= 0 && (campaign5.has(id2) && slot === campaign5Key(id2) || foundationCampaign.has(id2) && slot === foundationKey(id2));
+  var isRevised = () => isV5() || id2 >= 0 && revised.has(id2) && slot === revisionKey(id2);
+  var id2 = 0;
   var mission = levels[0];
   var slot = "";
   var state;
@@ -9546,15 +9994,15 @@
   introCells.push({ x: 2, y: 0, id: "belt", dir: 0 });
   var intro = new Factory(introCells, levels[0], () => {
   }, 3);
-  for (let i2 = 0; i2 < 15; i2++) intro.step();
+  for (let i3 = 0; i3 < 15; i3++) intro.step();
   function writeIndex() {
     dataStore.setMany([[indexKey, JSON.stringify(profiles)]]);
   }
   function scanProfiles() {
     try {
-      const raw2 = dataStore.getItem(indexKey);
-      if (raw2) {
-        profiles = JSON.parse(raw2);
+      const raw3 = dataStore.getItem(indexKey);
+      if (raw3) {
+        profiles = JSON.parse(raw3);
         let migrated = false;
         for (const p4 of profiles) {
           if (p4.scoreVersion === scoreVersion) continue;
@@ -9572,14 +10020,14 @@
       const keys = dataStore.keys();
       if (keys.some((k) => k.startsWith("mf:1:"))) {
         const old = read("active", 0), current = old < 0 ? old : Math.floor(old / 5) * 32 + old % 5;
-        const has = Array.from({ length: 25 }, (_, i2) => read("map" + i2, void 0));
-        const legacy = Math.max(0, Math.floor(current / 32), ...has.map((s2, i2) => s2 ? Math.floor(i2 / 5) : 0));
+        const has = Array.from({ length: 25 }, (_, i3) => read("map" + i3, void 0));
+        const legacy = Math.max(0, Math.floor(current / 32), ...has.map((s2, i3) => s2 ? Math.floor(i3 / 5) : 0));
         profiles = [
           {
             name: "Original factory",
             key: prefix,
             last: Date.now(),
-            completed: has.filter((x2) => recordOf(x2) !== void 0).length,
+            completed: has.filter((x3) => recordOf(x3) !== void 0).length,
             active: current,
             legacy,
             stars: 0,
@@ -9646,19 +10094,19 @@
     const badge = $("order").querySelector(".hint-badge");
     if (badge) badge.outerHTML = hintBadge();
   }
-  var tierName = (t3) => t3 === 1 ? "Hint" : "Advanced hint";
+  var tierName = (t4) => t4 === 1 ? "Hint" : "Advanced hint";
   var costText = (n4) => n4 === 1 ? "1 credit" : n4 + " credits";
-  var priced = () => id >= 0 || id === -2 || id === growthId;
-  var hintKey = () => id === growthId ? "growth-phase-" + (mission.growthStage ?? 0) : slot;
-  function option(t3, m3) {
-    const owned = (purchases[hintKey()] ?? 0) & t3;
-    const title2 = tierName(t3);
+  var priced = () => id2 >= 0 || id2 === -2 || id2 === growthId;
+  var hintKey = () => id2 === growthId ? "growth-phase-" + (mission.growthStage ?? 0) : slot;
+  function option(t4, m3) {
+    const owned = (purchases[hintKey()] ?? 0) & t4;
+    const title2 = tierName(t4);
     if (owned)
-      return '<section class="hint-owned" data-tier="' + t3 + '"><div class="row"><b>' + title2 + "</b><small>Unlocked</small></div><p>" + esc(hintsFor(m3)[t3 - 1]) + "</p></section>";
-    const affordable = credits() >= t3;
+      return '<section class="hint-owned" data-tier="' + t4 + '"><div class="row"><b>' + title2 + "</b><small>Unlocked</small></div><p>" + esc(hintsFor(m3)[t4 - 1]) + "</p></section>";
+    const affordable = credits() >= t4;
     return btn(
-      "offer" + t3,
-      "<span>" + title2 + "<small>" + (t3 === 1 ? "A mathematical lead" : "A construction method") + "</small></span><b>" + costText(t3) + "</b>",
+      "offer" + t4,
+      "<span>" + title2 + "<small>" + (t4 === 1 ? "A mathematical lead" : "A construction method") + "</small></span><b>" + costText(t4) + "</b>",
       "",
       "hint-option"
     ).replace("<button", affordable ? "<button" : "<button disabled");
@@ -9673,26 +10121,26 @@
     const target = mission.count ? '<p class="target-line">' + thresholds(mission) + "<br>Machines" + (mission.lanes ? " across all depots" : "") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "</p>" : "";
     show(
       caption,
-      objective + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + "</p>" + btn("industrialReport", "Contract rules", "", "outline") : "") + target + masteryPanel() + (state.plan ? btn("bestFactory", "Best factory \xB7 " + state.plan.cost, "", "outline") : "") + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, mission.logistics ? mission : current) + option(2, mission.logistics ? mission : current) + '<p class="lab-note">' + ([1, 2].some((t3) => !((purchases[hintKey()] ?? 0) & t3) && credits() < t3) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+      objective + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + "</p>" + btn("industrialReport", "Contract rules", "", "outline") : "") + target + masteryPanel() + (state.plan ? btn("bestFactory", "Best factory \xB7 " + state.plan.cost, "", "outline") : "") + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, mission.logistics ? mission : current) + option(2, mission.logistics ? mission : current) + '<p class="lab-note">' + ([1, 2].some((t4) => !((purchases[hintKey()] ?? 0) & t4) && credits() < t4) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
     );
   }
-  function offer(t3) {
+  function offer(t4) {
     if (!priced()) return;
-    if (!buy(grant().total, purchases, hintKey(), t3)) {
+    if (!buy(grant().total, purchases, hintKey(), t4)) {
       hintPanel();
       toast("Hint unavailable \xB7 no credits spent");
       return;
     }
     show(
       "Unlock this hint?",
-      '<div class="tag">' + esc(mission.name) + "</div><h3>" + tierName(t3) + "</h3><p>Spend " + costText(t3) + " to unlock this hint permanently for " + (mission.lanes ? "all depots in this order" : "this order") + ' in this save.</p><div class="wallet-total">' + svg("bulb") + credits() + " \u2192 " + costText(credits() - t3) + '</div><div class="actions">' + btn("hint", "Cancel", "", "outline") + btn("buy" + t3, "Spend " + costText(t3), "", "primary") + "</div>"
+      '<div class="tag">' + esc(mission.name) + "</div><h3>" + tierName(t4) + "</h3><p>Spend " + costText(t4) + " to unlock this hint permanently for " + (mission.lanes ? "all depots in this order" : "this order") + ' in this save.</p><div class="wallet-total">' + svg("bulb") + credits() + " \u2192 " + costText(credits() - t4) + '</div><div class="actions">' + btn("hint", "Cancel", "", "outline") + btn("buy" + t4, "Spend " + costText(t4), "", "primary") + "</div>"
     );
   }
-  function purchase(t3) {
-    if (!priced() || !modal.querySelector('[data-a="buy' + t3 + '"]')) return;
+  function purchase(t4) {
+    if (!priced() || !modal.querySelector('[data-a="buy' + t4 + '"]')) return;
     try {
       const current = JSON.parse(dataStore.getItem(prefix + "hints") ?? "{}");
-      const next = buy(grant().total, current, hintKey(), t3);
+      const next = buy(grant().total, current, hintKey(), t4);
       if (next) write("hints", next);
       purchases = next ?? current;
     } catch {
@@ -9704,7 +10152,7 @@
     }
     updateBadge();
     hintPanel();
-    modal.querySelector('[data-tier="' + t3 + '"]')?.scrollIntoView?.({ block: "nearest" });
+    modal.querySelector('[data-tier="' + t4 + '"]')?.scrollIntoView?.({ block: "nearest" });
   }
   function selectProfile(p4) {
     profile = p4;
@@ -9742,15 +10190,15 @@
     p4.stars = visibleGrades.reduce((a2, b2) => a2 + b2, 0);
     purchases = read("hints", {});
     let refunded = false;
-    for (const i2 of foundationCampaign.keys()) {
-      const k = orderKey(i2);
+    for (const i3 of foundationCampaign.keys()) {
+      const k = orderKey(i3);
       if (purchases[k]) {
         delete purchases[k];
         refunded = true;
       }
     }
-    for (const i2 of [...lab628Orders.keys(), labSlotIndex(107)]) {
-      const k = orderKey(i2);
+    for (const i3 of [...lab628Orders.keys(), ...lab629Orders.keys(), labSlotIndex(107)]) {
+      const k = orderKey(i3);
       if (purchases[k]) {
         delete purchases[k];
         refunded = true;
@@ -9917,11 +10365,11 @@
       if (action === "resume") {
         if (!home) title();
         selectProfile(p4);
-        let i2 = p4.active;
-        if (i2 >= logisticsStart && i2 < logisticsRevisionStart) i2 = logisticsRevisionStart + 3 * Math.floor((i2 - logisticsStart) / 8);
-        else if (i2 >= 0 && !visibleOrder(i2)) i2 = labSlotIndex(labIds[0]);
+        let i3 = p4.active;
+        if (i3 >= logisticsStart && i3 < logisticsRevisionStart) i3 = logisticsRevisionStart + 3 * Math.floor((i3 - logisticsStart) / 8);
+        else if (i3 >= 0 && !visibleOrder(i3)) i3 = labSlotIndex(labIds[0]);
         const date = (p4.dailySlot ?? "daily" + new Date(p4.last).toLocaleDateString("sv-SE")).slice(-10);
-        start(available(i2) ? i2 : 0, i2 === -2 ? "daily" + date : void 0);
+        start(available(i3) ? i3 : 0, i3 === -2 ? "daily" + date : void 0);
       }
       if (action === "manage") manageProfile(p4);
       if (action === "exportProfile") downloadProfile(p4);
@@ -9953,29 +10401,29 @@
   function save(extra = []) {
     if (home || !slot || !profile || !state || gesture?.draft?.size) return;
     state.view = cameraView(cam, innerWidth, innerHeight);
-    if (id === growthId && reviewingGrowth === void 0) growthCredits = state.growth?.records.length ?? 0;
-    if (state.best !== void 0 && id >= 0) {
-      records[id] = records[id] ?? state.best;
-      grades[id] = Math.max(grades[id] ?? 0, rating(state.best, mission));
-      if (id === synthesisIndex(mission.d) && commissioned(state, mission)) campaignSynthesis[mission.d] = true;
+    if (id2 === growthId && reviewingGrowth === void 0) growthCredits = state.growth?.records.length ?? 0;
+    if (state.best !== void 0 && id2 >= 0) {
+      records[id2] = records[id2] ?? state.best;
+      grades[id2] = Math.max(grades[id2] ?? 0, rating(state.best, mission));
+      if (id2 === synthesisIndex(mission.d) && commissioned(state, mission)) campaignSynthesis[mission.d] = true;
       tree = progressOf(records, profile.legacy, campaignSynthesis);
       profile.legacy = Math.max(profile.legacy, tree.open.lastIndexOf(true));
-      if (visibleOrder(id)) {
-        visibleRecords[id] = state.best;
-        visibleGrades[id] = rating(state.best, mission);
+      if (visibleOrder(id2)) {
+        visibleRecords[id2] = state.best;
+        visibleGrades[id2] = rating(state.best, mission);
       }
     }
     profile.lab64 = true;
     profile.completed = visibleRecords.filter((n4) => n4 !== void 0).length;
     regrade(profile, records, grades);
     profile.stars = visibleGrades.reduce((a2, b2) => a2 + b2, 0);
-    if (id !== -3) {
-      profile.active = id;
+    if (id2 !== -3) {
+      profile.active = id2;
       profile.activeClassic = false;
       profile.activeEdition = "current";
       profile.campaign5 = true;
     }
-    if (id === -2) profile.dailySlot = slot;
+    if (id2 === -2) profile.dailySlot = slot;
     profile.last = Date.now();
     const entries = [[prefix + slot, JSON.stringify(compactSave(state))], [indexKey, JSON.stringify(profiles)]];
     if (achievementsDirty) {
@@ -10032,7 +10480,7 @@
   function beginCertification() {
     if (certification || state.done || !sim.batch?.complete || sim.batch.failure) return;
     fastTicks = 0;
-    certification = new Certification(state.cells, mission, sim.cadence, id === -2 ? dayOffset(slot.slice(-10)) ^ 1806136157 : randomSeed());
+    certification = new Certification(state.cells, mission, sim.cadence, id2 === -2 ? dayOffset(slot.slice(-10)) ^ 1806136157 : randomSeed());
     phase = 0;
     toast("Practice passed \xB7 Validating factory");
   }
@@ -10050,7 +10498,7 @@
   }
   function finishOrder(certified, extra = []) {
     const before = grant().total;
-    if (id === -2) solvedDays.add("day" + slot.slice(-10));
+    if (id2 === -2) solvedDays.add("day" + slot.slice(-10));
     state.done = true;
     state.cleared = true;
     state.count = mission.count;
@@ -10059,8 +10507,8 @@
     state.compactBest = Math.min(state.compactBest ?? (savedLayout(state)?.length ?? Infinity), state.cells.length);
     archivePlan(state, certified);
     let earned = 0;
-    if (id >= 0 && visibleOrder(id) || id === -2 || id === growthId) {
-      const key2 = id === growthId ? frontierKey(mission.growthStage) : slot;
+    if (id2 >= 0 && visibleOrder(id2) || id2 === -2 || id2 === growthId) {
+      const key2 = id2 === growthId ? frontierKey(mission.growthStage) : slot;
       earned = addAwards(achievementLedger, key2, completedAwards(mission, state, certified, key2, sim.cadence));
       if (earned) achievementsDirty = true;
     }
@@ -10084,7 +10532,7 @@
     badLane = -1;
     industrialTimes = mission.industrial ? mission.industrial.quotas.map(() => []) : [];
     industrialRejected = industrialTimes.map(() => 0);
-    sim = new Factory(state.cells, mission, deliver, mission.industrial ? benchmarkCadence : id >= 0 ? tree.cadence : 3, state.seed);
+    sim = new Factory(state.cells, mission, deliver, mission.industrial ? benchmarkCadence : id2 >= 0 ? tree.cadence : 3, state.seed);
     if (state.done && sim.batch) {
       for (const [j, row] of sim.batch.rows.entries()) {
         row.actual = row.expected.map((v2, lane2) => sim.batch.active(j, lane2) ? batchValue(v2) : "");
@@ -10099,55 +10547,55 @@
     closeInspect();
     stats();
   }
-  function campaignCommissioned(i2) {
-    return commissioned(read(activeOrderKey(i2), void 0), activeMission(i2, levels[i2]));
+  function campaignCommissioned(i3) {
+    return commissioned(read(activeOrderKey(i3), void 0), activeMission(i3, levels[i3]));
   }
-  function lockReason(i2) {
-    if (i2 < 0 || !levels[i2] || i2 >= 224) return;
-    const d = Math.floor(i2 / 32), j = i2 % 32, m3 = activeMission(i2, levels[i2]);
+  function lockReason(i3) {
+    if (i3 < 0 || !levels[i3] || i3 >= 224) return;
+    const d = Math.floor(i3 / 32), j = i3 % 32, m3 = activeMission(i3, levels[i3]);
     if (!tree.open[d]) return worldRequirement(d - 1, tree.foundations[d - 1]);
-    if (read(activeOrderKey(i2), null)) return;
+    if (read(activeOrderKey(i3), null)) return;
     if (m3.foundry) {
       if (tree.foundations[d] < 8) return "Finish orders 1\u20138";
       if (m3.foundry.stage === 0) {
         if (d < 5 && !m3.foundry.pilot && !campaignSynthesis[d]) return "Commission pilot plant 1";
         return;
       }
-      if (!campaignCommissioned(i2 - 1)) return "Certify phase " + m3.foundry.stage;
+      if (!campaignCommissioned(i3 - 1)) return "Certify phase " + m3.foundry.stage;
       return;
     }
-    return tree.allowed(i2) ? void 0 : j < 8 ? "Complete order " + j : "Finish orders 1\u20138";
+    return tree.allowed(i3) ? void 0 : j < 8 ? "Complete order " + j : "Finish orders 1\u20138";
   }
-  function available(i2) {
-    if (i2 >= 0 && !visibleOrder(i2)) return false;
-    if (i2 === signalStart) return tree.foundations[5] === 8 || !!read(activeOrderKey(i2), null) || records[i2] !== void 0;
-    if (i2 >= workshopStart && i2 < signalStart) return !!read(activeOrderKey(i2), null) || records[i2] !== void 0 || (i2 === workshopStart ? tree.foundations[0] >= 2 : visibleRecords[i2 - 1] !== void 0);
-    if (levels[i2]?.logistics) {
-      const l = levels[i2].logistics;
-      return l.index % groupSize(l) === 0 || records[i2] !== void 0 || records[i2 - 1] !== void 0 || !!read(orderKey(i2), null);
+  function available(i3) {
+    if (i3 >= 0 && !visibleOrder(i3)) return false;
+    if (i3 === signalStart) return tree.foundations[5] === 8 || !!read(activeOrderKey(i3), null) || records[i3] !== void 0;
+    if (i3 >= workshopStart && i3 < signalStart) return !!read(activeOrderKey(i3), null) || records[i3] !== void 0 || (i3 === workshopStart ? tree.foundations[0] >= 2 : visibleRecords[i3 - 1] !== void 0);
+    if (levels[i3]?.logistics) {
+      const l = levels[i3].logistics;
+      return l.index % groupSize(l) === 0 || records[i3] !== void 0 || records[i3 - 1] !== void 0 || !!read(orderKey(i3), null);
     }
-    if (levels[i2]?.industrial) return industrialUnlocked(i2 - industrialStart, tree.foundations, (j) => records[industrialStart + j] !== void 0) || !!read(orderKey(i2), null);
-    if (i2 < 0) return true;
-    if (!levels[i2]) return false;
-    if (i2 < 224) return !lockReason(i2);
-    return tree.allowed(i2) || !!read(orderKey(i2), null);
+    if (levels[i3]?.industrial) return industrialUnlocked(i3 - industrialStart, tree.foundations, (j) => records[industrialStart + j] !== void 0) || !!read(orderKey(i3), null);
+    if (i3 < 0) return true;
+    if (!levels[i3]) return false;
+    if (i3 < 224) return !lockReason(i3);
+    return tree.allowed(i3) || !!read(orderKey(i3), null);
   }
-  function start(i2, dailySlot, replaySolved = false, review) {
-    if (!available(i2)) return;
-    const site = i2 === growthId && review !== void 0 ? growthProgress() : void 0;
+  function start(i3, dailySlot, replaySolved = false, review) {
+    if (!available(i3)) return;
+    const site = i3 === growthId && review !== void 0 ? growthProgress() : void 0;
     if (review !== void 0 && (!site || !validGrowthStage(review) || review >= site.stage || !site.records[review]?.plan.tiles)) return;
     if (!home) save();
     let inheritedWorkshop;
-    if (i2 > workshopStart && levels[i2]?.logistics?.workshop !== void 0 && !read(activeOrderKey(i2), null)) {
-      const priorStage = read(activeOrderKey(i2 - 1), void 0);
+    if (i3 > workshopStart && levels[i3]?.logistics?.workshop !== void 0 && !read(activeOrderKey(i3), null)) {
+      const priorStage = read(activeOrderKey(i3 - 1), void 0);
       const previous = priorStage?.done ? priorStage.cells : savedLayout(priorStage);
-      inheritedWorkshop = previous ? extendWorkshop(previous, levels[i2].logistics) : void 0;
+      inheritedWorkshop = previous ? extendWorkshop(previous, levels[i3].logistics) : void 0;
       if (!inheritedWorkshop) {
         toast("Free room in the previous workshop before expanding.");
         return;
       }
     }
-    reviewingGrowth = i2 === growthId ? review : void 0;
+    reviewingGrowth = i3 === growthId ? review : void 0;
     cancelCopy();
     cancelRelocation();
     heldPanKeys.clear();
@@ -10155,20 +10603,20 @@
     home = false;
     document.body.classList.remove("home");
     hide();
-    id = i2;
-    if (i2 >= 0 && i2 < 224) write("lastCampaign", i2);
-    if (i2 !== -3 && location.hash.startsWith("#order="))
+    id2 = i3;
+    if (i3 >= 0 && i3 < 224) write("lastCampaign", i3);
+    if (i3 !== -3 && location.hash.startsWith("#order="))
       history.replaceState(null, "", location.pathname + location.search);
-    if (i2 === -3) history.replaceState(null, "", "#order=" + encodeURIComponent(customCode));
+    if (i3 === -3) history.replaceState(null, "", "#order=" + encodeURIComponent(customCode));
     const key2 = dailySlot && savedDate(dailySlot) ? dailySlot : "daily" + todayISO();
-    slot = i2 === growthId ? review === void 0 ? growthSlot : reviewSlot(review) : i2 === -2 ? key2 : i2 === -3 ? "build" + customCode : activeOrderKey(i2);
+    slot = i3 === growthId ? review === void 0 ? growthSlot : reviewSlot(review) : i3 === -2 ? key2 : i3 === -3 ? "build" + customCode : activeOrderKey(i3);
     const prior = read(slot, void 0);
-    mission = i2 === growthId ? growthOrders[review ?? (validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0)] : i2 >= 0 ? activeMission(i2, levels[i2]) : i2 === -1 ? sandbox : i2 === -2 ? daily(key2.slice(-10)) : custom;
-    state = materialize(prior ?? (review !== void 0 ? { cells: unpack2(site.records[review].plan.tiles), count: 0, done: false } : fresh(i2)));
+    mission = i3 === growthId ? growthOrders[review ?? (validGrowthStage(prior?.growth?.stage) ? prior.growth.stage : 0)] : i3 >= 0 ? activeMission(i3, levels[i3]) : i3 === -1 ? sandbox : i3 === -2 ? daily(key2.slice(-10)) : custom;
+    state = materialize(prior ?? (review !== void 0 ? { cells: unpack2(site.records[review].plan.tiles), count: 0, done: false } : fresh(i3)));
     if (inheritedWorkshop) state.cells = inheritedWorkshop;
-    if (mission.logistics && floorProblem(mission.logistics, state.cells)) state.cells = floor2(i2);
+    if (mission.logistics && floorProblem(mission.logistics, state.cells)) state.cells = floor2(i3);
     previousView = void 0;
-    if (i2 === growthId && review === void 0 && !state.growth) state.growth = { stage: 0, records: [], archives: [] };
+    if (i3 === growthId && review === void 0 && !state.growth) state.growth = { stage: 0, records: [], archives: [] };
     const needsCommission = !!mission.processing && !!state.production && !timingCurrent(state.production, mission);
     if (needsCommission) {
       state.cleared = state.cleared || state.done || state.best !== void 0;
@@ -10188,51 +10636,51 @@
     state.count = Number.isSafeInteger(state.count) && state.count >= 0 ? state.count : 0;
     state.done = !!state.done;
     mapOverride = void 0;
-    if (i2 >= 0 || i2 === -2) {
+    if (i3 >= 0 || i3 === -2) {
       const best = currentRecordOf(prior, mission);
       if (best === Infinity) state.cleared = true;
       else if (best !== void 0) state.best = best;
     }
-    if (i2 === -2 && prior?.done) {
+    if (i3 === -2 && prior?.done) {
       if (replaySolved) {
         state.done = false;
         state.count = 0;
       }
     }
-    if (mission.task) state.seed = i2 === -2 ? dayOffset(key2.slice(-10)) + 1 : state.seed ?? randomSeed();
-    focusLane = mission.foundry && !prior && mission.foundry.stage > 0 ? mission.foundry.previous < mission.lanes.length ? mission.foundry.previous : Math.max(0, mission.industrial.quotas.findIndex((q5, j) => q5 > activeMission(i2 - 1, levels[i2 - 1]).industrial.quotas[j])) : isRevised() || i2 === -2 || i2 === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
+    if (mission.task) state.seed = i3 === -2 ? dayOffset(key2.slice(-10)) + 1 : state.seed ?? randomSeed();
+    focusLane = mission.foundry && !prior && mission.foundry.stage > 0 ? mission.foundry.previous < mission.lanes.length ? mission.foundry.previous : Math.max(0, mission.industrial.quotas.findIndex((q5, j) => q5 > activeMission(i3 - 1, levels[i3 - 1]).industrial.quotas[j])) : isRevised() || i3 === -2 || i3 === 24 || mission.industrial ? 0 : (mission.lanes?.length ?? 1) - 1;
     if (!prior && mission.foundry && mission.foundry.stage > 0) {
-      const previous = read(activeOrderKey(i2 - 1), void 0);
+      const previous = read(activeOrderKey(i3 - 1), void 0);
       const carried = previous?.production && previous.plan ? savedLayout(previous) : void 0;
       if (carried) {
         const combined = expandCampaignFloor(carried, mission);
         if (combined) state.cells = combined;
       }
     }
-    if (!prior && !isRevised() && mission.lanes && !mission.industrial && visibleOrder(i2 - 1) && activeMission(i2 - 1, levels[i2 - 1]).lanes) {
-      const prev = read(activeOrderKey(i2 - 1), void 0);
+    if (!prior && !isRevised() && mission.lanes && !mission.industrial && visibleOrder(i3 - 1) && activeMission(i3 - 1, levels[i3 - 1]).lanes) {
+      const prev = read(activeOrderKey(i3 - 1), void 0);
       if (prev?.best !== void 0) {
         state.cells = extendPlant(savedLayout(prev) ?? prev.cells, state.cells) ?? state.cells;
       }
     }
     undo = [];
     redo = [];
-    tool = i2 === 0 ? "belt" : "pan";
+    tool = i3 === 0 ? "belt" : "pan";
     dir = 0;
     res = "2";
-    $("menu").innerHTML = svg(i2 === growthId ? "machine" : i2 >= 0 ? "campaign" : i2 === -1 ? "box" : i2 === -2 ? "daily" : "edit") + "<span>" + (i2 === growthId ? review !== void 0 ? "Phase review" : "Frontier" : mission.foundry ? "Campaign" : mission.logistics?.workshop !== void 0 ? "Workshop" : mission.logistics ? "Logistics" : mission.industrial ? "Industry" : i2 >= 0 ? "Campaign" : i2 === -1 ? "Sandbox" : i2 === -2 ? "Daily" : "Custom") + "</span>" + svg("down");
+    $("menu").innerHTML = svg(i3 === growthId ? "machine" : i3 >= 0 ? "campaign" : i3 === -1 ? "box" : i3 === -2 ? "daily" : "edit") + "<span>" + (i3 === growthId ? review !== void 0 ? "Phase review" : "Frontier" : mission.foundry ? "Campaign" : mission.logistics?.workshop !== void 0 ? "Workshop" : mission.logistics ? "Logistics" : mission.industrial ? "Industry" : i3 >= 0 ? "Campaign" : i3 === -1 ? "Sandbox" : i3 === -2 ? "Daily" : "Custom") + "</span>" + svg("down");
     $("menu").title = "Factory map \xB7 Campaign and challenges";
     rebuild();
-    order2();
+    order3();
     tools();
     setSpeed(1);
     fit();
-    if (mission.lanes && !mission.industrial && i2 !== 24 && i2 !== -2 && !isRevised()) jump(focusLane);
+    if (mission.lanes && !mission.industrial && i3 !== 24 && i3 !== -2 && !isRevised()) jump(focusLane);
     if (mission.foundry && !prior && mission.foundry.stage > 0) jump(focusLane);
     if (validView(state.view)) Object.assign(cam, cameraFromView(state.view, innerWidth, innerHeight));
     scaleUI();
     if (state.cells.length === 1) toast("Choose Source to start a new line");
-    if (i2 === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
+    if (i3 === 0 && !state.count) for (let k = 0; k < 12; k++) sim.step();
     save();
     if (needsCommission) toast("Updated industrial demand \xB7 Recommission this factory");
     else if (needsUpdatedTest) toast("Updated test \xB7 Earlier records retained. Recommission this floor.");
@@ -10244,13 +10692,13 @@
       return m3.stream.slice(0, 2).map((v2) => notation(v2)).join(" , ") + " \u2026";
     return m3.target ? notation(m3.target, expand4) : esc(m3.goal) + (m3.cycle ? " \xB7 period " + m3.cycle.length : "");
   }
-  function order2() {
+  function order3() {
     const current = mission.lanes?.[focusLane] ?? mission;
-    const header = id === -2 ? dayLabel(slot.slice(-10), "short") : id === growthId ? (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.logistics?.workshop !== void 0 ? "Workshop " + (mission.logistics.workshop + 1) + "/3" : mission.logistics ? "Logistics " + String(mission.logistics.index + 1).padStart(2, "0") : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Lab" : id >= 0 ? "Order " + String(id % 32 + 1).padStart(2, "0") : id === -1 ? "Sandbox" : "Custom";
+    const header = id2 === -2 ? dayLabel(slot.slice(-10), "short") : id2 === growthId ? (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.logistics?.workshop !== void 0 ? "Workshop " + (mission.logistics.workshop + 1) + "/3" : mission.logistics ? "Logistics " + String(mission.logistics.index + 1).padStart(2, "0") : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Lab" : id2 >= 0 ? "Order " + String(id2 % 32 + 1).padStart(2, "0") : id2 === -1 ? "Sandbox" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
     const collapsed = hudCollapsed();
     $("order").classList.toggle("compact-hud", collapsed);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id === -1 ? "All tools" : id === -2 ? domainLabel(mission) : mission.logistics?.workshop !== void 0 ? "Integers" : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / groupSize(mission.logistics))] : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !collapsed + '" title="' + (collapsed ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (collapsed ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id2 === -1 ? "All tools" : id2 === -2 ? domainLabel(mission) : mission.logistics?.workshop !== void 0 ? "Integers" : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / groupSize(mission.logistics))] : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !collapsed + '" title="' + (collapsed ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (collapsed ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.industrial) {
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " / " + mission.lanes.length + " \u25BE", "", "outline") + btn("industrialReport", "Commission", "", "primary");
@@ -10260,9 +10708,9 @@
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " of " + mission.lanes.length + " \u25BE", "", "outline") + btn("reuse", "Reuse", "", "outline");
     else if (mission.paired) $("extra").innerHTML = '<small class="lab-note">Feed A and B into the same depot. Inspect it to see the input order.</small>';
     else if (current.stream) $("extra").innerHTML = btn("hint", "View sequence", "", "outline");
-    else if (id >= 0 && id % 32 >= 3 && !state.done)
+    else if (id2 >= 0 && id2 % 32 >= 3 && !state.done)
       $("extra").innerHTML = btn("reuse", "Reuse a line", "", "outline");
-    if (id === -2) $("extra").innerHTML += dailyButton();
+    if (id2 === -2) $("extra").innerHTML += dailyButton();
     progress();
   }
   function progress() {
@@ -10270,11 +10718,11 @@
     const count = laneCounts[focusLane] ?? state.count;
     if (mission.industrial) {
       const quotas = mission.industrial.quotas, counts2 = industrialLiveCounts();
-      const ready2 = counts2.filter((n4, i2) => n4 >= quotas[i2]).length;
+      const ready2 = counts2.filter((n4, i3) => n4 >= quotas[i3]).length;
       $("counter").textContent = quotaRate(counts2[focusLane] ?? 0) + " / " + quotaRate(quotas[focusLane]) + "/min";
-      $("bar").style.width = Math.min(...counts2.map((n4, i2) => Math.min(1, n4 / quotas[i2]))) * 100 + "%";
+      $("bar").style.width = Math.min(...counts2.map((n4, i3) => Math.min(1, n4 / quotas[i3]))) * 100 + "%";
       $("bar").style.background = ready2 === quotas.length ? "" : "#c37a36";
-      const html = state.done ? btn("win", id === growthId ? "\u2713 Phase certified \xB7 Review" : mission.foundry ? mission.foundry.pilot ? "\u2713 Pilot certified \xB7 Review" : "\u2713 Foundry certified \xB7 Review" : "\u2713 Contract certified \xB7 Review", "", "dark") : '<small class="industry-status">' + ready2 + " / " + quotas.length + " depots at target \xB7 " + (sim.time < windowTicks ? "Warming up" : mission.logistics ? "Live rates \xB7 commission to check origins" : "Live rate") + "</small>";
+      const html = state.done ? btn("win", id2 === growthId ? "\u2713 Phase certified \xB7 Review" : mission.foundry ? mission.foundry.pilot ? "\u2713 Pilot certified \xB7 Review" : "\u2713 Foundry certified \xB7 Review" : "\u2713 Contract certified \xB7 Review", "", "dark") : '<small class="industry-status">' + ready2 + " / " + quotas.length + " depots at target \xB7 " + (sim.time < windowTicks ? "Warming up" : mission.logistics ? "Live rates \xB7 commission to check origins" : "Live rate") + "</small>";
       if ($("done").dataset.industry !== html) {
         $("done").dataset.industry = html;
         $("done").innerHTML = html;
@@ -10290,7 +10738,7 @@
       const extra = $("extra");
       if (extra.dataset.label !== label2) {
         extra.dataset.label = label2;
-        extra.innerHTML = btn("batch", label2, "", invalid ? "wrong" : "outline") + (invalid ? btn("rerun", "Retry", "", "outline") : testing ? "" : id === -2 ? dailyButton() : btn("lab", "Input Lab", "", "outline"));
+        extra.innerHTML = btn("batch", label2, "", invalid ? "wrong" : "outline") + (invalid ? btn("rerun", "Retry", "", "outline") : testing ? "" : id2 === -2 ? dailyButton() : btn("lab", "Input Lab", "", "outline"));
       }
       const showTest = c6 && !state.done;
       $("counter").textContent = showTest ? c6.processed + " / " + c6.suite.total : state.count + " / " + mission.count;
@@ -10305,12 +10753,12 @@
     if ($("bar")) $("bar").style.width = 100 * count / mission.count + "%";
     if (badLane >= 0)
       $("extra").innerHTML = btn("retryStream", "Restart \xB7 line " + (badLane + 1), "", "outline") + (mission.lanes ? btn("depots", "Depots", "", "outline") : "");
-    if (state.done && !mission.lanes) $("extra").innerHTML = id === -2 ? dailyButton() : "";
+    if (state.done && !mission.lanes) $("extra").innerHTML = id2 === -2 ? dailyButton() : "";
     $("done").innerHTML = state.done ? btn("win", "\u2713 Order complete \xB7 Review", "", "dark") : "";
   }
   var oldStats = "";
   function stats() {
-    times3 = times3.filter((t3) => sim.time - t3 < 30);
+    times3 = times3.filter((t4) => sim.time - t4 < 30);
     const statKey = times3.length + "|" + floorCost + "|" + slot;
     if (statKey === oldStats) return;
     oldStats = statKey;
@@ -10325,7 +10773,7 @@
   function reportOptions() {
     return [
       { id: "normal", name: "Normal operation" },
-      ...(mission.logistics?.regimes ?? []).map((r3, i2) => ({ id: "regime-" + i2, name: r3.name })),
+      ...(mission.logistics?.regimes ?? []).map((r3, i3) => ({ id: "regime-" + i3, name: r3.name })),
       ...supportsLoadTrial(mission) ? [{ id: "load", name: "Batch collection" }] : []
     ];
   }
@@ -10337,23 +10785,23 @@
     return reportDataset === "load" ? loadMeasurement()?.tests[0] : reportDataset.startsWith("regime-") ? normal?.regimeTests[Number(reportDataset.slice(7))] : normal;
   }
   function reportQuotas() {
-    const t3 = reportTest();
-    if (t3?.mission.industrial) return t3.mission.industrial.quotas;
+    const t4 = reportTest();
+    if (t4?.mission.industrial) return t4.mission.industrial.quotas;
     const r3 = reportDataset.startsWith("regime-") ? mission.logistics?.regimes?.[Number(reportDataset.slice(7))] : void 0;
     return r3 ? regimeSpec(mission.logistics, r3).customers.map((c6) => c6.quota) : mission.industrial?.quotas ?? [];
   }
-  function originShortfalls(t3) {
-    return (t3?.mission.logistics?.customers ?? []).map((c6, i2) => Object.entries(c6.minimum ?? {}).reduce((sum2, [o, n4]) => sum2 + Math.max(0, n4 - Math.min(...t3.origins.map((w2) => w2[i2][+o]))), 0));
+  function originShortfalls(t4) {
+    return (t4?.mission.logistics?.customers ?? []).map((c6, i3) => Object.entries(c6.minimum ?? {}).reduce((sum2, [o, n4]) => sum2 + Math.max(0, n4 - Math.min(...t4.origins.map((w2) => w2[i3][+o]))), 0));
   }
-  function reportDepots(t3 = reportTest()) {
-    return rankDepots(reportQuotas(), t3 && !t3.layoutError ? t3.allWindows : void 0, t3?.rejectedByLane, reportDataset === "normal" ? industrialLiveCounts() : void 0, t3?.layoutError ? [] : originShortfalls(t3), reportDataset === "normal" ? industrialRejected : []);
+  function reportDepots(t4 = reportTest()) {
+    return rankDepots(reportQuotas(), t4 && !t4.layoutError ? t4.allWindows : void 0, t4?.rejectedByLane, reportDataset === "normal" ? industrialLiveCounts() : void 0, t4?.layoutError ? [] : originShortfalls(t4), reportDataset === "normal" ? industrialRejected : []);
   }
   function datasetSelector() {
     const options = reportOptions();
     return options.length > 1 ? '<div class="report-picker"><label for="reportDataset">Condition</label><select id="reportDataset">' + options.map((r3) => '<option value="' + r3.id + '" ' + (r3.id === reportDataset ? "selected" : "") + ">" + esc(r3.name) + "</option>").join("") + "</select></div>" : "";
   }
   function reportShell(tab, content) {
-    const tabs = ["production", "diagnostics", "records"].map((t3) => '<button data-a="report-' + t3 + '" class="report-tab ' + (t3 === tab ? "active" : "") + '" aria-pressed="' + (t3 === tab) + '">' + { production: "Production", diagnostics: "Diagnostics", records: "Records" }[t3] + "</button>").join("");
+    const tabs = ["production", "diagnostics", "records"].map((t4) => '<button data-a="report-' + t4 + '" class="report-tab ' + (t4 === tab ? "active" : "") + '" aria-pressed="' + (t4 === tab) + '">' + { production: "Production", diagnostics: "Diagnostics", records: "Records" }[t4] + "</button>").join("");
     show("Factory report", '<nav class="factory-report-tabs" aria-label="Factory report">' + tabs + '</nav><div class="report-body report-' + tab + '">' + content + "</div>");
     const picker = document.getElementById("reportDataset");
     if (picker) picker.onchange = () => {
@@ -10365,20 +10813,20 @@
       else productionReport();
     };
   }
-  function productionReport(test) {
+  function productionReport(test2) {
     if (mission.industrial) {
       industrialReport();
       return;
     }
-    test ??= normalMeasurement();
+    test2 ??= normalMeasurement();
     const continuous = supportsBenchmark(mission);
     const rate2 = (c6) => speedRate(c6) + "/min";
     const tiers = ["Unranked", "Bronze", "Silver", "Gold"];
-    const goal2 = id === -2 ? Math.min(3, Math.max(1, Math.ceil((mission.difficulty ?? 1) * 3 / 5))) : id >= 0 ? id % 32 >= 29 ? 3 : id % 32 >= 16 ? 2 : 1 : 1;
+    const goal2 = id2 === -2 ? Math.min(3, Math.max(1, Math.ceil((mission.difficulty ?? 1) * 3 / 5))) : id2 >= 0 ? id2 % 32 >= 29 ? 3 : id2 % 32 >= 16 ? 2 : 1 : 1;
     const currentRate = Math.round(times3.length * 6e4 / (350 * 30));
     reportShell(
       "production",
-      '<div class="metric-cards"><div><small>Live accepted output</small><b>' + currentRate + "/min</b></div><div><small>Machines</small><b>" + machineCount() + "</b></div></div>" + (continuous ? "<h3>Speed &amp; reliability</h3>" + (test ? '<div class="output ' + (test.qualified ? "" : "industry-fail") + '"><b>Latest benchmark \xB7 ' + (test.qualified ? "Passed \xB7 " + tiers[speedTier(test.counts)] : "Not qualified") + "</b><br>Slowest depot \xB7 " + rate2(minCount(test.counts)) + " \xB7 " + test.rejected + " rejected</div>" + (test.counts.length > 1 ? '<div class="report-depots">' + test.counts.map((n4, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + rate2(n4) + "</b>" + btn("diagnoseLane" + i2, "Diagnose", "", "outline") + "</div>").join("") + "</div>" : "") : "<p>No measurement of the current floor. Run a benchmark to measure each line.</p>") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + '</div><p class="lab-note">Speed target \xB7 ' + tiers[goal2] + " \xB7 " + rate2(goal2 * 60) + ' per depot.</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>Each source emits once every three ticks, independent of campaign upgrades. After warm-up, an independent simulation measures 180 ticks. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>")
+      '<div class="metric-cards"><div><small>Live accepted output</small><b>' + currentRate + "/min</b></div><div><small>Machines</small><b>" + machineCount() + "</b></div></div>" + (continuous ? "<h3>Speed &amp; reliability</h3>" + (test2 ? '<div class="output ' + (test2.qualified ? "" : "industry-fail") + '"><b>Latest benchmark \xB7 ' + (test2.qualified ? "Passed \xB7 " + tiers[speedTier(test2.counts)] : "Not qualified") + "</b><br>Slowest depot \xB7 " + rate2(minCount(test2.counts)) + " \xB7 " + test2.rejected + " rejected</div>" + (test2.counts.length > 1 ? '<div class="report-depots">' + test2.counts.map((n4, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + rate2(n4) + "</b>" + btn("diagnoseLane" + i3, "Diagnose", "", "outline") + "</div>").join("") + "</div>" : "") : "<p>No measurement of the current floor. Run a benchmark to measure each line.</p>") + '<div class="actions benchmark-actions">' + btn("benchmark", "Run benchmark", "", "primary") + '</div><p class="lab-note">Speed target \xB7 ' + tiers[goal2] + " \xB7 " + rate2(goal2 * 60) + ' per depot.</p><details class="benchmark-info"><summary>Benchmark rules</summary><p>Each source emits once every three ticks, independent of campaign upgrades. After warm-up, an independent simulation measures 180 ticks. Each depot must deliver a full batch, with zero rejections. Bronze \u2265 ' + rate2(60) + " \xB7 Silver \u2265 " + rate2(120) + " \xB7 Gold \u2265 " + rate2(180) + " per depot.</p></details>" : mission.task ? "<h3>Reliability</h3><p>Input Lab requires independent validation rather than a continuous throughput test." + (state.plan?.certified ? " Your archived factory is certified." : "") + "</p>" : "<p>Continuous speed tests are available for fixed production orders, not finite sequences or free build.</p>")
     );
   }
   function optimizationMarkup() {
@@ -10393,32 +10841,32 @@
   function runBenchmark() {
     if (!supportsBenchmark(mission)) return;
     clearFlowOverlay();
-    const serial = ++benchmarkRun, test = new ProductionTest(cloneCells(state.cells), mission, true), key2 = slot;
-    show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy. " + (mission.industrial ? "Every depot must meet its required rate throughout " + test.measurementTicks / windowTicks + " consecutive measurement windows." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
+    const serial = ++benchmarkRun, test2 = new ProductionTest(cloneCells(state.cells), mission, true), key2 = slot;
+    show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy. " + (mission.industrial ? "Every depot must meet its required rate throughout " + test2.measurementTicks / windowTicks + " consecutive measurement windows." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
     const work = () => {
       if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("benchProgress")) return;
       const stop = performance.now() + 14;
       do {
-        test.step();
-      } while (!test.done && performance.now() < stop);
-      $("benchProgress").value = test.progress;
-      const active = test.currentTest;
-      $("benchText").textContent = (test.regimeTests.length ? test.phaseName + " \xB7 " : "") + (active.factory.time <= active.warmup ? "Warming up \xB7 " + active.factory.time + " / " + active.warmup : "Measuring \xB7 " + Math.min(active.measurementTicks, active.factory.time - active.warmup) + " / " + active.measurementTicks);
-      if (!test.done) {
+        test2.step();
+      } while (!test2.done && performance.now() < stop);
+      $("benchProgress").value = test2.progress;
+      const active = test2.currentTest;
+      $("benchText").textContent = (test2.regimeTests.length ? test2.phaseName + " \xB7 " : "") + (active.factory.time <= active.warmup ? "Warming up \xB7 " + active.factory.time + " / " + active.warmup : "Measuring \xB7 " + Math.min(active.measurementTicks, active.factory.time - active.warmup) + " / " + active.measurementTicks);
+      if (!test2.done) {
         setTimeout(work, 0);
         return;
       }
-      latestProduction = { slot: key2, test };
+      latestProduction = { slot: key2, test: test2 };
       if (mission.industrial) {
         if (reportDataset === "load") reportDataset = "normal";
-        if (!test.operationQualified) reportDataset = "normal";
-        else if (!test.qualified) {
-          const failure = test.regimeTests.findIndex((r3) => !r3.operationQualified);
+        if (!test2.operationQualified) reportDataset = "normal";
+        else if (!test2.qualified) {
+          const failure = test2.regimeTests.findIndex((r3) => !r3.operationQualified);
           if (failure >= 0) reportDataset = "regime-" + failure;
         }
         flowLane = reportDepots().find((r3) => r3.priority === 0)?.lane ?? -1;
       }
-      const record = test.record();
+      const record = test2.record();
       if (record) {
         const extra = [];
         if (mission.industrial) {
@@ -10432,8 +10880,8 @@
           }
           state.engineering = archiveEngineering(state.engineering, record);
           if (betterIndustrialRate(record, state.production, mission)) state.production = record;
-          if (id === growthId && state.growth) state.growth = recordMilestone(state.growth, record, state.production, state.engineering);
-          else if (id === growthId && reviewingGrowth !== void 0) {
+          if (id2 === growthId && state.growth) state.growth = recordMilestone(state.growth, record, state.production, state.engineering);
+          else if (id2 === growthId && reviewingGrowth !== void 0) {
             const main = read(growthSlot, void 0);
             if (main?.growth && reviewingGrowth < main.growth.stage) {
               main.growth = reviewMilestone(main.growth, reviewingGrowth, record);
@@ -10448,7 +10896,7 @@
         }
         save();
       }
-      productionReport(test);
+      productionReport(test2);
     };
     setTimeout(work, 0);
   }
@@ -10459,15 +10907,15 @@
   }
   var toolIDs = ["pan", "belt", "src", "add", "mul", "more", "rotate", "erase"];
   var names2 = { pan: "Move", more: "Machines", rotate: "Rotate", erase: "Remove" };
-  var name = (t3) => names2[t3] || catalog[t3][0];
+  var name = (t4) => names2[t4] || catalog[t4][0];
   function tools() {
-    $("tools").innerHTML = toolIDs.map((v2, i2) => {
-      const t3 = v2 === "more" && !toolIDs.includes(tool) ? tool : v2;
-      return ([1, 6].includes(i2) ? '<div class="sep"></div>' : "") + btn(
+    $("tools").innerHTML = toolIDs.map((v2, i3) => {
+      const t4 = v2 === "more" && !toolIDs.includes(tool) ? tool : v2;
+      return ([1, 6].includes(i3) ? '<div class="sep"></div>' : "") + btn(
         v2,
-        '<span class="key">' + ["V", "B", "S", "A", "M", "E", "R", "X"][i2] + "</span>" + (catalog[t3] ? img(t3, res, t3 === tool ? dir : 0) : svg(t3)) + "<span>" + name(t3) + "</span>",
-        v2 === "more" ? "Machine library" : name(t3),
-        tool === t3 ? "selected" : ""
+        '<span class="key">' + ["V", "B", "S", "A", "M", "E", "R", "X"][i3] + "</span>" + (catalog[t4] ? img(t4, res, t4 === tool ? dir : 0) : svg(t4)) + "<span>" + name(t4) + "</span>",
+        v2 === "more" ? "Machine library" : name(t4),
+        tool === t4 ? "selected" : ""
       );
     }).join("");
     $("edits").innerHTML = ib("undo", "Undo (Ctrl+Z)") + ib("redo", "Redo (Ctrl+Shift+Z)") + btn("duplicate", svg("duplicate"), "Copy block (C)", copyMode && !movingBlock ? "dark" : "") + btn("moveBlock", svg("moveBlock"), "Move block (T)", copyMode && movingBlock ? "dark" : "");
@@ -10475,49 +10923,49 @@
     $("edits").children[1].disabled = !redo.length;
     world.style.cursor = relocating || tool !== "pan" ? "crosshair" : "grab";
   }
-  function choose2(t3) {
+  function choose2(t4) {
     const cursor = !copyMode && !relocating && !gesture ? hover : void 0;
     cancelCopy();
     cancelRelocation();
     hide();
     closeInspect();
-    tool = t3;
+    tool = t4;
     hover = cursor ? { ...cursor, id: tool, dir, res } : void 0;
     tools();
-    if (t3 === "pan") toast("Drag to move \xB7 Tap a machine to inspect");
-    else if (t3 === "belt") toast("Drag to lay belts \xB7 Tap Rotate to turn");
-    else if (t3 === "cross")
+    if (t4 === "pan") toast("Drag to move \xB7 Tap a machine to inspect");
+    else if (t4 === "belt") toast("Drag to lay belts \xB7 Tap Rotate to turn");
+    else if (t4 === "cross")
       toast(
         "Crossing \xB7 " + ["right + down", "down + left", "left + up", "up + right"][dir] + " \xB7 Rotate to turn"
       );
-    else if (t3 === "erase") toast("Tap or drag across machines to remove them");
-    else toast(name(t3) + " \xB7 Output " + ["right", "down", "left", "up"][dir]);
+    else if (t4 === "erase") toast("Tap or drag across machines to remove them");
+    else toast(name(t4) + " \xB7 Output " + ["right", "down", "left", "up"][dir]);
   }
   var goldMark = '<i class="gold-star" title="Golden star \xB7 Beat the three-star reference" aria-label="Golden star">\u2605</i>';
   function medals(n4, best, par = 0) {
     return n4 ? "\u2605".repeat(n4) + "\u2606".repeat(3 - n4) + (goldenStar(best, par) ? goldMark : "") : "";
   }
-  function stars(i2) {
-    return medals(visibleGrades[i2] ?? 0, visibleRecords[i2], activeMission(i2, levels[i2]).par);
+  function stars(i3) {
+    return medals(visibleGrades[i3] ?? 0, visibleRecords[i3], activeMission(i3, levels[i3]).par);
   }
   function win(reward = 0, earned = 0) {
-    if (id === growthId) {
+    if (id2 === growthId) {
       growthWin(reward, earned);
       return;
     }
     const total = state.finishedCost ?? state.best, d = mission.d;
-    const next = id === -2 ? false : mission.logistics ? mission.logistics.index % groupSize(mission.logistics) < groupSize(mission.logistics) - 1 && available(id + 1) : mission.industrial && !mission.foundry ? false : mission.task ? labNumber() > 0 && labNumber() < labIds.length : id >= 0 && id % 32 !== 31 && available(id + 1);
-    const campaign = id >= 0 && id < 224;
-    const foundationsDone = campaign && id % 32 === 7 && tree.foundations[d] === 8;
-    const firstSite = campaign && id === synthesisIndex(d);
+    const next = id2 === -2 ? false : mission.logistics ? mission.logistics.index % groupSize(mission.logistics) < groupSize(mission.logistics) - 1 && available(id2 + 1) : mission.industrial && !mission.foundry ? false : mission.task ? labNumber() > 0 && labNumber() < labIds.length : id2 >= 0 && id2 % 32 !== 31 && available(id2 + 1);
+    const campaign = id2 >= 0 && id2 < 224;
+    const foundationsDone = campaign && id2 % 32 === 7 && tree.foundations[d] === 8;
+    const firstSite = campaign && id2 === synthesisIndex(d);
     const unlock = campaign && d < domains.length - 1 && tree.open[d + 1] && (firstSite || foundationsDone && campaignSynthesis[d]);
     const mainNext = foundationsDone && !campaignSynthesis[d] ? "load" + synthesisIndex(d) : firstSite && unlock ? "branch" + (d + 1) : null;
     const mainNextLabel = foundationsDone && !campaignSynthesis[d] ? d < 5 ? "Commission pilot" : "Commission foundry" : firstSite && unlock ? "Continue to " + domains[d + 1] : null;
     show(
       mission.foundry ? mission.foundry.pilot ? "Pilot phase certified" : "Foundry certified" : mission.industrial ? "Contract certified" : "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id >= 0 || id === -2 ? '<div class="medals">' + (id === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission), recordOf(state), mission.par)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + newAchievementPanel(earned) + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in all " + (latestProduction?.slot === slot ? latestProduction.test.allWindows.length : testedWindows(state.production ?? {}).length || 3) + " consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (goldenStar(recordOf(state), mission.par) ? "Golden star earned \xB7 Better than the reference. " : "") + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + masteryPanel() + (id === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics?.workshop !== void 0 ? "<p>Tooling workshop \xB7 " + completedWorkshop() + " / 3 phases certified.</p>" : mission.logistics ? "<p>Logistics Lab \xB7 " + completedLogistics() + " / " + logisticsRevisionOrders.length + " certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + (industrialOrders.length + 1) + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id >= 0 ? "<p>" + domains[d] + " \xB7 " + visibleRecords.slice(d * 32, d * 32 + 32).filter((n4) => n4 !== void 0).length + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? (tree.foundations[d] < 8 ? 8 - tree.foundations[d] + " foundations, then the first industrial contract" : "Commission " + (d < 5 ? "pilot plant 1" : "foundry 1")) + " to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Factory report", "", "outline") + "</div>" + (id === 1 && available(workshopStart) && !completedWorkshop() ? '<div class="actions">' + btn("workshopMenu", "Open tooling workshop", "", "primary") + "</div>" : "") + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (firstSite && d < 5 && campaignSynthesis[d] ? btn("load" + largeFoundryIndex(d), "Open large foundry", "", "outline") : "") + (firstSite && mainNext && next ? btn("foundryExpand", "Expand this site", "", "outline") : "") + (foundationsDone ? btn("branch" + d + "-1", "More mathematical orders", "", "outline") : "") + (unlock && !mainNext ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
-        mainNext ?? (id === -2 ? "calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "foundryExpand" : "branch" + d : "branch" + d : mission.logistics?.workshop !== void 0 ? next ? "workshopExpand" : "workshopMenu" : mission.logistics ? next ? "next" : "logistics" : mission.industrial ? "industry" : next ? "next" : mission.task ? "lab" : "menu"),
-        mainNextLabel ?? (id === -2 ? "Calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "Accept next phase" : "World map" : "World map" : mission.logistics?.workshop !== void 0 ? next ? "Expand workshop" : "Workshop roadmap" : mission.logistics ? next ? "Next contract" : "Logistics Lab" : mission.industrial ? "Contracts" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map"),
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id2 >= 0 || id2 === -2 ? '<div class="medals">' + (id2 === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission), recordOf(state), mission.par)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + newAchievementPanel(earned) + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in all " + (latestProduction?.slot === slot ? latestProduction.test.allWindows.length : testedWindows(state.production ?? {}).length || 3) + " consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (goldenStar(recordOf(state), mission.par) ? "Golden star earned \xB7 Better than the reference. " : "") + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + masteryPanel() + (id2 === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics?.workshop !== void 0 ? "<p>Tooling workshop \xB7 " + completedWorkshop() + " / 3 phases certified.</p>" : mission.logistics ? "<p>Logistics Lab \xB7 " + completedLogistics() + " / " + logisticsRevisionOrders.length + " certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + (industrialOrders.length + 1) + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id2 >= 0 ? "<p>" + domains[d] + " \xB7 " + visibleRecords.slice(d * 32, d * 32 + 32).filter((n4) => n4 !== void 0).length + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? (tree.foundations[d] < 8 ? 8 - tree.foundations[d] + " foundations, then the first industrial contract" : "Commission " + (d < 5 ? "pilot plant 1" : "foundry 1")) + " to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id2 >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id2 >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Factory report", "", "outline") + "</div>" + (id2 === 1 && available(workshopStart) && !completedWorkshop() ? '<div class="actions">' + btn("workshopMenu", "Open tooling workshop", "", "primary") + "</div>" : "") + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (firstSite && d < 5 && campaignSynthesis[d] ? btn("load" + largeFoundryIndex(d), "Open large foundry", "", "outline") : "") + (firstSite && mainNext && next ? btn("foundryExpand", "Expand this site", "", "outline") : "") + (foundationsDone ? btn("branch" + d + "-1", "More mathematical orders", "", "outline") : "") + (unlock && !mainNext ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + btn(
+        mainNext ?? (id2 === -2 ? "calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "foundryExpand" : "branch" + d : "branch" + d : mission.logistics?.workshop !== void 0 ? next ? "workshopExpand" : "workshopMenu" : mission.logistics ? next ? "next" : "logistics" : mission.industrial ? "industry" : next ? "next" : mission.task ? "lab" : "menu"),
+        mainNextLabel ?? (id2 === -2 ? "Calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "Accept next phase" : "World map" : "World map" : mission.logistics?.workshop !== void 0 ? next ? "Expand workshop" : "Workshop roadmap" : mission.logistics ? next ? "Next contract" : "Logistics Lab" : mission.industrial ? "Contracts" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map"),
         "",
         "primary"
       ) + "</div>"
@@ -10526,13 +10974,13 @@
   var randomSeed = () => Math.floor(Math.random() * 4294967296);
   var labIndex = labSlotIndex;
   function currentLab() {
-    return mission.task && id >= 0 ? labSlotNumber(id) : 0;
+    return mission.task && id2 >= 0 ? labSlotNumber(id2) : 0;
   }
   function labNumber() {
     return labIds.indexOf(currentLab()) + 1;
   }
   function completedLab() {
-    return labIds.filter((i2) => visibleRecords[labIndex(i2)] !== void 0).length;
+    return labIds.filter((i3) => visibleRecords[labIndex(i3)] !== void 0).length;
   }
   var completedIndustrial = () => visibleRecords.slice(industrialStart, industrialEnd).filter((n4) => n4 !== void 0).length + Number(visibleRecords[signalStart] !== void 0);
   var completedLogistics = () => visibleRecords.slice(logisticsRevisionStart, logisticsRevisionStart + logisticsRevisionOrders.length).filter((n4) => n4 !== void 0).length;
@@ -10546,22 +10994,22 @@
   function workshopMenu() {
     show("Tooling workshop", '<div class="row">' + btn("branch0", "Integers", "", "outline") + "<b>" + completedWorkshop() + " / 3 certified</b></div><p>Build one factory, then keep it working as contracts expand. Earlier phases remain available as independent checkpoints. Free logistics equipment is provided; mathematical research remains optional.</p>" + workshopOrders.map((m3, j) => {
       const index = workshopStart + j, open = available(index);
-      return btn("load" + index, "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + esc(open ? m3.logistics.brief : j ? "Certify the preceding phase" : "Complete integer orders 1\u20132") + "</small></span><em>" + (open ? stars(index) : "Locked") + "</em>", "", "level " + (id === index ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
+      return btn("load" + index, "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + esc(open ? m3.logistics.brief : j ? "Certify the preceding phase" : "Complete integer orders 1\u20132") + "</small></span><em>" + (open ? stars(index) : "Locked") + "</em>", "", "level " + (id2 === index ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
     }).join(""));
   }
   function workshopExpansion() {
-    if (mission.logistics?.workshop === void 0 || !state.done || !available(id + 1) || mission.logistics.workshop >= 2) return;
-    const m3 = levels[id + 1], s2 = m3.logistics;
-    show("Expand tooling workshop", "<h3>" + esc(m3.name) + "</h3><p>" + esc(s2.brief) + '</p><p>Your equipment and existing terminal positions carry forward. The earlier factory remains saved as a separate checkpoint.</p><div class="actions">' + btn("win", "Not yet", "", "outline") + btn("load" + (id + 1), read(activeOrderKey(id + 1), null) ? "Resume next phase" : "Accept contracts", "", "primary") + "</div>");
+    if (mission.logistics?.workshop === void 0 || !state.done || !available(id2 + 1) || mission.logistics.workshop >= 2) return;
+    const m3 = levels[id2 + 1], s2 = m3.logistics;
+    show("Expand tooling workshop", "<h3>" + esc(m3.name) + "</h3><p>" + esc(s2.brief) + '</p><p>Your equipment and existing terminal positions carry forward. The earlier factory remains saved as a separate checkpoint.</p><div class="actions">' + btn("win", "Not yet", "", "outline") + btn("load" + (id2 + 1), read(activeOrderKey(id2 + 1), null) ? "Resume next phase" : "Accept contracts", "", "primary") + "</div>");
   }
   var logisticsTab = 0;
   function logisticsMenu(tab) {
     const n4 = 3, orders = logisticsRevisionOrders, start2 = logisticsRevisionStart;
     logisticsTab = tab ?? (mission.logistics && mission.logistics.workshop === void 0 ? Math.floor(mission.logistics.index / n4) : 0);
     const items = orders.slice(logisticsTab * n4, logisticsTab * n4 + n4);
-    show("Logistics Lab", '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLogistics() + " / " + orders.length + '</b></div><p>One introductory order per technology, then machining capacity, routing by shipment position, shared reserves, changing demand and delivery deadlines. All researched equipment is provided.</p><div class="lab-groups">' + logisticsFamilies.map((f2, i2) => btn("logisticsTab" + i2, f2 + "<small>" + visibleRecords.slice(start2 + i2 * n4, start2 + i2 * n4 + n4).filter((n5) => n5 !== void 0).length + " / " + n4 + "</small>", "", "outline " + (i2 === logisticsTab ? "chosen" : ""))).join("") + "</div>" + items.map((m3, j) => {
+    show("Logistics Lab", '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLogistics() + " / " + orders.length + '</b></div><p>One introductory order per technology, then machining capacity, routing by shipment position, shared reserves, changing demand and delivery deadlines. All researched equipment is provided.</p><div class="lab-groups">' + logisticsFamilies.map((f3, i3) => btn("logisticsTab" + i3, f3 + "<small>" + visibleRecords.slice(start2 + i3 * n4, start2 + i3 * n4 + n4).filter((n5) => n5 !== void 0).length + " / " + n4 + "</small>", "", "outline " + (i3 === logisticsTab ? "chosen" : ""))).join("") + "</div>" + items.map((m3, j) => {
       const index = start2 + logisticsTab * n4 + j, open = available(index);
-      return btn("load" + index, "<b>" + String(index - start2 + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.logistics.brief) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + "</small></span><em>" + (open ? stars(index) : "Locked") + "</em>", "", "level " + (id === index ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
+      return btn("load" + index, "<b>" + String(index - start2 + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.logistics.brief) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + "</small></span><em>" + (open ? stars(index) : "Locked") + "</em>", "", "level " + (id2 === index ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
     }).join(""));
   }
   function labLink() {
@@ -10569,21 +11017,21 @@
       "lab",
       "<b>XY</b><span>Input Lab<small>Integers \xB7 Objects \xB7 Routing & congruences</small></span><em>" + completedLab() + " / " + labIds.length + "</em>",
       "",
-      "lab-link " + (mission.task && id >= 0 ? "chosen" : "")
+      "lab-link " + (mission.task && id2 >= 0 ? "chosen" : "")
     );
   }
   var labTab = 0;
   function labMenu(tab) {
     const active = sections.findIndex((s2) => s2.ids.includes(currentLab()));
-    labTab = Math.min(sections.length - 1, Math.max(0, tab ?? (mission.task && id >= 0 ? Math.max(0, active) : labTab)));
+    labTab = Math.min(sections.length - 1, Math.max(0, tab ?? (mission.task && id2 >= 0 ? Math.max(0, active) : labTab)));
     const routingGroup = labTab >= routingSection && labTab < sections.length, objectGroup = labTab >= integerSectionCount && labTab < routingSection;
     const part = sections[labTab];
     const won = (ids) => ids.filter((slot2) => visibleRecords[labIndex(slot2)] !== void 0).length;
     show(
       "Input Lab",
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLab() + " / " + labIds.length + '</b></div><div class="lab-groups">' + btn("labTab0", "Integer Lab<small>" + won(labIds.slice(0, 64)) + " / 64</small>", "", "outline " + (!objectGroup && !routingGroup ? "chosen" : "")) + btn("labTab" + integerSectionCount, "Object Lab<small>" + won(labIds.slice(64, 96)) + " / 32</small>", "", "outline " + (objectGroup ? "chosen" : "")) + btn("labTab" + routingSection, "Routing Lab<small>" + won(sections.slice(routingSection).flatMap((s2) => s2.ids)) + " / " + sections.slice(routingSection).reduce((n4, s2) => n4 + s2.ids.length, 0) + "</small>", "", "outline " + (routingGroup ? "chosen" : "")) + '</div><div class="lab-tabs">' + sections.map((s2, i2) => ({ s: s2, i: i2 })).filter(({ i: i2 }) => routingGroup ? i2 >= routingSection : objectGroup ? i2 >= integerSectionCount && i2 < routingSection : i2 < integerSectionCount).map(({ s: s2, i: i2 }) => btn("labTab" + i2, s2.name + "<small>" + won(s2.ids) + " / " + s2.ids.length + "</small>", "", "outline " + (labTab === i2 ? "chosen" : ""))).join("") + '</div><p class="lab-intro">' + part.intro + "</p>" + part.ids.map((slot2) => {
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLab() + " / " + labIds.length + '</b></div><div class="lab-groups">' + btn("labTab0", "Integer Lab<small>" + won(labIds.slice(0, 64)) + " / 64</small>", "", "outline " + (!objectGroup && !routingGroup ? "chosen" : "")) + btn("labTab" + integerSectionCount, "Object Lab<small>" + won(labIds.slice(64, 96)) + " / 32</small>", "", "outline " + (objectGroup ? "chosen" : "")) + btn("labTab" + routingSection, "Routing Lab<small>" + won(sections.slice(routingSection).flatMap((s2) => s2.ids)) + " / " + sections.slice(routingSection).reduce((n4, s2) => n4 + s2.ids.length, 0) + "</small>", "", "outline " + (routingGroup ? "chosen" : "")) + '</div><div class="lab-tabs">' + sections.map((s2, i3) => ({ s: s2, i: i3 })).filter(({ i: i3 }) => routingGroup ? i3 >= routingSection : objectGroup ? i3 >= integerSectionCount && i3 < routingSection : i3 < integerSectionCount).map(({ s: s2, i: i3 }) => btn("labTab" + i3, s2.name + "<small>" + won(s2.ids) + " / " + s2.ids.length + "</small>", "", "outline " + (labTab === i3 ? "chosen" : ""))).join("") + '</div><p class="lab-intro">' + part.intro + "</p>" + part.ids.map((slot2) => {
         const index = labIndex(slot2), m3 = activeMission(index, levels[index]), n4 = labIds.indexOf(slot2) + 1;
-        return btn("load" + index, "<b>" + (n4 ? String(n4).padStart(2, "0") : "A" + slot2) + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.goal) + ' \xB7 <span class="par-tag">\u2605\u2605\u2605 \u2264 ' + m3.par + "</span></small></span><em>" + stars(index) + "</em>", "", "level " + (id === index ? "chosen" : ""));
+        return btn("load" + index, "<b>" + (n4 ? String(n4).padStart(2, "0") : "A" + slot2) + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.goal) + ' \xB7 <span class="par-tag">\u2605\u2605\u2605 \u2264 ' + m3.par + "</span></small></span><em>" + stars(index) + "</em>", "", "level " + (id2 === index ? "chosen" : ""));
       }).join("")
     );
     if (tab === void 0) modal.querySelector(".level.chosen")?.scrollIntoView?.({ block: "nearest" });
@@ -10600,25 +11048,25 @@
     return '<p class="lab-note">Complete this practice batch to start independent validation. ' + (task3.history ? "Several fresh histories, including repeats and extremes, must pass." : task3.domain || task3.euclid || !task3.pair ? "Every value in the supported finite input domain must pass." : "320 additional boundary and sampled input pairs must pass.") + " Stars are awarded only after validation.</p>";
   }
   function mysteryPanel() {
-    const t3 = mission.task, b2 = sim.batch;
-    if (!t3.box) return;
+    const t4 = mission.task, b2 = sim.batch;
+    if (!t4.box) return;
     const probes = state.probes ?? [], left = PROBES - probes.length;
-    const reading = (values) => '<div class="sample"><span>' + values.join(t3.history ? "  " : ", ") + "</span><i>\u2192</i><b>" + query(t3, values).join("  ") + "</b></div>";
+    const reading = (values) => '<div class="sample"><span>' + values.join(t4.history ? "  " : ", ") + "</span><i>\u2192</i><b>" + query(t4, values).join("  ") + "</b></div>";
     const error = b2.failure;
     const result = error ? '<p class="error output">Test ' + (error.row + 1) + " \xB7 " + esc(error.reason) + " Input " + b2.rows[error.row].input.join(", ") + " gave " + esc(error.actual ?? b2.rows[error.row].actual[error.lane]) + ".</p>" : "";
     const field = (k) => "<label>" + k + '<input autocomplete="off" inputmode="numeric" id="probe' + k + '" maxlength="5" placeholder="?"></label>';
     show(
       mission.name,
-      '<div class="oracle"><div class="row"><strong>' + (t3.history ? "Sequence" : t3.pair ? "X, Y" : "X") + " \u2192 Output</strong><small>" + esc(t3.range) + '</small></div><div class="samples ' + (t3.history ? "series" : "") + '">' + t3.box.map(reading).join("") + '</div></div><div class="row probe-head"><b>Ask the box</b><span>' + left + " / 5 left</span></div>" + (left ? '<form id="probeForm">' + (t3.history ? '<label>Sequence<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>' : field("X") + (t3.pair ? field("Y") : "")) + '<button type="submit" class="primary">Probe</button></form>' : "") + '<div class="probe-message" role="status" id="probeMessage">' + (left ? t3.history ? "Enter 1\u20136 digits separated by spaces. Each probe starts fresh." : "Five free probes per box. Your tests stay in this save." : "All probes used. Your notes stay available.") + "</div>" + (probes.length ? '<div class="notes">' + probes.slice().reverse().map(reading).join("") + "</div>" : "") + '<p class="lab-intro">' + esc(t3.brief) + "</p>" + result + validationPanel() + '<div class="actions">' + btn("hint", "Hints", "", "outline") + (state.done ? btn("win", "Review", "", "dark") : btn("runBatch", error || certification?.issue ? "Retry test" : certification ? "Continue validation" : "Test factory", "", "dark")) + btn("close", "Build", "", "primary") + "</div>"
+      '<div class="oracle"><div class="row"><strong>' + (t4.history ? "Sequence" : t4.pair ? "X, Y" : "X") + " \u2192 Output</strong><small>" + esc(t4.range) + '</small></div><div class="samples ' + (t4.history ? "series" : "") + '">' + t4.box.map(reading).join("") + '</div></div><div class="row probe-head"><b>Ask the box</b><span>' + left + " / 5 left</span></div>" + (left ? '<form id="probeForm">' + (t4.history ? '<label>Sequence<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>' : field("X") + (t4.pair ? field("Y") : "")) + '<button type="submit" class="primary">Probe</button></form>' : "") + '<div class="probe-message" role="status" id="probeMessage">' + (left ? t4.history ? "Enter 1\u20136 digits separated by spaces. Each probe starts fresh." : "Five free probes per box. Your tests stay in this save." : "All probes used. Your notes stay available.") + "</div>" + (probes.length ? '<div class="notes">' + probes.slice().reverse().map(reading).join("") + "</div>" : "") + '<p class="lab-intro">' + esc(t4.brief) + "</p>" + result + validationPanel() + '<div class="actions">' + btn("hint", "Hints", "", "outline") + (state.done ? btn("win", "Review", "", "dark") : btn("runBatch", error || certification?.issue ? "Retry test" : certification ? "Continue validation" : "Test factory", "", "dark")) + btn("close", "Build", "", "primary") + "</div>"
     );
     const form = document.getElementById("probeForm");
     if (form)
       form.onsubmit = (e) => {
         e.preventDefault();
-        const raw2 = (k) => $("probe" + k).value.trim();
-        const xs = t3.history ? raw2("X").split(/[\s,]+/) : t3.pair ? [raw2("X"), raw2("Y")] : [raw2("X")];
+        const raw3 = (k) => $("probe" + k).value.trim();
+        const xs = t4.history ? raw3("X").split(/[\s,]+/) : t4.pair ? [raw3("X"), raw3("Y")] : [raw3("X")];
         const values = xs.map((v2) => /^-?\d+$/.test(v2) ? Number(v2) : NaN);
-        const problem = probeError(t3, probes, values);
+        const problem = probeError(t4, probes, values);
         if (problem) {
           $("probeMessage").textContent = problem;
           $("probeMessage").classList.add("error");
@@ -10635,14 +11083,14 @@
     const b2 = sim.batch, task3 = b2.task, spec2 = task3.object, fail2 = b2.failure;
     const value = (v2) => notation(v2, true);
     const outputs = b2.rows.map((r3, j) => {
-      const incoming = r3.objects.map((v2, i2) => '<div class="object-cell"><small>' + "XY"[i2] + " input</small><span>" + value(v2) + "</span></div>").join("");
-      const outgoing = r3.expected.map((v2, i2) => {
-        const got = r3.received?.[i2], accepted = r3.actual[i2] !== void 0 && !(fail2?.row === j && fail2.lane === i2);
-        return '<div class="object-depot"><small>D' + (i2 + 1) + " \xB7 " + esc(task3.outputs[i2]) + '</small><div class="object-cell"><small>Need</small><span>' + value(asValue(v2)) + '</span></div><div class="object-cell ' + (accepted ? "valid" : got ? "error" : "") + '"><small>Got</small><span>' + (got ? value(got) : "\u2014") + (accepted ? " \u2713" : "") + "</span></div></div>";
+      const incoming = r3.objects.map((v2, i3) => '<div class="object-cell"><small>' + "XY"[i3] + " input</small><span>" + value(v2) + "</span></div>").join("");
+      const outgoing = r3.expected.map((v2, i3) => {
+        const got = r3.received?.[i3], accepted = r3.actual[i3] !== void 0 && !(fail2?.row === j && fail2.lane === i3);
+        return '<div class="object-depot"><small>D' + (i3 + 1) + " \xB7 " + esc(task3.outputs[i3]) + '</small><div class="object-cell"><small>Need</small><span>' + value(asValue(v2)) + '</span></div><div class="object-cell ' + (accepted ? "valid" : got ? "error" : "") + '"><small>Got</small><span>' + (got ? value(got) : "\u2014") + (accepted ? " \u2713" : "") + "</span></div></div>";
       }).join("");
       return '<div class="object-row"><div class="row"><b>Row ' + (j + 1) + "</b>" + (fail2?.row === j ? '<span class="error">Rejected</span>' : r3.actual.filter((v2) => v2 !== void 0).length === task3.outputs.length ? '<span class="valid">\u2713 Delivered</span>' : "") + '</div><div class="object-inputs">' + incoming + '</div><div class="object-outputs">' + outgoing + "</div></div>";
     }).join("");
-    show(mission.name, '<div class="tag">' + domains[spec2.d] + " \xB7 " + b2.rows.length + " rows</div><p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" + (fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + esc(fail2.reason) + "<br>Need: " + esc(batchValue(b2.rows[fail2.row].expected[fail2.lane])) + "</div>" : "") + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<div class="actions">' + btn("rerun", "Retry", "", "outline") + btn("reroll", "New batch", "", "outline") + btn("close", "Back to work", "", "primary") + '</div><details class="object-domain"><summary>Input banks \xB7 ' + task3.domain.length + ' admissible cases</summary><p class="lab-note">The domain is finite. Paired orders may restrict allowed combinations as described above.</p>' + spec2.banks.map((bank, i2) => "<h4>" + "XY"[i2] + " \xB7 " + bank.length + ' values</h4><div class="object-bank">' + bank.map((v2) => "<span>" + value(v2) + "</span>").join("") + "</div>").join("") + '</details><div class="object-log">' + outputs + "</div>");
+    show(mission.name, '<div class="tag">' + domains[spec2.d] + " \xB7 " + b2.rows.length + " rows</div><p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" + (fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + esc(fail2.reason) + "<br>Need: " + esc(batchValue(b2.rows[fail2.row].expected[fail2.lane])) + "</div>" : "") + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<div class="actions">' + btn("rerun", "Retry", "", "outline") + btn("reroll", "New batch", "", "outline") + btn("close", "Back to work", "", "primary") + '</div><details class="object-domain"><summary>Input banks \xB7 ' + task3.domain.length + ' admissible cases</summary><p class="lab-note">The domain is finite. Paired orders may restrict allowed combinations as described above.</p>' + spec2.banks.map((bank, i3) => "<h4>" + "XY"[i3] + " \xB7 " + bank.length + ' values</h4><div class="object-bank">' + bank.map((v2) => "<span>" + value(v2) + "</span>").join("") + "</div>").join("") + '</details><div class="object-log">' + outputs + "</div>");
   }
   function showBatch() {
     const b2 = sim.batch;
@@ -10654,11 +11102,11 @@
     const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + esc(fail2.reason.startsWith("Extra shipment") || !b2.active(fail2.row, fail2.lane) ? "no shipment" : batchValue(b2.rows[fail2.row].expected[fail2.lane])) + ", got " + esc(fail2.actual ?? b2.rows[fail2.row].actual[fail2.lane] ?? "\u2014") + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (id === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + b2.rows.length + " rows</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i2) => b2.active(i2, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i2) => "D" + (i2 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">A dash means no shipment is due at this depot for that input position. Deliveries are validated by both value and original input positions. Each completed block counts ' + task3.routing.period + " input rows.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair2 ? "<th>Y</th>" : "") + task3.outputs.map((_, i2) => '<th colspan="2">D' + (i2 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b2.rows.map(
-        (r3, j) => "<tr><td>" + (j + 1) + "</td>" + r3.input.map((x2) => '<td class="inlet">' + x2 + "</td>").join("") + r3.expected.map(
-          (v2, i2) => !b2.active(j, i2) ? '<td colspan="2" class="routing-inactive">\u2014</td>' : "<td>" + esc(batchValue(v2)) + '</td><td class="' + (r3.actual[i2] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i2 ? "error" : "valid") + '">' + esc(r3.actual[i2] ?? "\xB7") + "</td>"
+      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + b2.rows.length + " rows</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">A dash means no shipment is due at this depot for that input position. Deliveries are validated by both value and original input positions. Each completed block counts ' + task3.routing.period + " input rows.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair2 ? "<th>Y</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b2.rows.map(
+        (r3, j) => "<tr><td>" + (j + 1) + "</td>" + r3.input.map((x3) => '<td class="inlet">' + x3 + "</td>").join("") + r3.expected.map(
+          (v2, i3) => !b2.active(j, i3) ? '<td colspan="2" class="routing-inactive">\u2014</td>' : "<td>" + esc(batchValue(v2)) + '</td><td class="' + (r3.actual[i3] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i3 ? "error" : "valid") + '">' + esc(r3.actual[i3] ?? "\xB7") + "</td>"
         ).join("") + "</tr>"
-      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task3.fixed || id === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings, tunnel endpoints and belts are free. Your best score is saved.</p>'
+      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task3.fixed || id2 === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings, tunnel endpoints and belts are free. Your best score is saved.</p>'
     );
   }
   var dayLabel = (date, style = "long") => new Date(date).toLocaleDateString("en-GB", {
@@ -10696,7 +11144,7 @@
       button.classList.toggle("match", highlight >= 0 && dayDomain(date) === highlight);
     }
   }
-  function calendar(date = id === -2 ? slot.slice(-10) : todayISO()) {
+  function calendar(date = id2 === -2 ? slot.slice(-10) : todayISO()) {
     const today = todayISO();
     if (!validDate(date) || date > today) date = today;
     if (date < firstDay) date = firstDay;
@@ -10731,7 +11179,7 @@
       );
     }
     grid4 += "</div>";
-    const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + ("Size " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + (m3.lanes ? m3.lanes.map((l, i2) => '<div class="daily-shipment"><b>D' + (i2 + 1) + " \xB7 " + esc(l.name) + "</b><small>" + goalHTML(l) + "</small></div>").join("") : goalHTML(m3)) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best !== void 0 ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + btn(
+    const preview2 = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + ("Size " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + (m3.lanes ? m3.lanes.map((l, i3) => '<div class="daily-shipment"><b>D' + (i3 + 1) + " \xB7 " + esc(l.name) + "</b><small>" + goalHTML(l) + "</small></div>").join("") : goalHTML(m3)) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best !== void 0 ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + btn(
       "playDate",
       solved ? "Replay" : saved ? "Resume" : date === today ? "Play today" : "Play challenge",
       "",
@@ -10739,7 +11187,7 @@
     ) + "</div></section>";
     show(
       "Daily calendar",
-      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid4 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i2) => '<option value="' + i2 + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.</p></div></div>'
+      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid4 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i3) => '<option value="' + i3 + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview2 + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.</p></div></div>'
     );
     const selector = $("highlightDomain");
     selector.onchange = () => {
@@ -10788,24 +11236,24 @@
     return industrialTimes.map((row) => row.length);
   }
   function growthProgress() {
-    return id === growthId && !home && state.growth ? state.growth : read(growthSlot, void 0)?.growth ?? { stage: 0, records: [], archives: [] };
+    return id2 === growthId && !home && state.growth ? state.growth : read(growthSlot, void 0)?.growth ?? { stage: 0, records: [], archives: [] };
   }
-  var growthStars = (g2) => g2.records.reduce((n4, r3, i2) => n4 + (timingCurrent(r3, growthOrders[i2]) ? rating(r3.plan.cost, growthOrders[i2]) : 1), 0);
+  var growthStars = (g2) => g2.records.reduce((n4, r3, i3) => n4 + (timingCurrent(r3, growthOrders[i3]) ? rating(r3.plan.cost, growthOrders[i3]) : 1), 0);
   function growthMenu() {
-    const g2 = growthProgress(), current = id === growthId && !home && reviewingGrowth === void 0;
+    const g2 = growthProgress(), current = id2 === growthId && !home && reviewingGrowth === void 0;
     show(
       "Industrial Frontier",
-      '<div class="row"><b>' + g2.records.length + " / " + growthStages.length + " phases certified</b>" + btn("menu", "Factory map", "", "outline") + "</div><p>One persistent site, twenty customers at its peak. New contracts and higher quotas unlock only after commissioning.</p>" + (reviewingGrowth !== void 0 && !home ? '<div class="output">Reviewing phase ' + (reviewingGrowth + 1) + " \xB7 Main factory is still at phase " + (g2.stage + 1) + ".</div>" : "") + '<div class="actions">' + btn(current ? "close" : "load" + growthId, current ? "Return to factory" : g2.records.length || read(growthSlot, null) ? "Continue factory" : "Start factory", "", "primary") + (current && state.done && g2.stage + 1 < growthStages.length ? btn("growthExpand", "Expand factory", "", "primary") : "") + '</div><div class="metric-cards"><div><small>Active contracts</small><b>' + growthOrders[g2.stage].lanes.length + "</b></div><div><small>Frontier stars</small><b>" + growthStars(g2) + " / " + growthStages.length * 3 + "</b></div></div>" + growthStages.map((s2, i2) => {
-        const record = g2.records[i2], active = i2 === g2.stage, done = !!record, arch = g2.archives[i2], current2 = timingCurrent(record, growthOrders[i2]);
-        const badges = arch ? Object.values(distinctions(arch.engineering, arch.production, growthOrders[i2])).filter(Boolean).length : 0;
-        return '<section class="growth-phase ' + (active ? "active" : "") + '"><div class="row"><span class="growth-phase-number">' + String(i2 + 1).padStart(2, "0") + "</span><b>" + esc(s2.name) + '</b><span class="growth-phase-state ' + (done ? "good" : "") + '">' + (done ? current2 ? record.commissionVersion === commissionVersion ? "Certified" : "Prior test" : "Previous rules" : active ? "Active" : "Locked") + "</span></div><small>" + esc(domains[s2.domain]) + " \xB7 " + growthOrders[i2].lanes.length + " depots" + (s2.raised.length ? " \xB7 Higher rates" : "") + "</small>" + (active ? "<p>" + esc(s2.brief) + "</p>" : "") + (record ? '<div class="row"><span class="growth-stars">' + medals(current2 ? rating(record.plan.cost, growthOrders[i2]) : 1, current2 ? record.plan.cost : void 0, growthOrders[i2].par) + '</span><span class="growth-record">' + record.plan.cost + " machines \xB7 " + badges + "/3 badges</span>" + btn("growthCheckpoint" + i2, "Checkpoint", "", "outline") + (i2 < g2.stage ? btn("growthReview" + i2, reviewingGrowth === i2 ? "Current review" : read(reviewSlot(i2), null) ? "Resume review" : "Review phase", "", "outline") : "") + "</div>" : "") + "</section>";
+      '<div class="row"><b>' + g2.records.length + " / " + growthStages.length + " phases certified</b>" + btn("menu", "Factory map", "", "outline") + "</div><p>One persistent site, twenty customers at its peak. New contracts and higher quotas unlock only after commissioning.</p>" + (reviewingGrowth !== void 0 && !home ? '<div class="output">Reviewing phase ' + (reviewingGrowth + 1) + " \xB7 Main factory is still at phase " + (g2.stage + 1) + ".</div>" : "") + '<div class="actions">' + btn(current ? "close" : "load" + growthId, current ? "Return to factory" : g2.records.length || read(growthSlot, null) ? "Continue factory" : "Start factory", "", "primary") + (current && state.done && g2.stage + 1 < growthStages.length ? btn("growthExpand", "Expand factory", "", "primary") : "") + '</div><div class="metric-cards"><div><small>Active contracts</small><b>' + growthOrders[g2.stage].lanes.length + "</b></div><div><small>Frontier stars</small><b>" + growthStars(g2) + " / " + growthStages.length * 3 + "</b></div></div>" + growthStages.map((s2, i3) => {
+        const record = g2.records[i3], active = i3 === g2.stage, done = !!record, arch = g2.archives[i3], current2 = timingCurrent(record, growthOrders[i3]);
+        const badges = arch ? Object.values(distinctions(arch.engineering, arch.production, growthOrders[i3])).filter(Boolean).length : 0;
+        return '<section class="growth-phase ' + (active ? "active" : "") + '"><div class="row"><span class="growth-phase-number">' + String(i3 + 1).padStart(2, "0") + "</span><b>" + esc(s2.name) + '</b><span class="growth-phase-state ' + (done ? "good" : "") + '">' + (done ? current2 ? record.commissionVersion === commissionVersion ? "Certified" : "Prior test" : "Previous rules" : active ? "Active" : "Locked") + "</span></div><small>" + esc(domains[s2.domain]) + " \xB7 " + growthOrders[i3].lanes.length + " depots" + (s2.raised.length ? " \xB7 Higher rates" : "") + "</small>" + (active ? "<p>" + esc(s2.brief) + "</p>" : "") + (record ? '<div class="row"><span class="growth-stars">' + medals(current2 ? rating(record.plan.cost, growthOrders[i3]) : 1, current2 ? record.plan.cost : void 0, growthOrders[i3].par) + '</span><span class="growth-record">' + record.plan.cost + " machines \xB7 " + badges + "/3 badges</span>" + btn("growthCheckpoint" + i3, "Checkpoint", "", "outline") + (i3 < g2.stage ? btn("growthReview" + i3, reviewingGrowth === i3 ? "Current review" : read(reviewSlot(i3), null) ? "Resume review" : "Review phase", "", "outline") : "") + "</div>" : "") + "</section>";
       }).join("")
     );
   }
   function growthWin(reward = 0, earned = 0) {
     if (reviewingGrowth !== void 0) {
-      const g3 = growthProgress(), i2 = reviewingGrowth, rec3 = g3.records[i2];
-      show("Phase review certified", '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(rating(rec3?.plan.cost, mission), rec3?.plan.cost, mission.par) + "</div>" + newAchievementPanel(earned) + "<p>Phase " + (i2 + 1) + ' records updated. Your main factory and later contracts are unchanged.</p><div class="output">Best ' + rec3.plan.cost + " machines \xB7 " + growthStars(g3) + ' Frontier stars</div><div class="actions">' + btn("load" + growthId, "Return to main factory", "", "primary") + btn("close", "Keep optimizing", "", "outline") + btn("growthMenu", "Roadmap", "", "outline") + "</div>");
+      const g3 = growthProgress(), i3 = reviewingGrowth, rec3 = g3.records[i3];
+      show("Phase review certified", '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(rating(rec3?.plan.cost, mission), rec3?.plan.cost, mission.par) + "</div>" + newAchievementPanel(earned) + "<p>Phase " + (i3 + 1) + ' records updated. Your main factory and later contracts are unchanged.</p><div class="output">Best ' + rec3.plan.cost + " machines \xB7 " + growthStars(g3) + ' Frontier stars</div><div class="actions">' + btn("load" + growthId, "Return to main factory", "", "primary") + btn("close", "Keep optimizing", "", "outline") + btn("growthMenu", "Roadmap", "", "outline") + "</div>");
       return;
     }
     const g2 = state.growth, stage = g2.stage, rec2 = g2.records[stage], last2 = stage === growthStages.length - 1, grade2 = rating(rec2?.plan.cost, mission);
@@ -10815,7 +11263,7 @@
     );
   }
   function growthExpansion() {
-    if (id !== growthId || !state.growth) return;
+    if (id2 !== growthId || !state.growth) return;
     const g2 = state.growth, next = g2.stage + 1;
     if (next >= growthStages.length) {
       growthWin();
@@ -10825,11 +11273,11 @@
       show("Commission this phase first", '<p>Expansion requires a currently certified factory. Retest the working layout or restore its verified checkpoint before expanding.</p><div class="actions">' + btn("industrialReport", "Production lines", "", "primary") + (g2.records[g2.stage] ? btn("growthCheckpoint" + g2.stage, "Checkpoint", "", "outline") : "") + "</div>");
       return;
     }
-    const m3 = growthOrders[next], previous = mission.industrial.quotas, quota = m3.industrial.quotas, raised = previous.map((n4, i2) => n4 < quota[i2] ? i2 : -1).filter((i2) => i2 >= 0);
-    show("Accept new contracts", '<div class="tag">Phase ' + (next + 1) + " \xB7 " + esc(m3.name) + "</div>" + (m3.d > mission.d ? '<div class="output">New tools unlocked \xB7 ' + esc(domains[m3.d]) + "</div>" : "") + "<h3>New customers</h3>" + m3.lanes.slice(-2).map((l, j) => '<div class="growth-contract"><div class="row"><b>D' + (previous.length + j + 1) + " \xB7 " + esc(l.name) + "</b><span>" + quotaRate(quota[previous.length + j]) + '/min</span></div><div class="output">' + goalHTML(l, true) + "</div></div>").join("") + (raised.length ? "<h3>Increased quotas</h3>" + raised.map((i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + quotaRate(previous[i2]) + " \u2192 " + quotaRate(quota[i2]) + "/min</b></div>").join("") : "") + '<p>All existing equipment and depot positions stay. Undo history restarts at expansion; checkpoints remain accessible.</p><div class="actions">' + btn("win", "Not yet", "", "outline") + btn("growthExpandYes", "Accept contracts", "", "primary") + "</div>");
+    const m3 = growthOrders[next], previous = mission.industrial.quotas, quota = m3.industrial.quotas, raised = previous.map((n4, i3) => n4 < quota[i3] ? i3 : -1).filter((i3) => i3 >= 0);
+    show("Accept new contracts", '<div class="tag">Phase ' + (next + 1) + " \xB7 " + esc(m3.name) + "</div>" + (m3.d > mission.d ? '<div class="output">New tools unlocked \xB7 ' + esc(domains[m3.d]) + "</div>" : "") + "<h3>New customers</h3>" + m3.lanes.slice(-2).map((l, j) => '<div class="growth-contract"><div class="row"><b>D' + (previous.length + j + 1) + " \xB7 " + esc(l.name) + "</b><span>" + quotaRate(quota[previous.length + j]) + '/min</span></div><div class="output">' + goalHTML(l, true) + "</div></div>").join("") + (raised.length ? "<h3>Increased quotas</h3>" + raised.map((i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(previous[i3]) + " \u2192 " + quotaRate(quota[i3]) + "/min</b></div>").join("") : "") + '<p>All existing equipment and depot positions stay. Undo history restarts at expansion; checkpoints remain accessible.</p><div class="actions">' + btn("win", "Not yet", "", "outline") + btn("growthExpandYes", "Accept contracts", "", "primary") + "</div>");
   }
   function advanceGrowth() {
-    if (id !== growthId || !state.growth || !state.done) return;
+    if (id2 !== growthId || !state.growth || !state.done) return;
     const g2 = state.growth, next = g2.stage + 1;
     if (next >= growthStages.length || !g2.records[g2.stage]) return;
     const cells = growSite(state.cells, next);
@@ -10851,7 +11299,7 @@
     res = "2";
     rebuild();
     focusLane = mission.lanes.length - 2;
-    order2();
+    order3();
     tools();
     fit();
     save();
@@ -10859,14 +11307,14 @@
     save();
     toast("Two new contracts \xB7 Existing factory retained");
   }
-  function growthCheckpoint(i2) {
-    const g2 = growthProgress(), record = g2.records[i2], arch = g2.archives[i2];
+  function growthCheckpoint(i3) {
+    const g2 = growthProgress(), record = g2.records[i3], arch = g2.archives[i3];
     if (!record) return;
-    const awards = arch ? distinctions(arch.engineering, arch.production, growthOrders[i2]) : void 0;
-    const restore = (kind, label2) => id === growthId && reviewingGrowth === void 0 ? btn("growthRestore" + i2 + "-" + kind, label2, "", "outline") : "";
+    const awards = arch ? distinctions(arch.engineering, arch.production, growthOrders[i3]) : void 0;
+    const restore = (kind, label2) => id2 === growthId && reviewingGrowth === void 0 ? btn("growthRestore" + i3 + "-" + kind, label2, "", "outline") : "";
     show(
-      "Phase " + (i2 + 1) + " checkpoint",
-      "<h3>" + esc(growthStages[i2].name) + '</h3><div class="metric-cards"><div><small>Machines</small><b>' + record.plan.cost + "</b></div><div><small>Occupied tiles</small><b>" + record.footprint + "</b></div></div><p>" + (timingCurrent(record, growthOrders[i2]) ? record.commissionVersion === commissionVersion ? "Verified layout from this phase." : "Checkpoint from the previous commissioning test." : "Saved checkpoint under previous industrial rules. Recommission with the current quotas.") + " All " + growthOrders[i2].lanes.length + " then-active depots passed commissioning.</p>" + (id === growthId && reviewingGrowth === void 0 ? "<p>Restore this factory as a construction base for the current phase. Any later mandatory depots will be added to the archived floor; newer production equipment will be replaced. Progress and records stay intact. Undo restores the current floor.</p>" : "") + (i2 < g2.stage ? "<p>Review this phase independently with its original depots and current rules. Changes and newly certified records never replace the main factory.</p>" : "") + '<div class="actions">' + btn("growthMenu", "Roadmap", "", "outline") + (i2 < g2.stage ? btn("growthReview" + i2, "Review phase", "", "primary") : "") + restore("best", "Restore best machines") + "</div>" + (arch ? '<h3>Independent engineering records</h3><div class="growth-archive"><div class="reading"><span>Compact ' + (awards?.compact ? "\u2713" : "") + "</span><b>" + arch.engineering.compact?.footprint + " tiles</b></div>" + restore("compact", "Restore compact") + '</div><div class="growth-archive"><div class="reading"><span>Supply efficiency ' + (awards?.supply ? "\u2713" : "") + "</span><b>" + (arch.engineering.supply ? sourceCount(arch.engineering.supply) : "\u2014") + " sources</b></div>" + restore("supply", "Restore supply") + '</div><div class="growth-archive"><div class="reading"><span>Reserve capacity ' + (awards?.reserve ? "\u2713" : "") + "</span><b>" + Math.round(reserveScore(arch.production, growthOrders[i2]) * 100) + "%</b></div>" + restore("rate", "Restore best benchmark") + "</div>" : "")
+      "Phase " + (i3 + 1) + " checkpoint",
+      "<h3>" + esc(growthStages[i3].name) + '</h3><div class="metric-cards"><div><small>Machines</small><b>' + record.plan.cost + "</b></div><div><small>Occupied tiles</small><b>" + record.footprint + "</b></div></div><p>" + (timingCurrent(record, growthOrders[i3]) ? record.commissionVersion === commissionVersion ? "Verified layout from this phase." : "Checkpoint from the previous commissioning test." : "Saved checkpoint under previous industrial rules. Recommission with the current quotas.") + " All " + growthOrders[i3].lanes.length + " then-active depots passed commissioning.</p>" + (id2 === growthId && reviewingGrowth === void 0 ? "<p>Restore this factory as a construction base for the current phase. Any later mandatory depots will be added to the archived floor; newer production equipment will be replaced. Progress and records stay intact. Undo restores the current floor.</p>" : "") + (i3 < g2.stage ? "<p>Review this phase independently with its original depots and current rules. Changes and newly certified records never replace the main factory.</p>" : "") + '<div class="actions">' + btn("growthMenu", "Roadmap", "", "outline") + (i3 < g2.stage ? btn("growthReview" + i3, "Review phase", "", "primary") : "") + restore("best", "Restore best machines") + "</div>" + (arch ? '<h3>Independent engineering records</h3><div class="growth-archive"><div class="reading"><span>Compact ' + (awards?.compact ? "\u2713" : "") + "</span><b>" + arch.engineering.compact?.footprint + " tiles</b></div>" + restore("compact", "Restore compact") + '</div><div class="growth-archive"><div class="reading"><span>Supply efficiency ' + (awards?.supply ? "\u2713" : "") + "</span><b>" + (arch.engineering.supply ? sourceCount(arch.engineering.supply) : "\u2014") + " sources</b></div>" + restore("supply", "Restore supply") + '</div><div class="growth-archive"><div class="reading"><span>Reserve capacity ' + (awards?.reserve ? "\u2713" : "") + "</span><b>" + Math.round(reserveScore(arch.production, growthOrders[i3]) * 100) + "%</b></div>" + restore("rate", "Restore best benchmark") + "</div>" : "")
     );
   }
   function handleGrowth(a2) {
@@ -10876,12 +11324,12 @@
     }
     const review = /^growthReview(\d+)$/.exec(a2);
     if (review) {
-      const i3 = Number(review[1]);
-      if (!home && reviewingGrowth === i3) {
+      const i4 = Number(review[1]);
+      if (!home && reviewingGrowth === i4) {
         hide();
         return true;
       }
-      start(growthId, void 0, false, i3);
+      start(growthId, void 0, false, i4);
       return true;
     }
     if (a2 === "growthExpand") {
@@ -10894,15 +11342,15 @@
     }
     const match = /^growth(Checkpoint|Restore)(\d+)(?:-(best|compact|supply|rate))?$/.exec(a2);
     if (!match) return false;
-    const i2 = Number(match[2]);
-    if (!validGrowthStage(i2)) return true;
+    const i3 = Number(match[2]);
+    if (!validGrowthStage(i3)) return true;
     if (match[1] === "Checkpoint") {
-      growthCheckpoint(i2);
+      growthCheckpoint(i3);
       return true;
     }
-    if (id !== growthId || !state.growth) return true;
-    const arch = state.growth.archives[i2], kind = match[3];
-    const r3 = kind === "rate" ? arch?.production : kind === "compact" ? arch?.engineering.compact : kind === "supply" ? arch?.engineering.supply : state.growth.records[i2];
+    if (id2 !== growthId || !state.growth) return true;
+    const arch = state.growth.archives[i3], kind = match[3];
+    const r3 = kind === "rate" ? arch?.production : kind === "compact" ? arch?.engineering.compact : kind === "supply" ? arch?.engineering.supply : state.growth.records[i3];
     if (!r3?.plan.tiles) return true;
     const cells = growSite(unpack2(r3.plan.tiles), state.growth.stage);
     if (!cells) {
@@ -10919,20 +11367,20 @@
     return true;
   }
   function industrialLink(d) {
-    const all = d === void 0, indices = all ? industrialOrders.map((_, i2) => i2) : [d * 2, d * 2 + 1], complete = indices.filter((i2) => visibleRecords[industrialStart + i2] !== void 0).length + (all ? Number(visibleRecords[signalStart] !== void 0) : 0);
+    const all = d === void 0, indices = all ? industrialOrders.map((_, i3) => i3) : [d * 2, d * 2 + 1], complete = indices.filter((i3) => visibleRecords[industrialStart + i3] !== void 0).length + (all ? Number(visibleRecords[signalStart] !== void 0) : 0);
     return btn("industry", svg("machine") + "<span>Industrial Contracts<small>" + (all ? "Multi-depot throughput & megafactories" : "Continuous production projects") + "</small></span><em>" + complete + " / " + (indices.length + (all ? 1 : 0)) + "</em>", "", "calendar-link industry-link");
   }
   function industrialMenu() {
     show(
       "Industrial Contracts",
-      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedIndustrial() + " / " + (industrialOrders.length + 1) + "</b></div><p>Build large factories that supply every customer at the same time. Each depot has its own minimum production rate. Commissioning verifies three consecutive windows (twelve for circuits with feedback or memory) without a single rejected shipment. Fewer machines earn more stars; belts, crossings and tunnels remain free.</p>" + industrialOrders.map((m3, i2) => {
-        const p4 = industrialProjects[i2], open = available(industrialStart + i2);
+      '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedIndustrial() + " / " + (industrialOrders.length + 1) + "</b></div><p>Build large factories that supply every customer at the same time. Each depot has its own minimum production rate. Commissioning verifies three consecutive windows (twelve for circuits with feedback or memory) without a single rejected shipment. Fewer machines earn more stars; belts, crossings and tunnels remain free.</p>" + industrialOrders.map((m3, i3) => {
+        const p4 = industrialProjects[i3], open = available(industrialStart + i3);
         const quota = m3.industrial.quotas;
-        const prior = read(orderKey(industrialStart + i2), void 0);
+        const prior = read(orderKey(industrialStart + i3), void 0);
         const earned = prior ? Object.values(distinctions(prior.engineering, prior.production, m3)).filter(Boolean).length : 0;
-        const req = p4.stage === 2 ? "Certify the first contract in each of the five domains" : p4.stage === 0 ? "Complete 8 " + domains[p4.d] + " foundations" : "Certify " + industrialProjects[i2 - 1].name;
-        return (p4.stage !== 1 ? "<h3>" + (p4.stage === 2 ? "Interdisciplinary" : domains[p4.d]) + "</h3>" : "") + btn("load" + (industrialStart + i2), "<b>" + String(i2 + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + (open ? quota.length + " depots \xB7 " + quotaRate(Math.min(...quota)) + "\u2013" + quotaRate(Math.max(...quota)) + "/min \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + (earned ? " \xB7 " + earned + "/3 badges" : "") : esc(req)) + "</small></span><em>" + (open ? stars(industrialStart + i2) : "Locked") + "</em>", "", "level " + (id === industrialStart + i2 ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
-      }).join("") + "<h3>Ordered production</h3>" + btn("load" + signalStart, "<b>12</b><span>" + esc(signalExchange.name) + "<small>" + (available(signalStart) ? "6 depots \xB7 ordered 2:1 export \xB7 \u2605\u2605\u2605 \u2264 " + signalExchange.par : "Complete 8 Sequences foundations") + "</small></span><em>" + (available(signalStart) ? stars(signalStart) : "Locked") + "</em>", "", "level " + (id === signalStart ? "chosen" : "")).replace("<button", available(signalStart) ? "<button" : "<button disabled")
+        const req = p4.stage === 2 ? "Certify the first contract in each of the five domains" : p4.stage === 0 ? "Complete 8 " + domains[p4.d] + " foundations" : "Certify " + industrialProjects[i3 - 1].name;
+        return (p4.stage !== 1 ? "<h3>" + (p4.stage === 2 ? "Interdisciplinary" : domains[p4.d]) + "</h3>" : "") + btn("load" + (industrialStart + i3), "<b>" + String(i3 + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + (open ? quota.length + " depots \xB7 " + quotaRate(Math.min(...quota)) + "\u2013" + quotaRate(Math.max(...quota)) + "/min \xB7 \u2605\u2605\u2605 \u2264 " + m3.par + (earned ? " \xB7 " + earned + "/3 badges" : "") : esc(req)) + "</small></span><em>" + (open ? stars(industrialStart + i3) : "Locked") + "</em>", "", "level " + (id2 === industrialStart + i3 ? "chosen" : "")).replace("<button", open ? "<button" : "<button disabled");
+      }).join("") + "<h3>Ordered production</h3>" + btn("load" + signalStart, "<b>12</b><span>" + esc(signalExchange.name) + "<small>" + (available(signalStart) ? "6 depots \xB7 ordered 2:1 export \xB7 \u2605\u2605\u2605 \u2264 " + signalExchange.par : "Complete 8 Sequences foundations") + "</small></span><em>" + (available(signalStart) ? stars(signalStart) : "Locked") + "</em>", "", "level " + (id2 === signalStart ? "chosen" : "")).replace("<button", available(signalStart) ? "<button" : "<button disabled")
     );
   }
   function loadTrialRecord() {
@@ -10946,16 +11394,16 @@
     const ranges = (pattern) => {
       const runs = [];
       let start2 = -1;
-      for (let i2 = 0; i2 <= pattern.length; i2++) {
-        if (pattern[i2] === "1" && start2 < 0) start2 = i2;
-        else if (pattern[i2] !== "1" && start2 >= 0) {
-          runs.push(start2 + 1 + "\u2013" + i2);
+      for (let i3 = 0; i3 <= pattern.length; i3++) {
+        if (pattern[i3] === "1" && start2 < 0) start2 = i3;
+        else if (pattern[i3] !== "1" && start2 >= 0) {
+          runs.push(start2 + 1 + "\u2013" + i3);
           start2 = -1;
         }
       }
       return runs.join(", ");
     };
-    return '<details class="benchmark-info"><summary>Batch collection schedule \xB7 ticks 1\u201360</summary><p>Customers collect in batches; closed depots accept nothing. The unchanged floor must pass 12 consecutive windows. This trial is optional and does not affect the stars or standard commissioning.</p>' + scenarios.map((m3) => m3.depotService.map((p4, i2) => '<div class="reading"><span>D' + (i2 + 1) + " \xB7 " + quota[i2] + " required</span><b>" + ranges(p4) + "</b></div>").join("")).join("") + "<p>The schedule repeats every 60 ticks. The displayed intervals are inclusive.</p></details>";
+    return '<details class="benchmark-info"><summary>Batch collection schedule \xB7 ticks 1\u201360</summary><p>Customers collect in batches; closed depots accept nothing. The unchanged floor must pass 12 consecutive windows. This trial is optional and does not affect the stars or standard commissioning.</p>' + scenarios.map((m3) => m3.depotService.map((p4, i3) => '<div class="reading"><span>D' + (i3 + 1) + " \xB7 " + quota[i3] + " required</span><b>" + ranges(p4) + "</b></div>").join("")).join("") + "<p>The schedule repeats every 60 ticks. The displayed intervals are inclusive.</p></details>";
   }
   function loadTrialReport() {
     if (supportsLoadTrial(mission)) {
@@ -10977,8 +11425,8 @@
         trial.step();
       } while (!trial.done && performance.now() < stop);
       $("loadProgress").value = trial.progress;
-      const t3 = trial.active;
-      $("loadText").textContent = loadTrialNames[trial.phase] + " \xB7 " + (t3.factory.time <= t3.warmup ? "Warming up \xB7 " + t3.factory.time + " / " + t3.warmup : "Measuring \xB7 " + Math.min(t3.measurementTicks, t3.factory.time - t3.warmup) + " / " + t3.measurementTicks);
+      const t4 = trial.active;
+      $("loadText").textContent = loadTrialNames[trial.phase] + " \xB7 " + (t4.factory.time <= t4.warmup ? "Warming up \xB7 " + t4.factory.time + " / " + t4.warmup : "Measuring \xB7 " + Math.min(t4.measurementTicks, t4.factory.time - t4.warmup) + " / " + t4.measurementTicks);
       if (!trial.done) {
         setTimeout(work, 0);
         return;
@@ -11005,14 +11453,14 @@
       return true;
     }
     if (a2.startsWith("loadAt")) {
-      const [x2, y2] = a2.slice(6).split(",").map(Number), c6 = find({ x: x2, y: y2 });
+      const [x3, y3] = a2.slice(6).split(",").map(Number), c6 = find({ x: x3, y: y3 });
       if (!c6) return true;
       hide();
       closeInspect();
       cam.s = Math.min(75, Math.max(45, innerWidth / 10));
       const top = $("order").getBoundingClientRect().bottom + 10, bottom = $("zoom").getBoundingClientRect().top - 10;
-      cam.x = innerWidth * 0.58 - x2 * cam.s;
-      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y2 * cam.s;
+      cam.x = innerWidth * 0.58 - x3 * cam.s;
+      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y3 * cam.s;
       inspect(c6);
       scaleUI();
       return true;
@@ -11038,7 +11486,7 @@
     const awards = distinctions(archive, record, mission);
     const c6 = archive?.compact ?? record, s2 = archive?.supply ?? record;
     const card = (title2, value, target, earned, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target + "</small><p>" + description + "</p>" + (restore ? btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
-    return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / 3</h3><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserveQuotas(mission).map((n4, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i2]) + " \u2192 " + quotaRate(n4) + "/min</b></div>").join("") + "</details>";
+    return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / 3</h3><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id2 === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id2 === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserveQuotas(mission).map((n4, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i3]) + " \u2192 " + quotaRate(n4) + "/min</b></div>").join("") + "</details>";
   }
   function recordsReport() {
     const target = mission.count ? mission.par : void 0, best = state.best;
@@ -11048,8 +11496,8 @@
     const oldProtocol = !!(mission.industrial && record && record.commissionVersion !== commissionVersion);
     const compact2 = state.compactBest ?? savedLayout(state)?.length;
     const load = hasLoadReport() ? loadTrialRecord() : void 0;
-    const benchmark = record ? '<section class="engineering-card"><b>' + (mission.industrial ? "Best commissioned throughput" : "Best benchmark \xB7 " + ["Unranked", "Bronze", "Silver", "Gold"][speedTier(record.counts)]) + "</b><strong>" + speedRate(minCount(record.counts)) + "/min</strong><small>Slowest depot \xB7 " + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + (record.windows ? '<details class="benchmark-info"><summary>Archived validated windows</summary><p>' + testedWindows(record).length + " windows. Continued operation is not established by this archived record.</p>" + record.counts.map((n4, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + Math.min(...testedWindows(record).map((w2) => w2[i2])) + " / " + mission.industrial.quotas[i2] + "</b></div>").join("") + (record.freightRegimes ?? []).map((r3) => "<h3>" + esc(r3.name) + "</h3>" + r3.windows[0].map((_, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + Math.min(...r3.windows.map((w2) => w2[i2])) + " / window</b></div>").join("")).join("") + "</details>" : "") + btn("restoreProductionAsk", "Restore this factory", "", "outline") + "</section>" : "";
-    reportShell("records", '<div class="metric-cards optimization-metrics"><div><small>Current</small><b>' + machineCount() + "</b></div><div><small>Best result</small><b>" + (best ?? "\u2014") + "</b></div><div><small>3-star reference</small><b>" + (target ?? "\u2014") + "</b></div></div>" + (target === void 0 ? "" : "<p>" + esc(gap3) + '</p><p class="lab-note">The reference is verified, not a proven minimum. A cheaper floor still has to pass the order.</p>') + '<div class="actions">' + (state.plan ? btn("bestFactory", "Restore best factory", "", "outline") : "") + (mission.count && state.done ? btn("opt", "Retry for a better record", "", "outline") : "") + "</div>" + (benchmark || archived ? "<h3>Archived throughput</h3>" + benchmark + (oldProtocol ? '<p class="lab-note">Archived under the previous commissioning protocol. Re-test to verify the current floor.</p>' : "") + (archived ? '<p class="lab-note">Previous benchmark retained. Its conditions differ from the current test.</p>' + btn("restoreProductionAsk", "Restore previous benchmark", "", "outline") : "") : "") + (!mission.industrial && mission.count ? '<h3>Compactness</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, state.cells.filter(isFixed).length) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, state.cells.filter(isFixed).length) ? " \xB7 \u2713 Earned" : "") + "</div>" : "") + engineeringMarkup() + (load ? '<section class="engineering-card"><b>\u2713 Batch collection passed</b><strong>' + load.plan.cost + " machines</strong><small>" + load.plan.tiles.length + ' tiles \xB7 archived layout</small><details class="benchmark-info"><summary>Archived lowest output per window</summary>' + load.windows.map((w2) => mission.industrial.quotas.map((q5, i2) => '<div class="reading"><span>D' + (i2 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i2])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</section>" : "") + (supportsLoadTrial(mission) && !load ? "<h3>Batch collection</h3><p>No qualified load trial yet.</p>" + btn("loadTrial", "View load test", "", "outline") : "") + (mission.foundry && mission.foundry.stage > 0 && read(activeOrderKey(id - 1), void 0)?.plan ? btn("foundryRestore", "Previous checkpoint", "", "outline") : ""));
+    const benchmark = record ? '<section class="engineering-card"><b>' + (mission.industrial ? "Best commissioned throughput" : "Best benchmark \xB7 " + ["Unranked", "Bronze", "Silver", "Gold"][speedTier(record.counts)]) + "</b><strong>" + speedRate(minCount(record.counts)) + "/min</strong><small>Slowest depot \xB7 " + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + (record.windows ? '<details class="benchmark-info"><summary>Archived validated windows</summary><p>' + testedWindows(record).length + " windows. Continued operation is not established by this archived record.</p>" + record.counts.map((n4, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...testedWindows(record).map((w2) => w2[i3])) + " / " + mission.industrial.quotas[i3] + "</b></div>").join("") + (record.freightRegimes ?? []).map((r3) => "<h3>" + esc(r3.name) + "</h3>" + r3.windows[0].map((_, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...r3.windows.map((w2) => w2[i3])) + " / window</b></div>").join("")).join("") + "</details>" : "") + btn("restoreProductionAsk", "Restore this factory", "", "outline") + "</section>" : "";
+    reportShell("records", '<div class="metric-cards optimization-metrics"><div><small>Current</small><b>' + machineCount() + "</b></div><div><small>Best result</small><b>" + (best ?? "\u2014") + "</b></div><div><small>3-star reference</small><b>" + (target ?? "\u2014") + "</b></div></div>" + (target === void 0 ? "" : "<p>" + esc(gap3) + '</p><p class="lab-note">The reference is verified, not a proven minimum. A cheaper floor still has to pass the order.</p>') + '<div class="actions">' + (state.plan ? btn("bestFactory", "Restore best factory", "", "outline") : "") + (mission.count && state.done ? btn("opt", "Retry for a better record", "", "outline") : "") + "</div>" + (benchmark || archived ? "<h3>Archived throughput</h3>" + benchmark + (oldProtocol ? '<p class="lab-note">Archived under the previous commissioning protocol. Re-test to verify the current floor.</p>' : "") + (archived ? '<p class="lab-note">Previous benchmark retained. Its conditions differ from the current test.</p>' + btn("restoreProductionAsk", "Restore previous benchmark", "", "outline") : "") : "") + (!mission.industrial && mission.count ? '<h3>Compactness</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, state.cells.filter(isFixed).length) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, state.cells.filter(isFixed).length) ? " \xB7 \u2713 Earned" : "") + "</div>" : "") + engineeringMarkup() + (load ? '<section class="engineering-card"><b>\u2713 Batch collection passed</b><strong>' + load.plan.cost + " machines</strong><small>" + load.plan.tiles.length + ' tiles \xB7 archived layout</small><details class="benchmark-info"><summary>Archived lowest output per window</summary>' + load.windows.map((w2) => mission.industrial.quotas.map((q5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i3])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</section>" : "") + (supportsLoadTrial(mission) && !load ? "<h3>Batch collection</h3><p>No qualified load trial yet.</p>" + btn("loadTrial", "View load test", "", "outline") : "") + (mission.foundry && mission.foundry.stage > 0 && read(activeOrderKey(id2 - 1), void 0)?.plan ? btn("foundryRestore", "Previous checkpoint", "", "outline") : ""));
   }
   function engineeringPanel() {
     recordsReport();
@@ -11096,35 +11544,35 @@
     return reportTest()?.diagnostics;
   }
   function flowReport() {
-    const t3 = reportTest(), d = flowData();
+    const t4 = reportTest(), d = flowData();
     if (!mission.lanes) flowLane = -1;
     else if (flowLane >= mission.lanes.length) flowLane = -1;
     const selectedLane = mission.lanes ? flowLane : 0, scope2 = flowLane >= 0 && d ? d.scope(flowLane) : void 0;
-    const rows2 = mission.industrial ? reportDepots(t3) : [];
+    const rows2 = mission.industrial ? reportDepots(t4) : [];
     const row = rows2.find((r3) => r3.lane === selectedLane);
-    const deficient = row ? row.priority === 0 : !!t3 && (selectedLane < 0 ? !t3.operationQualified : t3.counts[selectedLane] < mission.count || !!t3.rejectedByLane[selectedLane]);
+    const deficient = row ? row.priority === 0 : !!t4 && (selectedLane < 0 ? !t4.operationQualified : t4.counts[selectedLane] < mission.count || !!t4.rejectedByLane[selectedLane]);
     const status = (m3) => d.status(m3, flowLane);
     const all = d && d.ticks ? [...d.metrics.values()].filter((m3) => !scope2 || scope2.has(key(m3.x, m3.y))) : [];
     const candidates = all.filter((m3) => flowFilter === "all" || (flowFilter === "conveyors" ? ["belt", "cross", "tunnelIn", "tunnelOut"].includes(m3.id) : !["belt", "cross"].includes(m3.id) && status(m3) !== "running")).sort((a2, b2) => flowRank[status(a2)] - flowRank[status(b2)] || b2.faults - a2.faults || b2.blocked - a2.blocked || a2.sent - b2.sent);
     const pageSize = 14, pages = Math.max(1, Math.ceil(candidates.length / pageSize));
     flowPage = Math.max(0, Math.min(pages - 1, flowPage));
-    const locate = (x2, y2, id2) => img(id2, id2 === "src" ? sim.at(x2, y2)?.res ?? "2" : "2", sim.at(x2, y2)?.dir ?? 0);
+    const locate = (x3, y3, id3) => img(id3, id3 === "src" ? sim.at(x3, y3)?.res ?? "2" : "2", sim.at(x3, y3)?.dir ?? 0);
     const metricRow = (m3) => {
       const flag2 = status(m3), { sent, blocked } = d.scopedCounts(m3, flowLane), out = Math.round(sent * 6e4 / (350 * d.ticks)), held = Math.round(100 * blocked / d.ticks);
       return btn("flowAt" + m3.x + "," + m3.y, locate(m3.x, m3.y, m3.id) + "<span>" + esc(catalog[m3.id][0]) + " \xB7 " + m3.x + ", " + m3.y + "<small>" + esc(m3.error ?? (m3.missing ? m3.missing + " input(s) missing" : out + "/min out \xB7 " + held + "% held" + (m3.busy ? " \xB7 " + Math.round(100 * m3.busy / d.ticks) + "% processing" : ""))) + '</small></span><em style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + "</em>", "", "level flow-row");
     };
     const causes = deficient && d?.ticks && (!mission.lanes || flowLane >= 0) ? d.causes(selectedLane) : [];
-    const uniqueCauses = causes.filter((c6, i2) => i2 === 0 || !(c6.kind === "supply" && causes.slice(0, i2).filter((v2) => v2.kind === "supply").length >= 3)).slice(0, 8);
+    const uniqueCauses = causes.filter((c6, i3) => i3 === 0 || !(c6.kind === "supply" && causes.slice(0, i3).filter((v2) => v2.kind === "supply").length >= 3)).slice(0, 8);
     flowHighlights = uniqueCauses;
     const causeRow = (c6) => btn("flowAt" + c6.x + "," + c6.y, locate(c6.x, c6.y, c6.id) + "<span><b>" + esc(c6.title) + "</b><small>" + esc(catalog[c6.id][0]) + " \xB7 " + c6.x + ", " + c6.y + "</small><small>" + esc(c6.detail) + '</small></span><em class="' + (c6.observed ? "cause-observed" : "cause-possible") + '">' + (c6.observed ? "Observed" : "Possible") + "</em>", "", "level flow-row cause-row");
-    const rejection = t3 && selectedLane >= 0 ? t3.rejectedByLane[selectedLane] ?? 0 : 0;
-    const rejected = rejection ? '<div class="output industry-fail"><b>D' + (selectedLane + 1) + " \xB7 " + rejection + " rejected shipments</b><br>" + esc(t3.rejectionReason[selectedLane]) + " (includes warm-up).</div>" : "";
+    const rejection = t4 && selectedLane >= 0 ? t4.rejectedByLane[selectedLane] ?? 0 : 0;
+    const rejected = rejection ? '<div class="output industry-fail"><b>D' + (selectedLane + 1) + " \xB7 " + rejection + " rejected shipments</b><br>" + esc(t4.rejectionReason[selectedLane]) + " (includes warm-up).</div>" : "";
     const summary = row ? '<div class="diagnostic-focus ' + (row.priority === 0 ? "industry-fail" : "") + '"><b>D' + (row.lane + 1) + " \xB7 " + esc(mission.lanes[row.lane].name) + "</b>" + (row.worst !== void 0 ? "<small>Worst window " + (row.worstWindow + 1) + " \xB7 " + row.worst + " / " + row.quota + " required" + (row.deficit ? " \xB7 deficit " + row.deficit : "") + "</small>" : "<small>No measured window for this condition.</small>") + btn("jump" + row.lane, "Locate depot", "", "outline") + "</div>" : "";
     const testAction = reportDataset === "load" ? "loadTrialRun" : "benchmark";
     const measured = !!d?.ticks;
-    reportShell("diagnostics", datasetSelector() + (mission.lanes ? '<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>' + mission.lanes.map((m3, i2) => '<option value="' + i2 + '" ' + (flowLane === i2 ? "selected" : "") + ">D" + (i2 + 1) + " \xB7 " + esc(m3.name) + "</option>").join("") + "</select></div>" : "") + summary + rejected + (t3?.layoutError ? '<div class="output industry-fail">' + esc(t3.layoutError) + "</div>" : "") + (row?.origin ? '<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>' : "") + (measured ? "<h3>" + (deficient ? "Likely causes" : "Flow observations") + "</h3>" + (mission.lanes && flowLane < 0 ? "<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>" : !deficient ? "<p>No measured quota failure for this depot. Held output or idle equipment may be intentional.</p>" : uniqueCauses.length ? '<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>' + uniqueCauses.map(causeRow).join("") : "<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>") + '<div class="actions">' + btn("flowOverlay", flowMode ? "Hide overlay" : "Show on floor", "", "primary") + '</div><details class="benchmark-info report-raw" id="rawFlow" ' + (flowPage > 0 || flowFilter !== "issues" ? "open" : "") + "><summary>Detailed tile measurements \xB7 " + all.length + ' tiles</summary><p class="lab-note">' + d.ticks + ' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p><div class="actions flow-tabs">' + ["issues", "conveyors", "all"].map((f2) => btn("flowFilter-" + f2, { issues: "Machine issues", conveyors: "Belts", all: "All tiles" }[f2], "", "outline " + (flowFilter === f2 ? "chosen" : ""))).join("") + '</div><div class="flow-summary">' + ["fault", "missing", "blocked", "idle", "running"].map((flag2) => '<span style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + " " + all.filter((m3) => status(m3) === flag2).length + "</span>").join("") + "</div>" + (candidates.length ? candidates.slice(flowPage * pageSize, (flowPage + 1) * pageSize).map(metricRow).join("") : "<p>No matching tiles.</p>") + (pages > 1 ? '<div class="actions">' + (flowPage > 0 ? btn("flowPrev", "Previous", "", "outline") : "") + "<span>Page " + (flowPage + 1) + " / " + pages + "</span>" + (flowPage + 1 < pages ? btn("flowNext", "Next", "", "outline") : "") + "</div>" : "") + "</details>" : (supportsBenchmark(mission) ? "<p>No flow measurements for this unchanged floor and operating condition. Run " + (reportDataset === "load" ? "the load trial" : mission.industrial ? "commissioning" : "a benchmark") + " to trace actual delivery deficits.</p>" : "<p>This order has no continuous production benchmark. Inspect the layout below" + (mission.task ? " or open the batch log" : "") + ".</p>") + (supportsBenchmark(mission) ? btn(testAction, reportDataset === "load" ? "Run load trial" : mission.industrial ? "Commission factory" : "Run benchmark", "", "primary") : "")) + '<details class="benchmark-info report-raw" ' + (!measured ? "open" : "") + "><summary>Layout optimization</summary>" + optimizationMarkup() + "</details>");
-    const raw2 = document.getElementById("rawFlow");
-    if (raw2 && flowRawOpen) raw2.open = true;
+    reportShell("diagnostics", datasetSelector() + (mission.lanes ? '<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>' + mission.lanes.map((m3, i3) => '<option value="' + i3 + '" ' + (flowLane === i3 ? "selected" : "") + ">D" + (i3 + 1) + " \xB7 " + esc(m3.name) + "</option>").join("") + "</select></div>" : "") + summary + rejected + (t4?.layoutError ? '<div class="output industry-fail">' + esc(t4.layoutError) + "</div>" : "") + (row?.origin ? '<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>' : "") + (measured ? "<h3>" + (deficient ? "Likely causes" : "Flow observations") + "</h3>" + (mission.lanes && flowLane < 0 ? "<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>" : !deficient ? "<p>No measured quota failure for this depot. Held output or idle equipment may be intentional.</p>" : uniqueCauses.length ? '<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>' + uniqueCauses.map(causeRow).join("") : "<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>") + '<div class="actions">' + btn("flowOverlay", flowMode ? "Hide overlay" : "Show on floor", "", "primary") + '</div><details class="benchmark-info report-raw" id="rawFlow" ' + (flowPage > 0 || flowFilter !== "issues" ? "open" : "") + "><summary>Detailed tile measurements \xB7 " + all.length + ' tiles</summary><p class="lab-note">' + d.ticks + ' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p><div class="actions flow-tabs">' + ["issues", "conveyors", "all"].map((f3) => btn("flowFilter-" + f3, { issues: "Machine issues", conveyors: "Belts", all: "All tiles" }[f3], "", "outline " + (flowFilter === f3 ? "chosen" : ""))).join("") + '</div><div class="flow-summary">' + ["fault", "missing", "blocked", "idle", "running"].map((flag2) => '<span style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + " " + all.filter((m3) => status(m3) === flag2).length + "</span>").join("") + "</div>" + (candidates.length ? candidates.slice(flowPage * pageSize, (flowPage + 1) * pageSize).map(metricRow).join("") : "<p>No matching tiles.</p>") + (pages > 1 ? '<div class="actions">' + (flowPage > 0 ? btn("flowPrev", "Previous", "", "outline") : "") + "<span>Page " + (flowPage + 1) + " / " + pages + "</span>" + (flowPage + 1 < pages ? btn("flowNext", "Next", "", "outline") : "") + "</div>" : "") + "</details>" : (supportsBenchmark(mission) ? "<p>No flow measurements for this unchanged floor and operating condition. Run " + (reportDataset === "load" ? "the load trial" : mission.industrial ? "commissioning" : "a benchmark") + " to trace actual delivery deficits.</p>" : "<p>This order has no continuous production benchmark. Inspect the layout below" + (mission.task ? " or open the batch log" : "") + ".</p>") + (supportsBenchmark(mission) ? btn(testAction, reportDataset === "load" ? "Run load trial" : mission.industrial ? "Commission factory" : "Run benchmark", "", "primary") : "")) + '<details class="benchmark-info report-raw" ' + (!measured ? "open" : "") + "><summary>Layout optimization</summary>" + optimizationMarkup() + "</details>");
+    const raw3 = document.getElementById("rawFlow");
+    if (raw3 && flowRawOpen) raw3.open = true;
     const picker = document.getElementById("flowScope");
     if (picker) picker.onchange = () => {
       flowLane = Number(picker.value);
@@ -11175,8 +11623,8 @@
       return true;
     }
     if (a2.startsWith("flowFilter-")) {
-      const f2 = a2.slice(11);
-      if (f2 === "issues" || f2 === "all" || f2 === "conveyors") flowFilter = f2;
+      const f3 = a2.slice(11);
+      if (f3 === "issues" || f3 === "all" || f3 === "conveyors") flowFilter = f3;
       flowPage = 0;
       flowRawOpen = true;
       flowReport();
@@ -11202,7 +11650,7 @@
       return true;
     }
     if (a2.startsWith("flowAt")) {
-      const [x2, y2] = a2.slice(6).split(",").map(Number), metric = flowData()?.metrics.get(key(x2, y2)), c6 = find({ x: x2, y: y2 });
+      const [x3, y3] = a2.slice(6).split(",").map(Number), metric = flowData()?.metrics.get(key(x3, y3)), c6 = find({ x: x3, y: y3 });
       if (!metric || !c6) return true;
       flowMode = true;
       $("flowHint").hidden = false;
@@ -11211,8 +11659,8 @@
       closeInspect();
       cam.s = Math.min(75, Math.max(45, innerWidth / 10));
       const top = $("order").getBoundingClientRect().bottom + 10, bottom = $("zoom").getBoundingClientRect().top - 10;
-      cam.x = innerWidth * 0.58 - x2 * cam.s;
-      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y2 * cam.s;
+      cam.x = innerWidth * 0.58 - x3 * cam.s;
+      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y3 * cam.s;
       inspect(c6);
       scaleUI();
       return true;
@@ -11228,51 +11676,51 @@
       if (scope2 && !scope2.has(k)) continue;
       const flag2 = d.status(m3, flowLane);
       if (flag2 === "running") continue;
-      const x2 = cam.x + m3.x * cam.s, y2 = cam.y + m3.y * cam.s;
-      if (x2 < -cam.s || y2 < -cam.s || x2 > innerWidth + cam.s || y2 > innerHeight + cam.s) continue;
+      const x3 = cam.x + m3.x * cam.s, y3 = cam.y + m3.y * cam.s;
+      if (x3 < -cam.s || y3 < -cam.s || x3 > innerWidth + cam.s || y3 > innerHeight + cam.s) continue;
       const s2 = cam.s;
       ctx.fillStyle = flowColors[flag2] + "55";
       ctx.strokeStyle = flowColors[flag2];
       ctx.lineWidth = Math.min(3, Math.max(1, s2 * 0.065));
-      ctx.fillRect(x2 - s2 * 0.49, y2 - s2 * 0.49, s2 * 0.98, s2 * 0.98);
-      ctx.strokeRect(x2 - s2 * 0.47, y2 - s2 * 0.47, s2 * 0.94, s2 * 0.94);
+      ctx.fillRect(x3 - s2 * 0.49, y3 - s2 * 0.49, s2 * 0.98, s2 * 0.98);
+      ctx.strokeRect(x3 - s2 * 0.47, y3 - s2 * 0.47, s2 * 0.94, s2 * 0.94);
     }
     ctx.save();
     for (const c6 of flowHighlights) {
-      const x2 = cam.x + c6.x * cam.s, y2 = cam.y + c6.y * cam.s, s2 = cam.s;
-      if (x2 < -s2 || y2 < -s2 || x2 > innerWidth + s2 || y2 > innerHeight + s2) continue;
+      const x3 = cam.x + c6.x * cam.s, y3 = cam.y + c6.y * cam.s, s2 = cam.s;
+      if (x3 < -s2 || y3 < -s2 || x3 > innerWidth + s2 || y3 > innerHeight + s2) continue;
       ctx.strokeStyle = c6.observed ? "#a73524" : "#a3752a";
       ctx.lineWidth = Math.max(2, Math.min(4, s2 * 0.08));
       ctx.setLineDash(c6.observed ? [] : [Math.max(3, s2 * 0.12), Math.max(2, s2 * 0.06)]);
-      ctx.strokeRect(x2 - s2 * 0.52, y2 - s2 * 0.52, s2 * 1.04, s2 * 1.04);
+      ctx.strokeRect(x3 - s2 * 0.52, y3 - s2 * 0.52, s2 * 1.04, s2 * 1.04);
     }
     ctx.restore();
   }
   function expandCampaignFloor(previous, m3) {
     const old = previous.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0)), floor3 = revisionFloor(m3);
-    if (m3.foundry?.pilot && old.length === floor3.length && old.every((h2, i2) => (h2.lane ?? 0) === i2)) return cloneCells(previous);
+    if (m3.foundry?.pilot && old.length === floor3.length && old.every((h2, i3) => (h2.lane ?? 0) === i3)) return cloneCells(previous);
     return extendPlant(previous, floor3, false);
   }
   function foundryExpansion() {
     if (!mission.foundry || !state.done || !state.production || mission.foundry.stage >= 7) return;
-    const m3 = activeMission(id + 1, levels[id + 1]), previous = mission.industrial.quotas, quota = m3.industrial.quotas;
-    const raised = previous.map((n4, i2) => n4 < quota[i2] ? i2 : -1).filter((i2) => i2 >= 0);
-    const existing = read(activeOrderKey(id + 1), void 0);
+    const m3 = activeMission(id2 + 1, levels[id2 + 1]), previous = mission.industrial.quotas, quota = m3.industrial.quotas;
+    const raised = previous.map((n4, i3) => n4 < quota[i3] ? i3 : -1).filter((i3) => i3 >= 0);
+    const existing = read(activeOrderKey(id2 + 1), void 0);
     if (!existing && !expandCampaignFloor(savedLayout(state) ?? state.cells, m3)) {
       show("No room for new depots", "<p>Free enough space to add " + (quota.length - previous.length) + " depots, commission again and then expand. This factory has not changed.</p>" + btn("close", "Back to floor", "", "primary"));
       return;
     }
-    show(m3.foundry.pilot ? "Expand pilot plant" : "Expand foundry", '<div class="tag">' + (m3.foundry.pilot ? "Pilot " : "Foundry ") + (m3.foundry.stage + 1) + " / 8 \xB7 " + esc(m3.name) + "</div><p>" + esc(m3.foundry.brief) + "</p>" + (quota.length > previous.length ? "<h3>New products</h3>" : "<p>No additional depots. Increase capacity on the existing floor.</p>") + m3.lanes.slice(previous.length).map((l, j) => '<div class="growth-contract"><div class="row"><b>D' + (previous.length + j + 1) + " \xB7 " + esc(l.name) + "</b><span>" + quotaRate(quota[previous.length + j]) + '/min</span></div><div class="output">' + goalHTML(l, true) + "</div></div>").join("") + (raised.length ? "<h3>Increased quotas</h3>" + raised.map((i2) => '<div class="reading"><span>D' + (i2 + 1) + " \xB7 " + esc(m3.lanes[i2].name) + "</span><b>" + quotaRate(previous[i2]) + " \u2192 " + quotaRate(quota[i2]) + "/min</b></div>").join("") : "") + "<p>" + (existing ? "This stage already has a saved factory. Resume it without replacing your work." : "Your certified equipment and depot positions carry forward. The earlier factory remains saved as a separate checkpoint.") + '</p><div class="actions">' + btn("win", "Not yet", "", "outline") + btn("foundryExpandYes", existing ? "Resume foundry" : "Accept contracts", "", "primary") + "</div>");
+    show(m3.foundry.pilot ? "Expand pilot plant" : "Expand foundry", '<div class="tag">' + (m3.foundry.pilot ? "Pilot " : "Foundry ") + (m3.foundry.stage + 1) + " / 8 \xB7 " + esc(m3.name) + "</div><p>" + esc(m3.foundry.brief) + "</p>" + (quota.length > previous.length ? "<h3>New products</h3>" : "<p>No additional depots. Increase capacity on the existing floor.</p>") + m3.lanes.slice(previous.length).map((l, j) => '<div class="growth-contract"><div class="row"><b>D' + (previous.length + j + 1) + " \xB7 " + esc(l.name) + "</b><span>" + quotaRate(quota[previous.length + j]) + '/min</span></div><div class="output">' + goalHTML(l, true) + "</div></div>").join("") + (raised.length ? "<h3>Increased quotas</h3>" + raised.map((i3) => '<div class="reading"><span>D' + (i3 + 1) + " \xB7 " + esc(m3.lanes[i3].name) + "</span><b>" + quotaRate(previous[i3]) + " \u2192 " + quotaRate(quota[i3]) + "/min</b></div>").join("") : "") + "<p>" + (existing ? "This stage already has a saved factory. Resume it without replacing your work." : "Your certified equipment and depot positions carry forward. The earlier factory remains saved as a separate checkpoint.") + '</p><div class="actions">' + btn("win", "Not yet", "", "outline") + btn("foundryExpandYes", existing ? "Resume foundry" : "Accept contracts", "", "primary") + "</div>");
   }
   function foundryCheckpoint() {
     if (!mission.foundry || !mission.foundry.stage) return;
-    const previous = read(activeOrderKey(id - 1), void 0);
+    const previous = read(activeOrderKey(id2 - 1), void 0);
     if (!previous?.production || !previous.plan) return;
     show("Restore earlier factory", '<p>Use the best certified factory from the previous foundry as a construction base. New depots are kept as mandatory customers, but current production machinery will be replaced. Your score and archives are retained. The change can be undone.</p><div class="actions">' + btn("industrialReport", "Cancel", "", "outline") + btn("foundryRestoreYes", "Restore checkpoint", "", "primary") + "</div>");
   }
   function restoreFoundryCheckpoint() {
     if (!mission.foundry || !mission.foundry.stage) return;
-    const previous = read(activeOrderKey(id - 1), void 0);
+    const previous = read(activeOrderKey(id2 - 1), void 0);
     const base2 = previous?.production ? savedLayout(previous) : void 0;
     const combined = base2 ? expandCampaignFloor(base2, mission) : void 0;
     if (!combined) {
@@ -11293,7 +11741,7 @@
       return true;
     }
     if (a2 === "foundryExpandYes") {
-      if (mission.foundry && state.done && mission.foundry.stage < 7) start(id + 1);
+      if (mission.foundry && state.done && mission.foundry.stage < 7) start(id2 + 1);
       return true;
     }
     if (a2 === "foundryRestore") {
@@ -11310,39 +11758,39 @@
     const s2 = mission.logistics;
     if (!s2?.revision) return "";
     const variants = [{ name: "Normal operation", spec: s2 }, ...(s2.regimes ?? []).map((r3) => ({ name: r3.name, spec: regimeSpec(s2, r3) }))];
-    return "<h3>Operating conditions</h3>" + variants.map(({ name: name2, spec: spec2 }) => '<details class="benchmark-info" ' + (variants.length === 1 ? "open" : "") + "><summary>" + esc(name2) + "</summary>" + (spec2.cycle ? "<p>Every arithmetic processor can process one item per " + spec2.cycle + " ticks.</p>" : "") + spec2.sources.map((v2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + v2.pattern + "</span><b>" + rate60(v2.pattern) + "/60 ticks</b></div>" + (v2.values ? "<p>Repeating values: " + esc(v2.values.join(", ")) + "</p>" : "")).join("") + spec2.customers.map((v2, i2) => "<p>D" + (i2 + 1) + " \xB7 " + esc(customerText(v2)) + "</p>").join("") + "</details>").join("") + (variants.length > 1 ? "<p>All regimes are tested independently using the same unchanged factory.</p>" : "");
+    return "<h3>Operating conditions</h3>" + variants.map(({ name: name2, spec: spec2 }) => '<details class="benchmark-info" ' + (variants.length === 1 ? "open" : "") + "><summary>" + esc(name2) + "</summary>" + (spec2.cycle ? "<p>Every arithmetic processor can process one item per " + spec2.cycle + " ticks.</p>" : "") + spec2.sources.map((v2, i3) => '<div class="reading"><span>S' + (i3 + 1) + " \xB7 " + v2.pattern + "</span><b>" + rate60(v2.pattern) + "/60 ticks</b></div>" + (v2.values ? "<p>Repeating values: " + esc(v2.values.join(", ")) + "</p>" : "")).join("") + spec2.customers.map((v2, i3) => "<p>D" + (i3 + 1) + " \xB7 " + esc(customerText(v2)) + "</p>").join("") + "</details>").join("") + (variants.length > 1 ? "<p>All regimes are tested independently using the same unchanged factory.</p>" : "");
   }
   function industrialReport() {
     const option2 = reportOption();
     reportDataset = option2.id;
-    const t3 = reportTest(), normal = normalMeasurement(), quota = reportQuotas(), live2 = reportDataset === "normal" ? industrialLiveCounts() : void 0;
-    const rows2 = reportDepots(t3), critical = rows2.filter((r3) => r3.priority < 2), rest = rows2.filter((r3) => r3.priority === 2);
-    const ready2 = live2 ? live2.filter((n4, i2) => n4 >= quota[i2]).length : rows2.filter((r3) => r3.worst !== void 0 && r3.priority === 2).length;
-    const totalRate = t3?.mission.logistics?.minTotal ?? (reportDataset.startsWith("regime-") ? regimeSpec(mission.logistics, mission.logistics.regimes[Number(reportDataset.slice(7))]).minTotal : mission.logistics?.minTotal) ?? quota.reduce((a2, b2) => a2 + b2, 0);
-    const tested = !!t3 && !t3.layoutError;
+    const t4 = reportTest(), normal = normalMeasurement(), quota = reportQuotas(), live2 = reportDataset === "normal" ? industrialLiveCounts() : void 0;
+    const rows2 = reportDepots(t4), critical = rows2.filter((r3) => r3.priority < 2), rest = rows2.filter((r3) => r3.priority === 2);
+    const ready2 = live2 ? live2.filter((n4, i3) => n4 >= quota[i3]).length : rows2.filter((r3) => r3.worst !== void 0 && r3.priority === 2).length;
+    const totalRate = t4?.mission.logistics?.minTotal ?? (reportDataset.startsWith("regime-") ? regimeSpec(mission.logistics, mission.logistics.regimes[Number(reportDataset.slice(7))]).minTotal : mission.logistics?.minTotal) ?? quota.reduce((a2, b2) => a2 + b2, 0);
+    const tested = !!t4 && !t4.layoutError;
     const overall = normal ? '<div class="report-overall ' + (normal.qualified ? "pass" : "fail") + '"><b>' + (normal.qualified ? "\u2713 Commissioning passed" : "Commissioning failed") + "</b><small>" + normal.allWindows.length + " normal windows" + (normal.regimeTests.length ? " \xB7 " + normal.regimeTests.length + " additional regimes" : "") + " \xB7 " + (normal.rejected + normal.regimeTests.reduce((n4, r3) => n4 + r3.rejected, 0)) + " rejected</small>" + (normal.logisticsIssue ? "<small>" + esc(normal.logisticsIssue) + "</small>" : "") + "</div>" : "";
-    const measured = t3 ? '<div class="report-measured ' + (t3.operationQualified ? "pass" : "fail") + '"><b>' + esc(option2.name) + " \xB7 " + (t3.operationQualified ? "Passed" : "Failed") + "</b><small>" + (t3.layoutError ? esc(t3.layoutError) : t3.allWindows.length + " measured windows \xB7 " + t3.rejected + " rejected") + "</small>" + (!t3.layoutError ? "<small>" + esc(t3.periodicWindows ? "Exact repetition \xB7 " + t3.periodicWindows * windowTicks + " ticks \xB7 continuous operation proven." : "Finite observation \xB7 no continuity proof.") + "</small>" : "") + (t3.operationIssue && !t3.layoutError ? "<small>" + esc(t3.operationIssue) + "</small>" : "") + "</div>" : '<p class="lab-note">No independent measurement of the current floor for this condition. ' + (live2 ? "Live rates are indicative only." : "Select the corresponding test to measure it.") + "</p>";
-    const regimeSummary = normal?.regimeTests.length ? '<div class="condition-results">' + [{ name: "Normal operation", test: normal, id: "normal" }, ...normal.regimeTests.map((test, i2) => ({ name: mission.logistics.regimes[i2].name, test, id: "regime-" + i2 }))].map((r3) => btn("report-condition-" + r3.id, "<span>" + esc(r3.name) + '</span><b class="' + (r3.test.operationQualified ? "good" : "bad") + '">' + (r3.test.operationQualified ? "Passed" : "Failed") + "</b>", "", "outline " + (reportDataset === r3.id ? "chosen" : ""))).join("") + "</div>" : "";
+    const measured = t4 ? '<div class="report-measured ' + (t4.operationQualified ? "pass" : "fail") + '"><b>' + esc(option2.name) + " \xB7 " + (t4.operationQualified ? "Passed" : "Failed") + "</b><small>" + (t4.layoutError ? esc(t4.layoutError) : t4.allWindows.length + " measured windows \xB7 " + t4.rejected + " rejected") + "</small>" + (!t4.layoutError ? "<small>" + esc(t4.periodicWindows ? "Exact repetition \xB7 " + t4.periodicWindows * windowTicks + " ticks \xB7 continuous operation proven." : "Finite observation \xB7 no continuity proof.") + "</small>" : "") + (t4.operationIssue && !t4.layoutError ? "<small>" + esc(t4.operationIssue) + "</small>" : "") + "</div>" : '<p class="lab-note">No independent measurement of the current floor for this condition. ' + (live2 ? "Live rates are indicative only." : "Select the corresponding test to measure it.") + "</p>";
+    const regimeSummary = normal?.regimeTests.length ? '<div class="condition-results">' + [{ name: "Normal operation", test: normal, id: "normal" }, ...normal.regimeTests.map((test2, i3) => ({ name: mission.logistics.regimes[i3].name, test: test2, id: "regime-" + i3 }))].map((r3) => btn("report-condition-" + r3.id, "<span>" + esc(r3.name) + '</span><b class="' + (r3.test.operationQualified ? "good" : "bad") + '">' + (r3.test.operationQualified ? "Passed" : "Failed") + "</b>", "", "outline " + (reportDataset === r3.id ? "chosen" : ""))).join("") + "</div>" : "";
     const depotRow = (r3) => {
-      const i2 = r3.lane, m3 = mission.lanes[i2], good = r3.live !== void 0 && r3.live >= r3.quota;
-      const change = mission.foundry && mission.foundry.stage > 0 ? i2 >= mission.foundry.previous ? " \xB7 New" : mission.industrial.quotas[i2] > activeMission(id - 1, levels[id - 1]).industrial.quotas[i2] ? " \xB7 Higher quota" : "" : "";
-      const limits = t3?.mission.logistics?.customers[i2]?.minimum;
+      const i3 = r3.lane, m3 = mission.lanes[i3], good = r3.live !== void 0 && r3.live >= r3.quota;
+      const change = mission.foundry && mission.foundry.stage > 0 ? i3 >= mission.foundry.previous ? " \xB7 New" : mission.industrial.quotas[i3] > activeMission(id2 - 1, levels[id2 - 1]).industrial.quotas[i3] ? " \xB7 Higher quota" : "" : "";
+      const limits = t4?.mission.logistics?.customers[i3]?.minimum;
       const originResults = limits && tested ? Object.entries(limits).map(([k, n4]) => {
-        const worst = Math.min(...t3.origins.map((w2) => w2[i2][+k]));
+        const worst = Math.min(...t4.origins.map((w2) => w2[i3][+k]));
         return '<small class="industry-window ' + (worst >= n4 ? "good" : "bad") + '">S' + (+k + 1) + ": lowest " + worst + " / " + n4 + "</small>";
       }).join("") : "";
       const result = r3.worst !== void 0 ? '<small class="industry-window ' + (r3.deficit || r3.rejection || r3.origin ? "bad" : "good") + '">Lowest: ' + r3.worst + " / " + r3.quota + " \xB7 window " + (r3.worstWindow + 1) + (r3.deficit ? " \xB7 deficit " + r3.deficit : "") + (r3.rejection ? " \xB7 " + r3.rejection + " rejected" : "") + "</small>" : "";
       const liveMetric = r3.worst !== void 0 ? quotaRate(r3.worst) + " / " + quotaRate(r3.quota) : r3.live !== void 0 ? quotaRate(r3.live) + " / " + quotaRate(r3.quota) : "\u2014 / " + quotaRate(r3.quota);
-      return '<section class="report-depot ' + (r3.priority === 0 ? "deficit" : r3.priority === 1 ? "live-deficit" : "") + '" data-lane="' + i2 + '" data-priority="' + r3.priority + '">' + btn("jump" + i2, "<b>D" + (i2 + 1) + "</b><span>" + esc(m3.name) + esc(change) + "<small>" + goalHTML(m3) + "</small>" + (r3.live !== void 0 ? '<span class="industry-rate-track"><i style="width:' + Math.min(100, 100 * r3.live / Math.max(1, r3.quota)) + '%"></i></span><small class="industry-window ' + (good ? "good" : "bad") + '">Live: ' + quotaRate(r3.live) + "/min" + (r3.liveRejection ? " \xB7 " + r3.liveRejection + " rejected" : "") + "</small>" : "") + result + originResults + '</span><em class="' + (r3.worst !== void 0 ? r3.priority === 0 ? "bad" : "good" : r3.live !== void 0 ? good ? "good" : "bad" : "") + '">' + liveMetric + "<small>/min \xB7 " + (r3.worst !== void 0 ? "worst" : r3.live !== void 0 ? "live" : "target") + "</small></em>", "", "level industry-lane " + (focusLane === i2 ? "chosen" : "")) + (r3.priority < 2 || t3 ? '<div class="depot-actions">' + (r3.priority === 0 ? '<span class="bad">Measured issue</span>' : r3.priority === 1 ? '<span class="bad">' + (r3.liveRejection ? "Live rejections" : "Live below quota") + "</span>" : '<span class="good">At target</span>') + btn("diagnoseLane" + i2, "Diagnose D" + (i2 + 1), "", "outline") + "</div>" : "") + (r3.worst !== void 0 ? '<details class="depot-windows"><summary>All measured windows</summary><div>' + t3.allWindows.map((w2, j) => '<span class="' + (w2[i2] < r3.quota ? "bad" : "good") + '">' + (j + 1) + ": " + w2[i2] + "</span>").join("") + "</div></details>" : "") + "</section>";
+      return '<section class="report-depot ' + (r3.priority === 0 ? "deficit" : r3.priority === 1 ? "live-deficit" : "") + '" data-lane="' + i3 + '" data-priority="' + r3.priority + '">' + btn("jump" + i3, "<b>D" + (i3 + 1) + "</b><span>" + esc(m3.name) + esc(change) + "<small>" + goalHTML(m3) + "</small>" + (r3.live !== void 0 ? '<span class="industry-rate-track"><i style="width:' + Math.min(100, 100 * r3.live / Math.max(1, r3.quota)) + '%"></i></span><small class="industry-window ' + (good ? "good" : "bad") + '">Live: ' + quotaRate(r3.live) + "/min" + (r3.liveRejection ? " \xB7 " + r3.liveRejection + " rejected" : "") + "</small>" : "") + result + originResults + '</span><em class="' + (r3.worst !== void 0 ? r3.priority === 0 ? "bad" : "good" : r3.live !== void 0 ? good ? "good" : "bad" : "") + '">' + liveMetric + "<small>/min \xB7 " + (r3.worst !== void 0 ? "worst" : r3.live !== void 0 ? "live" : "target") + "</small></em>", "", "level industry-lane " + (focusLane === i3 ? "chosen" : "")) + (r3.priority < 2 || t4 ? '<div class="depot-actions">' + (r3.priority === 0 ? '<span class="bad">Measured issue</span>' : r3.priority === 1 ? '<span class="bad">' + (r3.liveRejection ? "Live rejections" : "Live below quota") + "</span>" : '<span class="good">At target</span>') + btn("diagnoseLane" + i3, "Diagnose D" + (i3 + 1), "", "outline") + "</div>" : "") + (r3.worst !== void 0 ? '<details class="depot-windows"><summary>All measured windows</summary><div>' + t4.allWindows.map((w2, j) => '<span class="' + (w2[i3] < r3.quota ? "bad" : "good") + '">' + (j + 1) + ": " + w2[i3] + "</span>").join("") + "</div></details>" : "") + "</section>";
     };
-    const brief = (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + totalRate + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i2) => '<div class="reading"><span>S' + (i2 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? "<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>" : "") + "<p>" + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>";
+    const brief = (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + totalRate + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i3) => '<div class="reading"><span>S' + (i3 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? "<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>" : "") + "<p>" + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>";
     reportShell(
       "production",
-      '<div class="report-contract"><b>' + esc(mission.name) + "</b>" + (id === growthId ? "<small>" + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</small>" + btn("growthMenu", "Roadmap", "", "outline") : "") + "</div>" + datasetSelector() + '<div class="metric-cards report-rate-cards"><div><small>' + (live2 ? "Live at quota" : "Measured at quota") + "</small><b>" + (live2 || tested ? ready2 + " / " + quota.length : "\u2014 / " + quota.length) + "</b></div><div><small>Required output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn(reportDataset === "load" ? "loadTrialRun" : "benchmark", reportDataset === "load" ? "Run load trial" : "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (reportDataset === "normal" && normal?.regimeTests.length ? overall : "") + measured + regimeSummary + (reportDataset === "load" ? '<p class="lab-note">Optional batch collection. No effect on standard certification, stars or unlocks.</p>' : "") + (critical.length ? "<h3>Needs attention \xB7 " + critical.length + '</h3><div class="industry-lanes">' + critical.map(depotRow).join("") + "</div>" : "") + (rest.length ? '<details class="benchmark-info healthy-depots" ' + (!critical.length ? "open" : "") + "><summary>" + (t3 ? "Other depots" : "Other live depots") + " \xB7 " + rest.length + '</summary><div class="industry-lanes">' + rest.map(depotRow).join("") + "</div></details>" : "") + (id === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry?.pilot && state.done && campaignSynthesis[mission.d] ? '<div class="actions">' + btn("load" + largeFoundryIndex(mission.d), "Open large foundry", "", "outline") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (reportDataset === "load" ? collectionRules() : "") + '<details class="benchmark-info"><summary>Contract &amp; commissioning rules</summary>' + brief + '</details><div class="actions">' + (!mission.logistics ? btn("reuse", "Reuse a line", "", "outline") : "") + btn("scores", "Technology", "", "outline") + btn("hint", "Current hint", "", "outline") + "</div>"
+      '<div class="report-contract"><b>' + esc(mission.name) + "</b>" + (id2 === growthId ? "<small>" + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</small>" + btn("growthMenu", "Roadmap", "", "outline") : "") + "</div>" + datasetSelector() + '<div class="metric-cards report-rate-cards"><div><small>' + (live2 ? "Live at quota" : "Measured at quota") + "</small><b>" + (live2 || tested ? ready2 + " / " + quota.length : "\u2014 / " + quota.length) + "</b></div><div><small>Required output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn(reportDataset === "load" ? "loadTrialRun" : "benchmark", reportDataset === "load" ? "Run load trial" : "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (reportDataset === "normal" && normal?.regimeTests.length ? overall : "") + measured + regimeSummary + (reportDataset === "load" ? '<p class="lab-note">Optional batch collection. No effect on standard certification, stars or unlocks.</p>' : "") + (critical.length ? "<h3>Needs attention \xB7 " + critical.length + '</h3><div class="industry-lanes">' + critical.map(depotRow).join("") + "</div>" : "") + (rest.length ? '<details class="benchmark-info healthy-depots" ' + (!critical.length ? "open" : "") + "><summary>" + (t4 ? "Other depots" : "Other live depots") + " \xB7 " + rest.length + '</summary><div class="industry-lanes">' + rest.map(depotRow).join("") + "</div></details>" : "") + (id2 === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry?.pilot && state.done && campaignSynthesis[mission.d] ? '<div class="actions">' + btn("load" + largeFoundryIndex(mission.d), "Open large foundry", "", "outline") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (reportDataset === "load" ? collectionRules() : "") + '<details class="benchmark-info"><summary>Contract &amp; commissioning rules</summary>' + brief + '</details><div class="actions">' + (!mission.logistics ? btn("reuse", "Reuse a line", "", "outline") : "") + btn("scores", "Technology", "", "outline") + btn("hint", "Current hint", "", "outline") + "</div>"
     );
   }
   function masteryPanel() {
-    if (id < 0 || recordOf(state) === void 0) return "";
+    if (id2 < 0 || recordOf(state) === void 0) return "";
     const c6 = masteryChallenge(slot, mission.name);
     if (!c6) return "";
     const achieved = !!((achievementLedger[slot] ?? 0) & 64);
@@ -11354,10 +11802,10 @@
   }
   function achievementMenu() {
     const stats2 = achievementTotals(achievementLedger);
-    show("Achievements", '<div class="metric-cards achievement-metrics"><div><small>Distinctions earned</small><b>' + stats2.total + "</b></div><div><small>Distinct contracts</small><b>" + stats2.contracts + '</b></div></div><p>Earn each distinction once per contract, daily date or Frontier phase. Different successful layouts can unlock different distinctions.</p><div class="achievement-list">' + achievements.map((a2, i2) => '<section class="achievement-card ' + (stats2.counts[i2] ? "earned" : "") + '"><div class="achievement-card-top"><div class="achievement-icon">' + svg(a2.icon) + "</div><div><h3>" + esc(a2.title) + "</h3><span>" + esc(a2.description) + "</span></div><strong>\xD7" + stats2.counts[i2] + "</strong></div>" + (stats2.counts[i2] ? btn("achievementDetail" + i2 + "-0", "Earned contracts", "", "outline") : "") + "</section>").join("") + '</div><p class="lab-note">Achievements do not change stars, research points or hint credits. Sandbox and custom orders are excluded.</p><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("close", "Back to floor", "", "dark") + "</div>");
+    show("Achievements", '<div class="metric-cards achievement-metrics"><div><small>Distinctions earned</small><b>' + stats2.total + "</b></div><div><small>Distinct contracts</small><b>" + stats2.contracts + '</b></div></div><p>Earn each distinction once per contract, daily date or Frontier phase. Different successful layouts can unlock different distinctions.</p><div class="achievement-list">' + achievements.map((a2, i3) => '<section class="achievement-card ' + (stats2.counts[i3] ? "earned" : "") + '"><div class="achievement-card-top"><div class="achievement-icon">' + svg(a2.icon) + "</div><div><h3>" + esc(a2.title) + "</h3><span>" + esc(a2.description) + "</span></div><strong>\xD7" + stats2.counts[i3] + "</strong></div>" + (stats2.counts[i3] ? btn("achievementDetail" + i3 + "-0", "Earned contracts", "", "outline") : "") + "</section>").join("") + '</div><p class="lab-note">Achievements do not change stars, research points or hint credits. Sandbox and custom orders are excluded.</p><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("close", "Back to floor", "", "dark") + "</div>");
   }
-  function achievementDetail(i2, page = 0) {
-    const a2 = achievements[i2];
+  function achievementDetail(i3, page = 0) {
+    const a2 = achievements[i3];
     if (!a2) return;
     const entries = Object.entries(achievementLedger).filter(([, mask]) => mask & a2.bit).flatMap(([key2]) => {
       const label2 = achievementLabel(key2);
@@ -11365,25 +11813,25 @@
     });
     const size2 = 40, pages = Math.max(1, Math.ceil(entries.length / size2));
     page = Math.max(0, Math.min(pages - 1, page));
-    show(a2.title, "<p>" + esc(a2.description) + '</p><div class="row"><b>' + entries.length + " distinct contract" + (entries.length === 1 ? "" : "s") + "</b>" + btn("achievements", "All achievements", "", "outline") + "</div>" + entries.slice(page * size2, (page + 1) * size2).map((e) => '<div class="achievement-record"><span>' + esc(e.title) + "<small>" + esc(e.kind) + "</small></span><b>\u2713</b></div>").join("") + (pages > 1 ? '<div class="actions">' + (page ? btn("achievementDetail" + i2 + "-" + (page - 1), "Previous", "", "outline") : "") + "<span>Page " + (page + 1) + " / " + pages + "</span>" + (page + 1 < pages ? btn("achievementDetail" + i2 + "-" + (page + 1), "Next", "", "outline") : "") + "</div>" : ""));
+    show(a2.title, "<p>" + esc(a2.description) + '</p><div class="row"><b>' + entries.length + " distinct contract" + (entries.length === 1 ? "" : "s") + "</b>" + btn("achievements", "All achievements", "", "outline") + "</div>" + entries.slice(page * size2, (page + 1) * size2).map((e) => '<div class="achievement-record"><span>' + esc(e.title) + "<small>" + esc(e.kind) + "</small></span><b>\u2713</b></div>").join("") + (pages > 1 ? '<div class="actions">' + (page ? btn("achievementDetail" + i3 + "-" + (page - 1), "Previous", "", "outline") : "") + "<span>Page " + (page + 1) + " / " + pages + "</span>" + (page + 1 < pages ? btn("achievementDetail" + i3 + "-" + (page + 1), "Next", "", "outline") : "") + "</div>" : ""));
   }
   function campaignResume() {
-    const saved = id >= 0 && id < 224 ? id : read("lastCampaign", -1);
+    const saved = id2 >= 0 && id2 < 224 ? id2 : read("lastCampaign", -1);
     if (Number.isInteger(saved) && saved >= 0 && saved < 224 && available(saved)) return saved;
     for (let d = domains.length - 1; d >= 0; d--) if (tree.open[d]) {
-      for (let i2 = d * 32; i2 < (d + 1) * 32; i2++) if (available(i2) && visibleRecords[i2] === void 0) return i2;
+      for (let i3 = d * 32; i3 < (d + 1) * 32; i3++) if (available(i3) && visibleRecords[i3] === void 0) return i3;
     }
     return 0;
   }
   function campaignPhase(d) {
-    if (id >= d * 32 && id < (d + 1) * 32) return Math.floor(id % 32 / 8);
+    if (id2 >= d * 32 && id2 < (d + 1) * 32) return Math.floor(id2 % 32 / 8);
     const recent = read("lastCampaign", -1);
     if (recent >= d * 32 && recent < (d + 1) * 32) return Math.floor(recent % 32 / 8);
     for (let n4 = 0; n4 < 32; n4++) if (available(d * 32 + n4) && visibleRecords[d * 32 + n4] === void 0) return Math.floor(n4 / 8);
     return 0;
   }
   function menu() {
-    const resume = campaignResume(), current = resume === id, orderName = activeMission(resume, levels[resume]).name;
+    const resume = campaignResume(), current = resume === id2, orderName = activeMission(resume, levels[resume]).name;
     const d = Math.floor(resume / 32);
     const jumpToSite = resume % 32 === 7 && !campaignSynthesis[d] && tree.foundations[d] === 8;
     const nextWorld = resume === synthesisIndex(d) && campaignSynthesis[d] && d < 6 && tree.open[d + 1];
@@ -11397,7 +11845,7 @@
         "campaign-world " + (Math.floor(resume / 32) === d2 ? "chosen" : "")
       ).replace("<button", "<button " + (!open ? "disabled" : ""));
     });
-    const challenge = (action, icon2, label2, sub3) => btn(action, svg(icon2) + "<span>" + label2 + "<small>" + sub3 + "</small></span>", "", "map-secondary");
+    const challenge = (action, icon2, label2, sub4) => btn(action, svg(icon2) + "<span>" + label2 + "<small>" + sub4 + "</small></span>", "", "map-secondary");
     show(
       "Factory map",
       '<div class="map-campaign"><div class="map-section-heading"><h3>Campaign</h3><span>' + visibleRecords.slice(0, 224).filter((v2) => v2 !== void 0).length + " / 224 \xB7 \u2605 " + visibleGrades.slice(0, 224).reduce((a2, b2) => a2 + b2, 0) + '</span></div><div class="map-resume">' + btn(current ? "close" : "load" + resume, "<span><small>" + (current ? "Current contract" : "Resume campaign") + " \xB7 " + domains[Math.floor(resume / 32)] + " " + (resume % 32 + 1) + "</small><strong>" + esc(orderName) + '</strong></span><span class="resume-arrow">\u2192</span>', "", "primary") + (next !== void 0 ? btn("load" + next, nextWorld ? "Next world \u2192" : jumpToSite ? "Industrial checkpoint \u2192" : "Next order \u2192", "", "outline") : "") + '</div><div class="campaign-worlds">' + worlds.slice(0, 5).join("") + '</div><div class="map-section-heading optional-heading"><h3>Advanced mathematics</h3><span>Optional</span></div><div class="campaign-worlds">' + worlds.slice(5).join("") + '</div></div><div class="map-section-heading"><h3>Challenges</h3></div><div class="map-challenges">' + challenge("calendar", "daily", "Daily calendar", currentDailyWins() + " complete") + challenge("lab", "campaign", "Input Lab", completedLab() + " / " + labIds.length) + challenge("growthMenu", "machine", "Industrial Frontier", growthProgress().records.length + " / " + growthStages.length) + challenge("industry", "machine", "Industrial Contracts", completedIndustrial() + " / " + (industrialOrders.length + 1)) + challenge("workshopMenu", "machine", "Tooling workshop", completedWorkshop() + " / 3") + challenge("logistics", "machine", "Logistics Lab", completedLogistics() + " / " + logisticsRevisionOrders.length) + '</div><div class="map-section-heading"><h3>Workshop &amp; progress</h3></div><div class="map-challenges">' + challenge("scores", "speed", "Technology", researchPoints() + " RP available") + challenge("blueprints", "duplicate", "Blueprints", "Saved modules") + challenge("achievements", "trophy", "Achievements", achievementTotals(achievementLedger).total + " earned") + challenge("wallet", "bulb", "Hint credits", credits() + " available") + challenge("load-1", "box", "Sandbox", "All tools") + challenge("editor", "edit", "Order editor", "Custom contracts") + challenge("reuse", "duplicate", "Reuse a line", "Copy a verified layout") + challenge("load-2", "daily", "Today\u2019s challenge", "Play today") + '</div><div class="map-section-heading"><h3>Saved game</h3><span>' + esc(profile.name) + '</span></div><div class="map-challenges">' + btn("saves", "Saved games", "", "outline") + btn("settings", "Settings", "", "outline") + btn("title", "Save & quit", "", "outline") + '</div><p class="map-footer">' + profile.completed + " / " + totalOrders + " orders \xB7 \u2605 " + profile.stars + " \xB7 Puzzle sources every " + tree.cadence + " tick(s)</p>"
@@ -11417,8 +11865,8 @@
         "",
         "outline " + (j === phase2 ? "chosen" : "")
       )).join("") + "</div>" + (tree.foundations[d] === 8 && !campaignSynthesis[d] && phase2 !== Math.floor(synthesisIndex(d) % 32 / 8) ? '<div class="map-resume">' + btn("load" + synthesisIndex(d), "<span><small>Industrial checkpoint</small><strong>Commission " + (d < 5 ? "pilot plant 1" : "foundry 1") + "</strong></span> \u2192", "", "primary") + "</div>" : "") + '<div class="map-section-heading"><h3>' + names3[phase2] + "</h3><span>Orders " + ranges[phase2] + "</span></div>" + levels.slice(d * 32 + phase2 * 8, d * 32 + phase2 * 8 + 8).map((old, k) => {
-        const j = phase2 * 8 + k, i2 = d * 32 + j, m3 = activeMission(i2, old), locked = !available(i2);
-        return btn("load" + i2, "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + (locked ? esc(lockReason(i2) ?? "Earlier orders required") : (m3.foundry ? m3.lanes.length + " depots \xB7 " + quotaRate(m3.industrial.quotas.reduce((a2, b2) => a2 + b2, 0)) + "/min" : goalHTML(m3)) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par) + "</small></span><em>" + (locked ? "Locked" : stars(i2)) + "</em>", "", "level branch-order " + (i2 === id ? "chosen" : "")).replace("<button", locked ? "<button disabled" : "<button");
+        const j = phase2 * 8 + k, i3 = d * 32 + j, m3 = activeMission(i3, old), locked = !available(i3);
+        return btn("load" + i3, "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + (locked ? esc(lockReason(i3) ?? "Earlier orders required") : (m3.foundry ? m3.lanes.length + " depots \xB7 " + quotaRate(m3.industrial.quotas.reduce((a2, b2) => a2 + b2, 0)) + "/min" : goalHTML(m3)) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par) + "</small></span><em>" + (locked ? "Locked" : stars(i3)) + "</em>", "", "level branch-order " + (i3 === id2 ? "chosen" : "")).replace("<button", locked ? "<button disabled" : "<button");
       }).join("") + '<details class="map-details"><summary>World progression</summary><p>' + (tree.foundations[d] < 8 ? "Finish the first eight orders in sequence, then commission the industrial checkpoint." : d < 5 ? "The first certified pilot unlocks the next world and the large foundry. Mastery orders and the remaining pilot phases are optional. Both industrial sites expand independently; save and reuse blueprint modules between them." : "Commission foundry 1 to complete the industrial checkpoint. Techniques and mastery orders are optional; later foundry phases preserve and expand the same site.") + "</p></details>" + (d < 5 ? '<details class="map-details"><summary>Related challenges</summary>' + (d === 0 ? workshopLink() + labLink() : btn("labTab" + (integerSectionCount + d - 1), "<b>XY</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s2) => visibleRecords[labIndex(s2)] !== void 0).length + " / 8</em>", "", "lab-link")) + industrialLink(d) + "</details>" : "")
     );
   }
@@ -11427,31 +11875,31 @@
     const licence = (title2, description, unlocked) => '<div class="tech-licence"><span><b>' + title2 + "</b><small>" + description + '</small></span><strong class="' + (unlocked ? "tech-good" : "tech-muted") + '">' + (unlocked ? "Unlocked" : "Locked") + "</strong></div>";
     show(
       "Technology tree",
-      '<div class="tech-wallet"><div><small>Research points</small><b>' + balance2 + " RP</b></div><div><small>Research completed</small><b>" + technologies.filter((t3) => research.includes(t3.id)).length + " / " + technologies.length + '</b></div></div><details class="benchmark-info"><summary>How to earn research points</summary><p>Earn 1 RP per 4 distinct campaign wins, 8 Input Lab or Logistics Lab wins, industrial contract certified, Frontier phase certified or 5 distinct daily wins. Previous achievements count automatically. Replays do not earn another point. Research is permanent in this saved game.</p><div class="tech-account">Earned ' + earned + " \xB7 Spent " + spent + " \xB7 Available " + balance2 + "</div></details>" + (researchRefund(research) ? '<p class="lab-note">' + researchRefund(research) + " RP returned from former logistics research. Your previous licences remain available.</p>" : "") + '<h3>Engineering research</h3><p class="lab-note">Research mathematical machines permanently. Logistics unlocks automatically. Sandbox, Logistics Lab and custom orders grant all technologies. Daily keeps its fixed roster.</p>' + ["Mathematics"].map((branch2) => '<div class="tech-branch"><h3>' + branch2 + "</h3>" + technologies.filter((t3) => t3.branch === branch2).map((t3) => {
-        const owned = research.includes(t3.id), problem = researchProblem(t3.id, p4, research);
-        const parents = t3.requires.map((r3) => technologies.find((x2) => x2.id === r3).title);
-        return '<article class="tech-node ' + (owned ? "researched" : problem ? "locked" : "ready") + '"><div class="tech-node-top"><div class="tech-machine-icons">' + (t3.machines.length ? t3.machines.map((k) => img(k)).join("") : svg("duplicate")) + "</div><div><b>" + t3.title + "</b><small>" + t3.wins + " campaign wins" + (parents.length ? " \xB7 " + esc(parents.join(", ")) : "") + "</small></div></div><p>" + t3.description + "</p>" + (owned ? '<div class="tech-status tech-good">\u2713 Researched</div>' : problem ? '<div class="tech-status tech-muted">' + esc(problem) + " \xB7 " + t3.cost + " RP</div>" : btn("research-" + t3.id, "Research \xB7 " + t3.cost + " RP", "", "primary")) + "</article>";
-      }).join("") + "</div>").join("") + '<h3>Automatic licences</h3><p class="lab-note">' + p4.campaign + " campaign wins \xB7 Logistics licences do not spend RP. Source speed upgrades do not affect industrial sites: their standard cadence is fixed at three ticks.</p>" + logisticsLicences.map((t3) => licence(t3.title, t3.wins + " campaign wins \xB7 " + t3.description, licenceAllowed(t3.id, research, "research", p4.campaign))).join("") + licence("Source speed II", "8 completed orders \xB7 Puzzle sources every two ticks", tree.cadence <= 2) + licence("Source speed III", "24 completed orders \xB7 Puzzle sources every tick", tree.cadence === 1) + controlGroups.map((g2) => licence(g2.title, g2.wins + " campaign wins \xB7 " + g2.ids.map((k) => catalog[k][0]).join(", "), p4.campaign >= g2.wins)).join("") + licence("Buffer expansion II", "24 campaign wins \xB7 16 slots", p4.campaign >= 24) + licence("Buffer expansion III", "32 campaign wins \xB7 32 slots", p4.campaign >= 32) + '<details class="benchmark-info"><summary>Stars and mastery</summary><p>\u2605 Complete the order. \u2605\u2605 Meet the two-star machine limit. \u2605\u2605\u2605 Match or beat the tested machine target. A separate golden star appears when your best validated factory uses strictly fewer machines than the three-star reference. It does not count towards progression or rewards. Belts, crossings, tunnel endpoints, fixed inputs and depots are free. Your best score survives a reset. Finishing a world earns five hint credits.</p></details><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("backLibrary", "Machine library", "", "outline") + btn("close", "Back to floor", "", "dark") + "</div>"
+      '<div class="tech-wallet"><div><small>Research points</small><b>' + balance2 + " RP</b></div><div><small>Research completed</small><b>" + technologies.filter((t4) => research.includes(t4.id)).length + " / " + technologies.length + '</b></div></div><details class="benchmark-info"><summary>How to earn research points</summary><p>Earn 1 RP per 4 distinct campaign wins, 8 Input Lab or Logistics Lab wins, industrial contract certified, Frontier phase certified or 5 distinct daily wins. Previous achievements count automatically. Replays do not earn another point. Research is permanent in this saved game.</p><div class="tech-account">Earned ' + earned + " \xB7 Spent " + spent + " \xB7 Available " + balance2 + "</div></details>" + (researchRefund(research) ? '<p class="lab-note">' + researchRefund(research) + " RP returned from former logistics research. Your previous licences remain available.</p>" : "") + '<h3>Engineering research</h3><p class="lab-note">Research mathematical machines permanently. Logistics unlocks automatically. Sandbox, Logistics Lab and custom orders grant all technologies. Daily keeps its fixed roster.</p>' + ["Mathematics"].map((branch2) => '<div class="tech-branch"><h3>' + branch2 + "</h3>" + technologies.filter((t4) => t4.branch === branch2).map((t4) => {
+        const owned = research.includes(t4.id), problem = researchProblem(t4.id, p4, research);
+        const parents = t4.requires.map((r3) => technologies.find((x3) => x3.id === r3).title);
+        return '<article class="tech-node ' + (owned ? "researched" : problem ? "locked" : "ready") + '"><div class="tech-node-top"><div class="tech-machine-icons">' + (t4.machines.length ? t4.machines.map((k) => img(k)).join("") : svg("duplicate")) + "</div><div><b>" + t4.title + "</b><small>" + t4.wins + " campaign wins" + (parents.length ? " \xB7 " + esc(parents.join(", ")) : "") + "</small></div></div><p>" + t4.description + "</p>" + (owned ? '<div class="tech-status tech-good">\u2713 Researched</div>' : problem ? '<div class="tech-status tech-muted">' + esc(problem) + " \xB7 " + t4.cost + " RP</div>" : btn("research-" + t4.id, "Research \xB7 " + t4.cost + " RP", "", "primary")) + "</article>";
+      }).join("") + "</div>").join("") + '<h3>Automatic licences</h3><p class="lab-note">' + p4.campaign + " campaign wins \xB7 Logistics licences do not spend RP. Source speed upgrades do not affect industrial sites: their standard cadence is fixed at three ticks.</p>" + logisticsLicences.map((t4) => licence(t4.title, t4.wins + " campaign wins \xB7 " + t4.description, licenceAllowed(t4.id, research, "research", p4.campaign))).join("") + licence("Source speed II", "8 completed orders \xB7 Puzzle sources every two ticks", tree.cadence <= 2) + licence("Source speed III", "24 completed orders \xB7 Puzzle sources every tick", tree.cadence === 1) + controlGroups.map((g2) => licence(g2.title, g2.wins + " campaign wins \xB7 " + g2.ids.map((k) => catalog[k][0]).join(", "), p4.campaign >= g2.wins)).join("") + licence("Buffer expansion II", "24 campaign wins \xB7 16 slots", p4.campaign >= 24) + licence("Buffer expansion III", "32 campaign wins \xB7 32 slots", p4.campaign >= 32) + '<details class="benchmark-info"><summary>Stars and mastery</summary><p>\u2605 Complete the order. \u2605\u2605 Meet the two-star machine limit. \u2605\u2605\u2605 Match or beat the tested machine target. A separate golden star appears when your best validated factory uses strictly fewer machines than the three-star reference. It does not count towards progression or rewards. Belts, crossings, tunnel endpoints, fixed inputs and depots are free. Your best score survives a reset. Finishing a world earns five hint credits.</p></details><div class="actions">' + btn("menu", "Factory map", "", "outline") + btn("backLibrary", "Machine library", "", "outline") + btn("close", "Back to floor", "", "dark") + "</div>"
     );
   }
   function handleResearch(a2) {
     const match = /^research(-yes)?-([a-zA-Z]+)$/.exec(a2);
     if (!match) return false;
-    const t3 = technologies.find((t4) => t4.id === match[2]);
-    if (!t3) return true;
-    const p4 = researchProgress(), research = currentResearch(), problem = researchProblem(t3.id, p4, research);
+    const t4 = technologies.find((t5) => t5.id === match[2]);
+    if (!t4) return true;
+    const p4 = researchProgress(), research = currentResearch(), problem = researchProblem(t4.id, p4, research);
     if (problem) {
       toast(problem);
       upgrades();
       return true;
     }
     if (!match[1]) {
-      show("Research " + t3.title + "?", "<p>" + t3.description + '</p><div class="output">Research points \xB7 ' + researchBalance(p4, research) + " \u2192 " + (researchBalance(p4, research) - t3.cost) + '</div><p>Research is permanent and applies to this saved game.</p><div class="actions">' + btn("scores", "Cancel", "", "outline") + btn("research-yes-" + t3.id, "Unlock \xB7 " + t3.cost + " RP", "", "primary") + "</div>");
+      show("Research " + t4.title + "?", "<p>" + t4.description + '</p><div class="output">Research points \xB7 ' + researchBalance(p4, research) + " \u2192 " + (researchBalance(p4, research) - t4.cost) + '</div><p>Research is permanent and applies to this saved game.</p><div class="actions">' + btn("scores", "Cancel", "", "outline") + btn("research-yes-" + t4.id, "Unlock \xB7 " + t4.cost + " RP", "", "primary") + "</div>");
     } else {
-      const next = unlockResearch(t3.id, p4, research);
+      const next = unlockResearch(t4.id, p4, research);
       if (next) {
         write("research", next);
-        toast(t3.title + " researched");
+        toast(t4.title + " researched");
       }
       upgrades();
     }
@@ -11470,12 +11918,12 @@
     cam.s = Math.min(88, Math.max(40, innerWidth / 14));
     cam.x = innerWidth * 0.77 - hub2.x * cam.s;
     cam.y = innerHeight * 0.56 - hub2.y * cam.s;
-    order2();
+    order3();
     scaleUI();
   }
   function carry() {
-    if (isRevised() || !mission.lanes || mission.industrial || !visibleOrder(id - 1) || !activeMission(id - 1, levels[id - 1]).lanes) return;
-    const prev = read(activeOrderKey(id - 1), void 0);
+    if (isRevised() || !mission.lanes || mission.industrial || !visibleOrder(id2 - 1) || !activeMission(id2 - 1, levels[id2 - 1]).lanes) return;
+    const prev = read(activeOrderKey(id2 - 1), void 0);
     if (prev?.best === void 0) return;
     const combined = extendPlant(savedLayout(prev) ?? prev.cells, state.cells, false);
     if (!combined) {
@@ -11498,13 +11946,13 @@
     show(
       "Production lines",
       "<p>Each depot needs " + mission.count + " deliveries on this same floor. Select a depot to locate it. Tap its machine, then Move, to relocate it. Editing restarts every counter.</p>" + mission.lanes.map(
-        (m3, i2) => btn(
-          "jump" + i2,
-          "<b>D" + (i2 + 1) + "</b><span>" + m3.name + "<small>" + goalHTML(m3) + "</small></span><em>" + laneCounts[i2] + "/" + mission.count + "</em>",
+        (m3, i3) => btn(
+          "jump" + i3,
+          "<b>D" + (i3 + 1) + "</b><span>" + m3.name + "<small>" + goalHTML(m3) + "</small></span><em>" + laneCounts[i3] + "/" + mission.count + "</em>",
           "",
-          "level " + (focusLane === i2 ? "chosen" : "")
+          "level " + (focusLane === i3 ? "chosen" : "")
         )
-      ).join("") + '<div class="actions">' + btn("seeAll", "Show all depots", "", "dark") + btn("reuse", "Reuse a line", "", "outline") + btn("hint", "Current hint", "", "outline") + (!isRevised() && visibleOrder(id - 1) && activeMission(id - 1, levels[id - 1]).lanes && visibleRecords[id - 1] !== void 0 ? btn("importPrevious", "Copy previous plant", "", "outline") : "") + "</div>"
+      ).join("") + '<div class="actions">' + btn("seeAll", "Show all depots", "", "dark") + btn("reuse", "Reuse a line", "", "outline") + btn("hint", "Current hint", "", "outline") + (!isRevised() && visibleOrder(id2 - 1) && activeMission(id2 - 1, levels[id2 - 1]).lanes && visibleRecords[id2 - 1] !== void 0 ? btn("importPrevious", "Copy previous plant", "", "outline") : "") + "</div>"
     );
   }
   function reuse() {
@@ -11512,28 +11960,28 @@
       industrialReport();
       return;
     }
-    const options = levels.map((m3, i2) => ({ m: activeMission(i2, m3), i: i2 })).filter(({ i: i2 }) => visibleOrder(i2));
-    const choices = options.map(({ m: m3, i: i2 }) => {
-      const prior = read(activeOrderKey(i2), void 0);
-      if (m3.task || m3.lanes || m3.paired || m3.d > mission.d || recordOf(prior) === void 0 || i2 === id) return "";
-      return btn("import" + i2, "<span>" + m3.name + "<small>" + goalHTML(m3) + " \xB7 " + (prior?.plan ? "Best factory \xB7 " + prior.plan.cost : "Legacy layout \xB7 unverified") + "</small></span>", "", "level");
+    const options = levels.map((m3, i3) => ({ m: activeMission(i3, m3), i: i3 })).filter(({ i: i3 }) => visibleOrder(i3));
+    const choices = options.map(({ m: m3, i: i3 }) => {
+      const prior = read(activeOrderKey(i3), void 0);
+      if (m3.task || m3.lanes || m3.paired || m3.d > mission.d || recordOf(prior) === void 0 || i3 === id2) return "";
+      return btn("import" + i3, "<span>" + m3.name + "<small>" + goalHTML(m3) + " \xB7 " + (prior?.plan ? "Best factory \xB7 " + prior.plan.cost : "Legacy layout \xB7 unverified") + "</small></span>", "", "level");
     }).join("");
     show(
       "Reuse a line",
       "<p>Copy the archived best successful layout to " + (mission.lanes ? "D" + (focusLane + 1) : "this floor") + ". Existing machines stay in place. Legacy saves without an archived plan use their last layout. You can undo the copy.</p>" + (choices || "<p>Complete a compatible single-depot order first.</p>")
     );
   }
-  function importLine(i2) {
-    if (!visibleOrder(i2)) return;
-    const m3 = activeMission(i2, levels[i2]), source2 = read(activeOrderKey(i2), void 0);
+  function importLine(i3) {
+    if (!visibleOrder(i3)) return;
+    const m3 = activeMission(i3, levels[i3]), source2 = read(activeOrderKey(i3), void 0);
     if (!source2 || !m3 || m3.task || m3.d > mission.d || m3.lanes || m3.paired) return;
-    const add3 = alignLine(savedLayout(source2) ?? source2.cells, currentDepot());
-    const locked = add3.find((c6) => machineTechnology(c6.id) && !canBuildControl(c6.id) || processorProblem(c6, mission.d));
+    const add4 = alignLine(savedLayout(source2) ?? source2.cells, currentDepot());
+    const locked = add4.find((c6) => machineTechnology(c6.id) && !canBuildControl(c6.id) || processorProblem(c6, mission.d));
     if (locked) {
       toast(catalog[locked.id][0] + " is unavailable in this order");
       return;
     }
-    if (!add3.length || add3.some((c6) => find(c6)) || state.cells.length + add3.length > constructionLimit) {
+    if (!add4.length || add4.some((c6) => find(c6)) || state.cells.length + add4.length > constructionLimit) {
       show(
         "Cannot copy line",
         "<p>Choose a nonempty layout that fits. Clear the destination area or choose another depot.</p>" + btn("reuse", "Other lines", "", "outline")
@@ -11541,7 +11989,7 @@
       return;
     }
     const before = snapshot();
-    state.cells.push(...add3);
+    state.cells.push(...add4);
     updateMap(before);
     hide();
     if (mission.lanes) jump(focusLane);
@@ -11549,32 +11997,32 @@
   }
   function cycleDetails(m3) {
     const cycle = m3.cycle, n4 = Math.min(cycle.length, 12);
-    return '<p class="lab-note">Starts at n = 1 \xB7 repeats every ' + cycle.length + ' terms. Deliver each term in order, continuously.</p><details class="benchmark-info"><summary>' + (n4 === cycle.length ? "One complete cycle" : "First " + n4 + " terms") + '</summary><div class="terms">' + cycle.slice(0, n4).map((v2, i2) => "<div><small>" + (i2 + 1) + "</small>" + notation(v2, true) + "</div>").join("") + "</div></details>";
+    return '<p class="lab-note">Starts at n = 1 \xB7 repeats every ' + cycle.length + ' terms. Deliver each term in order, continuously.</p><details class="benchmark-info"><summary>' + (n4 === cycle.length ? "One complete cycle" : "First " + n4 + " terms") + '</summary><div class="terms">' + cycle.slice(0, n4).map((v2, i3) => "<div><small>" + (i3 + 1) + "</small>" + notation(v2, true) + "</div>").join("") + "</div></details>";
   }
   function streamDetails(m3) {
-    return '<div class="terms">' + m3.stream.map((v2, i2) => "<div><small>" + (i2 + 1) + "</small>" + notation(v2) + "</div>").join("") + "</div>";
+    return '<div class="terms">' + m3.stream.map((v2, i3) => "<div><small>" + (i3 + 1) + "</small>" + notation(v2) + "</div>").join("") + "</div>";
   }
   var engineeringWins = () => tree.total - tree.extra;
-  var researchProgress = () => ({ campaign: engineeringWins(), lab: labIds.filter((i2) => records[labIndex(i2)] !== void 0).length + Number(records[labIndex(107)] !== void 0) + completedAllLogistics(), industrial: records.slice(industrialStart, industrialEnd).filter((n4) => n4 !== void 0).length + records.slice(workshopStart).filter((n4) => n4 !== void 0).length, frontier: growthCredits, daily: solvedDays.size });
+  var researchProgress = () => ({ campaign: engineeringWins(), lab: labIds.filter((i3) => records[labIndex(i3)] !== void 0).length + Number(records[labIndex(107)] !== void 0) + completedAllLogistics(), industrial: records.slice(industrialStart, industrialEnd).filter((n4) => n4 !== void 0).length + records.slice(workshopStart).filter((n4) => n4 !== void 0).length, frontier: growthCredits, daily: solvedDays.size });
   function currentResearch() {
     const saved = read("research", []);
     return validResearch(saved) ? saved : [];
   }
-  var technologyMode = () => mission.logistics?.workshop !== void 0 ? "lab" : id === -1 || id === -3 || mission.logistics ? "open" : id === -2 ? mission.task?.routing ? "daily-routing" : "standard" : mission.task ? "lab" : "research";
+  var technologyMode = () => mission.logistics?.workshop !== void 0 ? "lab" : id2 === -1 || id2 === -3 || mission.logistics ? "open" : id2 === -2 ? mission.task?.routing ? "daily-routing" : "standard" : mission.task ? "lab" : "research";
   var researchPoints = () => researchBalance(researchProgress(), currentResearch());
   var canArray = () => arrayAllowed(currentResearch(), technologyMode(), engineeringWins());
-  var allControl = () => id < 0 || !!mission.task || !!mission.industrial;
+  var allControl = () => id2 < 0 || !!mission.task || !!mission.industrial;
   var canBuildControl = (k) => machineTechnology(k) ? technologyAllowed(k, currentResearch(), technologyMode(), engineeringWins()) : controlUnlocked(k, engineeringWins(), allControl());
-  var cycleText = (id2) => !mission.processing ? "" : ["constant", "dual", "pipeline", "program"].includes(id2) ? "Cycle depends on configuration \xB7 " : id2 === "inv" && mission.processing === 2 ? "3 ticks (matrix: 4) \xB7 " : processingTicks({ id: id2 }, mission) + " tick" + (processingTicks({ id: id2 }, mission) === 1 ? "" : "s") + " \xB7 ";
-  var advancedCards = (availableOnly, logistics = false) => (logistics ? logisticsLicences : technologies).flatMap((t3) => t3.machines.map((k) => {
+  var cycleText = (id3) => !mission.processing ? "" : ["constant", "dual", "pipeline", "program"].includes(id3) ? "Cycle depends on configuration \xB7 " : id3 === "inv" && mission.processing === 2 ? "3 ticks (matrix: 4) \xB7 " : processingTicks({ id: id3 }, mission) + " tick" + (processingTicks({ id: id3 }, mission) === 1 ? "" : "s") + " \xB7 ";
+  var advancedCards = (availableOnly, logistics = false) => (logistics ? logisticsLicences : technologies).flatMap((t4) => t4.machines.map((k) => {
     const available2 = canBuildControl(k) && catalog[k][3] <= mission.d;
     if (availableOnly && !available2) return "";
-    const reason = available2 ? "" : technologyMode() === "standard" || technologyMode() === "daily-routing" ? "Unavailable in daily challenges \xB7 " : !canBuildControl(k) ? (logistics ? "Automatic licence: " : "Requires research: ") + t3.title + " \xB7 " : "Locked in this domain \xB7 ";
+    const reason = available2 ? "" : technologyMode() === "standard" || technologyMode() === "daily-routing" ? "Unavailable in daily challenges \xB7 " : !canBuildControl(k) ? (logistics ? "Automatic licence: " : "Requires research: ") + t4.title + " \xB7 " : "Locked in this domain \xB7 ";
     return btn("pick-" + k, img(k) + "<span>" + esc(catalog[k][0]) + "<small>" + esc(reason + cycleText(k) + catalog[k][4]) + "</small></span>").replace("<button", "<button " + (!available2 ? "disabled" : ""));
   })).join("");
   var libraryCore = ["add", "sub", "mul", "div", "quo", "mod", "sq", "inv", "cube", "split", "cross"];
   var shortFormula = { add: "A + B", sub: "A \u2212 B", mul: "A \xD7 B", div: "A \xF7 B", quo: "A div B", mod: "A mod B", sq: "a\xB2", inv: "1/a", cube: "a\xB3", split: "Copy", cross: "Cross" };
-  var ordinaryMachine = (k) => !["feed", "src", "hub", "belt", ...controlIds].includes(k) && (k !== "lag" || mission.task?.history || id === -1);
+  var ordinaryMachine = (k) => !["feed", "src", "hub", "belt", ...controlIds].includes(k) && (k !== "lag" || mission.task?.history || id2 === -1);
   var libraryCard = (k, compact2 = false) => {
     const v2 = catalog[k], available2 = v2[3] <= mission.d && canBuildControl(k);
     return btn(
@@ -11590,16 +12038,16 @@
     const core = libraryCore.filter((k) => catalog[k][3] <= mission.d);
     const effectiveTab = tab;
     const tabs = '<div class="library-tabs">' + [["math", "Mathematics"], ["research", "Research"], ["logistics", "Logistics & control"]].map(([v2, label2]) => btn("library-" + v2, label2, "", "outline " + (v2 === effectiveTab ? "chosen" : ""))).join("") + "</div>";
-    const entries = (i2) => Object.entries(catalog).filter(([k, v2]) => v2[3] === i2 && ordinaryMachine(k) && !libraryCore.includes(k)).map(([k]) => k);
-    const math = tabs + librarySectionTitle("Common machines") + '<div class="common-machines">' + core.map((k) => libraryCard(k, true)).join("") + "</div>" + (mission.processing ? '<p class="library-context">' + processingName(mission) + " \xB7 Machine cycle times apply</p>" : "") + (entries(mission.d).length ? librarySectionTitle(domains[mission.d]) + '<div class="grid library-grid">' + entries(mission.d).map((k) => libraryCard(k)).join("") + "</div>" : "") + domains.map((d, i2) => ({ d, i: i2, keys: entries(i2) })).filter(({ i: i2, keys }) => i2 !== mission.d && keys.length > 0).sort((a2, b2) => Number(a2.i > mission.d) - Number(b2.i > mission.d) || (a2.i > mission.d ? a2.i - b2.i : b2.i - a2.i)).map(({ d, i: i2, keys }) => '<details class="map-details library-domain" data-domain="' + i2 + '" ' + (librarySections.has(i2) && i2 <= mission.d ? "open" : "") + "><summary>" + d + "<small>" + (i2 > mission.d ? "Locked" : keys.length + " machines") + '</small></summary><div class="grid library-grid">' + keys.map((k) => libraryCard(k)).join("") + "</div></details>").join("");
+    const entries = (i3) => Object.entries(catalog).filter(([k, v2]) => v2[3] === i3 && ordinaryMachine(k) && !libraryCore.includes(k)).map(([k]) => k);
+    const math = tabs + librarySectionTitle("Common machines") + '<div class="common-machines">' + core.map((k) => libraryCard(k, true)).join("") + "</div>" + (mission.processing ? '<p class="library-context">' + processingName(mission) + " \xB7 Machine cycle times apply</p>" : "") + (entries(mission.d).length ? librarySectionTitle(domains[mission.d]) + '<div class="grid library-grid">' + entries(mission.d).map((k) => libraryCard(k)).join("") + "</div>" : "") + domains.map((d, i3) => ({ d, i: i3, keys: entries(i3) })).filter(({ i: i3, keys }) => i3 !== mission.d && keys.length > 0).sort((a2, b2) => Number(a2.i > mission.d) - Number(b2.i > mission.d) || (a2.i > mission.d ? a2.i - b2.i : b2.i - a2.i)).map(({ d, i: i3, keys }) => '<details class="map-details library-domain" data-domain="' + i3 + '" ' + (librarySections.has(i3) && i3 <= mission.d ? "open" : "") + "><summary>" + d + "<small>" + (i3 > mission.d ? "Locked" : keys.length + " machines") + '</small></summary><div class="grid library-grid">' + keys.map((k) => libraryCard(k)).join("") + "</div></details>").join("");
     const research = tabs + librarySectionTitle("Mathematical research") + (technologyMode() === "standard" || technologyMode() === "daily-routing" ? '<p class="lab-note">Daily challenges use a fixed machine roster.</p>' : "") + '<div class="grid library-grid">' + advancedCards(false) + "</div>" + btn("scores", "Technology tree \xB7 " + researchPoints() + " RP", "", "outline");
     const logistic = tabs + librarySectionTitle("Routing & licences") + '<div class="grid library-grid">' + ["cross", "split"].map((k) => libraryCard(k)).join("") + advancedCards(false, true) + "</div>" + controlGroups.map((g2) => librarySectionTitle(g2.title + (allControl() || engineeringWins() >= g2.wins ? "" : " \xB7 " + g2.wins + " wins")) + '<div class="grid library-grid">' + g2.ids.map((k) => libraryCard(k)).join("") + "</div>").join("");
     show(replace ? "Replace machine" : "Machine library", '<div class="machine-library">' + (effectiveTab === "math" ? math : effectiveTab === "research" ? research : logistic) + (!replace ? '<div class="library-footer">' + btn("blueprints", "Blueprints", "", "outline") + btn("close", "Back to floor", "", "outline") + "</div>" : "") + "</div>");
     replacing = replace;
     modal.querySelectorAll(".library-domain").forEach((el) => el.addEventListener("toggle", () => {
-      const i2 = Number(el.dataset.domain);
-      if (el.open && i2 <= mission.d) librarySections.add(i2);
-      else librarySections.delete(i2);
+      const i3 = Number(el.dataset.domain);
+      if (el.open && i3 <= mission.d) librarySections.add(i3);
+      else librarySections.delete(i3);
     }));
   }
   var replacing;
@@ -11646,15 +12094,15 @@
     const arrayMode = [...inputs, n4.last, ...n4.received ?? [], ...n4.lastOutputs?.values() ?? []].some((v2) => v2?.k === "m" || v2?.k === "row");
     const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
     const ports = inputs.map(
-      (v2, i2) => line(
-        (onSwitch ? i2 === 0 ? "Data" : "C" : String.fromCharCode(65 + i2)) + " \xB7 " + sides2[displayPorts[i2]],
+      (v2, i3) => line(
+        (onSwitch ? i3 === 0 ? "Data" : "C" : String.fromCharCode(65 + i3)) + " \xB7 " + sides2[displayPorts[i3]],
         v2 ? notation(v2, true) : "\u2026"
       )
     ).join("");
     const summary = mux && !a2.includes((n4.dir + 1) % 4) ? "Connect condition C" : mux && !a2.some((d) => d === (n4.dir + 3) % 4 || d === (n4.dir + 2) % 4) ? "Connect input A or B" : !mux && l > a2.length ? "Connect " + (l - a2.length) + " more input(s)" : n4.id === "hub" ? n4.received?.map(
-      (v2, i2) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i2) : ""), notation(v2, true), true)
-    ).join("") || "Waiting for delivery" : dual ? dualModes[n4.mode ?? 0].marks.map((mark, i2) => {
-      const d = (n4.dir + i2) % 4, v2 = n4.lastOutputs?.get(d);
+      (v2, i3) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i3) : ""), notation(v2, true), true)
+    ).join("") || "Waiting for delivery" : dual ? dualModes[n4.mode ?? 0].marks.map((mark, i3) => {
+      const d = (n4.dir + i3) % 4, v2 = n4.lastOutputs?.get(d);
       return line(mark + " \u2192 " + sides2[d], v2 ? notation(v2, true) : "\u2014", true);
     }).join("") : line("Output", n4.last ? notation(n4.last, true) : "\u2014", true);
     const extra = mux ? line("Selection", "C=1 \u2192 A \xB7 C=0 \u2192 B") : n4.id === "constant" ? line("Formula", esc(constantFormula(n4))) : onSwitch ? line("C=1 \u2192 " + sides2[n4.dir] + " \xB7 C=0 \u2192 " + sides2[(n4.dir + 1) % 4], "") : n4.id === "pipeline" ? line("Machining slots", (n4.queue?.length ?? 0) + n4.out.size + " / 2") + line("Operation", pipelineModes[n4.mode ?? 0].name) + (n4.queue?.length ? line("Next result", Math.max(0, n4.queue[0].ready - sim.time) + " tick(s)") : "") : n4.id === "buffer" || n4.id === "delay" ? line("Queued", String(n4.queue?.length ?? 0)) : n4.id === "counter" ? line("Items counted", String(n4.sent ?? 0)) : ["tunnelIn", "tunnelOut"].includes(n4.id) ? line("Partner", sim.tunnelPartner(n4) ? "(" + sim.tunnelPartner(n4).x + ", " + sim.tunnelPartner(n4).y + ")" : "Not connected") : n4.id === "distributor" ? line("Routing", "Strict round-robin") : n4.id === "overflow" ? line("Routing", "Forward first") : n4.id === "priorityMerger" ? line("Routing", "Rear input first") : "";
@@ -11673,13 +12121,13 @@
   function beltControls(c6) {
     const sides2 = ["right", "bottom", "left", "top"];
     const options = ["Auto", "Straight", "From " + sides2[(c6.dir + 3) % 4], "From " + sides2[(c6.dir + 1) % 4]];
-    return '<div class="belt-shape" role="group" aria-label="Belt input">' + options.map((label2, i2) => '<button class="outline" data-a="beltInput' + i2 + '" aria-pressed="' + ((c6.mode ?? 0) === i2) + '">' + label2 + "</button>").join("") + "</div>";
+    return '<div class="belt-shape" role="group" aria-label="Belt input">' + options.map((label2, i3) => '<button class="outline" data-a="beltInput' + i3 + '" aria-pressed="' + ((c6.mode ?? 0) === i3) + '">' + label2 + "</button>").join("") + "</div>";
   }
   function inspect(c6) {
     selected = c6;
     const n4 = sim.at(c6.x, c6.y), k = c6.id;
-    const act = (a2, t3) => btn(a2, t3, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "belt" ? "Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side." : k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? (mission.logistics.workshop !== void 0 ? "Freight station \xB7 " : "Fixed freight station \xB7 ") + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "belt" ? beltControls(c6) : "") + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : k === "pipeline" ? pipelineModes[c6.mode ?? 0].name : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t3) => catalog[t3][1]).join(" \u203A ")) : k !== "belt" && modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n4) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    const act = (a2, t4) => btn(a2, t4, "", "outline");
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "belt" ? "Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side." : k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? (mission.logistics.workshop !== void 0 ? "Freight station \xB7 " : "Fixed freight station \xB7 ") + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "belt" ? beltControls(c6) : "") + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : k === "pipeline" ? pipelineModes[c6.mode ?? 0].name : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t4) => catalog[t4][1]).join(" \u203A ")) : k !== "belt" && modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n4) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -11688,7 +12136,7 @@
     const sides2 = ["right", "bottom", "left", "top"], a2 = sides2[(c6.dir + (c6.flip ? 2 : 3)) % 4], b2 = sides2[(c6.dir + (c6.flip ? 3 : 2)) % 4];
     show(
       dual ? "Dual Processor" : pipeline ? "Pipeline Processor" : "Constant Processor",
-      (dual ? "<p>Unary modes receive one object from " + sides2[(c6.dir + 2) % 4] + ". Binary modes: A \xB7 " + a2 + " \xB7 B \xB7 " + b2 + ". Connect both outlets. First result \u2192 " + sides2[c6.dir] + "; second \u2192 " + sides2[(c6.dir + 1) % 4] + ".</p>" : pipeline ? "<p>Two internal slots overlap machining. Unary input from " + sides2[(c6.dir + 2) % 4] + ". Binary inputs: A \xB7 " + a2 + " \xB7 B \xB7 " + b2 + ". FIFO output toward " + sides2[c6.dir] + ". Processing time per item is unchanged; with steady input, ideal capacity is up to two items per cycle (at most one per tick).</p>" : "<p>Choose an unlocked raw resource. The variable input is x; the built-in constant is c. No separate source is needed.</p>") + '<label for="processorMode">Operation</label><select id="processorMode">' + modes.map((m3, i2) => '<option value="' + i2 + '" ' + (m3.domain > mission.d ? "disabled " : "") + ((c6.mode ?? 0) === i2 ? "selected" : "") + ">" + m3.name + (dual ? " \xB7 " + ("arity" in m3 ? m3.arity : 2) + " in" : pipeline ? " \xB7 " + ("arity" in m3 ? m3.arity : 1) + " in" + (mission.processing ? " \xB7 " + (m3.name === "Inverse" && mission.processing === 2 ? "3 ticks (matrix 4)" : processingTicks({ id: "pipeline", mode: i2, program: void 0 }, mission) + " ticks") : "") : "") + "</option>").join("") + "</select>" + (!dual && !pipeline ? '<label for="processorConstant">Raw constant</label><select id="processorConstant">' + processorConstants(mission.d).map((r3) => '<option value="' + r3 + '" ' + ((c6.res ?? constantDefault) === r3 ? "selected" : "") + ">" + r3 + "</option>").join("") + '</select><label for="processorOrder">Operand order</label><select id="processorOrder"><option value="0" ' + (!c6.flip ? "selected" : "") + '>x then c</option><option value="1" ' + (c6.flip ? "selected" : "") + ">c then x</option></select>" : "") + '<div class="actions">' + btn("close", "Cancel", "", "outline") + btn("applyProcessor", "Apply", "", "primary") + "</div>"
+      (dual ? "<p>Unary modes receive one object from " + sides2[(c6.dir + 2) % 4] + ". Binary modes: A \xB7 " + a2 + " \xB7 B \xB7 " + b2 + ". Connect both outlets. First result \u2192 " + sides2[c6.dir] + "; second \u2192 " + sides2[(c6.dir + 1) % 4] + ".</p>" : pipeline ? "<p>Two internal slots overlap machining. Unary input from " + sides2[(c6.dir + 2) % 4] + ". Binary inputs: A \xB7 " + a2 + " \xB7 B \xB7 " + b2 + ". FIFO output toward " + sides2[c6.dir] + ". Processing time per item is unchanged; with steady input, ideal capacity is up to two items per cycle (at most one per tick).</p>" : "<p>Choose an unlocked raw resource. The variable input is x; the built-in constant is c. No separate source is needed.</p>") + '<label for="processorMode">Operation</label><select id="processorMode">' + modes.map((m3, i3) => '<option value="' + i3 + '" ' + (m3.domain > mission.d ? "disabled " : "") + ((c6.mode ?? 0) === i3 ? "selected" : "") + ">" + m3.name + (dual ? " \xB7 " + ("arity" in m3 ? m3.arity : 2) + " in" : pipeline ? " \xB7 " + ("arity" in m3 ? m3.arity : 1) + " in" + (mission.processing ? " \xB7 " + (m3.name === "Inverse" && mission.processing === 2 ? "3 ticks (matrix 4)" : processingTicks({ id: "pipeline", mode: i3, program: void 0 }, mission) + " ticks") : "") : "") + "</option>").join("") + "</select>" + (!dual && !pipeline ? '<label for="processorConstant">Raw constant</label><select id="processorConstant">' + processorConstants(mission.d).map((r3) => '<option value="' + r3 + '" ' + ((c6.res ?? constantDefault) === r3 ? "selected" : "") + ">" + r3 + "</option>").join("") + '</select><label for="processorOrder">Operand order</label><select id="processorOrder"><option value="0" ' + (!c6.flip ? "selected" : "") + '>x then c</option><option value="1" ' + (c6.flip ? "selected" : "") + ">c then x</option></select>" : "") + '<div class="actions">' + btn("close", "Cancel", "", "outline") + btn("applyProcessor", "Apply", "", "primary") + "</div>"
     );
     replacing = c6;
   }
@@ -11700,8 +12148,8 @@
     show(
       "Program machine",
       "<p>Operations run from top to bottom. Empty stages pass the item through.</p>" + [0, 1, 2, 3].map(
-        (i2) => '<label for="stage' + i2 + '">Stage ' + (i2 + 1) + '</label><select id="stage' + i2 + '"><option value="">Pass through</option>' + options.map(
-          (k) => '<option value="' + k + '" ' + (steps[i2] === k ? "selected" : "") + ">" + catalog[k][0] + "</option>"
+        (i3) => '<label for="stage' + i3 + '">Stage ' + (i3 + 1) + '</label><select id="stage' + i3 + '"><option value="">Pass through</option>' + options.map(
+          (k) => '<option value="' + k + '" ' + (steps[i3] === k ? "selected" : "") + ">" + catalog[k][0] + "</option>"
         ).join("") + "</select>"
       ).join("") + '<div class="actions">' + btn("close", "Cancel", "", "outline") + btn("applyProgram", "Apply program", "", "primary") + "</div>"
     );
@@ -11736,7 +12184,7 @@
       toast("Line changed \xB7 New batch started");
     }
     rebuild();
-    order2();
+    order3();
     save();
     tools();
   }
@@ -11770,7 +12218,7 @@
     world.height = Math.round(innerHeight * r3);
     ctx.setTransform(r3, 0, 0, r3, 0, 0);
     screenSize = { width: innerWidth, height: innerHeight };
-    if (!home && $("order").classList.contains("compact-hud") !== hudCollapsed()) order2();
+    if (!home && $("order").classList.contains("compact-hud") !== hudCollapsed()) order3();
     if (view && validView(view)) {
       Object.assign(cam, cameraFromView(view, innerWidth, innerHeight));
       scaleUI();
@@ -11837,16 +12285,16 @@
       const hub2 = state.cells.filter((c6) => c6.id === "hub").sort((a2, b2) => Math.hypot(a2.x - p4.x, a2.y - p4.y) - Math.hypot(b2.x - p4.x, b2.y - p4.y))[0];
       if (hub2 && Math.hypot(hub2.x - p4.x, hub2.y - p4.y) * miniProjection.scale <= 7) {
         focusLane = hub2.lane ?? 0;
-        order2();
+        order3();
       }
     }
     const orderRect = $("order").getBoundingClientRect(), zoomTop = $("zoom").getBoundingClientRect().top;
     const wide = innerWidth > innerHeight && orderRect.right < innerWidth * 0.65;
-    const x2 = wide ? (orderRect.right + innerWidth) / 2 : innerWidth * 0.5;
+    const x3 = wide ? (orderRect.right + innerWidth) / 2 : innerWidth * 0.5;
     const top = wide ? $("menu").getBoundingClientRect().bottom + 12 : orderRect.bottom + 10;
-    const y2 = zoomTop > top ? (zoomTop + top) / 2 : innerHeight * 0.54;
-    cam.x = x2 - p4.x * cam.s;
-    cam.y = y2 - p4.y * cam.s;
+    const y3 = zoomTop > top ? (zoomTop + top) / 2 : innerHeight * 0.54;
+    cam.x = x3 - p4.x * cam.s;
+    cam.y = y3 - p4.y * cam.s;
     scaleUI();
   }
   var miniCanvas = $("miniCanvas");
@@ -11873,68 +12321,68 @@
     $("percent").textContent = Math.round(cam.s / base * 100) + "%";
     scheduleView();
     const guide = $("guide");
-    const x2 = cam.x + 2 * cam.s, y2 = cam.y - 0.74 * cam.s;
-    guide.hidden = !(gap2() && x2 > 70 && x2 < innerWidth - 70 && y2 > 110 && y2 < innerHeight - 60 && !selected && !relocating);
-    guide.style.left = x2 + "px";
-    guide.style.top = y2 + "px";
+    const x3 = cam.x + 2 * cam.s, y3 = cam.y - 0.74 * cam.s;
+    guide.hidden = !(gap2() && x3 > 70 && x3 < innerWidth - 70 && y3 > 110 && y3 < innerHeight - 60 && !selected && !relocating);
+    guide.style.left = x3 + "px";
+    guide.style.top = y3 + "px";
     guide.textContent = "Place a belt here";
   }
   function gap2() {
-    return id === 0 && !state.count && !sim.at(2, 0) && !!sim.at(1, 0) && !!sim.at(3, 0);
+    return id2 === 0 && !state.count && !sim.at(2, 0) && !!sim.at(1, 0) && !!sim.at(3, 0);
   }
-  function zoom(f2, x2 = innerWidth / 2, y2 = innerHeight / 2) {
-    const s2 = Math.max(Math.min(cam.s, 8), Math.min(220, cam.s * f2));
-    cam.x = x2 + (cam.x - x2) * s2 / cam.s;
-    cam.y = y2 + (cam.y - y2) * s2 / cam.s;
+  function zoom(f3, x3 = innerWidth / 2, y3 = innerHeight / 2) {
+    const s2 = Math.max(Math.min(cam.s, 8), Math.min(220, cam.s * f3));
+    cam.x = x3 + (cam.x - x3) * s2 / cam.s;
+    cam.y = y3 + (cam.y - y3) * s2 / cam.s;
     cam.s = s2;
     scaleUI();
   }
   function fit() {
     if (home) return;
     const anchor = state.cells[0] ?? { x: 0, y: 0 };
-    let x1 = anchor.x, x2 = anchor.x, y1 = anchor.y, y2 = anchor.y;
+    let x1 = anchor.x, x22 = anchor.x, y1 = anchor.y, y22 = anchor.y;
     for (const c6 of state.cells) {
       x1 = Math.min(x1, c6.x);
-      x2 = Math.max(x2, c6.x);
+      x22 = Math.max(x22, c6.x);
       y1 = Math.min(y1, c6.y);
-      y2 = Math.max(y2, c6.y);
+      y22 = Math.max(y22, c6.y);
     }
     if (mission.logistics?.bounds) {
       const b2 = mission.logistics.bounds;
       x1 = Math.min(x1, b2[0]);
       y1 = Math.min(y1, b2[1]);
-      x2 = Math.max(x2, b2[2]);
-      y2 = Math.max(y2, b2[3]);
+      x22 = Math.max(x22, b2[2]);
+      y22 = Math.max(y22, b2[3]);
     }
-    const padX = Math.max(0, (10 - (x2 - x1)) / 2), padY = Math.max(0, (4 - (y2 - y1)) / 2);
+    const padX = Math.max(0, (10 - (x22 - x1)) / 2), padY = Math.max(0, (4 - (y22 - y1)) / 2);
     x1 -= padX;
-    x2 += padX;
+    x22 += padX;
     y1 -= padY;
-    y2 += padY;
+    y22 += padY;
     const card = $("order").getBoundingClientRect();
     const top = card.bottom + 10;
     const toolbar = $("tools").getBoundingClientRect().top;
     const bottom = (mission.lanes ? Math.min(toolbar, $("zoom").getBoundingClientRect().top) : toolbar) - 12;
     const mid = (top + bottom) / 2;
-    cam.s = Math.max(0.1, Math.min(98, innerWidth / (x2 - x1 + 2.9), (bottom - top) / (y2 - y1 + 1.65)));
-    cam.x = innerWidth / 2 - (x2 + x1) / 2 * cam.s;
-    cam.y = mid - (y1 + y2) / 2 * cam.s - 0.09 * cam.s;
+    cam.s = Math.max(0.1, Math.min(98, innerWidth / (x22 - x1 + 2.9), (bottom - top) / (y22 - y1 + 1.65)));
+    cam.x = innerWidth / 2 - (x22 + x1) / 2 * cam.s;
+    cam.y = mid - (y1 + y22) / 2 * cam.s - 0.09 * cam.s;
     if (innerHeight < 480 && (mission.task || mission.lanes)) {
       const lower = $("zoom").getBoundingClientRect().top - (mission.lanes ? 12 : 4);
       const upper = mission.lanes ? card.top + 10 : $("stats").getBoundingClientRect().bottom + 4;
       const width = (mission.lanes ? $("stats").getBoundingClientRect().left - 10 : innerWidth) - card.right;
-      const scale2 = Math.min(98, width / (x2 - x1 + 1.6), (lower - upper) / (y2 - y1 + 1.4));
+      const scale2 = Math.min(98, width / (x22 - x1 + 1.6), (lower - upper) / (y22 - y1 + 1.4));
       if (scale2 > cam.s) {
         cam.s = scale2;
-        cam.x = card.right + width / 2 - (x1 + x2) * scale2 / 2;
-        cam.y = (upper + lower) / 2 - (y1 + y2) * scale2 / 2;
+        cam.x = card.right + width / 2 - (x1 + x22) * scale2 / 2;
+        cam.y = (upper + lower) / 2 - (y1 + y22) * scale2 / 2;
       }
     }
     scaleUI();
   }
-  var grid3 = ({ x: x2, y: y2 }) => ({
-    x: Math.round((x2 - cam.x) / cam.s),
-    y: Math.round((y2 - cam.y) / cam.s)
+  var grid3 = ({ x: x3, y: y3 }) => ({
+    x: Math.round((x3 - cam.x) / cam.s),
+    y: Math.round((y3 - cam.y) / cam.s)
   });
   var points3 = /* @__PURE__ */ new Map();
   var gesture;
@@ -11960,36 +12408,36 @@
     if (!gesture?.draft?.size) return;
     ctx.save();
     for (const p4 of gesture.draft.values()) {
-      const x2 = cam.x + p4.x * cam.s, y2 = cam.y + p4.y * cam.s, r3 = cam.s * 0.46;
-      if (x2 + r3 < 0 || x2 - r3 > innerWidth || y2 + r3 < 0 || y2 - r3 > innerHeight) continue;
+      const x3 = cam.x + p4.x * cam.s, y3 = cam.y + p4.y * cam.s, r3 = cam.s * 0.46;
+      if (x3 + r3 < 0 || x3 - r3 > innerWidth || y3 + r3 < 0 || y3 - r3 > innerHeight) continue;
       const c6 = find(p4);
       ctx.fillStyle = c6 ? "#b8e3d6e8" : "#e7e9e1eb";
       ctx.strokeStyle = c6 ? "#16836c" : "#bd4837";
       ctx.lineWidth = Math.max(1, cam.s * 0.035);
-      ctx.fillRect(x2 - r3, y2 - r3, 2 * r3, 2 * r3);
-      ctx.strokeRect(x2 - r3, y2 - r3, 2 * r3, 2 * r3);
+      ctx.fillRect(x3 - r3, y3 - r3, 2 * r3, 2 * r3);
+      ctx.strokeRect(x3 - r3, y3 - r3, 2 * r3, 2 * r3);
       ctx.beginPath();
       if (c6) {
         const d = c6.dir, ax = dx[d] * r3 * 0.55, ay = dy[d] * r3 * 0.55;
-        ctx.moveTo(x2 - ax, y2 - ay);
-        ctx.lineTo(x2 + ax, y2 + ay);
-        ctx.lineTo(x2 + ax - ax * 0.65 - ay * 0.6, y2 + ay - ay * 0.65 + ax * 0.6);
-        ctx.moveTo(x2 + ax, y2 + ay);
-        ctx.lineTo(x2 + ax - ax * 0.65 + ay * 0.6, y2 + ay - ay * 0.65 - ax * 0.6);
+        ctx.moveTo(x3 - ax, y3 - ay);
+        ctx.lineTo(x3 + ax, y3 + ay);
+        ctx.lineTo(x3 + ax - ax * 0.65 - ay * 0.6, y3 + ay - ay * 0.65 + ax * 0.6);
+        ctx.moveTo(x3 + ax, y3 + ay);
+        ctx.lineTo(x3 + ax - ax * 0.65 + ay * 0.6, y3 + ay - ay * 0.65 - ax * 0.6);
       } else {
-        ctx.moveTo(x2 - r3 * 0.5, y2 - r3 * 0.5);
-        ctx.lineTo(x2 + r3 * 0.5, y2 + r3 * 0.5);
-        ctx.moveTo(x2 + r3 * 0.5, y2 - r3 * 0.5);
-        ctx.lineTo(x2 - r3 * 0.5, y2 + r3 * 0.5);
+        ctx.moveTo(x3 - r3 * 0.5, y3 - r3 * 0.5);
+        ctx.lineTo(x3 + r3 * 0.5, y3 + r3 * 0.5);
+        ctx.moveTo(x3 + r3 * 0.5, y3 - r3 * 0.5);
+        ctx.lineTo(x3 - r3 * 0.5, y3 + r3 * 0.5);
       }
       ctx.stroke();
     }
     ctx.restore();
   }
-  function place(p4, t3, d = dir) {
-    if (mission.logistics && t3 !== "erase" && !buildable(mission.logistics, p4.x, p4.y)) return;
+  function place(p4, t4, d = dir) {
+    if (mission.logistics && t4 !== "erase" && !buildable(mission.logistics, p4.x, p4.y)) return;
     const old = find(p4);
-    if (t3 === "erase") {
+    if (t4 === "erase") {
       if (old && !isFixed(old)) {
         state.cells.splice(state.cells.indexOf(old), 1);
         floorIndex.delete(key(p4.x, p4.y));
@@ -11998,7 +12446,7 @@
       return;
     }
     if (old) {
-      if (old.id === "belt" && t3 === "belt" && old.dir !== d) {
+      if (old.id === "belt" && t4 === "belt" && old.dir !== d) {
         old.dir = d;
         draftTile(p4);
       }
@@ -12008,7 +12456,7 @@
       toast("Construction limit reached");
       return;
     }
-    const newCell = { ...p4, id: t3, dir: d, res: t3 === "src" ? res : t3 === "constant" ? constantDefault : void 0 };
+    const newCell = { ...p4, id: t4, dir: d, res: t4 === "src" ? res : t4 === "constant" ? constantDefault : void 0 };
     state.cells.push(newCell);
     floorIndex.set(key(p4.x, p4.y), newCell);
     draftTile(p4);
@@ -12100,7 +12548,7 @@
     return validBlueprints(saved) ? saved : [];
   }
   function buildPermissions() {
-    return { domain: mission.d, wins: engineeringWins(), allControl: allControl(), history: !!mission.task?.history || id === -1, research: currentResearch(), technologyMode: technologyMode() };
+    return { domain: mission.d, wins: engineeringWins(), allControl: allControl(), history: !!mission.task?.history || id2 === -1, research: currentResearch(), technologyMode: technologyMode() };
   }
   function blueprintMenu() {
     const list = blueprints();
@@ -12116,15 +12564,15 @@
     c6.fillStyle = "#e2e8de";
     c6.fillRect(0, 0, canvas.width, canvas.height);
     for (const cell of cells) {
-      const x2 = left + cell.x * scale2, y2 = top + cell.y * scale2;
+      const x3 = left + cell.x * scale2, y3 = top + cell.y * scale2;
       c6.fillStyle = cell.id === "belt" || cell.id === "cross" ? "#84929a" : cell.id === "src" ? "#16836f" : controlIds.includes(cell.id) ? "#637dab" : "#ee8548";
-      c6.fillRect(x2 + 0.4, y2 + 0.4, Math.max(0.5, scale2 - 0.8), Math.max(0.5, scale2 - 0.8));
+      c6.fillRect(x3 + 0.4, y3 + 0.4, Math.max(0.5, scale2 - 0.8), Math.max(0.5, scale2 - 0.8));
       if (scale2 >= 8) {
         c6.strokeStyle = "#21313a";
         c6.lineWidth = Math.max(0.7, scale2 * 0.065);
         c6.beginPath();
-        c6.moveTo(x2 + scale2 * 0.5, y2 + scale2 * 0.5);
-        c6.lineTo(x2 + scale2 * (0.5 + 0.35 * dx[cell.dir]), y2 + scale2 * (0.5 + 0.35 * dy[cell.dir]));
+        c6.moveTo(x3 + scale2 * 0.5, y3 + scale2 * 0.5);
+        c6.lineTo(x3 + scale2 * (0.5 + 0.35 * dx[cell.dir]), y3 + scale2 * (0.5 + 0.35 * dy[cell.dir]));
         c6.stroke();
       }
     }
@@ -12147,14 +12595,14 @@
     update();
   }
   function readArray(cells) {
-    const values = ["arrayCols", "arrayRows", "arrayGap"].map((id2) => document.getElementById(id2));
+    const values = ["arrayCols", "arrayRows", "arrayGap"].map((id3) => document.getElementById(id3));
     if (values.some((v2) => !v2 || !v2.value.trim())) return;
     return blueprintArray(cells, ...values.map((v2) => Number(v2.value)));
   }
-  function blueprintNameForm(name2, cells, id2) {
-    pendingBlueprint = { cells: cells ? cloneCells(cells) : void 0, id: id2, name: name2 };
+  function blueprintNameForm(name2, cells, id3) {
+    pendingBlueprint = { cells: cells ? cloneCells(cells) : void 0, id: id3, name: name2 };
     show(
-      id2 ? "Rename blueprint" : "Save blueprint",
+      id3 ? "Rename blueprint" : "Save blueprint",
       '<label for="blueprintName">Blueprint name</label><input id="blueprintName" maxlength="60" value="' + esc(name2) + '">' + (cells ? "<p>" + costOf(cells) + " machines \xB7 " + cells.length + " tiles. This saves the selected configuration, not its temporary cargo.</p>" : "") + '<div class="actions">' + btn("blueprints", "Cancel", "", "outline") + btn("confirmBlueprint", "Save", "", "primary") + "</div>"
     );
     const input = $("blueprintName");
@@ -12264,7 +12712,7 @@
         show("Delete blueprint?", "<p>Delete \u201C" + esc(b2.name) + '\u201D from this library? Already placed copies stay on their floors.</p><div class="actions">' + btn("bpView-" + b2.id, "Cancel", "", "outline") + btn("bpDelete-" + b2.id, "Delete", "", "dark") + "</div>");
         break;
       case "Delete":
-        write("blueprints", list.filter((x2) => x2.id !== b2.id));
+        write("blueprints", list.filter((x3) => x3.id !== b2.id));
         blueprintMenu();
         break;
       case "Place": {
@@ -12338,10 +12786,10 @@
       copyPrompt("Tap the opposite corner");
       return;
     }
-    const x2 = Math.min(p4.x, corner.x), y2 = Math.min(p4.y, corner.y);
-    blockOrigin = { x: x2, y: y2 };
+    const x3 = Math.min(p4.x, corner.x), y3 = Math.min(p4.y, corner.y);
+    blockOrigin = { x: x3, y: y3 };
     blockSelection = blockCells(state.cells, corner, p4, movingBlock && (!mission.logistics || mission.logistics.workshop !== void 0));
-    clipboard = cloneCells(blockSelection).map((c6) => ({ ...c6, x: c6.x - x2, y: c6.y - y2 }));
+    clipboard = cloneCells(blockSelection).map((c6) => ({ ...c6, x: c6.x - x3, y: c6.y - y3 }));
     corner = void 0;
     copyPrompt(clipboard.length ? (movingBlock ? "Tap new top-left \xB7 " : "Tap to paste \xB7 ") + clipboard.length + " tiles" : "Empty area \xB7 Choose a new corner", !!clipboard.length);
   }
@@ -12349,8 +12797,8 @@
     if (!copyMode) return;
     const p4 = hover ?? corner;
     const s2 = cam.s;
-    const draw = (x2, y2, w2, h2, bad = false) => {
-      const left = cam.x + (x2 - 0.5) * s2, top = cam.y + (y2 - 0.5) * s2;
+    const draw = (x3, y3, w2, h2, bad = false) => {
+      const left = cam.x + (x3 - 0.5) * s2, top = cam.y + (y3 - 0.5) * s2;
       ctx.fillStyle = bad ? "#d64c4144" : "#13896545";
       ctx.strokeStyle = bad ? "#b3322b" : "#087b60";
       ctx.lineWidth = 2;
@@ -12364,8 +12812,8 @@
     else if (clipboard.length) {
       const allowed = movingBlock ? new Set(blockSelection.map((c6) => key(c6.x, c6.y))) : /* @__PURE__ */ new Set();
       for (const c6 of clipboard) {
-        const x2 = c6.x + p4.x, y2 = c6.y + p4.y;
-        draw(x2, y2, 1, 1, !!sim.at(x2, y2) && !allowed.has(key(x2, y2)));
+        const x3 = c6.x + p4.x, y3 = c6.y + p4.y;
+        draw(x3, y3, 1, 1, !!sim.at(x3, y3) && !allowed.has(key(x3, y3)));
       }
     } else draw(p4.x, p4.y, 1, 1);
   }
@@ -12381,7 +12829,7 @@
     const c6 = find(p4);
     if (c6?.id === "hub" && mission.lanes) {
       focusLane = c6.lane ?? 0;
-      order2();
+      order3();
     }
     if (c6 && tool !== "erase") {
       inspect(c6);
@@ -12396,18 +12844,18 @@
     scaleUI();
   }
   function stroke(from, to, del, start2) {
-    let { x: x2, y: y2 } = from;
-    while (x2 !== to.x || y2 !== to.y) {
-      const d = Math.abs(to.x - x2) >= Math.abs(to.y - y2) ? to.x > x2 ? 0 : 2 : to.y > y2 ? 1 : 3;
-      const p4 = { x: x2, y: y2 }, old = find(p4);
+    let { x: x3, y: y3 } = from;
+    while (x3 !== to.x || y3 !== to.y) {
+      const d = Math.abs(to.x - x3) >= Math.abs(to.y - y3) ? to.x > x3 ? 0 : 2 : to.y > y3 ? 1 : 3;
+      const p4 = { x: x3, y: y3 }, old = find(p4);
       if (old && !["feed", "hub", "belt", "split", "distributor", "cross", "switch", "overflow", "dual"].includes(old.id) && !del && p4.x === start2.x && p4.y === start2.y) {
         old.dir = d;
         draftTile(p4);
       }
       place(p4, del ? "erase" : "belt", d);
-      x2 += dx[d];
-      y2 += dy[d];
-      place({ x: x2, y: y2 }, del ? "erase" : "belt", d);
+      x3 += dx[d];
+      y3 += dy[d];
+      place({ x: x3, y: y3 }, del ? "erase" : "belt", d);
     }
   }
   world.oncontextmenu = (e) => e.preventDefault();
@@ -12463,10 +12911,10 @@
     if (pinching) {
       if (points3.size === 2) {
         const [a2, b2] = old, [l, r3] = [...points3.values()], dist = (u2, v2) => Math.hypot(u2.x - v2.x, u2.y - v2.y);
-        const x2 = (a2.x + b2.x) / 2, y2 = (a2.y + b2.y) / 2;
-        zoom(dist(l, r3) / Math.max(1, dist(a2, b2)), x2, y2);
-        cam.x += (l.x + r3.x) / 2 - x2;
-        cam.y += (l.y + r3.y) / 2 - y2;
+        const x3 = (a2.x + b2.x) / 2, y3 = (a2.y + b2.y) / 2;
+        zoom(dist(l, r3) / Math.max(1, dist(a2, b2)), x3, y3);
+        cam.x += (l.x + r3.x) / 2 - x3;
+        cam.y += (l.y + r3.y) / 2 - y3;
         scaleUI();
       }
       return;
@@ -12564,7 +13012,7 @@
   for (const type of ["gesturestart", "gesturechange", "gestureend"])
     document.addEventListener(type, preventNativeZoom, { passive: false });
   var preventUIPinch = (e) => {
-    if (e.touches.length > 1 && (home || Array.from(e.touches).some((t3) => t3.target !== world)))
+    if (e.touches.length > 1 && (home || Array.from(e.touches).some((t4) => t4.target !== world)))
       preventNativeZoom(e);
   };
   document.addEventListener("touchstart", preventUIPinch, { passive: false });
@@ -12597,28 +13045,28 @@
         "Complex \xB7 real, imaginary",
         "Polynomial \xB7 constant first",
         "Matrix \xB7 row by row"
-      ].map((s2, i2) => '<option value="' + i2 + '">' + s2 + "</option>").join("") + (v2 && v2.k !== "row" && v2.k !== "f" ? '<option selected value="5">Capture \xB7 ' + (v2.k === "m" ? "Delivered matrix" : esc(str(v2))) + "</option>" : "") + '</select><div id="plain-values"><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
+      ].map((s2, i3) => '<option value="' + i3 + '">' + s2 + "</option>").join("") + (v2 && v2.k !== "row" && v2.k !== "f" ? '<option selected value="5">Capture \xB7 ' + (v2.k === "m" ? "Delivered matrix" : esc(str(v2))) + "</option>" : "") + '</select><div id="plain-values"><label for="values">Values separated by commas \xB7 fractions allowed</label><input id="values" value="11" maxlength="160"></div><div id="matrix-fields" hidden></div><div id="matrix-preview" hidden></div><label for="copies">Batch size \xB7 1 to 99</label><input id="copies" type="number" min="1" max="99" value="8"><label for="par">Machine target \xB7 1 to 99</label><input id="par" type="number" value="5" min="1" max="99"><p id="validation" class="error"></p><div class="actions">' + btn("share", "Create link", "", "outline") + btn("build", "Play order", "", "primary") + '</div><div id="link"></div>'
     );
     const select = $("type"), box2 = $("values");
-    const fields = $("matrix-fields"), preview = $("matrix-preview");
+    const fields = $("matrix-fields"), preview2 = $("matrix-preview");
     fields.innerHTML = "<label>Matrix entries \xB7 fractions allowed</label>" + arrayFrame(
       ["1", "2", "0", "1"].map(
-        (value, i2) => '<input aria-label="Row ' + (1 + (i2 >> 1)) + ", column " + (1 + i2 % 2) + '" maxlength="98" value="' + value + '" autocomplete="off" spellcheck="false">'
+        (value, i3) => '<input aria-label="Row ' + (1 + (i3 >> 1)) + ", column " + (1 + i3 % 2) + '" maxlength="98" value="' + value + '" autocomplete="off" spellcheck="false">'
       ).join("")
     );
     const updateEntries = () => {
-      const raw2 = Array.from(fields.querySelectorAll("input"), (el) => el.value.trim().replaceAll("\u2212", "-"));
-      box2.value = raw2.join(",");
+      const raw3 = Array.from(fields.querySelectorAll("input"), (el) => el.value.trim().replaceAll("\u2212", "-"));
+      box2.value = raw3.join(",");
       $("link").innerHTML = "";
       try {
-        const coeffs = raw2.map((text) => {
+        const coeffs = raw3.map((text) => {
           if (!/^[-+]?\d{1,48}(\/\d{1,48})?$/.test(text)) throw Error();
           const [n4, d = "1"] = text.split("/");
           return q(BigInt(n4), BigInt(d));
         });
-        preview.innerHTML = notation(make("m", ...coeffs));
+        preview2.innerHTML = notation(make("m", ...coeffs));
       } catch {
-        preview.textContent = "Enter four integers or fractions with nonzero denominators.";
+        preview2.textContent = "Enter four integers or fractions with nonzero denominators.";
       }
     };
     fields.oninput = updateEntries;
@@ -12626,29 +13074,29 @@
       const manual = select.value === "4", captured = select.value === "5" && v2?.k === "m";
       $("plain-values").hidden = manual || captured;
       fields.hidden = !manual;
-      preview.hidden = !manual && !captured;
+      preview2.hidden = !manual && !captured;
       $("link").innerHTML = "";
       $("validation").textContent = "";
       box2.disabled = select.value === "5";
       box2.value = ["11", "7/5", "3, -2", "4, 10, 6", "1, 2, 0, 1", v2 ? str(v2) : ""][+select.value];
       if (manual) updateEntries();
-      if (captured) preview.innerHTML = notation(v2);
+      if (captured) preview2.innerHTML = notation(v2);
     };
     select.onchange = refresh;
     refresh();
   }
   function parseCode(data) {
     if (data.length > 1800) throw Error();
-    const [d, k, raw2, count, par] = JSON.parse(data);
-    if (!Number.isInteger(d) || d < 0 || d > 4 || !Array.isArray(raw2) || !["n", "c", "p", "m", "sqrt", "rad", "angle"].includes(k) || ![count, par].every((x2) => Number.isInteger(x2) && x2 >= 1 && x2 <= 99))
+    const [d, k, raw3, count, par] = JSON.parse(data);
+    if (!Number.isInteger(d) || d < 0 || d > 4 || !Array.isArray(raw3) || !["n", "c", "p", "m", "sqrt", "rad", "angle"].includes(k) || ![count, par].every((x3) => Number.isInteger(x3) && x3 >= 1 && x3 <= 99))
       throw Error();
-    if (k === "p" ? raw2.length < 2 || raw2.length > 17 : raw2.length !== { n: 1, c: 2, m: 4, sqrt: 1, rad: 3, angle: 2 }[k])
+    if (k === "p" ? raw3.length < 2 || raw3.length > 17 : raw3.length !== { n: 1, c: 2, m: 4, sqrt: 1, rad: 3, angle: 2 }[k])
       throw Error();
     const v2 = make(
       k,
-      ...raw2.map((x2) => {
-        if (typeof x2 !== "string" || !/^[-+]?\d{1,48}(\/\d{1,48})?$/.test(x2.trim())) throw Error();
-        const [a2, b2 = "1"] = x2.trim().split("/");
+      ...raw3.map((x3) => {
+        if (typeof x3 !== "string" || !/^[-+]?\d{1,48}(\/\d{1,48})?$/.test(x3.trim())) throw Error();
+        const [a2, b2 = "1"] = x3.trim().split("/");
         return q(BigInt(a2), BigInt(b2));
       })
     );
@@ -12666,15 +13114,15 @@
   }
   function createShare(play) {
     try {
-      const val2 = (id2) => $(id2).value;
-      let d = +val2("type"), k = ["n", "n", "c", "p", "m"][d], raw2 = val2("values").split(",");
+      const val2 = (id3) => $(id3).value;
+      let d = +val2("type"), k = ["n", "n", "c", "p", "m"][d], raw3 = val2("values").split(",");
       if (d === 5) {
         const v2 = lastOutput[0];
         k = v2.k;
         d = Math.min(4, mission.d);
-        raw2 = v2.v.map(([x2, y2]) => x2 + "/" + y2);
+        raw3 = v2.v.map(([x3, y3]) => x3 + "/" + y3);
       }
-      parseCode(JSON.stringify([d, k, raw2, +val2("copies"), +val2("par")]));
+      parseCode(JSON.stringify([d, k, raw3, +val2("copies"), +val2("par")]));
       if (play) {
         start(-3);
         return;
@@ -12702,7 +13150,7 @@
     Object.assign(cam, cameraFromView(view, innerWidth, innerHeight));
     scaleUI();
   }
-  function navigateTile(x2, y2) {
+  function navigateTile(x3, y3) {
     rememberView();
     hide();
     closeInspect();
@@ -12710,14 +13158,14 @@
     const wide = innerWidth > innerHeight && orderRect.right < innerWidth * 0.7;
     const top = wide ? $("menu").getBoundingClientRect().bottom + 10 : orderRect.bottom + 10;
     cam.s = Math.max(36, Math.min(76, innerWidth / 8));
-    cam.x = (wide ? (orderRect.right + innerWidth) / 2 : innerWidth / 2) - x2 * cam.s;
-    cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.54) - y2 * cam.s;
+    cam.x = (wide ? (orderRect.right + innerWidth) / 2 : innerWidth / 2) - x3 * cam.s;
+    cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.54) - y3 * cam.s;
     scaleUI();
   }
   function factoryNavigator() {
     const view = cameraView(cam, innerWidth, innerHeight), marks = state.viewpoints ?? [];
     const terminals2 = state.cells.filter((c6) => c6.id === "hub" || c6.id === "feed").sort((a2, b2) => a2.id.localeCompare(b2.id) || (a2.lane ?? 0) - (b2.lane ?? 0));
-    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i2) => '<div class="nav-entry">' + btn("navView" + i2, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base * 100) + "%</small>", "", "outline") + btn("navDelete" + i2, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c6) => btn("navAt" + c6.x + "," + c6.y, "<span>" + (c6.id === "hub" ? "D" + ((c6.lane ?? 0) + 1) : "Input " + esc(c6.res ?? "X")) + "</span><small>" + c6.x + ", " + c6.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="X coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Y coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
+    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i3) => '<div class="nav-entry">' + btn("navView" + i3, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base * 100) + "%</small>", "", "outline") + btn("navDelete" + i3, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c6) => btn("navAt" + c6.x + "," + c6.y, "<span>" + (c6.id === "hub" ? "D" + ((c6.lane ?? 0) + 1) : "Input " + esc(c6.res ?? "X")) + "</span><small>" + c6.x + ", " + c6.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="X coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Y coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
   }
   function handleNavigator(a2) {
     if (a2 === "navigator") {
@@ -12751,24 +13199,24 @@
       return true;
     }
     if (a2 === "navGo" || /^navAt-?\d+,-?\d+$/.test(a2)) {
-      const [x2, y2] = a2 === "navGo" ? ["navX", "navY"].map((id2) => Number($(id2).value)) : a2.slice(5).split(",").map(Number);
-      if ([x2, y2].every((n4) => Number.isSafeInteger(n4) && Math.abs(n4) <= 1e9)) {
-        const term = find({ x: x2, y: y2 });
+      const [x3, y3] = a2 === "navGo" ? ["navX", "navY"].map((id3) => Number($(id3).value)) : a2.slice(5).split(",").map(Number);
+      if ([x3, y3].every((n4) => Number.isSafeInteger(n4) && Math.abs(n4) <= 1e9)) {
+        const term = find({ x: x3, y: y3 });
         if (term?.id === "hub") {
           focusLane = term.lane ?? 0;
-          order2();
+          order3();
         }
-        navigateTile(x2, y2);
+        navigateTile(x3, y3);
       } else toast("Enter valid coordinates");
       return true;
     }
     const m3 = /^nav(View|Delete)(\d+)$/.exec(a2);
     if (m3) {
-      const i2 = +m3[2], marks = state.viewpoints ?? [];
-      if (marks[i2]) {
-        if (m3[1] === "View") navigateView(marks[i2].view);
+      const i3 = +m3[2], marks = state.viewpoints ?? [];
+      if (marks[i3]) {
+        if (m3[1] === "View") navigateView(marks[i3].view);
         else {
-          state.viewpoints = marks.filter((_, j) => i2 !== j);
+          state.viewpoints = marks.filter((_, j) => i3 !== j);
           save();
           factoryNavigator();
         }
@@ -12780,7 +13228,7 @@
   function settings() {
     show(
       "Workshop settings",
-      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best !== void 0 ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Factory report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (id === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best !== void 0 ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Factory report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (id2 === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a2) {
@@ -12802,7 +13250,7 @@
         compactHUD = !compactHUD;
         write("compactHUD", compactHUD);
       }
-      order2();
+      order3();
       scaleUI();
       return;
     }
@@ -12819,14 +13267,14 @@
     fastTicks = 0;
     const c6 = selected;
     if (a2.startsWith("optAt")) {
-      const [x2, y2] = a2.slice(5).split(",").map(Number), cell = find({ x: x2, y: y2 });
+      const [x3, y3] = a2.slice(5).split(",").map(Number), cell = find({ x: x3, y: y3 });
       if (!cell) return;
       hide();
       closeInspect();
       cam.s = Math.min(75, Math.max(45, innerWidth / 10));
       const top = $("order").getBoundingClientRect().bottom + 10, bottom = $("zoom").getBoundingClientRect().top - 10;
-      cam.x = innerWidth * 0.58 - x2 * cam.s;
-      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y2 * cam.s;
+      cam.x = innerWidth * 0.58 - x3 * cam.s;
+      cam.y = (bottom > top ? (top + bottom) / 2 : innerHeight * 0.53) - y3 * cam.s;
       inspect(cell);
       scaleUI();
       return;
@@ -12883,14 +13331,14 @@
       return;
     }
     if (a2.startsWith("pick-") || a2.startsWith("raw-")) {
-      const raw2 = a2.startsWith("raw-"), v2 = a2.split("-")[1];
-      if (!raw2 && (!Object.hasOwn(catalog, v2) || catalog[v2][3] > mission.d || !canBuildControl(v2))) return;
-      if (raw2 && !resources(mission.d).includes(v2)) return;
+      const raw3 = a2.startsWith("raw-"), v2 = a2.split("-")[1];
+      if (!raw3 && (!Object.hasOwn(catalog, v2) || catalog[v2][3] > mission.d || !canBuildControl(v2))) return;
+      if (raw3 && !resources(mission.d).includes(v2)) return;
       if (replacing)
-        edit(replacing, raw2 ? { res: v2 } : { id: v2, mode: 0, flip: false, program: void 0, res: v2 === "constant" ? constantDefault : void 0 });
+        edit(replacing, raw3 ? { res: v2 } : { id: v2, mode: 0, flip: false, program: void 0, res: v2 === "constant" ? constantDefault : void 0 });
       else {
-        if (raw2) res = v2;
-        choose2(raw2 ? "src" : v2);
+        if (raw3) res = v2;
+        choose2(raw3 ? "src" : v2);
       }
       replacing = void 0;
       return;
@@ -12946,12 +13394,12 @@
       case "reroll":
       case "rerun":
         if (!mission.task) return;
-        if (a2 === "reroll" && id !== -2) state.seed = randomSeed();
+        if (a2 === "reroll" && id2 !== -2) state.seed = randomSeed();
         dispatch("opt");
         return;
       case "retryStream":
         rebuild();
-        order2();
+        order3();
         return;
       case "relocate":
         beginRelocation(c6);
@@ -13057,7 +13505,7 @@
           state.done = false;
           state.count = 0;
           rebuild();
-          order2();
+          order3();
           save();
         }
         fit();
@@ -13068,7 +13516,7 @@
       case "clear":
         show(
           a2 === "clear" ? "Clear this floor?" : "Reset this floor?",
-          "<p>This starts a new batch. Your best score will be kept." + (id === growthId ? " Your current phase and all certified checkpoints will remain unlocked." : "") + '</p><div class="actions">' + btn("close", "Cancel", "", "outline") + btn(a2 === "clear" ? "clearYes" : "resetYes", "Confirm", "", "primary") + "</div>"
+          "<p>This starts a new batch. Your best score will be kept." + (id2 === growthId ? " Your current phase and all certified checkpoints will remain unlocked." : "") + '</p><div class="actions">' + btn("close", "Cancel", "", "outline") + btn(a2 === "clear" ? "clearYes" : "resetYes", "Confirm", "", "primary") + "</div>"
         );
         break;
       case "resetYes":
@@ -13076,13 +13524,13 @@
         const before = snapshot();
         cancelCopy();
         cancelRelocation();
-        state.cells = a2 === "clearYes" ? state.cells.filter(isFixed) : floor2(id);
+        state.cells = a2 === "clearYes" ? state.cells.filter(isFixed) : floor2(id2);
         state.done = false;
         state.count = 0;
         updateMap(before);
         hide();
         rebuild();
-        order2();
+        order3();
         tools();
         fit();
         save();
@@ -13099,7 +13547,7 @@
         state.count = 0;
         hide();
         rebuild();
-        order2();
+        order3();
         save();
         break;
       case "workshopMenu":
@@ -13109,7 +13557,7 @@
         workshopExpansion();
         return;
       case "next":
-        start(mission.task ? labIndex(labIds[labNumber()]) : id + 1);
+        start(mission.task ? labIndex(labIds[labNumber()]) : id2 + 1);
         break;
       case "production":
         benchmarkRun++;
@@ -13230,7 +13678,7 @@
         if (replacing)
           edit(
             replacing,
-            { program: [0, 1, 2, 3].map((i2) => $("stage" + i2).value).filter(Boolean) },
+            { program: [0, 1, 2, 3].map((i3) => $("stage" + i3).value).filter(Boolean) },
             true
           );
         replacing = void 0;
@@ -13341,16 +13789,16 @@
     }
   });
   function keyboardPanBy(distance) {
-    let x2 = 0, y2 = 0;
+    let x3 = 0, y3 = 0;
     for (const k of heldPanKeys) {
       const [dx2, dy2] = arrowDirections[k];
-      x2 += dx2;
-      y2 += dy2;
+      x3 += dx2;
+      y3 += dy2;
     }
-    const length = Math.hypot(x2, y2);
+    const length = Math.hypot(x3, y3);
     if (!length) return;
-    cam.x -= distance * x2 / length;
-    cam.y -= distance * y2 / length;
+    cam.x -= distance * x3 / length;
+    cam.y -= distance * y3 / length;
     if (hover && mouseFloor) hover = { ...hover, ...grid3(mouseFloor) };
     scaleUI();
   }
@@ -13627,14 +14075,14 @@
       }
     }
     if (certification && !certification.complete && !certification.issue && speed && !modal.open && !gesture && !pinching && !relocating && !copyMode && !document.hidden) {
-      const test = certification, stop = performance.now() + 8;
+      const test2 = certification, stop = performance.now() + 8;
       let budget = 120;
       do {
-        test.step();
-      } while (--budget && !test.complete && !test.issue && performance.now() < stop);
+        test2.step();
+      } while (--budget && !test2.complete && !test2.issue && performance.now() < stop);
       progress();
-      if (test.complete) finishOrder(true);
-      else if (test.issue) {
+      if (test2.complete) finishOrder(true);
+      else if (test2.issue) {
         toast("Independent validation failed");
         showBatch();
       }
@@ -13654,8 +14102,8 @@
     }
     lastPaint = now;
     const ghost = relocating && hover ? find(relocating) : void 0;
-    const preview = ghost && hover ? { ...ghost, x: hover.x, y: hover.y } : copyMode || relocating ? void 0 : hover;
-    paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview, gap2(), labels, graphics);
+    const preview2 = ghost && hover ? { ...ghost, x: hover.x, y: hover.y } : copyMode || relocating ? void 0 : hover;
+    paint(ctx, innerWidth, innerHeight, cam, sim, phase, preview2, gap2(), labels, graphics);
     drawDraft();
     if (selected && ["tunnelIn", "tunnelOut"].includes(selected.id)) {
       const partner = sim.tunnelPartner(selected);

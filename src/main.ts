@@ -53,6 +53,7 @@ import {
   industrialEnd,
   labSlotIndex,
   lab628Orders,
+  lab629Orders,
   labSlotNumber,
   sandbox,
   daily,
@@ -156,7 +157,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.8';
+const version = '6.2.9';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -537,7 +538,7 @@ function selectProfile(p: Profile) {
   purchases = read<Purchases>('hints', {});
   let refunded=false;
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
-  for(const i of [...lab628Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];

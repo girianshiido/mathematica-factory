@@ -7,6 +7,7 @@ import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
 import { capacities, delays, compare, flag, counterValue } from './control';
 import {lab628Tasks} from './lab628';
+import {object629Tasks} from './object629';
 import { Batch, inputOrders, routingOrders, congruenceOrders, terminals, inputMission } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
@@ -320,6 +321,8 @@ export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.lengt
 
 export const lab628Orders=new Map([...lab628Tasks].map(([slot,t])=>[labSlotIndex(slot),inputMission(t)]));
 export const lab628Key=(i:number)=>'v628-order-'+i;
+export const lab629Orders=new Map([...object629Tasks].map(([slot,t])=>[labSlotIndex(slot),inputMission(t)]));
+export const lab629Key=(i:number)=>'v629-order-'+i;
 
 export const sandbox: Mission = {
   name: 'Open workshop',

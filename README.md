@@ -611,3 +611,30 @@ replaced or retired Lab contracts are refunded. Old objectives are not
 selectable in the Lab. Calendar dates already playable through December 27,
 2026 retain their original contract; later dates use the updated Lab when
 applicable. Backups continue to recognize the original save slots.
+
+## 6.2.9 — Algebraic production in Object Lab
+
+Thirteen of the 32 Object Lab orders are replaced, without expanding the
+catalogue or introducing specialized machines. Rationals include exact
+Newton enclosures, nearest bounded-denominator rational quantization and
+continued-fraction extraction. Complex orders now include real-linear
+conjugate equations, circumcentres and Gaussian Euclidean division.
+Polynomial orders include truncated formal reciprocals, discrete
+antiderivatives and resultants. Matrix orders include complementary
+spectral projectors, the Moore–Penrose pseudoinverse for all ranks,
+Cayley–Hamilton polynomial evaluation and shared geometric sums/powers.
+
+Each new reference is physically wired, checked against an independent
+mathematical evaluation on the complete finite bank and certified at two
+source cadences. Alternative layouts and algebraic factorizations were
+tested to tighten the three-star thresholds; the targets are feasible
+references, not proofs of global optimality. Representative pathological
+cases appear in the visible practice batch before the seeded random rows.
+The mixed matrix/polynomial task uses a deliberately bounded bank to keep
+certification practical while including singular and rational matrices.
+
+All thirteen revised orders are included in the future structural daily
+cycle; the 480-objective schedule retains its category spacing. Past dates
+are unchanged. Earlier Object Lab results retain earned account progression
+and achievements, but don't clear the new objectives. Indices purchased for
+replaced orders are refunded when a profile is opened.

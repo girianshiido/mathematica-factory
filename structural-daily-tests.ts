@@ -12,6 +12,8 @@ import {wired} from './lab-tests';
 import {lab628Tasks} from './src/lab628';
 import {revisedLabWitness} from './lab628-tests';
 import {objectWired} from './object-tests';
+import {object629Tasks} from './src/object629';
+import {object629Witness} from './object629-tests';
 import {referenceRouting} from './routing-tests';
 import {referenceCongruence} from './congruence-tests';
 import {costOf} from './src/plans';
@@ -44,6 +46,7 @@ export function runStructuralDailyTests(){
  }
  assert(counts.every(n=>n===60));assert.equal(exact.size,length);assert.equal(seen.size,420);assert.equal(Object.keys(structuralPars).length,420);
  assert.equal(new Set(dailyLabFamilies.flat()).size,60);
+ assert([...object629Tasks.keys()].every(slot=>dailyLabFamilies.flat().includes(slot)));
  // Rebuild every frozen reference at all three source cadences. References are
  // generated test-only, not shipped as solutions or exposed in the factory UI.
  for(let d=0;d<7;d++)for(let f=0;f<familyCount;f++)for(let j=0;j<variantCount;j++){
@@ -54,7 +57,7 @@ export function runStructuralDailyTests(){
  // fixed roster and a real delivery batch; the full Lab suites certify domains.
  for(let i=0;i<60;i++){
   const m=structuralLab(i),slot=m.labSlot,mode=m.task.routing?'daily-routing':'standard';
-  let c=lab628Tasks.has(slot)?revisedLabWitness(slot):slot<=72?wired(slot):slot<=104?objectWired(slot):slot<=112?referenceRouting(slot-105):undefined;
+  let c=object629Tasks.has(slot)?object629Witness(slot):lab628Tasks.has(slot)?revisedLabWitness(slot):slot<=72?wired(slot):slot<=104?objectWired(slot):slot<=112?referenceRouting(slot-105):undefined;
   if(slot>=113){
    for(const variant of [0,1])try{const candidate=referenceCongruence(slot-113,variant);if(candidate&&costOf(candidate)===m.par){c=candidate;break;}}catch{}
   }
