@@ -1,6 +1,7 @@
+import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
-import {synthesisIndex,largeFoundryIndex,commissioned,synthesisResults,grandfatherAccess,worldRequirement} from './campaign-path';
+import {priorPilotCommissioned,synthesisIndex,largeFoundryIndex,commissioned,synthesisResults,grandfatherAccess,worldRequirement} from './campaign-path';
 import {LoadTrial,loadScenarios,loadTrialNames,supportsLoadTrial,betterLoadTrial,loadTrialView,type LoadTrialRecord} from './load-trials';
 import {signalExchange} from './signal-exchange';
 import {processingTicks,processingName,timingCurrent,quotaCeiling} from './timing';
@@ -159,7 +160,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.13';
+const version = '6.2.14';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -193,7 +194,7 @@ function refreshStorageStatus(){
 dataStore.onChange=refreshStorageStatus;
 const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : mission.logistics ? logisticsFloor(mission.logistics) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
-const isV5=()=>id>=0&&(campaign6213.has(id)&&slot===campaign6213Key(id)||campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
+const isV5=()=>id>=0&&(pilot6214.has(id)&&slot===pilot6214Key(id)||campaign6213.has(id)&&slot===campaign6213Key(id)||campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
 
 let id = 0,
@@ -541,7 +542,7 @@ function selectProfile(p: Profile) {
   let refunded=false;
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
-  for(const i of campaign6213.keys())for(const k of new Set([retiredCampaignKey(i),orderKey(i),revisionKey(i),campaign5Key(i),foundationKey(i)])){if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of [...campaign6213.keys(),...pilot6214.keys()])for(const k of new Set([retiredCampaignKey(i),orderKey(i),revisionKey(i),campaign5Key(i),foundationKey(i)])){if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
@@ -875,14 +876,14 @@ function rebuild() {
   stats();
 }
 function campaignCommissioned(i:number){
-  return commissioned(read<Save|undefined>(activeOrderKey(i),undefined),activeMission(i,levels[i]));
+  return commissioned(read<Save|undefined>(activeOrderKey(i),undefined),activeMission(i,levels[i]))||priorPilotCommissioned(dataStore,prefix,i);
 }
 function lockReason(i:number):string|undefined{
   if(i<0||!levels[i]||i>=224)return;
   const d=Math.floor(i/32),j=i%32,m=activeMission(i,levels[i]);
   if(!tree.open[d])return worldRequirement(d-1,tree.foundations[d-1]);
   // Existing construction work is never locked away by a campaign migration.
-  if(read(activeOrderKey(i),null))return;
+  if(read(activeOrderKey(i),null)||pilot6214.has(i)&&read(retiredCampaignKey(i),null))return;
   if(m.foundry){
     if(tree.foundations[d]<8)return 'Finish orders 1–8';
     if(m.foundry.stage===0){
@@ -2113,17 +2114,18 @@ function engineeringMarkup(){
   if(!mission.industrial||mission.logistics)return '';
   const goals=engineeringGoals(mission),current=timingCurrent(state.production,mission),record=current?state.production:undefined,archive=current?state.engineering:undefined;
   const awards=distinctions(archive,record,mission);
+  const reserve=reserveQuotas(mission),hasReserveTarget=reserve.some((n,i)=>n>mission.industrial!.quotas[i]);
   const c=archive?.compact??record,s=archive?.supply??record;
   const card=(title:string,value:string,target:string,earned:boolean,restore:string,description:string)=>'<section class="engineering-card">'+
     '<div class="row"><b>'+title+'</b><span class="engineering-medal '+(earned?'earned':'')+'">'+(earned?'✓ Earned':'Not earned')+'</span></div>'+
     '<strong>'+value+'</strong><small>'+target+'</small><p>'+description+'</p>'+
     (restore?btn(restore,'Restore this factory','','outline'):'')+'</section>';
-  return '<h3>Engineering distinctions · '+Object.values(awards).filter(Boolean).length+' / 3</h3>'+
+  return '<h3>Engineering distinctions · '+Object.values(awards).filter(Boolean).length+' / '+(hasReserveTarget?3:2)+'</h3>'+
     '<p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>'+
     card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c?'restoreEngineeringCompact':'','Reduce the footprint, including belts, crossings and depots.')+
     card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s?'restoreEngineeringSupply':'','Share intermediate streams instead of duplicating raw supply.')+
-    card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
-    '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>'+reserveQuotas(mission).map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+quotaRate(mission.industrial!.quotas[i])+' → '+quotaRate(n)+'/min</b></div>').join('')+'</details>';
+    (hasReserveTarget?card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
+    '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>'+reserve.map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+quotaRate(mission.industrial!.quotas[i])+' → '+quotaRate(n)+'/min</b></div>').join('')+'</details>':'');
 }
 function recordsReport(){
   const target=mission.count?mission.par:undefined,best=state.best;

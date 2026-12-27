@@ -844,6 +844,182 @@
     return { total, totals, foundations, synthesis, allowed, extra, open, cadence: total >= 24 ? 1 : total >= 8 ? 2 : 3 };
   }
 
+  // src/pilot6214-pars.ts
+  var pilot6214Pars = { "16": { "machines": 21, "compact": 328, "sources": 3, "reserve": [20, 40] }, "17": { "machines": 25, "compact": 465, "sources": 3, "reserve": [20, 20, 40] }, "18": { "machines": 49, "compact": 594, "sources": 17, "reserve": [40, 60, 20] }, "19": { "machines": 51, "compact": 777, "sources": 6, "reserve": [40, 40, 20, 40] }, "20": { "machines": 70, "compact": 1373, "sources": 8, "reserve": [40, 40, 40, 20, 40] }, "21": { "machines": 112, "compact": 1762, "sources": 25, "reserve": [60, 40, 40, 40, 60] }, "22": { "machines": 138, "compact": 1891, "sources": 39, "reserve": [60, 40, 40, 40, 40, 20, 40] }, "23": { "machines": 169, "compact": 2328, "sources": 58, "reserve": [60, 60, 40, 40, 40, 40, 40, 40] }, "48": { "machines": 12, "compact": 129, "sources": 4, "reserve": [20, 40] }, "49": { "machines": 20, "compact": 281, "sources": 4, "reserve": [40, 20, 45] }, "50": { "machines": 27, "compact": 374, "sources": 6, "reserve": [40, 20, 20, 40] }, "51": { "machines": 31, "compact": 408, "sources": 8, "reserve": [40, 40, 40, 60] }, "52": { "machines": 40, "compact": 524, "sources": 8, "reserve": [40, 40, 40, 40, 40] }, "53": { "machines": 45, "compact": 646, "sources": 8, "reserve": [40, 40, 40, 40, 20, 40] }, "54": { "machines": 67, "compact": 760, "sources": 32, "reserve": [60, 40, 40, 40, 40, 60] }, "55": { "machines": 68, "compact": 1010, "sources": 25, "reserve": [60, 60, 40, 40, 40, 40, 20, 45] }, "80": { "machines": 14, "compact": 201, "sources": 3, "reserve": [20, 40] }, "81": { "machines": 30, "compact": 462, "sources": 6, "reserve": [40, 60] }, "82": { "machines": 33, "compact": 414, "sources": 6, "reserve": [40, 40, 40] }, "83": { "machines": 37, "compact": 438, "sources": 9, "reserve": [40, 40, 60, 20] }, "84": { "machines": 49, "compact": 751, "sources": 8, "reserve": [60, 40, 40, 60] }, "85": { "machines": 67, "compact": 1002, "sources": 11, "reserve": [60, 40, 40, 40, 20, 40] }, "86": { "machines": 83, "compact": 1764, "sources": 12, "reserve": [60, 40, 40, 60, 20, 20, 40] }, "87": { "machines": 120, "compact": 2848, "sources": 15, "reserve": [60, 40, 40, 60, 40, 40, 20, 40] }, "112": { "machines": 9, "compact": 99, "sources": 3, "reserve": [20, 40] }, "113": { "machines": 17, "compact": 228, "sources": 5, "reserve": [20, 40, 40] }, "114": { "machines": 25, "compact": 292, "sources": 12, "reserve": [40, 40, 60] }, "115": { "machines": 33, "compact": 485, "sources": 7, "reserve": [40, 40, 40, 40] }, "116": { "machines": 57, "compact": 808, "sources": 20, "reserve": [40, 40, 40, 40, 40] }, "117": { "machines": 61, "compact": 955, "sources": 20, "reserve": [40, 40, 40, 40, 20, 40] }, "118": { "machines": 104, "compact": 1773, "sources": 28, "reserve": [40, 40, 40, 40, 40, 60] }, "119": { "machines": 150, "compact": 2334, "sources": 52, "reserve": [40, 40, 40, 40, 40, 40, 20, 40] }, "144": { "machines": 16, "compact": 197, "sources": 5, "reserve": [20, 40] }, "145": { "machines": 25, "compact": 422, "sources": 6, "reserve": [60, 20, 20] }, "146": { "machines": 32, "compact": 511, "sources": 8, "reserve": [40, 40, 20, 40] }, "147": { "machines": 39, "compact": 637, "sources": 8, "reserve": [40, 40, 20, 20, 40] }, "148": { "machines": 74, "compact": 914, "sources": 31, "reserve": [60, 40, 20, 40, 60] }, "149": { "machines": 85, "compact": 1752, "sources": 14, "reserve": [60, 40, 40, 40, 40, 40] }, "150": { "machines": 111, "compact": 2556, "sources": 19, "reserve": [60, 60, 40, 40, 40, 20, 40] }, "151": { "machines": 130, "compact": 2799, "sources": 15, "reserve": [60, 60, 40, 40, 40, 40, 40, 40] } };
+
+  // src/pilot6214.ts
+  var plants = [
+    { name: "Modular exchange", formulas: {
+      P: "2 2 mul 2 mul 1 add 2 mul 1 sub",
+      // 17
+      Q: "3 3 mul 2 mul 2 3 add add",
+      // 23
+      M: "P Q mul",
+      A: "3 Q mul",
+      B: "M 1 add A sub",
+      L: "A 3 3 mul 2 add mul",
+      R: "B 3 3 mul 2 2 mul add mul",
+      S: "L R add"
+    }, products: [
+      ["Combined modulus", "M", "Multiply the two coprime moduli 17 and 23."],
+      ["First CRT projector", "A", "A is 1 modulo 17 and 0 modulo 23. A small multiple of 23 works."],
+      ["Complementary CRT projector", "B", "The two projectors sum to one modulo the combined modulus."],
+      ["Weighted first residue", "L", "Multiply the first projector by 11."],
+      ["Weighted second residue", "R", "Multiply the complementary projector by 13."],
+      ["Unreduced reconstruction", "S", "Add the two weighted channels."],
+      ["Canonical reconstruction", "S M mod", "Reduce the common reconstruction modulo 391."],
+      ["Reconstruction carry", "S M quo", "The same reduction also has an integer quotient."]
+    ], briefs: [
+      "Commission the combined modulus and the first CRT projector.",
+      "Export the complementary projector using the same modular stock.",
+      "Double the modulus and projector capacity before weighting the channels.",
+      "Connect the first weighted customer to the projector network.",
+      "Start the second weighted channel and increase complementary supply.",
+      "Rebalance projector and weighted output before reconstruction.",
+      "Combine and reduce the two residue channels while retaining upstream customers.",
+      "Export the Euclidean carry and expand the established reconstruction network."
+    ] },
+    { name: "Continued-fraction cascade", formulas: {
+      U: "2 3 add 3 sq 2 sub div",
+      V: "2 U add inv",
+      W: "3 V add inv",
+      T: "1 W add inv",
+      A: "V W mul",
+      B: "W T mul",
+      C: "U A mul T mul"
+    }, products: [
+      ["Initial fraction", "U", "Begin with the reduced rational 5/7."],
+      ["First reciprocal stage", "V", "Apply x \u21A6 1/(2+x) to the initial fraction."],
+      ["Second reciprocal stage", "W", "Apply x \u21A6 1/(3+x) to the previous stage."],
+      ["Third reciprocal stage", "T", "Apply x \u21A6 1/(1+x) to the second reciprocal."],
+      ["First telescoping product", "A", "Adjacent convergents cancel their shared numerator and denominator."],
+      ["Second telescoping product", "B", "Reuse the two final reciprocal stages."],
+      ["Cascade transfer", "C", "Multiply all four successive fractions; the middle terms cancel."],
+      ["Cascade differential", "T W sub", "Use the last two stages in a signed finishing operation."]
+    ], briefs: [
+      "Establish a reciprocal cascade, with customers both before and after the first stage.",
+      "Extend the cascade and increase upstream supply.",
+      "Add the third reciprocal stage; keep every earlier fraction available.",
+      "Increase all three downstream stages without adding customers.",
+      "Tap consecutive stages for a telescoping product.",
+      "Start the second telescoping branch, preserving the cascade.",
+      "Increase capacity at the raw fraction and both product branches.",
+      "Export the full telescoping transfer and the terminal difference."
+    ] },
+    { name: "Rotation exchange", formulas: {
+      U: "2 i add 2 i sub div",
+      V: "3 2 i mul add 3 2 i mul sub div",
+      W: "U V mul",
+      S: "W sq",
+      T: "W W inv add",
+      R: "W W inv sub i div"
+    }, products: [
+      ["First unit rotation", "U", "A Gaussian integer divided by its conjugate has unit modulus."],
+      ["Second unit rotation", "V", "Use a different Gaussian conjugate quotient."],
+      ["Combined rotation", "W", "The product combines both rotation angles."],
+      ["Double rotation", "S", "Square the combined unit rotation."],
+      ["Cosine channel", "T", "For a unit complex number, its inverse equals its conjugate. Sum them."],
+      ["Sine channel", "R", "Divide the difference between the rotation and its inverse by i."],
+      ["Double-angle cosine", "T sq R sq sub", "The double-angle identity links both Cartesian channels."],
+      ["Double-angle sine", "T R mul", "Multiply the two channels to recover the scaled double-angle sine."]
+    ], briefs: [
+      "Commission two independent unit rotations.",
+      "Double both rotor rates; neither customer may lose supply.",
+      "Combine the two rotations without abandoning either original unit stream.",
+      "Add a double-angle branch and increase combined rotation capacity.",
+      "Increase input and nonlinear output capacity before the Cartesian split.",
+      "Extract complementary Cartesian channels from the same unit rotation.",
+      "Build the second-order cosine channel and scale the double rotation.",
+      "Complete the second-order sine channel and increase both Cartesian rates."
+    ] },
+    { name: "Interpolation works", formulas: {
+      F: "X sq",
+      L: "F X sub 2 div",
+      M: "1 F sub",
+      N: "F X add 2 div",
+      A: "2 L mul 3 M mul add",
+      B: "A 2 3 add N mul add",
+      C: "L 2 N mul sub",
+      D: "3 L mul 2 M mul sub N add"
+    }, products: [
+      ["Left interpolation basis", "L", "Use the factors vanishing at 0 and 1, normalized at \u22121. All three basis polynomials share X\xB2."],
+      ["Middle interpolation basis", "M", "Subtract the common square from 1, normalized at 0."],
+      ["Right interpolation basis", "N", "Add X to the common square, then normalize at 1."],
+      ["Partial interpolant", "A", "Weight the first two basis polynomials by 2 and 3."],
+      ["Complete interpolant", "B", "Add five times the third basis polynomial."],
+      ["Basis contrast", "C", "Subtract twice the right basis from the left basis."],
+      ["Second interpolant", "D", "Reuse all three basis streams with weights 3, \u22122 and 1."],
+      ["Coupled interpolants", "B D mul", "Multiply the two complete interpolants."]
+    ], briefs: [
+      "Commission two normalized interpolation basis polynomials.",
+      "Complete the basis at nodes \u22121, 0 and 1 and increase middle-basis supply.",
+      "Scale both endpoint basis streams without adding customers.",
+      "Build a partial interpolant by weighting two existing basis streams.",
+      "Complete the first interpolant and increase partial output.",
+      "Extract the endpoint contrast while keeping the square bus in service.",
+      "Scale the complete interpolant and contrast before the second assembly.",
+      "Supply a second weighted interpolant and the product of both complete interpolants."
+    ] },
+    { name: "Matrix-unit assembly", formulas: {
+      U: "I E12 add I E21 add mul",
+      V: "U inv",
+      A: "U E12 mul V mul",
+      B: "U E21 mul V mul",
+      P: "A B mul",
+      Q: "B A mul",
+      S: "2 P mul 3 Q mul add",
+      T: "3 A mul 2 B mul add"
+    }, products: [
+      ["Upper matrix unit", "A", "Conjugate E\u2081\u2082 by the same invertible change of basis used for the lower unit."],
+      ["Lower matrix unit", "B", "Conjugate E\u2082\u2081 by that common basis. Both units square to zero."],
+      ["First diagonal unit", "P", "Multiply the upper and lower units in this order."],
+      ["Second diagonal unit", "Q", "Reverse the multiplication order to obtain the complementary unit."],
+      ["Spectral assembly", "S", "Combine the two diagonal units with weights 2 and 3."],
+      ["Off-diagonal assembly", "T", "Combine the nilpotent units with weights 3 and 2."],
+      ["Basis-scaled assembly", "S T mul", "Multiply the two assembled matrices in this order."],
+      ["Shifted inverse assembly", "S inv T add", "Invert the spectral assembly and add the off-diagonal assembly."]
+    ], briefs: [
+      "Build two nilpotent matrix units in a common nonstandard basis.",
+      "Recover the first diagonal unit while increasing upper-unit supply.",
+      "Complete the matrix-unit system and raise lower-unit output.",
+      "Build a weighted spectral assembly from both diagonal units.",
+      "Increase capacity at the upper and diagonal finishing streams before adding new customers.",
+      "Construct a weighted off-diagonal assembly while raising the first diagonal quota.",
+      "Add the ordered product and expand lower-unit capacity.",
+      "Finish the shifted inverse assembly while increasing the two previous finishing rates."
+    ] }
+  ];
+  var pilot6214Key = (i3) => "v6214-order-" + i3;
+  var pilot6214 = /* @__PURE__ */ new Map();
+  function expand2(r3, f3) {
+    return r3.split(" ").map((t4) => Object.hasOwn(f3, t4) ? expand2(f3[t4], f3) : t4).join(" ");
+  }
+  function createPilot6214(previous) {
+    for (const [d, world2] of previous.entries()) {
+      const p4 = plants[d];
+      const products2 = p4.products.map(([name2, formula, lead]) => {
+        const recipe = expand2(formula, p4.formulas), target = reference(recipe)[0];
+        return { name: name2, d, recipe, lead, hint: lead, target, goal: str(target), test: (v3) => eq(v3, target), par: 0, count: 20 };
+      });
+      let priorQuotas = [];
+      for (const [stage, old] of world2.entries()) {
+        const i3 = d * 32 + 16 + stage, brief = p4.briefs[stage], q5 = old.industrial.quotas.map((n6, j) => d === 3 ? Math.min(n6, 40) : d === 1 && stage === 3 && j === 3 ? 40 : n6), n5 = q5.length;
+        const reserve = pilot6214Pars[i3]?.reserve;
+        pilot6214.set(i3, {
+          ...old,
+          name: p4.name + " " + (stage + 1),
+          lanes: products2.slice(0, n5),
+          par: pilot6214Pars[i3]?.machines ?? old.par,
+          industrial: { index: -1, quotas: q5, ...reserve ? { reserve } : {} },
+          foundry: { ...old.foundry, brief, raised: q5.flatMap((n6, j) => j < priorQuotas.length && n6 > priorQuotas[j] ? [j] : []), edition: 6214 },
+          hint: brief,
+          lead: brief
+        });
+        priorQuotas = q5;
+      }
+    }
+  }
+
   // src/campaign6213-pars.ts
   var campaign6213Pars = { "2": 3, "3": 6, "6": 11, "10": 9, "13": 13, "14": 13, "45": 7, "46": 12, "47": 12, "71": 5, "76": 8, "78": 11, "101": 11, "105": 12, "110": 4, "111": 14, "132": 6, "136": 7, "142": 10, "143": 7, "168": 12, "173": 11, "175": 9, "182": 13, "194": 4, "199": 7, "209": 6, "214": 11 };
 
@@ -1500,8 +1676,8 @@
   ];
   function department(d, j, rate2) {
     const [name2, u2, v3, p4, q5] = designs2[d][j];
-    const expand4 = (s2) => s2.split(" ").map((t4) => t4 === "U" ? u2 : t4 === "V" ? v3 : t4).join(" ");
-    return { name: name2, domain: d, rate: rate2, recipes: [u2, expand4(p4), expand4(q5)] };
+    const expand5 = (s2) => s2.split(" ").map((t4) => t4 === "U" ? u2 : t4 === "V" ? v3 : t4).join(" ");
+    return { name: name2, domain: d, rate: rate2, recipes: [u2, expand5(p4), expand5(q5)] };
   }
   var industrialProjects = [
     ...designs2.flatMap((_, d) => [
@@ -6230,6 +6406,9 @@
   // src/pilot-reserves.ts
   var pilotReserves = { "83": [40, 40, 40, 60], "84": [60, 60, 40, 60], "113": [20, 40, 60], "145": [40, 20, 60], "146": [40, 40, 20, 60], "149": [60, 40, 40, 40, 40, 60] };
 
+  // src/foundry-reserves6214.ts
+  var foundryReserves6214 = { "186": [25, 25, 15, 30], "189": [25, 25, 20, 30, 25, 15, 25, 20], "217": [25, 15, 35], "218": [25, 25, 15, 35], "185": [25, 15, 15] };
+
   // src/foundry-pars.ts
   var foundryPars = { "24": { "machines": 22, "compact": 347, "sources": 4 }, "25": { "machines": 35, "compact": 488, "sources": 6 }, "26": { "machines": 54, "compact": 1205, "sources": 4 }, "27": { "machines": 76, "compact": 1445, "sources": 9 }, "28": { "machines": 89, "compact": 1896, "sources": 11 }, "29": { "machines": 137, "compact": 2247, "sources": 38 }, "30": { "machines": 177, "compact": 3699, "sources": 39 }, "31": { "machines": 246, "compact": 4199, "sources": 44 }, "56": { "machines": 17, "compact": 269, "sources": 3 }, "57": { "machines": 25, "compact": 358, "sources": 6 }, "58": { "machines": 27, "compact": 463, "sources": 6 }, "59": { "machines": 59, "compact": 1001, "sources": 9 }, "60": { "machines": 78, "compact": 1403, "sources": 12 }, "61": { "machines": 121, "compact": 2071, "sources": 22 }, "62": { "machines": 133, "compact": 2493, "sources": 18 }, "63": { "machines": 210, "compact": 4475, "sources": 27 }, "88": { "machines": 8, "compact": 110, "sources": 2 }, "89": { "machines": 15, "compact": 163, "sources": 6 }, "90": { "machines": 17, "compact": 218, "sources": 6 }, "91": { "machines": 32, "compact": 470, "sources": 7 }, "92": { "machines": 48, "compact": 680, "sources": 10 }, "93": { "machines": 74, "compact": 1201, "sources": 14 }, "94": { "machines": 87, "compact": 1313, "sources": 19 }, "95": { "machines": 125, "compact": 2335, "sources": 21 }, "120": { "machines": 10, "compact": 131, "sources": 3 }, "121": { "machines": 18, "compact": 212, "sources": 6 }, "122": { "machines": 27, "compact": 385, "sources": 7 }, "123": { "machines": 34, "compact": 429, "sources": 10 }, "124": { "machines": 52, "compact": 749, "sources": 13 }, "125": { "machines": 77, "compact": 1418, "sources": 18 }, "126": { "machines": 144, "compact": 2287, "sources": 35 }, "127": { "machines": 199, "compact": 3918, "sources": 45 }, "152": { "machines": 12, "compact": 142, "sources": 3 }, "153": { "machines": 19, "compact": 264, "sources": 6 }, "154": { "machines": 26, "compact": 340, "sources": 10 }, "155": { "machines": 44, "compact": 603, "sources": 12 }, "156": { "machines": 65, "compact": 927, "sources": 21 }, "157": { "machines": 94, "compact": 1450, "sources": 27 }, "158": { "machines": 119, "compact": 2035, "sources": 29 }, "159": { "machines": 173, "compact": 3123, "sources": 46 } };
 
@@ -6422,8 +6601,8 @@
     [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[3, 40], [6, 40]], [[4, 60], [7, 40], [8, 40], [11, 40]]],
     [[], [[1, 40]], [[0, 40]], [[2, 40]], [[1, 60]], [[4, 40], [5, 40]], [[0, 60], [3, 40]], [[4, 60], [6, 40], [8, 40], [9, 40]]]
   ];
-  function expand2(recipe, formulas2) {
-    return recipe.split(" ").map((t4) => Object.hasOwn(formulas2, t4) ? expand2(formulas2[t4], formulas2) : t4).join(" ");
+  function expand3(recipe, formulas2) {
+    return recipe.split(" ").map((t4) => Object.hasOwn(formulas2, t4) ? expand3(formulas2[t4], formulas2) : t4).join(" ");
   }
   function foundryIndex(d, stage) {
     return d * 32 + 24 + stage;
@@ -6431,7 +6610,7 @@
   var foundries = designs3.map((design, d) => {
     const quotas = [];
     const products2 = design.products.map(([name2, formula, lead]) => {
-      const recipe = expand2(formula, design.formulas), target = reference(recipe)[0];
+      const recipe = expand3(formula, design.formulas), target = reference(recipe)[0];
       return { name: name2, d, goal: str(target), test: (v3) => eq(v3, target), target, recipe, lead, hint: lead, par: 0, count: 20 };
     });
     return foundrySizes.map((n5, stage) => {
@@ -6553,7 +6732,7 @@
       if (stage >= 5) quotas[4] = 25;
       if (stage >= 6) quotas[5] = 25;
       if (stage >= 7) quotas[6] = 25;
-      const reserve = quotas.map((q5, i3) => i3 === previous ? 25 : i3 > previous ? 20 : q5);
+      const reserve = foundryReserves6214[foundryIndex(d, stage)] ?? quotas.map((q5, i3) => i3 === previous ? 25 : i3 > previous ? 20 : q5);
       const brief = (world2 ? funBriefs : seqBriefs)[stage];
       return {
         name: (world2 ? "Calculus refinery" : "Sequence clockworks") + " " + (stage + 1),
@@ -6861,7 +7040,7 @@
   var mP = prod(m0, m1);
   var mQ = prod(m1, m0);
   var mJ = prod(prod(mP, "E11"), inverse(mP));
-  var plants = [
+  var plants2 = [
     { name: "Gearworks", products: [
       product("Core stock", g0, "Share the sum of two prime powers."),
       product("Machined stock", prod(g0, g1), "Use the same stock and a common gear ratio."),
@@ -6984,8 +7163,8 @@
   var campaign5Key = (i3) => "v5-order-" + i3;
   var retiredCampaignKey = (i3) => foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
   var retiredCampaignMission = (i3, base3) => foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3;
-  var activeOrderKey = (i3) => campaign6213.has(i3) ? campaign6213Key(i3) : logistics6212Orders.has(i3) ? logistics6212Key(i3) : lab6210Orders.has(i3) ? lab6210Key(i3) : lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
-  var activeMission = (i3, base3) => campaign6213.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3;
+  var activeOrderKey = (i3) => pilot6214.has(i3) ? pilot6214Key(i3) : campaign6213.has(i3) ? campaign6213Key(i3) : logistics6212Orders.has(i3) ? logistics6212Key(i3) : lab6210Orders.has(i3) ? lab6210Key(i3) : lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
+  var activeMission = (i3, base3) => pilot6214.get(i3) ?? campaign6213.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3;
   function challengeMission(d, i3, ch) {
     const budget = campaign5Pars[i3]?.machines ?? 1, count = i3 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
@@ -7017,7 +7196,7 @@
       campaign5.set(i3, challengeMission(d, i3, ch));
     }
   }
-  var pilots = plants.map((plant, d) => {
+  var pilots = plants2.map((plant, d) => {
     const products2 = plant.products.map(([name2, recipe, lead]) => {
       const target = val(recipe);
       return { name: name2, d, recipe, lead, hint: lead, target, goal: str(target), test: (a2) => eq(a2, target), par: 0, count: 20 };
@@ -7044,6 +7223,7 @@
       return m3;
     });
   });
+  createPilot6214(pilots);
   for (const [i3, m3] of qualityCampaign) campaign5.set(i3, m3);
   function campaign5Floor(m3) {
     if (m3.foundry) return revisionFloor(m3);
@@ -7665,7 +7845,7 @@
   };
 
   // src/scoring.ts
-  var scoreVersion = 48;
+  var scoreVersion = 49;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -7720,7 +7900,7 @@
       if (best !== void 0) records2[i3] = records2[i3] ?? best;
       grades2[i3] = Math.max(grades2[i3], rating(best, m3));
     }
-    for (const [i3, m3] of [...lab628Orders, ...lab629Orders, ...lab6210Orders, ...logistics6212Orders, ...campaign6213]) {
+    for (const [i3, m3] of [...lab628Orders, ...lab629Orders, ...lab6210Orders, ...logistics6212Orders, ...campaign6213, ...pilot6214]) {
       let best;
       try {
         best = currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i3)) ?? "null"), m3);
@@ -7759,9 +7939,18 @@
     const r3 = s2?.production, q5 = m3.industrial?.quotas;
     return !!(q5 && s2?.plan && r3?.plan?.tiles?.length && recordOf(s2) !== void 0 && timingCurrent(r3, m3) && (r3.commissionVersion === void 0 || r3.commissionVersion === commissionVersion) && r3.cadence === benchmarkCadence && r3.windows?.length === windowCount && testedWindows(r3).every((w2) => w2.length === q5.length && w2.every((n5, i3) => Number.isInteger(n5) && n5 >= q5[i3] && n5 <= windowTicks)));
   }
+  function priorPilotCommissioned(store, prefix2, i3) {
+    if (!pilot6214.has(i3)) return false;
+    try {
+      return commissioned(JSON.parse(store.getItem(prefix2 + retiredCampaignKey(i3)) ?? "null"), retiredCampaignMission(i3, levels[i3]));
+    } catch {
+      return false;
+    }
+  }
   function synthesisResults(store, prefix2) {
     return Array.from({ length: 7 }, (_, d) => {
       for (let i3 = synthesisIndex(d); i3 < synthesisIndex(d) + 8; i3++) {
+        if (priorPilotCommissioned(store, prefix2, i3)) return true;
         try {
           if (commissioned(JSON.parse(store.getItem(prefix2 + activeOrderKey(i3)) ?? "null"), activeMission(i3, levels[i3]))) return true;
         } catch {
@@ -8058,6 +8247,7 @@
   function reserveScore(record, m3) {
     if (!timingCurrent(record, m3) || !record?.windows || record.cadence !== benchmarkCadence) return 0;
     const quota = m3.industrial.quotas, targets = reserveQuotas(m3);
+    if (!targets.some((n5, i3) => n5 > quota[i3])) return 0;
     const ratios = quota.map((n5, i3) => targets[i3] === n5 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i3])) - n5) / (targets[i3] - n5))));
     return Math.min(...ratios);
   }
@@ -8082,6 +8272,7 @@
   function engineeringGoals(m3) {
     if (m3.logistics) return { machines: m3.par, compact: m3.logistics.footprint, sources: 0 };
     if (m3.signalExchange) return signalExchangePars;
+    if (m3.foundry?.pilot && m3.foundry.edition === 6214) return pilot6214Pars[pilotIndex(m3.d, m3.foundry.stage)];
     return m3.foundry?.pilot ? campaign5Pars[pilotIndex(m3.d, m3.foundry.stage)] : m3.foundry ? (m3.d >= 5 ? lateFoundryPars : foundryPars)[foundryIndex(m3.d, m3.foundry.stage)] : m3.growthStage !== void 0 ? growthPars[m3.growthStage] : engineeringPars[m3.industrial.index];
   }
   function distinctions(archive, record, m3) {
@@ -8185,8 +8376,8 @@
   var R4 = "Q inv";
   var S4 = "Q trans Q mul";
   var formulas = { A: A4, B: B4, C: C4, D: D3, E: E4, F: F3, G: G3, H: H2, I: I2, J: J4, K, L: L2, M: M6, N: N3, O: O3, P: P5, Q: Q3, R: R4, S: S4, T: "Q @I E12 add mul R mul" };
-  function expand3(s2) {
-    return s2.split(" ").map((t4) => t4 === "@I" ? "I" : formulas[t4] ? expand3(formulas[t4]) : t4).join(" ");
+  function expand4(s2) {
+    return s2.split(" ").map((t4) => t4 === "@I" ? "I" : formulas[t4] ? expand4(formulas[t4]) : t4).join(" ");
   }
   var growthStages = [
     { name: "Foundry startup", domain: 0, products: ["A", "B"], titles: ["Forged cores", "Rail sections"], raised: [], brief: "Establish the first two production lines.", hint: "One common intermediate supplies both customers." },
@@ -8200,7 +8391,7 @@
     { name: "Matrix assembly", domain: 4, products: ["Q", "R"], titles: ["Transmission matrices", "Inverse transmissions"], raised: [[0, 60]], brief: "Open matrix assembly. Original foundry exports must now run at maximum rate.", hint: "Several scalar products from earlier phases can be assembled into rows." },
     { name: "Industrial metropolis", domain: 4, products: ["S", "T"], titles: ["Gram matrices", "Conjugated shears"], raised: [[5, 40], [8, 40]], brief: "Deliver twenty simultaneous mathematical products at sustained rates. Increase signal and matrix output.", hint: "The existing transmission matrix and its inverse are useful for both new contracts." }
   ];
-  var growthRecipes = growthStages.map((s2) => s2.products.map(expand3));
+  var growthRecipes = growthStages.map((s2) => s2.products.map(expand4));
   var growthOrders = growthStages.map((s2, stage) => {
     const quotas = [], lanes2 = [];
     for (let i3 = 0; i3 <= stage; i3++) {
@@ -8274,7 +8465,7 @@
   }
   var currentCatalogue;
   var currentKeys = () => currentCatalogue ??= new Map(levels.flatMap((m3, i3) => visibleOrder(i3) ? [[activeOrderKey(i3), { mission: activeMission(i3, m3), index: i3 }]] : []));
-  var previousLabKeys = () => new Map([...lab628Orders.keys(), ...lab629Orders.keys(), ...lab6210Orders.keys(), ...logistics6212Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), levels[i3]]).concat([...campaign6213.keys()].map((i3) => [retiredCampaignKey(i3), retiredCampaignMission(i3, levels[i3])])));
+  var previousLabKeys = () => new Map([...lab628Orders.keys(), ...lab629Orders.keys(), ...lab6210Orders.keys(), ...logistics6212Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), levels[i3]]).concat([...campaign6213.keys(), ...pilot6214.keys()].map((i3) => [retiredCampaignKey(i3), retiredCampaignMission(i3, levels[i3])])));
   var frontierKey = (stage) => "growth-phase-" + stage;
   function validAchievementLedger(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -8957,6 +9148,7 @@
   for (const [i3, m3] of lab6210Orders) ordersBySlot.set(lab6210Key(i3), m3);
   for (const [i3, m3] of logistics6212Orders) ordersBySlot.set(logistics6212Key(i3), m3);
   for (const [i3, m3] of campaign6213) ordersBySlot.set(campaign6213Key(i3), m3);
+  for (const [i3, m3] of pilot6214) ordersBySlot.set(pilot6214Key(i3), m3);
   var orderSlots = new Set(ordersBySlot.keys());
   var dateSlot = (s2) => /^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s2) && validDate(s2.slice(-10));
   var reviewStage = (s2) => {
@@ -9222,7 +9414,8 @@
     const r3 = /^v6210-order-(\d+)$/.exec(slot2), routingOrder = r3 && lab6210Orders.has(Number(r3[1])) && lab6210Key(Number(r3[1])) === slot2;
     const q5 = /^v6212-order-(\d+)$/.exec(slot2), logisticsOrder = q5 && logistics6212Orders.has(Number(q5[1])) && logistics6212Key(Number(q5[1])) === slot2;
     const u2 = /^v6213-order-(\d+)$/.exec(slot2), campaignOrder = u2 && campaign6213.has(Number(u2[1])) && campaign6213Key(Number(u2[1])) === slot2;
-    if (!campaignOrder && !logisticsOrder && !routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    const p4 = /^v6214-order-(\d+)$/.exec(slot2), pilotOrder = p4 && pilot6214.has(Number(p4[1])) && pilot6214Key(Number(p4[1])) === slot2;
+    if (!pilotOrder && !campaignOrder && !logisticsOrder && !routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
     const mask = owned[slot2] ?? 0;
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
@@ -9590,13 +9783,13 @@
     const paren = '<svg aria-hidden="true" viewBox="0 0 10 54" preserveAspectRatio="none"><path fill="currentColor" d="M10 0C3 5 0 15 0 27S3 49 10 54V52C5.4 47.6 3.2 39 3.2 27S5.4 6.4 10 2Z"/></svg>';
     return '<span class="math-array"' + (label2 ? ' role="img" aria-label="' + label2 + '"' : "") + ">" + paren + '<span class="array-body">' + content + "</span>" + paren + "</span>";
   }
-  function notation(v3, expand4 = false) {
+  function notation(v3, expand5 = false) {
     if (v3.k !== "m" && v3.k !== "row") return str(v3);
     const rows2 = v3.k === "m" ? 2 : 1;
     const cells = v3.v.map(([n5, d]) => String(n5) + (d === 1n ? "" : "/" + d));
     const description = (rows2 === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows2 === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
     const content = arrayFrame(v3.v.map(entry3).join(""), description);
-    if (!expand4) return content;
+    if (!expand5) return content;
     return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
   }
   function plot(f3) {
@@ -10237,7 +10430,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.13";
+  var version = "6.2.14";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -10261,7 +10454,7 @@
   dataStore.onChange = refreshStorageStatus;
   var floor2 = (i3) => i3 === growthId ? growthFloor(mission.growthStage ?? 0) : mission.task ? terminals(mission.task) : mission.logistics ? logisticsFloor(mission.logistics) : i3 === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i3);
   var fresh = (i3) => ({ cells: floor2(i3), count: 0, done: false });
-  var isV5 = () => id2 >= 0 && (campaign6213.has(id2) && slot === campaign6213Key(id2) || campaign5.has(id2) && slot === campaign5Key(id2) || foundationCampaign.has(id2) && slot === foundationKey(id2));
+  var isV5 = () => id2 >= 0 && (pilot6214.has(id2) && slot === pilot6214Key(id2) || campaign6213.has(id2) && slot === campaign6213Key(id2) || campaign5.has(id2) && slot === campaign5Key(id2) || foundationCampaign.has(id2) && slot === foundationKey(id2));
   var isRevised = () => isV5() || id2 >= 0 && revised.has(id2) && slot === revisionKey(id2);
   var id2 = 0;
   var mission = levels[0];
@@ -10539,7 +10732,7 @@
         refunded = true;
       }
     }
-    for (const i3 of campaign6213.keys()) for (const k of /* @__PURE__ */ new Set([retiredCampaignKey(i3), orderKey(i3), revisionKey(i3), campaign5Key(i3), foundationKey(i3)])) {
+    for (const i3 of [...campaign6213.keys(), ...pilot6214.keys()]) for (const k of /* @__PURE__ */ new Set([retiredCampaignKey(i3), orderKey(i3), revisionKey(i3), campaign5Key(i3), foundationKey(i3)])) {
       if (purchases[k]) {
         delete purchases[k];
         refunded = true;
@@ -10889,13 +11082,13 @@
     stats();
   }
   function campaignCommissioned(i3) {
-    return commissioned(read(activeOrderKey(i3), void 0), activeMission(i3, levels[i3]));
+    return commissioned(read(activeOrderKey(i3), void 0), activeMission(i3, levels[i3])) || priorPilotCommissioned(dataStore, prefix, i3);
   }
   function lockReason(i3) {
     if (i3 < 0 || !levels[i3] || i3 >= 224) return;
     const d = Math.floor(i3 / 32), j = i3 % 32, m3 = activeMission(i3, levels[i3]);
     if (!tree.open[d]) return worldRequirement(d - 1, tree.foundations[d - 1]);
-    if (read(activeOrderKey(i3), null)) return;
+    if (read(activeOrderKey(i3), null) || pilot6214.has(i3) && read(retiredCampaignKey(i3), null)) return;
     if (m3.foundry) {
       if (tree.foundations[d] < 8) return "Finish orders 1\u20138";
       if (m3.foundry.stage === 0) {
@@ -11028,10 +11221,10 @@
     else if (review !== void 0) toast("Independent phase review \xB7 Main factory unchanged");
     if (mission.task?.box && !prior) mysteryPanel();
   }
-  function goalHTML(m3, expand4 = false) {
+  function goalHTML(m3, expand5 = false) {
     if (m3.stream?.[0].k === "m")
       return m3.stream.slice(0, 2).map((v3) => notation(v3)).join(" , ") + " \u2026";
-    return m3.target ? notation(m3.target, expand4) : esc(m3.goal) + (m3.cycle ? " \xB7 period " + m3.cycle.length : "");
+    return m3.target ? notation(m3.target, expand5) : esc(m3.goal) + (m3.cycle ? " \xB7 period " + m3.cycle.length : "");
   }
   function order4() {
     const current = mission.lanes?.[focusLane] ?? mission;
@@ -11836,9 +12029,10 @@
     if (!mission.industrial || mission.logistics) return "";
     const goals = engineeringGoals(mission), current = timingCurrent(state.production, mission), record = current ? state.production : void 0, archive = current ? state.engineering : void 0;
     const awards = distinctions(archive, record, mission);
+    const reserve = reserveQuotas(mission), hasReserveTarget = reserve.some((n5, i3) => n5 > mission.industrial.quotas[i3]);
     const c6 = archive?.compact ?? record, s2 = archive?.supply ?? record;
     const card = (title2, value, target, earned, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target + "</small><p>" + description + "</p>" + (restore ? btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
-    return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / 3</h3><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id2 === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id2 === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserveQuotas(mission).map((n5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i3]) + " \u2192 " + quotaRate(n5) + "/min</b></div>").join("") + "</details>";
+    return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / " + (hasReserveTarget ? 3 : 2) + "</h3><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + (hasReserveTarget ? card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id2 === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id2 === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserve.map((n5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i3]) + " \u2192 " + quotaRate(n5) + "/min</b></div>").join("") + "</details>" : "");
   }
   function recordsReport() {
     const target = mission.count ? mission.par : void 0, best = state.best;

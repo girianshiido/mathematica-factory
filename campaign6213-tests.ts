@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {pilot6214,pilot6214Key} from './src/pilot6214';
 import {campaign6213,campaign6213Key} from './src/campaign6213';
 import {campaign6213Witnesses} from './campaign6213-witnesses';
 import {retiredCampaignMission,retiredCampaignKey,activeMission,activeOrderKey,campaign5Floor} from './src/campaign5';
@@ -24,7 +25,7 @@ export function runCampaign6213Tests(){
  for(let i=0;i<224;i++){
   const old=retiredCampaignMission(i,levels[i]),revised=campaign6213.get(i);
   if(old.foundry){industrial++;assert(!revised);}
-  if(!revised){assert.equal(activeMission(i,levels[i]),old);assert.equal(activeOrderKey(i),retiredCampaignKey(i));continue;}
+  if(!revised){assert.equal(activeMission(i,levels[i]),pilot6214.get(i)??old);assert.equal(activeOrderKey(i),pilot6214.has(i)?pilot6214Key(i):retiredCampaignKey(i));continue;}
   assert(!masteryChallenges.some(c=>c.index===i),'Existing mastery unchanged');
   oldTotal+=old.par;newTotal+=revised.par;worlds.add(revised.d);
   assert(!names.has(revised.name));names.add(revised.name);

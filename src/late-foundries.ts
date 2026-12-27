@@ -1,3 +1,4 @@
+import {foundryReserves6214} from './foundry-reserves6214';
 import {reference} from './contracts';
 import {eq,str} from './math';
 import type {Mission} from './game';
@@ -86,7 +87,7 @@ export const lateFoundries=[sequences,functions].map((data,world)=>{
     if(stage>=5)quotas[4]=25;
     if(stage>=6)quotas[5]=25;
     if(stage>=7)quotas[6]=25;
-    const reserve=quotas.map((q,i)=>i===previous?25:i>previous?20:q);
+    const reserve=foundryReserves6214[foundryIndex(d,stage)]??quotas.map((q,i)=>i===previous?25:i>previous?20:q);
     const brief=(world?funBriefs:seqBriefs)[stage];
     return {name:(world?'Calculus refinery':'Sequence clockworks')+' '+(stage+1),d,goal:n+' continuous depots',
       lanes:lanes.slice(0,n),count:20,par:lateFoundryPars[foundryIndex(d,stage)]?.machines??1,

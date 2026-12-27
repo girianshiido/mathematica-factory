@@ -131,7 +131,7 @@ function parallelLine(unit:Cell[],factor:number):Cell[]{
   return cells;
 }
 function group(m:Mission,from:number,to:number,legacy=false,tech?:TechVariant):Cell[]{
-  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.d,m.processing??0,from,to,legacy?1:0,tech??'',...local.industrial!.quotas].join('/');
+  const local=groupMission(m,from,to),key=[m.foundry?.pilot?'pilot':'foundry',m.foundry?.edition??0,m.d,m.processing??0,from,to,legacy?1:0,tech??'',...local.industrial!.quotas].join('/');
   if(legacy)local.lanes=local.lanes!.map(l=>({...l,recipe:foundryLegacyRecipe(l.name)??l.recipe}));
   const old=cache.get(key);if(old)return old;
   const hubs=local.lanes!.map((_,lane):Cell=>({id:'hub',dir:0,x:5,y:lane*9,lane}));

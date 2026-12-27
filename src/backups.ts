@@ -1,3 +1,4 @@
+import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
 import {LoadTrial,loadTrialVersion,legacyLoadTrialVersion,supportsLoadTrial,supportsLegacyLoadTrial} from './load-trials';
@@ -37,6 +38,7 @@ for(const [i,m] of lab629Orders)ordersBySlot.set(lab629Key(i),m);
 for(const [i,m] of lab6210Orders)ordersBySlot.set(lab6210Key(i),m);
 for(const [i,m] of logistics6212Orders)ordersBySlot.set(logistics6212Key(i),m);
 for(const [i,m] of campaign6213)ordersBySlot.set(campaign6213Key(i),m);
+for(const [i,m] of pilot6214)ordersBySlot.set(pilot6214Key(i),m);
 const orderSlots=new Set(ordersBySlot.keys());
 const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
 const reviewStage=(s:string)=>{const n=Number(s.slice(14));return validGrowthStage(n)&&s===reviewSlot(n)?n:undefined;};

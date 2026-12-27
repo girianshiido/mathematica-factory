@@ -3,6 +3,7 @@ import {timingCurrent} from './timing';
 import {masteryChallenge,masterySatisfied} from './mastery';
 import {logistics6212Orders,daily,levels,Factory,lab628Orders,lab629Orders,lab6210Orders,labSlotIndex,type Cell,type Mission} from './game';
 import {activeMission,activeOrderKey,retiredCampaignMission,retiredCampaignKey} from './campaign5';
+import {pilot6214} from './pilot6214';
 import {campaign6213} from './campaign6213';
 import {orderKey} from './contracts';
 import {goldenStar,visibleOrder,recordOf,currentRecordOf,type Result} from './scoring';
@@ -34,7 +35,7 @@ export function achievementTotals(ledger:AchievementLedger){
 let currentCatalogue:Map<string,{mission:Mission;index:number}>|undefined;
 const currentKeys=()=>currentCatalogue??=(new Map(levels.flatMap((m,i)=>visibleOrder(i)?[[activeOrderKey(i),{mission:activeMission(i,m),index:i}] as const]:[])));
 // Prior Lab awards remain account distinctions, not clears of new objectives.
-const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]] as const).concat([...campaign6213.keys()].map(i=>[retiredCampaignKey(i),retiredCampaignMission(i,levels[i])] as const)));
+const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),retiredCampaignMission(i,levels[i])] as const)));
 export const frontierKey=(stage:number)=>'growth-phase-'+stage;
 export function validAchievementLedger(value:unknown):value is AchievementLedger{
   if(!value||typeof value!=='object'||Array.isArray(value))return false;

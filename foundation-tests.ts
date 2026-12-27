@@ -1,3 +1,4 @@
+import {pilot6214Witnesses} from './pilot6214-witnesses';
 import assert from 'node:assert/strict';
 import {foundationCampaign,foundationKey} from './src/foundations';
 import {foundationWitnesses} from './foundation-witnesses';
@@ -55,7 +56,7 @@ export function runFoundationTests(){
    assert.equal(largeFoundryIndex(d),d*32+24);
  }
  const i=synthesisIndex(0),m=activeMission(i,levels[i]);
- const cells=unpack(w0[i]),t=new ProductionTest(cells,m);while(!t.done)t.step();
+ const cells=unpack(pilot6214Witnesses[i].base),t=new ProductionTest(cells,m);while(!t.done)t.step();
  const r=t.record()!;assert(r);const s={cells,done:true,best:r.plan.cost,count:m.count,plan:r.plan,production:r,commissionVersion:r.commissionVersion};
  assert(commissioned(s,m));assert(!commissioned({...s,production:undefined},m));
  assert(!commissioned({...s,production:{...r,windows:r.windows!.map(w=>w.map(()=>0))}},m));

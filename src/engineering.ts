@@ -1,3 +1,4 @@
+import {pilot6214Pars} from './pilot6214-pars';
 import {signalExchangePars} from './signal-exchange-pars';
 import {lateFoundryPars} from './late-foundry-pars';
 import {quotaUnit,quotaCeiling,timingCurrent} from './timing';
@@ -16,6 +17,7 @@ export const reserveQuotas=(m:Mission)=>m.industrial!.reserve??(m.logistics?m.in
 export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   if(!timingCurrent(record,m)||!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
+  if(!targets.some((n,i)=>n>quota[i]))return 0;
   const ratios=quota.map((n,i)=>targets[i]===n?1:
     Math.max(0,Math.min(1,(Math.min(...testedWindows(record).map(w=>w[i]))-n)/(targets[i]-n))));
   return Math.min(...ratios);
@@ -44,6 +46,7 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
 export function engineeringGoals(m:Mission){
   if(m.logistics)return {machines:m.par,compact:m.logistics.footprint,sources:0};
   if(m.signalExchange)return signalExchangePars;
+  if(m.foundry?.pilot&&m.foundry.edition===6214)return pilot6214Pars[pilotIndex(m.d,m.foundry.stage)];
   return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.foundry?(m.d>=5?lateFoundryPars:foundryPars)[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){

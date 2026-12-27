@@ -1,5 +1,6 @@
 import {levels,type Mission} from './game';
-import {activeMission,activeOrderKey} from './campaign5';
+import {pilot6214} from './pilot6214';
+import {retiredCampaignMission,retiredCampaignKey,activeMission,activeOrderKey} from './campaign5';
 import {timingCurrent} from './timing';
 import {benchmarkCadence,commissionVersion,windowCount,windowTicks,testedWindows,type ProductionRecord} from './production';
 import {recordOf,type Result} from './scoring';
@@ -13,11 +14,18 @@ export function commissioned(s:Commission|undefined|null,m:Mission){
   return !!(q&&s?.plan&&r?.plan?.tiles?.length&&recordOf(s)!==undefined&&timingCurrent(r,m)&&(r.commissionVersion===undefined||r.commissionVersion===commissionVersion)&&
     r.cadence===benchmarkCadence&&r.windows?.length===windowCount&&testedWindows(r).every(w=>w.length===q.length&&w.every((n,i)=>Number.isInteger(n)&&n>=q[i]&&n<=windowTicks)));
 }
+// A previous pilot certificate retains its earned access, but does not
+// certify any current shipment or carry over a layout for the new product.
+export function priorPilotCommissioned(store:Pick<Storage,'getItem'>,prefix:string,i:number){
+  if(!pilot6214.has(i))return false;
+  try{return commissioned(JSON.parse(store.getItem(prefix+retiredCampaignKey(i))??'null'),retiredCampaignMission(i,levels[i]));}catch{return false;}
+}
 export function synthesisResults(store:Pick<Storage,'getItem'>,prefix:string){
   return Array.from({length:7},(_,d)=>{
     // A verified later phase also establishes the site's industrial checkpoint
     // for an older save whose first-phase archive is missing.
     for(let i=synthesisIndex(d);i<synthesisIndex(d)+8;i++){
+      if(priorPilotCommissioned(store,prefix,i))return true;
       try{if(commissioned(JSON.parse(store.getItem(prefix+activeOrderKey(i))??'null'),activeMission(i,levels[i])))return true;}catch{}
     }
     return false;

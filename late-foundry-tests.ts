@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {lateFoundries,lateFoundrySlots} from './src/late-foundries';
+import {foundryReserves6214Witnesses} from './foundry-reserves6214-witnesses';
 import {lateFoundryWitnesses} from './late-foundry-witnesses';
 import {lateFoundryPars} from './src/late-foundry-pars';
 import {foundrySizes,foundryIndex,foundryFloor} from './src/foundries';
@@ -21,14 +22,14 @@ export function runLateFoundryTests(){
  let count=0;
  for(const [world,stages] of lateFoundries.entries())for(const [stage,m] of stages.entries()){
   const i=foundryIndex(world+5,stage),prior=stages[stage-1],pars=lateFoundryPars[i],w=lateFoundryWitnesses[i],q=m.industrial!.quotas,r=m.industrial!.reserve!;
-  const base=unpack(w.base),reserve=unpack(w.reserve);
+  const base=unpack(w.base),reserve=unpack(foundryReserves6214Witnesses[i]??w.reserve);
   assert.equal(activeMission(i,levels[i]),m);
   assert.notEqual(activeOrderKey(i),orderKey(i));
   assert.equal(m.lanes!.length,foundrySizes[stage]);
   assert.equal(m.foundry!.previous,prior?.lanes?.length??0);
   assert.equal(pars,engineeringGoals(m));assert.equal(m.par,costOf(base));assert.equal(base.length,pars.compact);
   assert.equal(pars.sources,base.filter(c=>c.id==='src').length);
-  assert(r.some((n,j)=>n>q[j])&&r.every((n,j)=>n>=q[j]));
+  assert((i===185||r.some((n,j)=>n>q[j]))&&r.every((n,j)=>n>=q[j]));
   if(prior){
     assert.deepEqual(m.lanes!.slice(0,prior.lanes!.length),prior.lanes);
     assert(prior.industrial!.quotas.every((n,j)=>n<=q[j]));
@@ -45,7 +46,7 @@ export function runLateFoundryTests(){
       const t=simulate(cells,demand,offset);
       assert(t.qualified,m.name+' / '+quotas+' offset '+offset+' / '+JSON.stringify(t.allWindows)+' rejected '+t.rejected);
       if(world===0)assert.equal(t.allWindows.length,windowCount+stabilityWindowCount);
-      if(cells===reserve)assert(hasReserve(t.record(),m));
+      if(cells===reserve)assert.equal(hasReserve(t.record(),m),i!==185);
     }
   }
   console.log('Late foundry certified',i,m.name,'base',costOf(base), 'reserve',costOf(reserve));count++;

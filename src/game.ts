@@ -155,7 +155,7 @@ export type Mission = {
   logistics?: LogisticsSpec;
   processing?:ProcessingTier;
   growthStage?:number;
-  foundry?:{stage:number;previous:number;brief:string;pilot?:boolean;raised?:number[]};
+  foundry?:{stage:number;previous:number;brief:string;pilot?:boolean;raised?:number[];edition?:number};
   optimizationKey?:string;
 };
 export const exact = (name: string, d: number, target: V, hint: string, par: number, count = 8): Mission => ({

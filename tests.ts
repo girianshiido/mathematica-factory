@@ -850,3 +850,6 @@ runLogistics6212Tests();
 
 import {runCampaign6213Tests} from './campaign6213-tests';
 runCampaign6213Tests();
+
+import {runPilot6214Tests} from './pilot6214-tests';
+runPilot6214Tests();
