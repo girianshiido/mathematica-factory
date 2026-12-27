@@ -52,6 +52,7 @@ import {
   logisticsStart, logisticsRevisionStart, workshopStart, signalStart,
   industrialEnd,
   labSlotIndex,
+  lab628Orders,
   labSlotNumber,
   sandbox,
   daily,
@@ -155,7 +156,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.6';
+const version = '6.2.8';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -187,7 +188,7 @@ function refreshStorageStatus(){
   if(label)label.textContent=dataStore.status;
 }
 dataStore.onChange=refreshStorageStatus;
-const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : i === -2 && mission.task ? terminals(mission.task) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
+const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
 const isV5=()=>id>=0&&(campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
@@ -536,6 +537,7 @@ function selectProfile(p: Profile) {
   purchases = read<Purchases>('hints', {});
   let refunded=false;
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of [...lab628Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
@@ -1515,7 +1517,7 @@ function labMenu(tab?: number) {
       .map(({s,i})=>btn('labTab'+i,s.name+'<small>'+won(s.ids)+' / '+s.ids.length+'</small>','','outline '+(labTab===i?'chosen':''))).join('')+'</div>'+
     '<p class="lab-intro">'+part.intro+'</p>'+
     part.ids.map(slot=>{
-      const index=labIndex(slot),m=levels[index],n=labIds.indexOf(slot)+1;
+      const index=labIndex(slot),m=activeMission(index,levels[index]),n=labIds.indexOf(slot)+1;
       return btn('load'+index,'<b>'+(n?String(n).padStart(2,'0'):'A'+slot)+'</b><span>'+esc(m.name)+'<small>'+esc(m.goal)+
         ' · <span class="par-tag">★★★ ≤ '+m.par+'</span></small></span><em>'+stars(index)+'</em>','','level '+(id===index?'chosen':''));
     }).join(''));
@@ -1628,7 +1630,7 @@ function mysteryPanel() {
       e.preventDefault();
       const raw = (k: string) => ($('probe' + k) as HTMLInputElement).value.trim();
       const xs = t.history ? raw('X').split(/[\s,]+/) : t.pair ? [raw('X'), raw('Y')] : [raw('X')];
-      const values = xs.map((v) => (/^\d+$/.test(v) ? Number(v) : NaN));
+      const values = xs.map((v) => (/^-?\d+$/.test(v) ? Number(v) : NaN));
       const problem = probeError(t, probes, values);
       if (problem) {
         $('probeMessage').textContent = problem;
@@ -2655,7 +2657,7 @@ function streamDetails(m: Mission) {
 }
 
 const engineeringWins = () => tree.total - tree.extra;
-const researchProgress=()=>({campaign:engineeringWins(),lab:labIds.filter(i=>records[labIndex(i)]!==undefined).length+completedAllLogistics(),industrial:records.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+records.slice(workshopStart).filter(n=>n!==undefined).length,frontier:growthCredits,daily:solvedDays.size});
+const researchProgress=()=>({campaign:engineeringWins(),lab:labIds.filter(i=>records[labIndex(i)]!==undefined).length+Number(records[labIndex(107)]!==undefined)+completedAllLogistics(),industrial:records.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+records.slice(workshopStart).filter(n=>n!==undefined).length,frontier:growthCredits,daily:solvedDays.size});
 function currentResearch():Research{
   const saved=read<unknown>('research',[]);return validResearch(saved)?saved:[];
 }

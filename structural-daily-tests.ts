@@ -9,6 +9,8 @@ import {Factory, type Mission} from './src/game';
 import {str} from './src/math';
 import {hintsFor} from './src/hints';
 import {wired} from './lab-tests';
+import {lab628Tasks} from './src/lab628';
+import {revisedLabWitness} from './lab628-tests';
 import {objectWired} from './object-tests';
 import {referenceRouting} from './routing-tests';
 import {referenceCongruence} from './congruence-tests';
@@ -52,7 +54,7 @@ export function runStructuralDailyTests(){
  // fixed roster and a real delivery batch; the full Lab suites certify domains.
  for(let i=0;i<60;i++){
   const m=structuralLab(i),slot=m.labSlot,mode=m.task.routing?'daily-routing':'standard';
-  let c=slot<=72?wired(slot):slot<=104?objectWired(slot):slot<=112?referenceRouting(slot-105):undefined;
+  let c=lab628Tasks.has(slot)?revisedLabWitness(slot):slot<=72?wired(slot):slot<=104?objectWired(slot):slot<=112?referenceRouting(slot-105):undefined;
   if(slot>=113){
    for(const variant of [0,1])try{const candidate=referenceCongruence(slot-113,variant);if(candidate&&costOf(candidate)===m.par){c=candidate;break;}}catch{}
   }

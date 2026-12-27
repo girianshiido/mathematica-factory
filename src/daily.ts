@@ -3,7 +3,8 @@ import {structuralMission,structuralPosition,structuralLab} from './daily-struct
 import { budgets } from './budgets';
 import type { Mission } from './game';
 import { reference } from './contracts';
-import { inputOrders } from './inputs';
+import { inputOrders,inputMission } from './inputs';
+import {lab628Tasks} from './lab628';
 
 import { type V, I, vec, add, eq, mul, num, op, str, zero } from './math';
 import { deck } from './daily-index';
@@ -578,6 +579,7 @@ export function legacyDaily(date: string): DailyMission {
 // The commissioned winter calendar begins at a full domain cycle. Past dates
 // keep their exact objectives; later dates use the structural calendar.
 export const qualityDayStart='2026-12-27';
+export const lab628DayStart='2026-12-28';
 export const structuralDayStart='2027-03-01';
 export function daily(date:string):DailyMission{
   if(!validDate(date)||date<firstDay)throw Error('Invalid calendar date');
@@ -590,5 +592,9 @@ export function daily(date:string):DailyMission{
   }
   const round=Math.floor((dayOffset(date)-dayOffset(qualityDayStart))/8);
   const selected=domain<7&&round>=0?qualityDays[domain]?.[round]:undefined;
-  return selected?{...selected,difficulty:size(selected.par)}:legacyDaily(date);
+  if(selected)return {...selected,difficulty:size(selected.par)};
+  const original=legacyDaily(date);
+  // Never change a date that was already available at release.
+  const replacement=date>=lab628DayStart&&original.labSlot?lab628Tasks.get(original.labSlot):undefined;
+  return replacement?{...inputMission(replacement),labSlot:original.labSlot,difficulty:size(replacement.par)}:original;
 }

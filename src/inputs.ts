@@ -157,7 +157,7 @@ tasks.forEach((task, i) => {
   task.par = budgets.lab[i];
 });
 export const batchLength=(task:Task)=>task.batchSize??(task.routing?task.routing.period*4:task.box?(task.history?24:task.domain!.length):10);
-const inputMission=(task:Task):Mission=>({
+export const inputMission=(task:Task):Mission=>({
   name: task.name,
   goal: task.goal,
   par: task.par,
@@ -238,7 +238,7 @@ export class Batch {
         const j = roll(i + 1);
         [hidden[i], hidden[j]] = [hidden[j], hidden[i]];
       }
-    this.rows = Array.from({ length: hidden?.length ?? batchLength(task) }, (_, i) => {
+    this.rows = Array.from({ length: hidden ? Math.min(hidden.length,batchLength(task)) : batchLength(task) }, (_, i) => {
       let x =
         task.fixed?.[i] ??
         (task.signed && i % 2 === 0 ? -(1 + roll(999)) : task.pair ? 1 + roll(999) : roll(1000));

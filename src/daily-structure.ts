@@ -3,7 +3,8 @@
 import {make59,s,job,rule,v,n,B,plus,minus,times,div,sq,cube,inv,D,J,frac,z,shift,E,shear,M,int,positive,cmp,coeff,at,deg,rank1,subtract,f0,deriv,ode,first,coupled,seq,alt,S,P,delta,diag} from './quality-contracts';
 import {type V,add,mul,num,eq,op,zero,str,I} from './math';
 import {structuralPars} from './daily-structure-pars';
-import {inputOrders,routingOrders,congruenceOrders} from './inputs';
+import {inputOrders,routingOrders,congruenceOrders,inputMission} from './inputs';
+import {lab628Tasks} from './lab628';
 export const familyCount=12,variantCount=5;
 const mod=(a:string,b:string)=>B(a,b,'mod'),quo=(a:string,b:string)=>B(a,b,'quo'),C=(a:string,b:string)=>B(a,b,'comp');
 const T=(a:string)=>a+' trans', tr=(a:string)=>a+' tr', det=(a:string)=>a+' det', conj=(a:string)=>a+' conj', abs=(a:string)=>a+' abs';
@@ -160,6 +161,7 @@ export const dailyLabFamilies:readonly (readonly number[])[]=[
 export function structuralLab(round:number){
  const f=(round*7+4)%familyCount,j=(Math.floor(round/familyCount)*2+f*3)%variantCount;
  const labSlot=dailyLabFamilies[f][j];
- const order=labSlot<=104?inputOrders[labSlot-1]:labSlot<=112?routingOrders[labSlot-105]:congruenceOrders[labSlot-113];
+ const replacement=lab628Tasks.get(labSlot);
+ const order=replacement?inputMission(replacement):labSlot<=104?inputOrders[labSlot-1]:labSlot<=112?routingOrders[labSlot-105]:congruenceOrders[labSlot-113];
  return {...order,labSlot,difficulty:order.par<=10?1:order.par<=20?2:order.par<=35?3:order.par<=50?4:5};
 }

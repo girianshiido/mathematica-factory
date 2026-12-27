@@ -41,6 +41,12 @@ export function validationSuite(t: Task, seed: number): Suite {
       Array.from({length:n},(_,i)=>i%2?min:max),
       Array.from({length:n},(_,i)=>domain[i%domain.length]),
       Array.from({length:n},(_,i)=>domain[domain.length-1-i%domain.length]),
+      // Share a long prefix, then diverge. Also exercise long runs, a
+      // return to a previous symbol and a zero in a noninitial position.
+      Array.from({length:n},(_,i)=>i<n-1?min:max),
+      Array.from({length:n},(_,i)=>i<n-2?min:i===n-2?max:zero),
+      Array.from({length:n},(_,i)=>i===Math.floor(n/2)?zero:max),
+      Array.from({length:n},(_,i)=>i<Math.floor(n/3)||i>=Math.floor(2*n/3)?min:max),
       ...blocks,
       ...Array.from({length:8},()=>Array.from({length:n},()=>domain[roll(domain.length)])),
     ];

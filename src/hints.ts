@@ -1,5 +1,5 @@
 import {foundationCampaign,foundationKey} from './foundations';
-import { type Mission, baseOrders, catalog } from './game';
+import { type Mission, baseOrders, catalog,lab628Orders,lab628Key } from './game';
 import { inputOrders } from './inputs';
 import {optimizedHints} from './optimization-hints';
 import {campaign5, campaign5Key} from './campaign5';
@@ -32,7 +32,8 @@ export function buy(earned: number, owned: Purchases, slot: string, tier: Tier) 
   const v5 = /^v5-order-(\d+)$/.exec(slot);
   const currentOrder = v5 && campaign5.has(Number(v5[1])) && campaign5Key(Number(v5[1])) === slot;
   const f=/^v623-order-(\d+)$/.exec(slot),foundationOrder=f&&foundationCampaign.has(Number(f[1]))&&foundationKey(Number(f[1]))===slot;
-  if (!currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
+  const l=/^v628-order-(\d+)$/.exec(slot),labOrder=l&&lab628Orders.has(Number(l[1]))&&lab628Key(Number(l[1]))===slot;
+  if (!labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
   const mask = owned[slot] ?? 0;
   if (mask & tier || balance(earned, owned) < tier) return;
   return { ...owned, [slot]: mask | tier };

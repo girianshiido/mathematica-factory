@@ -585,3 +585,29 @@ advertises which research could improve its solution.
 - All selected nominal machine references fail at least one reserve quota, so reserve remains an independent engineering target. Existing reserve quotas, mandatory quotas, objective values, processing times, research gates and all certification rules stay unchanged. Thirteen of the recalibrated reference factories can be further reduced by legitimate Constant Processor substitutions, physically verified; no contracts advertise which research is advantageous.
 - The previous certified floors and actual best counts remain valid; the profile's displayed grades and current compact/supply distinctions use the new targets. The score migration retains previously earned credits and does not invalidate commissioning, order identities, achievement history or saved layouts.
 - Offline reproduction: bundle and run `build-industry627.ts --industry 0 11` and `MF627_OUTPUT=/tmp/frontier627.json … --frontier 4 10`, then `compile-industry627.ts`. The compressed witness bank is imported only by offline generators and regression tests, not by the PWA. Every selected target is checked against the physical simulator at two sampling phases, along with archive compatibility and the three preserved-layout expansions.
+
+## 6.2.8 — Algorithmic Input Lab
+
+The current Input Lab contains **113 contracts**: 64 integer and mystery
+orders, 32 object orders, and 17 routing/congruence orders. Fourteen
+objectives replace weak or overlapping ones, rather than adding more levels.
+The pair-subtraction routing exercise is removed because Butterfly already
+teaches the same operation. The revised set includes signed balanced digits,
+a lattice-square census, modular inverses by extended Euclid, a variable
+binary rotation, and packet-wise polynomial evaluation. Nine new mystery
+rules exercise number theory, binary algorithms and stateful processing.
+Mystery rules are not disclosed in the order list; the five free probes
+remain available. New independent mystery batches use 12 practice inputs,
+then certify the whole domain. History certification additionally tests
+late changes after a shared prefix, repeated runs and a return to a previous
+symbol. All fourteen three-star targets are based on ordinary, physically
+routed factories that pass independent certification at two source cadences;
+they are not claims of mathematical optimality.
+
+Existing changed Lab contracts use separate edition-specific save keys:
+earned progression, credit milestones, and historical achievements remain,
+while the new objective requires a new certificate. Hint purchases on
+replaced or retired Lab contracts are refunded. Old objectives are not
+selectable in the Lab. Calendar dates already playable through December 27,
+2026 retain their original contract; later dates use the updated Lab when
+applicable. Backups continue to recognize the original save slots.

@@ -709,9 +709,9 @@
       }
       const a2 = stack.pop();
       if (token === "rec") {
-        const seq3 = [num(0), num(1)];
-        for (let j = 2; j < count; j++) seq3.push(add(mul(a2[j], seq3[j - 1]), mul(b2[j], seq3[j - 2])));
-        stack.push(seq3);
+        const seq4 = [num(0), num(1)];
+        for (let j = 2; j < count; j++) seq4.push(add(mul(a2[j], seq4[j - 1]), mul(b2[j], seq4[j - 2])));
+        stack.push(seq4);
         continue;
       }
       stack.push(a2.slice(0, b2.length).map((v2, i2) => op(token, v2, b2[i2])));
@@ -725,7 +725,7 @@
     const three2 = t3(i2 + 6, "3"), two2 = t3(9 - i2, "2");
     const a2 = ["2 3 add", "3 3 mul 1 sub", "2 3 mul 1 add", "3 sq 2 add", "3 sq 1 add", "2 sq 3 mul 1 add"][i2];
     const b2 = ["3", "2 3 add", "3 sq", "2 cube", "3 2 mul 1 add", "3 sq 2 add"][i2];
-    const make5 = (base2, power2) => base2 + [" sq", " cube", " sq sq", " sq cube", " cube cube", " cube sq sq"][power2];
+    const make6 = (base2, power2) => base2 + [" sq", " cube", " sq sq", " sq cube", " cube cube", " cube sq sq"][power2];
     const power = [2, 3, 4, 6, 9, 12][i2];
     const unit2 = a2 + " " + b2 + " i mul add";
     const shift3 = "X " + b2 + " sub";
@@ -739,10 +739,10 @@
         three2 + " " + two2 + " add 3 2 add mul",
         three2 + " " + two2 + " mul 3 3 mul 1 add mul 1 add"
       ][i2],
-      make5(a2 + " " + b2 + " div", i2) + " " + b2 + " inv add",
-      make5(unit2, i2) + " " + unit2 + " conj add",
-      make5(shift3, i2) + " " + a2 + " X mul add",
-      make5(left + " " + right + " mul", i2)
+      make6(a2 + " " + b2 + " div", i2) + " " + b2 + " inv add",
+      make6(unit2, i2) + " " + unit2 + " conj add",
+      make6(shift3, i2) + " " + a2 + " X mul add",
+      make6(left + " " + right + " mul", i2)
     ][d];
     const hint = [
       "Use powers of 3 and 2. Try 3^" + (i2 + 6) + " and 2^" + (9 - i2) + " as intermediate values.",
@@ -1577,6 +1577,218 @@
     return unrestricted || !controlIds.includes(id2) || controlGroups.some((g2) => g2.wins <= wins && g2.ids.includes(id2));
   }
 
+  // src/lab628-pars.ts
+  var lab628Pars = { "11": 9, "36": 29, "37": 48, "44": 31, "57": 35, "58": 36, "59": 36, "61": 21, "63": 37, "64": 50, "66": 34, "67": 36, "69": 19, "110": 12 };
+
+  // src/lab628.ts
+  var seq = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, i2) => a2 + i2);
+  var grid = (a2, b2, c6, d) => seq(a2, b2).flatMap((x2) => (c6 === void 0 ? [0] : seq(c6, d)).map((y2) => [x2, y2]));
+  var mod = (a2, b2) => (a2 % b2 + b2) % b2;
+  var rows = (...xs) => xs.map((x2) => [x2, 0]);
+  var make2 = (slot2, t3) => [slot2, { ...t3, par: lab628Pars[slot2] ?? 1 }];
+  var mystery = (slot2, domain3, range3, examples, evaluate, lead, hint, pair2 = false, history2 = false) => make2(slot2, {
+    name: (history2 ? "Silent stream " : "Black box ") + String(history2 ? slot2 - 68 : slot2 - 56).padStart(2, "0"),
+    goal: history2 ? "Infer the sequence" : "Infer the rule",
+    brief: history2 ? "Each probe starts with empty memory. Reproduce the output at every position, including repeated values and changes of history." : "Infer the transformation and reproduce it for all " + domain3.length + " admissible inputs.",
+    box: examples,
+    domain: domain3,
+    range: range3,
+    pair: pair2,
+    history: history2,
+    batchSize: history2 ? 24 : 12,
+    evaluate,
+    lead,
+    hint,
+    outputs: ["Result"]
+  });
+  var choose = (n4, k) => {
+    let r3 = 1;
+    for (let i2 = 1; i2 <= k; i2++) r3 = r3 * (n4 - i2 + 1) / i2;
+    return r3;
+  };
+  var lab628Tasks = new Map([
+    make2(11, {
+      name: "Balanced ternary",
+      goal: "X = 3Q + R \xB7 R \u2208 {\u22121,0,1}",
+      pair: false,
+      domain: grid(-40, 40),
+      range: "\u221240 \u2264 X \u2264 40.",
+      cases: rows(-40, -2, -1, 0, 1, 2, 40),
+      outputs: ["Balanced quotient", "Balanced digit"],
+      brief: "Decompose each signed input X uniquely as 3Q + R with R equal to \u22121, 0 or 1. Send Q to D1 and R to D2.",
+      lead: "Shift the ordinary Euclidean interval by one unit.",
+      hint: "Q = (X+1) div 3. Share Q between D1 and the product 3Q. Subtract this product from X for D2.",
+      evaluate: (x2) => {
+        for (const r3 of [-1, 0, 1]) if ((x2 - r3) % 3 === 0) return [(x2 - r3) / 3, r3];
+        throw Error("No balanced digit");
+      }
+    }),
+    make2(36, {
+      name: "Square census",
+      goal: "Count axis-aligned squares in an X \xD7 Y grid",
+      pair: true,
+      domain: grid(0, 15, 0, 15),
+      range: "0 \u2264 X,Y \u2264 15.",
+      cases: [[0, 7], [1, 1], [3, 2], [2, 3], [4, 4], [15, 15]],
+      outputs: ["Number of squares"],
+      brief: "An X by Y rectangular grid consists of unit squares. Count all axis-aligned squares of every positive integer side length, including overlapping ones. Neither input is necessarily larger.",
+      lead: "For each size k, count its possible horizontal and vertical positions. Sum the resulting quadratic in k.",
+      hint: "Let m=min(X,Y), M=max(X,Y). The sum of (m\u2212k+1)(M\u2212k+1) for k=1\u2026m simplifies to m(m+1)(3M\u2212m+1)/6. Handle the two input orders before applying the formula.",
+      evaluate: (x2, y2) => [seq(1, Math.min(x2, y2)).reduce((s2, k) => s2 + (x2 - k + 1) * (y2 - k + 1), 0)]
+    }),
+    make2(37, {
+      name: "Modular locksmith",
+      goal: "XU \u2261 1 (mod Y) \xB7 1 \u2264 U < Y",
+      pair: true,
+      domain: grid(1, 11, 2, 12).filter(([x2, y2]) => x2 < y2 && seq(1, y2 - 1).some((u2) => x2 * u2 % y2 === 1)),
+      range: "2 \u2264 Y \u2264 12; 1 \u2264 X < Y; gcd(X,Y)=1.",
+      cases: [[1, 12], [5, 8], [7, 11], [11, 12], [3, 7], [7, 12]],
+      outputs: ["Modular inverse"],
+      brief: "Recover the unique positive modular inverse U of X modulo Y. The modulus changes with every row. All inputs are coprime; divisions must remain safe after Euclid terminates.",
+      lead: "Track the coefficient of X in the Euclidean remainder sequence. When a remainder equals 1, its coefficient is a modular inverse.",
+      hint: "Start with r\u2080=Y,r\u2081=X and coefficients s\u2080=0,s\u2081=1. Use q=r\u2080 div d and r\u2082=r\u2080 mod d, where d=r\u2081+Tester(r\u2081,0). Set s\u2082=s\u2080\u2212q\xB7s\u2081 and iterate three times. Multiply each coefficient by Tester(its remainder,1), add the four selected terms and reduce modulo Y.",
+      evaluate: (x2, y2) => [seq(1, y2 - 1).find((u2) => x2 * u2 % y2 === 1)]
+    }),
+    make2(44, {
+      name: "Barrel rotator",
+      goal: "Rotate X left by Y bits \xB7 4-bit word",
+      pair: true,
+      domain: grid(0, 15, 0, 3),
+      range: "0 \u2264 X \u2264 15; 0 \u2264 Y \u2264 3.",
+      cases: [[9, 1], [9, 2], [9, 3], [15, 0], [0, 2], [8, 1]],
+      outputs: ["Rotated word"],
+      brief: "Rotate the four binary digits of X cyclically to the left by Y positions. Leading zeros participate. For example, rotating 1001 by 1 gives 0011.",
+      lead: "Rotate by one and by two in separate stages. The two bits of Y control whether each stage is used.",
+      hint: "For k=1,2, let R(W,k) = (2^k W) mod 16 + (W div 2^(4\u2212k)). Start with W=X. Set W \u2190 W + b(R(W,k)\u2212W), where b is the corresponding bit of Y.",
+      evaluate: (x2, y2) => [parseInt((x2.toString(2).padStart(4, "0") + x2.toString(2).padStart(4, "0")).slice(y2, y2 + 4), 2)]
+    }),
+    mystery(
+      57,
+      grid(0, 8, 0, 8).filter(([x2, y2]) => y2 <= x2),
+      "0 \u2264 Y \u2264 X \u2264 8.",
+      [[0, 0], [2, 1], [3, 1], [4, 2], [5, 2], [8, 4]],
+      (x2, y2) => [choose(x2, y2) % 3],
+      "Think about the rows of Pascal\u2019s triangle, but look for a repeating pattern rather than constructing the whole triangle.",
+      "This is C(X,Y) mod 3. Split each number into two ternary digits. Lucas\u2019s theorem says to multiply the two small binomial residues modulo 3. For each digit pair a,b: return 1 if b=0 or a=b (count the overlap once); return 2 if a=2,b=1; otherwise return 0.",
+      true
+    ),
+    mystery(
+      58,
+      grid(0, 31),
+      "0 \u2264 X \u2264 31.",
+      [[0], [3], [5], [7], [10], [21]],
+      (x2) => [x2.toString(2).match(/1+/g)?.length ?? 0],
+      "The answer depends on the boundaries between groups of binary digits, not simply on the number of ones.",
+      "Count runs of ones in the five-bit word. Starting with a leading 0, add b(1\u2212p) for each bit b and its more significant neighbour p."
+    ),
+    mystery(
+      59,
+      grid(0, 15),
+      "0 \u2264 X \u2264 15.",
+      [[0], [1], [2], [3], [7], [15]],
+      (x2) => [seq(0, 31).find((w2) => seq(0, 4).reduce((s2, j) => s2 + (w2 >> j & 1) * (-2) ** j, 0) === x2)],
+      "The output still consists of bits, but advancing a position reverses its sign.",
+      "Encode X in base \u22122, with digits 0 and 1, and interpret those digits as an ordinary binary output word. Repeatedly take r=W mod 2 and replace W by \u2212(W div 2). Five bits suffice."
+    ),
+    mystery(
+      61,
+      grid(0, 3, 0, 5),
+      "0 \u2264 X < 4; 0 \u2264 Y < 6.",
+      [[0, 0], [1, 1], [3, 5], [2, 3], [0, 4], [3, 0]],
+      (x2, y2) => [seq(0, 11).find((n4) => n4 % 4 === x2 && n4 % 6 === y2) ?? -1],
+      "Look for two periodic clocks that cannot always show the requested readings simultaneously.",
+      "Find the least nonnegative n satisfying n mod 4=X and n mod 6=Y, or \u22121 if impossible. Let d=X\u2212Y, k=(d div 2) mod 3. Then n=X+4k whenever d is even. Gate n+1 by Tester(d mod 2,0), then subtract 1.",
+      true
+    ),
+    mystery(
+      63,
+      grid(0, 6, 0, 7),
+      "0 \u2264 X \u2264 6; 0 \u2264 Y \u2264 7.",
+      [[0, 0], [2, 3], [3, 2], [4, 4], [5, 5], [6, 7]],
+      (x2, y2) => [Number(BigInt(x2) ** BigInt(y2) % 7n)],
+      "The second input controls repeated multiplication. Identical outputs recur in cycles.",
+      "Compute X^Y mod 7 by repeated squaring. For each binary digit b of Y use factor 1+b(A\u22121), where A is X, X\xB2 mod 7 or X\u2074 mod 7. Multiply the factors and take the remainder modulo 7. The zeroth power is 1, including 0^0.",
+      true
+    ),
+    mystery(
+      64,
+      grid(0, 7, 0, 7),
+      "0 \u2264 X, Y \u2264 7.",
+      [[0, 7], [1, 6], [2, 3], [3, 3], [5, 7], [6, 6]],
+      (x2, y2) => {
+        let v2 = 0;
+        for (let j = 0; j < 3; j++) if (y2 & 1 << j) v2 ^= x2 << j;
+        return [v2];
+      },
+      "Try powers of two, then try values whose ordinary products would contain binary carries.",
+      "Multiply the binary polynomials over F\u2082: use bit products, combine terms of equal degree modulo 2, and pack the five coefficients as binary digits. Never carry into the next position.",
+      true
+    ),
+    mystery(
+      66,
+      grid(1, 16),
+      "1 \u2264 X \u2264 16.",
+      [[1], [2], [3], [4], [8], [16]],
+      (x2) => {
+        let a2 = 1, k = 0;
+        do {
+          a2 = a2 * x2 % 17;
+          k++;
+        } while (a2 !== 1);
+        return [k];
+      },
+      "Repeat multiplication modulo a prime. What is special about returning to 1?",
+      "This is the multiplicative order of X modulo 17. Fermat implies it divides 16. Compute the residues of X\xB2, X\u2074 and X\u2078 by successive squaring. Send 16 \u2212 8[X\u2078=1] \u2212 4[X\u2074=1] \u2212 2[X\xB2=1] \u2212 [X=1]."
+    ),
+    mystery(
+      67,
+      grid(0, 999),
+      "0 \u2264 X \u2264 999.",
+      [[0], [9], [18], [123], [567], [999]],
+      (x2) => {
+        const s2 = String(x2).padStart(3, "0");
+        for (let d = 0; d < 10; d++) {
+          const total = [...s2 + String(d)].reduce((a2, c6, i2) => {
+            let n4 = Number(c6) * (i2 % 2 ? 1 : 2);
+            return a2 + (n4 > 9 ? n4 - 9 : n4);
+          }, 0);
+          if (total % 10 === 0) return [d];
+        }
+        throw Error("No checksum");
+      },
+      "The decimal positions have alternating weights, and doubling a large digit folds its two decimal digits back together.",
+      "This is the Luhn check digit for a three-digit number padded with zeros. Let a,b,c be the hundreds, tens and units. Define F(d)=2d\u22129(d div 5). The output is (\u2212F(a)\u2212b\u2212F(c)) mod 10."
+    ),
+    mystery(
+      69,
+      grid(0, 2),
+      "0 \u2264 X \u2264 2.",
+      [[0, 1, 0, 2, 0, 1], [2, 2, 1, 2, 1, 0]],
+      (x2, _y, h2) => [h2.filter((r3) => r3.input[0] === x2).length],
+      "Repeated symbols affect the result even when other symbols have appeared in between.",
+      "Create three one-hot gates Tester(X,0), Tester(X,1), Tester(X,2). Accumulate each flag separately. Multiply each running count by its current flag, then sum the three products.",
+      false,
+      true
+    ),
+    make2(110, {
+      name: "Packet evaluator",
+      goal: "(a,b,c,t) \u2192 (at\xB2 + bt + c) mod 5",
+      history: true,
+      domain: grid(-5, 5),
+      range: "\u22125 \u2264 X \u2264 5. Each packet contains four consecutive items.",
+      outputs: ["Polynomial residue"],
+      routing: { period: 4, active: (row, lane2) => row % 4 === 3 && lane2 === 0, origins: (row) => [row - 3, row - 2, row - 1, row] },
+      brief: "Read a stream as successive packets (a,b,c,t). Evaluate the quadratic ax\xB2+bx+c at the packet\u2019s own argument t and deliver its nonnegative residue modulo 5. Exactly one result per packet.",
+      lead: "Recover the four channels, then use Horner\u2019s rule. The argument varies with every packet.",
+      hint: "Use three Distributors to recover a,b,c,t. Copy t once. Evaluate (a\xB7t+b)\xB7t+c, then take Remainder by 5.",
+      evaluate: (_x, _y, h2) => {
+        if (h2.length % 4) return [0];
+        const [a2, b2, c6, t3] = h2.slice(-4).map((r3) => r3.input[0]);
+        return [mod(a2 * t3 * t3 + b2 * t3 + c6, 5)];
+      }
+    })
+  ]);
+
   // src/routing-lab.ts
   var domain = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => [lo + i2, 0]);
   var last = (r3, n4) => r3.slice(-n4).map((x2) => x2.input[0]);
@@ -1715,8 +1927,8 @@
   var routingSlots = routingTasks.map((_, i2) => 105 + i2);
 
   // src/congruence-lab.ts
-  var mod = (x2, m3) => (x2 % m3 + m3) % m3;
-  var is = (x2, m3, r3) => mod(x2, m3) === r3;
+  var mod2 = (x2, m3) => (x2 % m3 + m3) % m3;
+  var is = (x2, m3, r3) => mod2(x2, m3) === r3;
   var one = (xs) => xs.map((x2) => [x2, 0]);
   var domain2 = (lo, hi) => one(Array.from({ length: hi - lo + 1 }, (_, i2) => lo + i2));
   var pairs = (lo, hi) => domain2(lo, hi).flatMap(([x2]) => domain2(lo, hi).map(([y2]) => [x2, y2]));
@@ -1844,7 +2056,7 @@
       outputs: ["Reconstructed integer"],
       domain: Array.from({ length: 5 }, (_, x2) => Array.from({ length: 7 }, (_2, y2) => [x2, y2])).flat(),
       cases: [[0, 0], [4, 6], [4, 0], [0, 6], [1, 1], [2, 3], [3, 5]],
-      evaluate: (x2, y2) => [mod(21 * x2 + 15 * y2, 35)]
+      evaluate: (x2, y2) => [mod2(21 * x2 + 15 * y2, 35)]
     },
     route(
       "Triple residue sieve",
@@ -1876,9 +2088,9 @@
   var congruenceSlots = congruenceTasks.map((_, i2) => 113 + i2);
 
   // src/laboratory.ts
-  var seq = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => i2 + lo);
+  var seq2 = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i2) => i2 + lo);
   function scope(hi, pair2 = false, lo = 0) {
-    const xs = seq(lo, hi);
+    const xs = seq2(lo, hi);
     const domain3 = xs.flatMap((x2) => (pair2 ? xs : [0]).map((y2) => [x2, y2]));
     return { domain: domain3, pair: pair2, range: lo + " \u2264 " + (pair2 ? "X, Y" : "X") + " \u2264 " + hi + "." };
   }
@@ -1893,7 +2105,7 @@
     return n4;
   }
   function factors(x2) {
-    return seq(1, x2).filter((d) => x2 % d === 0).length;
+    return seq2(1, x2).filter((d) => x2 % d === 0).length;
   }
   var stream = { ...scope(9), history: true };
   var word = scope(15, true);
@@ -2001,7 +2213,7 @@
       "Sum all positive integers at most X that are divisible by 3 or 5. Count each integer only once.",
       "Whole arithmetic progressions can be summed in a few operations. Which terms overlap?",
       "For d = 3, 5 and 15 set n = X div d and S(d) = dn(n+1) div 2. Send S(3) + S(5) \u2212 S(15).",
-      (x2) => [seq(1, x2).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
+      (x2) => [seq2(1, x2).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
       one2([0, 3, 5, 15, 30])
     ),
     task2(
@@ -2116,7 +2328,7 @@
       "Treat X as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
       "Start from the most significant bit. Each 1 in the Gray word toggles the decoded bit.",
       "Copy the first bit. Each next decoded bit is the sum of the preceding decoded bit and the incoming Gray bit modulo 2. " + bitHint,
-      (x2) => [seq(0, 31).find((n4) => gray(n4) === x2)],
+      (x2) => [seq2(0, 31).find((n4) => gray(n4) === x2)],
       one2([0, 1, 3, 7, 16, 31])
     ),
     task2(
@@ -2144,7 +2356,7 @@
       "Build a six-bit word. From most significant to least significant, use X\u2082 Y\u2082 X\u2081 Y\u2081 X\u2080 Y\u2080.",
       "Each pair of digits forms one base-four digit.",
       "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating X and Y.",
-      (x2, y2) => [seq(0, 2).reduce((s2, i2) => s2 + ((x2 >> i2 & 1) * 2 + (y2 >> i2 & 1)) * 4 ** i2, 0)],
+      (x2, y2) => [seq2(0, 2).reduce((s2, i2) => s2 + ((x2 >> i2 & 1) * 2 + (y2 >> i2 & 1)) * 4 ** i2, 0)],
       pairs2
     )
   ];
@@ -2231,11 +2443,11 @@
   ];
   var PROBES = 5;
   function query(task3, values) {
-    const rows = [];
+    const rows2 = [];
     const samples2 = task3.history ? values.map((x2) => [x2]) : [values];
     return samples2.map((input) => {
-      rows.push({ input });
-      return task3.evaluate(input[0], input[1] ?? 0, rows)[0];
+      rows2.push({ input });
+      return task3.evaluate(input[0], input[1] ?? 0, rows2)[0];
     });
   }
   function probeError(task3, history2, values) {
@@ -2448,17 +2660,17 @@
   var additions = [...easy, ...bits, ...others, ...boxes];
   var sections = [
     {
-      name: "Basics",
-      ids: [1, 8, 11, 12],
-      intro: "Four warm-ups. Blue stations send ten numbers each. Choose any section to skip ahead."
+      name: "Foundations",
+      ids: [1, 8, 12, 11],
+      intro: "Start with remainder, shipment rounding, Euclidean division and balanced digits. Choose any section to skip ahead."
     },
     {
-      name: "Arithmetic",
+      name: "Number theory",
       ids: [33, 34, 35, 36, 13, 14, 37, 15, 16, 38, 39, 17],
       intro: "Build one circuit for every input. Check bounds and edge cases in the batch log."
     },
     {
-      name: "Binary Logic",
+      name: "Bit algorithms",
       ids: [40, 49, 23, 41, 42, 43, 44, 45, 46, 47, 48, 50],
       intro: "Use integer machines to process bits. All words are unsigned, including leading zeros."
     },
@@ -2468,30 +2680,30 @@
       intro: "Test extreme cases and build reusable stages. Crossings are free."
     },
     {
-      name: "Streams",
+      name: "State & memory",
       ids: [56, 28, 54, 55, 29, 30, 31, 32],
       intro: "Each answer depends on earlier rows. Lag returns the previous value, starting at zero."
     },
     {
       name: "Mystery Lab",
-      ids: seq(57, 68),
+      ids: seq2(57, 68),
       intro: "Study six examples. Choose five more inputs yourself. Your factory must pass every possible case."
     },
     {
       name: "Mystery Streams",
-      ids: seq(69, 72),
+      ids: seq2(69, 72),
       intro: "Probe with a sequence of up to six values. Reproduce the rule on independent longer hidden streams."
     }
   ];
   var integerSectionCount = sections.length;
   sections.push(
-    { name: "Rationals", ids: seq(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
-    { name: "Complex numbers", ids: seq(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
-    { name: "Polynomials", ids: seq(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
-    { name: "Matrices", ids: seq(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
+    { name: "Rationals", ids: seq2(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
+    { name: "Complex numbers", ids: seq2(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
+    { name: "Polynomials", ids: seq2(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
+    { name: "Matrices", ids: seq2(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
   );
   var routingSection = sections.length;
-  sections.push({ name: "Stream routing", ids: routingSlots, intro: "Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research." });
+  sections.push({ name: "Stream routing", ids: routingSlots.filter((s2) => s2 !== 107), intro: "Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research." });
   var congruenceSection = sections.length;
   sections.push({ name: "Congruences", ids: congruenceSlots, intro: "Check simultaneous congruences, route or sieve variable inputs, and reconstruct residues using the Chinese remainder theorem. Every admissible input is independently validated." });
   var labIds = sections.flatMap((s2) => s2.ids);
@@ -2500,7 +2712,7 @@
   function range(start2, end) {
     return Array.from({ length: end - start2 + 1 }, (_, i2) => start2 + i2);
   }
-  function grid(xs, ys = [0], accept2 = (x2, y2) => true) {
+  function grid2(xs, ys = [0], accept2 = (x2, y2) => true) {
     return xs.flatMap((x2) => ys.filter((y2) => accept2(x2, y2)).map((y2) => [x2, y2]));
   }
   function digits(n4) {
@@ -2509,15 +2721,15 @@
   function twiceArea(a2, b2, c6 = [0, 0]) {
     return (a2[0] - c6[0]) * (b2[1] - c6[1]) - (a2[1] - c6[1]) * (b2[0] - c6[0]);
   }
-  function pairs3(rows, f2) {
+  function pairs3(rows2, f2) {
     let answer = 0;
-    for (let j = 1; j < rows.length; j++) for (let i2 = 0; i2 < j; i2++) answer += f2(rows[i2].input, rows[j].input);
+    for (let j = 1; j < rows2.length; j++) for (let i2 = 0; i2 < j; i2++) answer += f2(rows2[i2].input, rows2[j].input);
     return answer;
   }
-  var xy = grid(range(-3, 3), range(-3, 3));
+  var xy = grid2(range(-3, 3), range(-3, 3));
   var points = { pair: true, domain: xy, history: true, range: "\u22123 \u2264 X, Y \u2264 3." };
-  var byte = { domain: grid(range(0, 255)), range: "0 \u2264 X \u2264 255." };
-  var decimal = { domain: grid(range(100, 999)), range: "100 \u2264 X \u2264 999." };
+  var byte = { domain: grid2(range(0, 255)), range: "0 \u2264 X \u2264 255." };
+  var decimal = { domain: grid2(range(100, 999)), range: "100 \u2264 X \u2264 999." };
   var advanced = [
     {
       name: "Lowest terms",
@@ -2525,7 +2737,7 @@
       par: 34,
       pair: true,
       range: "1 \u2264 Y \u2264 X \u2264 12.",
-      domain: grid(range(1, 12), range(1, 12), (x2, y2) => y2 <= x2),
+      domain: grid2(range(1, 12), range(1, 12), (x2, y2) => y2 <= x2),
       cases: [
         [8, 5],
         [12, 4],
@@ -2548,7 +2760,7 @@
       par: 17,
       pair: true,
       range: "0 \u2264 X < 7 and 0 \u2264 Y < 9.",
-      domain: grid(range(0, 6), range(0, 8)),
+      domain: grid2(range(0, 6), range(0, 8)),
       cases: [
         [6, 8],
         [0, 0],
@@ -2570,7 +2782,7 @@
       goal: "Prime \u2192 1, composite \u2192 0",
       par: 26,
       range: "11 \u2264 X \u2264 120.",
-      domain: grid(range(11, 120)),
+      domain: grid2(range(11, 120)),
       cases: [
         [11, 0],
         [49, 0],
@@ -2590,7 +2802,7 @@
       par: 93,
       pair: true,
       range: "0 \u2264 Y \u2264 X \u2264 49.",
-      domain: grid(range(0, 49), range(0, 49), (x2, y2) => y2 <= x2),
+      domain: grid2(range(0, 49), range(0, 49), (x2, y2) => y2 <= x2),
       cases: [
         [25, 2],
         [10, 3],
@@ -2619,7 +2831,7 @@
       par: 14,
       pair: true,
       range: "\u221212 \u2264 X, Y \u2264 12.",
-      domain: grid(range(-12, 12), range(-12, 12)),
+      domain: grid2(range(-12, 12), range(-12, 12)),
       cases: [
         [-12, 12],
         [12, -12],
@@ -2638,7 +2850,7 @@
       par: 17,
       pair: true,
       range: "\u221224 \u2264 X \u2264 24 and 1 \u2264 Y \u2264 8.",
-      domain: grid(range(-24, 24), range(1, 8)),
+      domain: grid2(range(-24, 24), range(1, 8)),
       cases: [
         [-5, 2],
         [-3, 2],
@@ -2660,7 +2872,7 @@
       goal: "Four Collatz steps",
       par: 56,
       range: "1 \u2264 X \u2264 128.",
-      domain: grid(range(1, 128)),
+      domain: grid2(range(1, 128)),
       cases: [
         [1, 0],
         [16, 0],
@@ -2681,7 +2893,7 @@
       goal: "Fewest 4s and 7s",
       par: 32,
       range: "0 \u2264 X \u2264 99.",
-      domain: grid(range(0, 99)),
+      domain: grid2(range(0, 99)),
       cases: [
         [0, 0],
         [8, 0],
@@ -2704,7 +2916,7 @@
       goal: "Josephus \xB7 step 2",
       par: 68,
       range: "1 \u2264 X \u2264 63.",
-      domain: grid(range(1, 63)),
+      domain: grid2(range(1, 63)),
       cases: [
         [1, 0],
         [16, 0],
@@ -2814,7 +3026,7 @@
       goal: "Invert Cantor pairing",
       par: 91,
       range: "0 \u2264 X \u2264 119.",
-      domain: grid(range(0, 119)),
+      domain: grid2(range(0, 119)),
       cases: [
         [0, 0],
         [1, 0],
@@ -2847,7 +3059,7 @@
       par: 6,
       history: true,
       range: "X is 0 or 1.",
-      domain: grid([0, 1]),
+      domain: grid2([0, 1]),
       cases: [
         [1, 0],
         [0, 0],
@@ -2858,7 +3070,7 @@
       brief: "After each row, count all index pairs i < j seen so far with X\u1D62 = 1 and X\u2C7C = 0. Include the current row. Restart at zero for each batch.",
       lead: "A new 1 never creates an inversion. How many new pairs does a 0 create?",
       hint: "Split X. Use Accumulator in Sum mode to count the ones. Multiply that count by 1 \u2212 X, then accumulate this product on a second machine.",
-      evaluate: (_x, _y, rows) => [pairs3(rows, (a2, b2) => Number(a2[0] > b2[0]))]
+      evaluate: (_x, _y, rows2) => [pairs3(rows2, (a2, b2) => Number(a2[0] > b2[0]))]
     },
     {
       name: "Spread meter",
@@ -2866,7 +3078,7 @@
       par: 11,
       history: true,
       range: "\u22129 \u2264 X \u2264 9.",
-      domain: grid(range(-9, 9)),
+      domain: grid2(range(-9, 9)),
       cases: [
         [3, 0],
         [3, 0],
@@ -2876,7 +3088,7 @@
       brief: "After every row, sum (X\u1D62 \u2212 X\u2C7C)\xB2 over all pairs i < j seen so far. The first result is zero. Include repeated values as separate rows.",
       lead: "Expand the squares and collect equal terms. Three running totals suffice.",
       hint: "Use Sum accumulators for n = \u03A31, S = \u03A3X and Q = \u03A3(X\xB2). Send nQ \u2212 S\xB2. The counter can come from an ordinary source of 1s.",
-      evaluate: (_x, _y, rows) => [pairs3(rows, (a2, b2) => (a2[0] - b2[0]) ** 2)]
+      evaluate: (_x, _y, rows2) => [pairs3(rows2, (a2, b2) => (a2[0] - b2[0]) ** 2)]
     },
     {
       name: "Surveyor",
@@ -2893,11 +3105,11 @@
       brief: "Each pair (X,Y) is a displacement from your last position, starting at (0,0). After each step, close the path to the origin and send twice its signed area. Counterclockwise is positive. Keep walking from the last position.",
       lead: "Each step contributes one oriented triangle. The closing edge to the origin contributes zero.",
       hint: "Accumulate X and Y as coordinates A and B. At each row, form AY \u2212 BX with the current displacement. Accumulate that difference. Using the updated position works since XY \u2212 YX cancels.",
-      evaluate: (_x, _y, rows) => {
+      evaluate: (_x, _y, rows2) => {
         let a2 = 0, b2 = 0, s2 = 0;
         for (const {
           input: [x2, y2]
-        } of rows) {
+        } of rows2) {
           s2 += a2 * y2 - b2 * x2;
           a2 += x2;
           b2 += y2;
@@ -2920,7 +3132,7 @@
       brief: "Treat each row as a vector. For all pairs i < j received so far, sum the squares of the areas of their parallelograms. Send the new total after every row.",
       lead: "Expand (X\u1D62Y\u2C7C \u2212 X\u2C7CY\u1D62)\xB2. A determinant of order two collects all the pairs at once.",
       hint: "Accumulate A = \u03A3X\xB2, B = \u03A3XY and C = \u03A3Y\xB2 on three lines. Send AC \u2212 B\xB2. Do not square a sum in place of summing the squares.",
-      evaluate: (_x, _y, rows) => [pairs3(rows, (a2, b2) => twiceArea(a2, b2) ** 2)]
+      evaluate: (_x, _y, rows2) => [pairs3(rows2, (a2, b2) => twiceArea(a2, b2) ** 2)]
     },
     {
       name: "Triangle census",
@@ -2937,10 +3149,10 @@
       brief: "Treat each row as a point. After every row, sum the squares of the doubled areas of all triangles formed by three distinct row indices i < j < k. Send zero for the first two rows. A unit right triangle contributes 1.",
       lead: "Lift each point to the vector (1,X,Y). The determinant of three such vectors is twice the signed area. Apply Cauchy\u2013Binet.",
       hint: "Use six running sums n = \u03A31, A = \u03A3X, B = \u03A3Y, C = \u03A3X\xB2, D = \u03A3XY, E = \u03A3Y\xB2. Expand the Gram determinant as n(CE \u2212 D\xB2) \u2212 A(AE \u2212 BD) + B(AD \u2212 BC).",
-      evaluate: (_x, _y, rows) => {
+      evaluate: (_x, _y, rows2) => {
         let s2 = 0;
-        for (let k = 2; k < rows.length; k++)
-          s2 += pairs3(rows.slice(0, k), (a2, b2) => twiceArea(a2, b2, rows[k].input) ** 2);
+        for (let k = 2; k < rows2.length; k++)
+          s2 += pairs3(rows2.slice(0, k), (a2, b2) => twiceArea(a2, b2, rows2[k].input) ** 2);
         return [s2];
       }
     }
@@ -3304,7 +3516,7 @@
           const j = roll(i2 + 1);
           [hidden[i2], hidden[j]] = [hidden[j], hidden[i2]];
         }
-      this.rows = Array.from({ length: hidden?.length ?? batchLength(task3) }, (_, i2) => {
+      this.rows = Array.from({ length: hidden ? Math.min(hidden.length, batchLength(task3)) : batchLength(task3) }, (_, i2) => {
         let x2 = task3.fixed?.[i2] ?? (task3.signed && i2 % 2 === 0 ? -(1 + roll(999)) : task3.pair ? 1 + roll(999) : roll(1e3));
         let y2 = task3.pair ? 2 + roll(38) : 0;
         if (task3.euclid) {
@@ -3465,36 +3677,36 @@
     const p4 = pairSumProduct(a2, b2, kind, integer3);
     return rule(name2, p4.goal, a2, lead, p4.test, b2);
   };
-  var seq2 = "1 sum";
+  var seq3 = "1 sum";
   var rec = "2 1 rec";
   var fib = "1 1 rec";
   var alt = "1 2 sub prod";
   var S = (a2) => a2 + " sum";
   var P2 = (a2) => a2 + " prod";
   var delta = (a2) => a2 + " delta";
-  var q2 = plus2(sq2(seq2), times2("2", seq2));
-  var r = plus2(rec, seq2);
+  var q2 = plus2(sq2(seq3), times2("2", seq3));
+  var r = plus2(rec, seq3);
   var F = times2(plus2("X", "1"), E(2));
   var G = times2(sq2("X"), E(-1));
   var H = plus2(E(2), E(-1));
   var L = times2(plus2(sq2("X"), "1"), E(1));
   var seqOrder = [
-    job("Triangular packing", s("Triangular stream", S(seq2), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq2(seq2), "Square the same counting stream."), s("Tetrahedral stream", S(S(seq2)), "Accumulate the triangular output once more.")),
-    job("Binomial tower", s("Cube sequence", cube(seq2), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq2)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq2))), "Differentiate the previous stream once more.")),
+    job("Triangular packing", s("Triangular stream", S(seq3), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq2(seq3), "Square the same counting stream."), s("Tetrahedral stream", S(S(seq3)), "Accumulate the triangular output once more.")),
+    job("Binomial tower", s("Cube sequence", cube(seq3), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq3)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq3))), "Differentiate the previous stream once more.")),
     job("Pell transmission", s("Pell terms", rec, "Identify the second-order recurrence from the first terms."), s("Pell partial sums", S(rec), "Branch before accumulating."), s("Pell increments", delta(rec), "Use one recurrence to feed the original and the difference unit.")),
-    job("Factorial gearbox", s("Factorial", P2(seq2), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq2, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq2(P2(seq2)), "The first exported product can supply the squared stream.")),
-    job("Signed accumulator", s("Alternating squares", times2(sq2(seq2), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S(times2(sq2(seq2), alt)), "Accumulate the signed values, not the magnitudes.")),
+    job("Factorial gearbox", s("Factorial", P2(seq3), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq3, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq2(P2(seq3)), "The first exported product can supply the squared stream.")),
+    job("Signed accumulator", s("Alternating squares", times2(sq2(seq3), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S(times2(sq2(seq3), alt)), "Accumulate the signed values, not the magnitudes.")),
     job("Finite-difference recovery", s("Quadratic signal", q2, "A single counter provides both n\xB2 and 2n."), s("Linear increments", delta(q2), "The differences of the quadratic signal are linear."), s("Cumulative increments", S(delta(q2)), "A running sum recovers a translated copy of the original stream.")),
     job("Geometric bridge", s("Amplified clock", plus2(P2("2"), P2("3")), "Two product accumulators provide two exponential signals."), s("Interference clock", minus2(P2("3"), P2("2")), "Reverse the sign of one combination."), s("Compound clock", times2(P2("2"), P2("3")), "The product is itself a geometric progression.")),
-    job("Harmonic moment", s("Harmonic sum", S(inv3(seq2)), "Generate consecutive reciprocals before summing."), s("Second moment", S(sq2(inv3(seq2))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq2), "The same rational stream is exported directly.")),
-    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq2), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq2)), "Take forward differences only after the two streams have combined.")),
-    job("Complex oscillator", s("Rotating amplitude", times2(seq2, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq2, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq2, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
+    job("Harmonic moment", s("Harmonic sum", S(inv3(seq3)), "Generate consecutive reciprocals before summing."), s("Second moment", S(sq2(inv3(seq3))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq3), "The same rational stream is exported directly.")),
+    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq3), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq3)), "Take forward differences only after the two streams have combined.")),
+    job("Complex oscillator", s("Rotating amplitude", times2(seq3, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq3, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq3, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
     job("Gaussian growth", s("Gaussian signal", P2(plus2("1", "i")), "The modulus grows, while the phase advances by \u03C0/4."), s("Energy", P2(plus2("1", "i")) + " abs sq", "Squared modulus is an integer geometric sequence."), s("Conjugate signal", P2(plus2("1", "i")) + " conj", "Conjugate each original value.")),
     job("Polynomial inventory", s("Polynomial powers", P2(shift(-2)), "Keep multiplying by the same shifted linear factor."), s("Slopes", D(P2(shift(-2))), "Differentiate each polynomial object, not the sequence index."), s("Finite differences", delta(P2(shift(-2))), "The other branch subtracts consecutive polynomial objects.")),
     job("Noncommuting clock", s("Forward clock", P2(plus2("I", "E12")), "A unipotent matrix gives linear growth in its upper entry."), s("Reverse clock", P2(plus2("I", "E21")), "The lower shear is the transpose of the upper shear."), s("Ordered assembly", times2(P2(plus2("I", "E12")), P2(plus2("I", "E21"))), "The two ordered streams must combine at matching indices.")),
     job("Matrix recurrence", s("Fibonacci power", P2(plus2(plus2("E12", "E21"), "E22")), "A fixed matrix generates Fibonacci entries."), s("Trace clock", P2(plus2(plus2("E12", "E21"), "E22")) + " tr", "Trace gives the Lucas sequence with the corresponding offset."), s("Determinant clock", P2(plus2(plus2("E12", "E21"), "E22")) + " det", "The determinant alternates. A cheaper independent sequence may suffice.")),
     job("Cauchy sequence", s("Mixed recurrence", r, "Construct a linear drift and an independent recurrence."), s("Running sum", S(r), "A common intermediate supplies the accumulating branch."), s("Second difference", delta(delta(r)), "Two finite differences remove the linear drift.")),
-    job("Clockworks dispatch", s("Integer clock", plus2(S(sq2(seq2)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div2(seq2, plus2(seq2, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq2, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq2, P2("i")), "Reuse the counter with a periodic signal."))
+    job("Clockworks dispatch", s("Integer clock", plus2(S(sq2(seq3)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div2(seq3, plus2(seq3, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq3, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq3, P2("i")), "Reuse the counter with a periodic signal."))
   ];
   var funcOrder = [
     job("Response and slope", s("Response", F, "Build one exponential polynomial."), s("First derivative", D(F), "Reuse the response before differentiation."), s("Integral from zero", J(F), "A definite primitive is a different branch of the same function.")),
@@ -3620,12 +3832,12 @@
       job("Matrix polynomial network", s("Second power", sq2(A0), "Build a single transmission matrix."), s("Shifted polynomial", plus2(minus2(sq2(A0), times2(n(7), A0)), "I"), "A polynomial in the same matrix can be reduced using Cayley\u2013Hamilton."), s("Inverse response", inv3(plus2(minus2(sq2(A0), times2(n(7), A0)), "I")), "Invert the shifted operator."))
     ],
     [
-      job("Cumulative cubes", s("Cube clock", cube(plus2(seq2, "2")), "Start the counter at three."), s("Cumulative clock", S(cube(plus2(seq2, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq2, "2"))), "Take finite differences on the same input.")),
+      job("Cumulative cubes", s("Cube clock", cube(plus2(seq3, "2")), "Start the counter at three."), s("Cumulative clock", S(cube(plus2(seq3, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq3, "2"))), "Take finite differences on the same input.")),
       job("Recurrence bridge", s("Recurrence", "3 2 rec", "Infer the coefficients from the initial terms."), s("Running recurrence", S("3 2 rec"), "Reuse one recurrence."), s("Second difference", delta(delta("3 2 rec")), "Differentiate the stream twice.")),
       job("Compound interest", s("Ratio growth", P2(frac(3, 2)), "Generate an exact geometric progression."), s("Accumulated growth", S(P2(frac(3, 2))), "Sum each successive term."), s("Discount clock", inv3(P2(frac(3, 2))), "Use the reciprocal of each term.")),
-      job("Alternating drift", s("Signed signal", times2(plus2(sq2(seq2), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S(times2(plus2(sq2(seq2), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq2(times2(plus2(sq2(seq2), "3"), alt)), "Squaring removes the alternating sign.")),
-      job("Vector clock", s("Complex orbit", P2(z(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z(2, 1)) + " re", seq2), "Combine the real channel with a counter.")),
-      job("Rational telescoping", s("Rational increment", inv3(times2(seq2, plus2(seq2, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S(inv3(times2(seq2, plus2(seq2, "1")))), "The sum telescopes to a rational function of the index.")),
+      job("Alternating drift", s("Signed signal", times2(plus2(sq2(seq3), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S(times2(plus2(sq2(seq3), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq2(times2(plus2(sq2(seq3), "3"), alt)), "Squaring removes the alternating sign.")),
+      job("Vector clock", s("Complex orbit", P2(z(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z(2, 1)) + " re", seq3), "Combine the real channel with a counter.")),
+      job("Rational telescoping", s("Rational increment", inv3(times2(seq3, plus2(seq3, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S(inv3(times2(seq3, plus2(seq3, "1")))), "The sum telescopes to a rational function of the index.")),
       job("Polynomial pulse train", s("Power stream", P2(plus2("X", "3")), "Repeated polynomial multiplication raises the degree."), s("Derivative stream", D(P2(plus2("X", "3"))), "Differentiate each polynomial separately."), s("Second difference stream", delta(delta(P2(plus2("X", "3")))), "Compare objects two index steps apart.")),
       job("Ordered matrix clocks", s("Upper powers", P2(shear(2)), "Use the powers of a fixed shear."), s("Lower powers", P2(shear(3, false)), "Use a second shear."), s("Matrix commutators", minus2(times2(P2(shear(2)), P2(shear(3, false))), times2(P2(shear(3, false)), P2(shear(2)))), "Combine both synchronized streams in both orders."))
     ],
@@ -3648,7 +3860,7 @@
   // src/daily-structure.ts
   var familyCount = 12;
   var variantCount = 5;
-  var mod2 = (a2, b2) => B2(a2, b2, "mod");
+  var mod3 = (a2, b2) => B2(a2, b2, "mod");
   var quo2 = (a2, b2) => B2(a2, b2, "quo");
   var C2 = (a2, b2) => B2(a2, b2, "comp");
   var T = (a2) => a2 + " trans";
@@ -3668,7 +3880,7 @@
   var p = (a2, b2) => times2(shift(a2), shift(b2));
   var comp2 = (a2) => C2(a2, times2(n(-1), "X"));
   var sum3 = (a2, b2, c6) => plus2(plus2(a2, b2), c6);
-  var make2 = (d, t3, j) => {
+  var make3 = (d, t3, j) => {
     const k = 3 + j, a2 = k + 2, b2 = k + 4, h2 = 2 + j, L3 = n(a2), R5 = n(b2);
     const u2 = frac(a2, 2 * k + 1), w2 = frac(b2, 2 * k + 3), g2 = z(a2, -k), f2 = z(k, b2);
     const U3 = times2(sq2(shift(k)), shift(-2)), V = times2(shift(-k), shift(3));
@@ -3683,7 +3895,7 @@
           case 0:
             return rr("Bounded Diophantine freight", "" + (x2 + 2) + "A + " + (x2 + 3) + "B = 1; |A| \u2264 " + (x2 + 3) + "; A > 0", n(x2 + 2), "Back-substitute the Euclidean algorithm.", (a3, b3) => positive2(a3) && int(b3) && integerValue(a3) <= BigInt(x2 + 3) && eq(add(mul(num(x2 + 2), a3), mul(num(x2 + 3), b3)), num(1)), n(-(x2 + 1)));
           case 1:
-            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo2(target, n(q5)), "Divide the common payload."], ["Checksum", mod2(target, n(q5)), "Take the remainder."]);
+            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo2(target, n(q5)), "Divide the common payload."], ["Checksum", mod3(target, n(q5)), "Take the remainder."]);
           case 2: {
             const m3 = 2 * k + 1, nn = 2 * k + 3, scale2 = k + 1, aa = m3 * scale2, bb = nn * scale2;
             return rr("GCD\u2013LCM pair", "gcd(A,B)=" + scale2 + "; lcm(A,B)=" + m3 * nn * scale2 + "; A+B=" + (aa + bb) + "; 0<A<B", n(aa), "Remove the common divisor before factoring.", (a3, b3) => positive2(a3) && positive2(b3) && cmp2(a3, b3) && gcd3(integerValue(a3), integerValue(b3)) === BigInt(scale2) && integerValue(a3) * integerValue(b3) === BigInt(m3 * nn * scale2 * scale2) && same(add(a3, b3), n(aa + bb)), n(bb));
@@ -3708,7 +3920,7 @@
           }
           case 9: {
             const m3 = 2 * k + 1, N4 = (k + 1) * m3 * m3 + (k - 1) * m3 + k;
-            return jobs("Nested radix decoder", ["Packed radix blocks", n(N4), "Reconstruct the encoded word."], ["First digit", mod2(n(N4), n(m3)), "Remainder in the chosen base."], ["Second digit", mod2(quo2(n(N4), n(m3)), n(m3)), "Peel off one block."], ["Leading digit", quo2(quo2(n(N4), n(m3)), n(m3)), "Peel off a second block."]);
+            return jobs("Nested radix decoder", ["Packed radix blocks", n(N4), "Reconstruct the encoded word."], ["First digit", mod3(n(N4), n(m3)), "Remainder in the chosen base."], ["Second digit", mod3(quo2(n(N4), n(m3)), n(m3)), "Peel off one block."], ["Leading digit", quo2(quo2(n(N4), n(m3)), n(m3)), "Peel off a second block."]);
           }
           case 10: {
             const m3 = 5 * k + 2, nn = 3 * k + 1;
@@ -3867,7 +4079,7 @@
             return jobs("Matrix polynomial response", ["Operator", plus2(sq2(A4), times2(n(k), A4)), "A single matrix supplies its square and linear term."], ["Inverse response", inv3(plus2(sq2(A4), times2(n(k), A4))), "Invert that response."], ["Trace response", tr2(plus2(sq2(A4), times2(n(k), A4))), "Measure the same response."]);
         }
       case 5: {
-        const clock = plus2(seq2, n(k)), recur = n(k) + " " + n(h2) + " rec", geom = P2(frac(k + 1, k)), osc = times2(clock, P2("i")), poly = P2(shift(-h2)), mat3 = P2(shear(k));
+        const clock = plus2(seq3, n(k)), recur = n(k) + " " + n(h2) + " rec", geom = P2(frac(k + 1, k)), osc = times2(clock, P2("i")), poly = P2(shift(-h2)), mat3 = P2(shear(k));
         switch (t3) {
           case 0:
             return jobs("Figurate dispatch", ["Triangular clock", S(clock), "Accumulate the shifted counter."], ["Tetrahedral clock", S(S(clock)), "Accumulate the first output."], ["Squares", sq2(clock), "Square the same counter."]);
@@ -3892,7 +4104,7 @@
           case 10:
             return jobs("Harmonic moments", ["Harmonic increments", inv3(clock), "Invert the shifted counter."], ["Harmonic moment", S(inv3(clock)), "Accumulate reciprocals."], ["Second moment", S(sq2(inv3(clock))), "Square before accumulation."]);
           default:
-            return jobs("Mixed-radix timing", ["Remainder clock", mod2(clock, n(k)), "Take the cyclic remainder of the counter."], ["Block clock", quo2(clock, n(k)), "Use the Euclidean quotient."], ["Reconstructed clock", clock, "Export the unsplit counter too."]);
+            return jobs("Mixed-radix timing", ["Remainder clock", mod3(clock, n(k)), "Take the cyclic remainder of the counter."], ["Block clock", quo2(clock, n(k)), "Use the Euclidean quotient."], ["Reconstructed clock", clock, "Export the unsplit counter too."]);
         }
       }
       default:
@@ -3939,7 +4151,7 @@
   var structuralKey = (d, f2, j) => d + ":" + f2 + ":" + j;
   function structuralMission(d, f2, j) {
     const key2 = structuralKey(d, f2, j);
-    return make59(d, make2(d, f2, j), key2, structuralPars[key2] ?? 1);
+    return make59(d, make3(d, f2, j), key2, structuralPars[key2] ?? 1);
   }
   function structuralPosition(d, round) {
     const f2 = (round * [1, 5, 7, 11, 5, 7, 11][d] + d * 3) % familyCount;
@@ -3971,7 +4183,8 @@
   function structuralLab(round) {
     const f2 = (round * 7 + 4) % familyCount, j = (Math.floor(round / familyCount) * 2 + f2 * 3) % variantCount;
     const labSlot = dailyLabFamilies[f2][j];
-    const order3 = labSlot <= 104 ? inputOrders[labSlot - 1] : labSlot <= 112 ? routingOrders[labSlot - 105] : congruenceOrders[labSlot - 113];
+    const replacement = lab628Tasks.get(labSlot);
+    const order3 = replacement ? inputMission(replacement) : labSlot <= 104 ? inputOrders[labSlot - 1] : labSlot <= 112 ? routingOrders[labSlot - 105] : congruenceOrders[labSlot - 113];
     return { ...order3, labSlot, difficulty: order3.par <= 10 ? 1 : order3.par <= 20 ? 2 : order3.par <= 35 ? 3 : order3.par <= 50 ? 4 : 5 };
   }
 
@@ -4485,6 +4698,7 @@
     return { ...order3, difficulty: size(order3.par) };
   }
   var qualityDayStart = "2026-12-27";
+  var lab628DayStart = "2026-12-28";
   var structuralDayStart = "2027-03-01";
   function daily(date) {
     if (!validDate(date) || date < firstDay) throw Error("Invalid calendar date");
@@ -4497,7 +4711,10 @@
     }
     const round = Math.floor((dayOffset(date) - dayOffset(qualityDayStart)) / 8);
     const selected2 = domain3 < 7 && round >= 0 ? qualityDays[domain3]?.[round] : void 0;
-    return selected2 ? { ...selected2, difficulty: size(selected2.par) } : legacyDaily(date);
+    if (selected2) return { ...selected2, difficulty: size(selected2.par) };
+    const original = legacyDaily(date);
+    const replacement = date >= lab628DayStart && original.labSlot ? lab628Tasks.get(original.labSlot) : void 0;
+    return replacement ? { ...inputMission(replacement), labSlot: original.labSlot, difficulty: size(replacement.par) } : original;
   }
 
   // src/game.ts
@@ -4768,6 +4985,8 @@
   var levels = [...baseOrders, ...inputOrders, ...industrialOrders, ...routingOrders, ...congruenceOrders, ...logisticsOrders, ...logisticsRevisionOrders, ...workshopOrders, signalExchange];
   var labSlotIndex = (slot2) => slot2 <= inputOrders.length ? baseOrders.length + slot2 - 1 : routingStart + slot2 - inputOrders.length - 1;
   var labSlotNumber = (index) => index >= routingStart ? inputOrders.length + index - routingStart + 1 : index - baseOrders.length + 1;
+  var lab628Orders = new Map([...lab628Tasks].map(([slot2, t3]) => [labSlotIndex(slot2), inputMission(t3)]));
+  var lab628Key = (i2) => "v628-order-" + i2;
   var sandbox = {
     name: "Open workshop",
     d: 6,
@@ -5197,10 +5416,10 @@
             if (!prev) continue;
             v2 = op("sub", a2, prev);
           } else if (n4.id === "rec") {
-            const seq3 = n4.seq ??= [];
-            v2 = seq3.length < 2 ? num(seq3.length) : add(mul(a2, seq3[1]), mul(b2, seq3[0]));
-            seq3.push(v2);
-            if (seq3.length > 2) seq3.shift();
+            const seq4 = n4.seq ??= [];
+            v2 = seq4.length < 2 ? num(seq4.length) : add(mul(a2, seq4[1]), mul(b2, seq4[0]));
+            seq4.push(v2);
+            if (seq4.length > 2) seq4.shift();
           } else if (n4.id === "test") v2 = num(eq(a2, b2) ? 1 : 0);
           else if (n4.id === "compare") v2 = compare(a2, b2, n4.mode ?? 0);
           else if (n4.id === "selector") v2 = flag(condition) ? a2 : b2;
@@ -6020,8 +6239,8 @@
   var campaign5 = /* @__PURE__ */ new Map();
   var pilotIndex = (d, phase2) => d * 32 + 16 + phase2;
   var campaign5Key = (i2) => "v5-order-" + i2;
-  var activeOrderKey = (i2) => foundationCampaign.has(i2) ? foundationKey(i2) : campaign5.has(i2) ? campaign5Key(i2) : revised.has(i2) ? revisionKey(i2) : orderKey(i2);
-  var activeMission = (i2, base2) => foundationCampaign.get(i2) ?? campaign5.get(i2) ?? revised.get(i2) ?? base2;
+  var activeOrderKey = (i2) => lab628Orders.has(i2) ? lab628Key(i2) : foundationCampaign.has(i2) ? foundationKey(i2) : campaign5.has(i2) ? campaign5Key(i2) : revised.has(i2) ? revisionKey(i2) : orderKey(i2);
+  var activeMission = (i2, base2) => lab628Orders.get(i2) ?? foundationCampaign.get(i2) ?? campaign5.get(i2) ?? revised.get(i2) ?? base2;
   function challengeMission(d, i2, ch) {
     const budget = campaign5Pars[i2]?.machines ?? 1, count = i2 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
@@ -6701,7 +6920,7 @@
   };
 
   // src/scoring.ts
-  var scoreVersion = 43;
+  var scoreVersion = 44;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -6751,6 +6970,15 @@
       let best;
       try {
         best = recordOf(JSON.parse(store.getItem(key2 + foundationKey(i2)) ?? "null"));
+      } catch {
+      }
+      if (best !== void 0) records2[i2] = records2[i2] ?? best;
+      grades2[i2] = Math.max(grades2[i2], rating(best, m3));
+    }
+    for (const [i2, m3] of lab628Orders) {
+      let best;
+      try {
+        best = currentRecordOf(JSON.parse(store.getItem(key2 + lab628Key(i2)) ?? "null"), m3);
       } catch {
       }
       if (best !== void 0) records2[i2] = records2[i2] ?? best;
@@ -6946,6 +7174,12 @@
         Array.from({ length: n4 }, (_, i2) => i2 % 2 ? min : max),
         Array.from({ length: n4 }, (_, i2) => domain3[i2 % domain3.length]),
         Array.from({ length: n4 }, (_, i2) => domain3[domain3.length - 1 - i2 % domain3.length]),
+        // Share a long prefix, then diverge. Also exercise long runs, a
+        // return to a previous symbol and a zero in a noninitial position.
+        Array.from({ length: n4 }, (_, i2) => i2 < n4 - 1 ? min : max),
+        Array.from({ length: n4 }, (_, i2) => i2 < n4 - 2 ? min : i2 === n4 - 2 ? max : zero2),
+        Array.from({ length: n4 }, (_, i2) => i2 === Math.floor(n4 / 2) ? zero2 : max),
+        Array.from({ length: n4 }, (_, i2) => i2 < Math.floor(n4 / 3) || i2 >= Math.floor(2 * n4 / 3) ? min : max),
         ...blocks,
         ...Array.from({ length: 8 }, () => Array.from({ length: n4 }, () => domain3[roll(domain3.length)]))
       ];
@@ -7295,11 +7529,12 @@
   }
   var currentCatalogue;
   var currentKeys = () => currentCatalogue ??= new Map(levels.flatMap((m3, i2) => visibleOrder(i2) ? [[activeOrderKey(i2), { mission: activeMission(i2, m3), index: i2 }]] : []));
+  var previousLabKeys = () => new Map([...lab628Orders.keys(), labSlotIndex(107)].map((i2) => [orderKey(i2), levels[i2]]));
   var frontierKey = (stage) => "growth-phase-" + stage;
   function validAchievementLedger(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-    const entries = Object.entries(value), keys = currentKeys();
-    return entries.length <= 2e4 && entries.every(([key2, mask]) => (keys.has(key2) || /^growth-phase-\d+$/.test(key2) && validGrowthStage(Number(key2.slice(13))) && frontierKey(Number(key2.slice(13))) === key2 || /^daily\d{4}-\d{2}-\d{2}$/.test(key2) && validDate(key2.slice(5)) && key2.slice(5) >= firstDay) && typeof mask === "number" && Number.isInteger(mask) && mask > 0 && mask <= allBits && (!(mask & 64) || !!masteryChallenge(key2, keys.get(key2)?.mission.name ?? "")));
+    const entries = Object.entries(value), keys = currentKeys(), old = previousLabKeys();
+    return entries.length <= 2e4 && entries.every(([key2, mask]) => (keys.has(key2) || old.has(key2) || /^growth-phase-\d+$/.test(key2) && validGrowthStage(Number(key2.slice(13))) && frontierKey(Number(key2.slice(13))) === key2 || /^daily\d{4}-\d{2}-\d{2}$/.test(key2) && validDate(key2.slice(5)) && key2.slice(5) >= firstDay) && typeof mask === "number" && Number.isInteger(mask) && mask > 0 && mask <= allBits && (!(mask & 64) || !!masteryChallenge(key2, keys.get(key2)?.mission.name ?? "")));
   }
   function scoreAwards(m3, best) {
     if (best === void 0 || !Number.isSafeInteger(best) || best < 0) return 0;
@@ -7414,6 +7649,11 @@
       addAwards(result, key2, oldMask(key2) & 63 | recordedAwards(mission2, s2, key2));
       if (!priorEvidence && s2.masteryEvidence) persist?.(key2, s2);
     }
+    for (const [key2, mission2] of previousLabKeys()) {
+      const s2 = read2(key2);
+      if (!s2 || recordOf(s2) === void 0) continue;
+      addAwards(result, key2, oldMask(key2) & 63 | recordedAwards(mission2, s2, key2));
+    }
     for (const full of keys) {
       if (!full.startsWith(prefix2)) continue;
       const key2 = full.slice(prefix2.length), iso = key2.slice(5);
@@ -7446,6 +7686,8 @@
       const m3 = order3.mission;
       return { title: m3.name, kind: m3.logistics ? "Logistics Lab" : m3.task ? "Input Lab" : m3.industrial && !m3.foundry ? "Industrial Contracts" : "Campaign" };
     }
+    const old = previousLabKeys().get(key2);
+    if (old) return { title: old.name, kind: "Previously earned \xB7 Input Lab" };
     if (key2.startsWith("growth-phase-") && validGrowthStage(Number(key2.slice(13)))) return { title: growthOrders[Number(key2.slice(13))].name, kind: "Industrial Frontier" };
     if (/^daily\d{4}-\d{2}-\d{2}$/.test(key2) && validDate(key2.slice(5))) return { title: key2.slice(5), kind: "Daily challenge" };
   }
@@ -7605,10 +7847,10 @@
     }
     return [...floor3, ...result];
   }
-  function blueprintArray(cells, columns, rows, gap3) {
-    if (!cells.length || cells.some(fixed) || !integer2(columns, 1, 8) || !integer2(rows, 1, 8) || !integer2(gap3, 0, 12) || cells.length * columns * rows > constructionLimit) return;
+  function blueprintArray(cells, columns, rows2, gap3) {
+    if (!cells.length || cells.some(fixed) || !integer2(columns, 1, 8) || !integer2(rows2, 1, 8) || !integer2(gap3, 0, 12) || cells.length * columns * rows2 > constructionLimit) return;
     const module = normalizeBlock(cells), { width, height } = dimensions(module), result = [];
-    for (let y2 = 0; y2 < rows; y2++) for (let x2 = 0; x2 < columns; x2++) for (const c6 of cloneCells(module))
+    for (let y2 = 0; y2 < rows2; y2++) for (let x2 = 0; x2 < columns; x2++) for (const c6 of cloneCells(module))
       result.push({ ...c6, x: c6.x + x2 * (width + gap3), y: c6.y + y2 * (height + gap3) });
     return result;
   }
@@ -7965,6 +8207,7 @@
   for (const [i2, m3] of revised) ordersBySlot.set(revisionKey(i2), m3);
   for (const [i2, m3] of campaign5) ordersBySlot.set(campaign5Key(i2), m3);
   for (const [i2, m3] of foundationCampaign) ordersBySlot.set(foundationKey(i2), m3);
+  for (const [i2, m3] of lab628Orders) ordersBySlot.set(lab628Key(i2), m3);
   var orderSlots = new Set(ordersBySlot.keys());
   var dateSlot = (s2) => /^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s2) && validDate(s2.slice(-10));
   var reviewStage = (s2) => {
@@ -8225,7 +8468,8 @@
     const v5 = /^v5-order-(\d+)$/.exec(slot2);
     const currentOrder = v5 && campaign5.has(Number(v5[1])) && campaign5Key(Number(v5[1])) === slot2;
     const f2 = /^v623-order-(\d+)$/.exec(slot2), foundationOrder = f2 && foundationCampaign.has(Number(f2[1])) && foundationKey(Number(f2[1])) === slot2;
-    if (!currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    const l = /^v628-order-(\d+)$/.exec(slot2), labOrder = l && lab628Orders.has(Number(l[1])) && lab628Key(Number(l[1])) === slot2;
+    if (!labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
     const mask = owned[slot2] ?? 0;
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
@@ -8580,9 +8824,9 @@
   }
   function notation(v2, expand4 = false) {
     if (v2.k !== "m" && v2.k !== "row") return str(v2);
-    const rows = v2.k === "m" ? 2 : 1;
+    const rows2 = v2.k === "m" ? 2 : 1;
     const cells = v2.v.map(([n4, d]) => String(n4) + (d === 1n ? "" : "/" + d));
-    const description = (rows === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
+    const description = (rows2 === 2 ? "Matrix. Row one, " : "Row vector, ") + cells.slice(0, 2).join(", ") + (rows2 === 2 ? ". Row two, " + cells.slice(2).join(", ") : "");
     const content = arrayFrame(v2.v.map(entry2).join(""), description);
     if (!expand4) return content;
     return '<button class="view-array" data-a="magnify" title="Enlarge" aria-label="Enlarge ' + description + '">' + content + "</button>";
@@ -8866,7 +9110,7 @@
     return canvas.toDataURL();
   }
   function arrayChip(v2, x2, y2, zoom2) {
-    const rows = v2.k === "m" ? 2 : 1;
+    const rows2 = v2.k === "m" ? 2 : 1;
     const fraction = v2.v.some(([, d]) => d !== 1n);
     const cells = v2.v.map(([n4, d]) => [String(n4).replace("-", "\u2212"), String(d)]);
     const digits2 = Math.max(...cells.flat().map((n4) => n4.length));
@@ -8874,7 +9118,7 @@
     const full = size2 * zoom2 >= 8 && size2 >= 10;
     const rowHeight = full ? fraction ? 29 : 21 : 14;
     const column = full ? Math.max(20, Math.ceil(digits2 * size2 * 0.62) + 5) : 14;
-    const w2 = 2 * column + 25, h2 = rows * rowHeight + 10;
+    const w2 = 2 * column + 25, h2 = rows2 * rowHeight + 10;
     c5.save();
     c5.translate(x2, y2 - 4);
     rect(-w2 / 2, -h2 / 2 + 6, w2, h2, 7, "#16222665");
@@ -8889,7 +9133,7 @@
       c5.stroke();
     }
     cells.forEach(([a2, b2], i2) => {
-      const px = (i2 % 2 - 0.5) * column, py = (Math.floor(i2 / 2) - (rows - 1) / 2) * rowHeight;
+      const px = (i2 % 2 - 0.5) * column, py = (Math.floor(i2 / 2) - (rows2 - 1) / 2) * rowHeight;
       if (!full) rect(px - 3.8, py - 3.8, 7.6, 7.6, 1.3, ink);
       else if (b2 === "1") label(a2, px, py + 0.5, size2, ink, column - 2, "Mono");
       else {
@@ -9210,7 +9454,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.6";
+  var version = "6.2.8";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -9232,7 +9476,7 @@
     if (label2) label2.textContent = dataStore.status;
   }
   dataStore.onChange = refreshStorageStatus;
-  var floor2 = (i2) => i2 === growthId ? growthFloor(mission.growthStage ?? 0) : i2 === -2 && mission.task ? terminals(mission.task) : i2 === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i2);
+  var floor2 = (i2) => i2 === growthId ? growthFloor(mission.growthStage ?? 0) : mission.task ? terminals(mission.task) : i2 === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i2);
   var fresh = (i2) => ({ cells: floor2(i2), count: 0, done: false });
   var isV5 = () => id >= 0 && (campaign5.has(id) && slot === campaign5Key(id) || foundationCampaign.has(id) && slot === foundationKey(id));
   var isRevised = () => isV5() || id >= 0 && revised.has(id) && slot === revisionKey(id);
@@ -9499,6 +9743,13 @@
     purchases = read("hints", {});
     let refunded = false;
     for (const i2 of foundationCampaign.keys()) {
+      const k = orderKey(i2);
+      if (purchases[k]) {
+        delete purchases[k];
+        refunded = true;
+      }
+    }
+    for (const i2 of [...lab628Orders.keys(), labSlotIndex(107)]) {
       const k = orderKey(i2);
       if (purchases[k]) {
         delete purchases[k];
@@ -10224,7 +10475,7 @@
     $("edits").children[1].disabled = !redo.length;
     world.style.cursor = relocating || tool !== "pan" ? "crosshair" : "grab";
   }
-  function choose(t3) {
+  function choose2(t3) {
     const cursor = !copyMode && !relocating && !gesture ? hover : void 0;
     cancelCopy();
     cancelRelocation();
@@ -10331,7 +10582,7 @@
     show(
       "Input Lab",
       '<div class="row">' + btn("menu", "Factory map", "", "outline") + "<b>" + completedLab() + " / " + labIds.length + '</b></div><div class="lab-groups">' + btn("labTab0", "Integer Lab<small>" + won(labIds.slice(0, 64)) + " / 64</small>", "", "outline " + (!objectGroup && !routingGroup ? "chosen" : "")) + btn("labTab" + integerSectionCount, "Object Lab<small>" + won(labIds.slice(64, 96)) + " / 32</small>", "", "outline " + (objectGroup ? "chosen" : "")) + btn("labTab" + routingSection, "Routing Lab<small>" + won(sections.slice(routingSection).flatMap((s2) => s2.ids)) + " / " + sections.slice(routingSection).reduce((n4, s2) => n4 + s2.ids.length, 0) + "</small>", "", "outline " + (routingGroup ? "chosen" : "")) + '</div><div class="lab-tabs">' + sections.map((s2, i2) => ({ s: s2, i: i2 })).filter(({ i: i2 }) => routingGroup ? i2 >= routingSection : objectGroup ? i2 >= integerSectionCount && i2 < routingSection : i2 < integerSectionCount).map(({ s: s2, i: i2 }) => btn("labTab" + i2, s2.name + "<small>" + won(s2.ids) + " / " + s2.ids.length + "</small>", "", "outline " + (labTab === i2 ? "chosen" : ""))).join("") + '</div><p class="lab-intro">' + part.intro + "</p>" + part.ids.map((slot2) => {
-        const index = labIndex(slot2), m3 = levels[index], n4 = labIds.indexOf(slot2) + 1;
+        const index = labIndex(slot2), m3 = activeMission(index, levels[index]), n4 = labIds.indexOf(slot2) + 1;
         return btn("load" + index, "<b>" + (n4 ? String(n4).padStart(2, "0") : "A" + slot2) + "</b><span>" + esc(m3.name) + "<small>" + esc(m3.goal) + ' \xB7 <span class="par-tag">\u2605\u2605\u2605 \u2264 ' + m3.par + "</span></small></span><em>" + stars(index) + "</em>", "", "level " + (id === index ? "chosen" : ""));
       }).join("")
     );
@@ -10366,7 +10617,7 @@
         e.preventDefault();
         const raw2 = (k) => $("probe" + k).value.trim();
         const xs = t3.history ? raw2("X").split(/[\s,]+/) : t3.pair ? [raw2("X"), raw2("Y")] : [raw2("X")];
-        const values = xs.map((v2) => /^\d+$/.test(v2) ? Number(v2) : NaN);
+        const values = xs.map((v2) => /^-?\d+$/.test(v2) ? Number(v2) : NaN);
         const problem = probeError(t3, probes, values);
         if (problem) {
           $("probeMessage").textContent = problem;
@@ -10458,17 +10709,17 @@
     const solved = best !== void 0;
     const count = Array.from(solvedDays).filter((key3) => key3.slice(-10, -3) === month && currentDaySolved(key3.slice(-10))).length;
     const nav = (action, text, title2, enabled) => enabled ? btn(action, text, title2, "outline") : '<button class="outline" disabled>' + text + "</button>";
-    let grid3 = '<div class="date-grid">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w2) => "<small>" + w2 + "</small>").join("") + "<i></i>".repeat(start2);
+    let grid4 = '<div class="date-grid">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w2) => "<small>" + w2 + "</small>").join("") + "<i></i>".repeat(start2);
     for (let day = 1; day <= days; day++) {
       const iso = month + "-" + String(day).padStart(2, "0");
       if (iso > today) {
-        grid3 += "<button disabled>" + day + "</button>";
+        grid4 += "<button disabled>" + day + "</button>";
         continue;
       }
       const done = currentDaySolved(iso);
       const started = !done && read("daily" + iso, null);
       const status = done ? "Solved" : started ? "Started" : "Unplayed";
-      grid3 += btn(
+      grid4 += btn(
         "pickDay" + iso,
         String(day) + (done ? "<i>\u2713</i>" : started ? "<i>\u2022</i>" : ""),
         dayLabel(iso) + " \xB7 " + calendarDomains[dayDomain(iso)] + " \xB7 " + status,
@@ -10479,7 +10730,7 @@
         ].join(" ")
       );
     }
-    grid3 += "</div>";
+    grid4 += "</div>";
     const preview = '<section class="date-card"><div class="row"><small>' + dayLabel(date) + " \xB7 " + domainLabel(m3) + "</small><b>" + ("Size " + m3.difficulty + "/5") + "</b></div><h3>" + esc(m3.name) + '</h3><div class="date-goal">' + (m3.lanes ? m3.lanes.map((l, i2) => '<div class="daily-shipment"><b>D' + (i2 + 1) + " \xB7 " + esc(l.name) + "</b><small>" + goalHTML(l) + "</small></div>").join("") : goalHTML(m3)) + '</div><div class="date-record"><span>' + thresholds(m3) + "</span><b>" + (best !== void 0 ? dayStars(best, m3.par) + (Number.isFinite(best) ? " Best " + best : " Solved") : saved ? "Started" : "") + '</b></div><div class="date-actions">' + btn(
       "playDate",
       solved ? "Replay" : saved ? "Resume" : date === today ? "Play today" : "Play challenge",
@@ -10488,7 +10739,7 @@
     ) + "</div></section>";
     show(
       "Daily calendar",
-      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid3 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i2) => '<option value="' + i2 + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.</p></div></div>'
+      '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' + nav("prevMonth", "\u2039", "Previous month", prev >= firstDay) + "<b>" + dayLabel(date, "month") + "</b>" + nav("nextMonth", "\u203A", "Next month", next <= today) + btn("today", "Today", "", "dark") + "</div>" + grid4 + '<div class="date-key"><b>\u2713 ' + count + ' solved</b><span>\u2022 Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' + calendarDomains.map((d, i2) => '<option value="' + i2 + '">' + d + "</option>").join("") + "</select></div></div><div>" + preview + '<p class="date-note">One hint credit per date. Replays keep your layout and best score.</p></div></div>'
     );
     const selector = $("highlightDomain");
     selector.onchange = () => {
@@ -10849,8 +11100,8 @@
     if (!mission.lanes) flowLane = -1;
     else if (flowLane >= mission.lanes.length) flowLane = -1;
     const selectedLane = mission.lanes ? flowLane : 0, scope2 = flowLane >= 0 && d ? d.scope(flowLane) : void 0;
-    const rows = mission.industrial ? reportDepots(t3) : [];
-    const row = rows.find((r3) => r3.lane === selectedLane);
+    const rows2 = mission.industrial ? reportDepots(t3) : [];
+    const row = rows2.find((r3) => r3.lane === selectedLane);
     const deficient = row ? row.priority === 0 : !!t3 && (selectedLane < 0 ? !t3.operationQualified : t3.counts[selectedLane] < mission.count || !!t3.rejectedByLane[selectedLane]);
     const status = (m3) => d.status(m3, flowLane);
     const all = d && d.ticks ? [...d.metrics.values()].filter((m3) => !scope2 || scope2.has(key(m3.x, m3.y))) : [];
@@ -11065,8 +11316,8 @@
     const option2 = reportOption();
     reportDataset = option2.id;
     const t3 = reportTest(), normal = normalMeasurement(), quota = reportQuotas(), live2 = reportDataset === "normal" ? industrialLiveCounts() : void 0;
-    const rows = reportDepots(t3), critical = rows.filter((r3) => r3.priority < 2), rest = rows.filter((r3) => r3.priority === 2);
-    const ready2 = live2 ? live2.filter((n4, i2) => n4 >= quota[i2]).length : rows.filter((r3) => r3.worst !== void 0 && r3.priority === 2).length;
+    const rows2 = reportDepots(t3), critical = rows2.filter((r3) => r3.priority < 2), rest = rows2.filter((r3) => r3.priority === 2);
+    const ready2 = live2 ? live2.filter((n4, i2) => n4 >= quota[i2]).length : rows2.filter((r3) => r3.worst !== void 0 && r3.priority === 2).length;
     const totalRate = t3?.mission.logistics?.minTotal ?? (reportDataset.startsWith("regime-") ? regimeSpec(mission.logistics, mission.logistics.regimes[Number(reportDataset.slice(7))]).minTotal : mission.logistics?.minTotal) ?? quota.reduce((a2, b2) => a2 + b2, 0);
     const tested = !!t3 && !t3.layoutError;
     const overall = normal ? '<div class="report-overall ' + (normal.qualified ? "pass" : "fail") + '"><b>' + (normal.qualified ? "\u2713 Commissioning passed" : "Commissioning failed") + "</b><small>" + normal.allWindows.length + " normal windows" + (normal.regimeTests.length ? " \xB7 " + normal.regimeTests.length + " additional regimes" : "") + " \xB7 " + (normal.rejected + normal.regimeTests.reduce((n4, r3) => n4 + r3.rejected, 0)) + " rejected</small>" + (normal.logisticsIssue ? "<small>" + esc(normal.logisticsIssue) + "</small>" : "") + "</div>" : "";
@@ -11304,7 +11555,7 @@
     return '<div class="terms">' + m3.stream.map((v2, i2) => "<div><small>" + (i2 + 1) + "</small>" + notation(v2) + "</div>").join("") + "</div>";
   }
   var engineeringWins = () => tree.total - tree.extra;
-  var researchProgress = () => ({ campaign: engineeringWins(), lab: labIds.filter((i2) => records[labIndex(i2)] !== void 0).length + completedAllLogistics(), industrial: records.slice(industrialStart, industrialEnd).filter((n4) => n4 !== void 0).length + records.slice(workshopStart).filter((n4) => n4 !== void 0).length, frontier: growthCredits, daily: solvedDays.size });
+  var researchProgress = () => ({ campaign: engineeringWins(), lab: labIds.filter((i2) => records[labIndex(i2)] !== void 0).length + Number(records[labIndex(107)] !== void 0) + completedAllLogistics(), industrial: records.slice(industrialStart, industrialEnd).filter((n4) => n4 !== void 0).length + records.slice(workshopStart).filter((n4) => n4 !== void 0).length, frontier: growthCredits, daily: solvedDays.size });
   function currentResearch() {
     const saved = read("research", []);
     return validResearch(saved) ? saved : [];
@@ -11681,7 +11932,7 @@
     }
     scaleUI();
   }
-  var grid2 = ({ x: x2, y: y2 }) => ({
+  var grid3 = ({ x: x2, y: y2 }) => ({
     x: Math.round((x2 - cam.x) / cam.s),
     y: Math.round((y2 - cam.y) / cam.s)
   });
@@ -12183,7 +12434,7 @@
     gesture = {
       start: p4,
       prev: p4,
-      last: grid2(p4),
+      last: grid3(p4),
       pan: !del && (tool === "pan" || e.button === 1 || e.shiftKey),
       del,
       drag: false
@@ -12202,7 +12453,7 @@
   };
   world.onpointermove = (e) => {
     if (e.pointerType === "mouse") mouseFloor = { x: e.clientX, y: e.clientY };
-    const p4 = { x: e.clientX, y: e.clientY }, g2 = gesture, cell = grid2(p4);
+    const p4 = { x: e.clientX, y: e.clientY }, g2 = gesture, cell = grid3(p4);
     if (!points3.has(e.pointerId)) {
       if (e.pointerType === "mouse") hover = { ...cell, id: tool, dir, res };
       return;
@@ -12233,7 +12484,7 @@
     if (g2.drag) {
       closeInspect();
       if (copyMode && !clipboard.length && !e.shiftKey) {
-        if (!corner) corner = grid2(g2.start);
+        if (!corner) corner = grid3(g2.start);
         hover = { ...cell, id: "pan", dir: 0 };
       } else if (copyMode || g2.pan || !g2.del && tool !== "belt") {
         cam.x += p4.x - g2.prev.x;
@@ -12242,7 +12493,7 @@
       } else if (g2.last.x !== cell.x || g2.last.y !== cell.y) {
         g2.before ??= snapshot();
         g2.draft ??= /* @__PURE__ */ new Map();
-        stroke(g2.last, cell, g2.del, grid2(g2.start));
+        stroke(g2.last, cell, g2.del, grid3(g2.start));
         g2.last = cell;
       }
     }
@@ -12260,7 +12511,7 @@
     gesture = void 0;
     if (!g2) return;
     if (g2.holding && relocating) {
-      const p4 = grid2({ x: e.clientX, y: e.clientY });
+      const p4 = grid3({ x: e.clientX, y: e.clientY });
       if (!sameTile(relocating, p4)) finishRelocation(p4);
       if (relocating) $("moveHint").textContent = "Tap a free tile \xB7 Cancel";
       return;
@@ -12270,7 +12521,7 @@
         dispatch("cancelBlock");
         return;
       }
-      if (!g2.drag || !clipboard.length && !e.shiftKey) copyAction(grid2({ x: e.clientX, y: e.clientY }));
+      if (!g2.drag || !clipboard.length && !e.shiftKey) copyAction(grid3({ x: e.clientX, y: e.clientY }));
       return;
     }
     if (g2.drag) {
@@ -12639,7 +12890,7 @@
         edit(replacing, raw2 ? { res: v2 } : { id: v2, mode: 0, flip: false, program: void 0, res: v2 === "constant" ? constantDefault : void 0 });
       else {
         if (raw2) res = v2;
-        choose(raw2 ? "src" : v2);
+        choose2(raw2 ? "src" : v2);
       }
       replacing = void 0;
       return;
@@ -13048,7 +13299,7 @@
           dir = (dir + 1) % 4;
           if (!catalog[tool]) tool = "belt";
           if (copyMode || relocating || selected) {
-            choose(tool);
+            choose2(tool);
             break;
           }
           if (hover && !copyMode && !relocating) hover = { ...hover, id: tool, dir, res };
@@ -13064,7 +13315,7 @@
         updateApp();
         break;
       default:
-        if (toolIDs.includes(a2)) choose(a2);
+        if (toolIDs.includes(a2)) choose2(a2);
     }
     scaleUI();
   }
@@ -13100,7 +13351,7 @@
     if (!length) return;
     cam.x -= distance * x2 / length;
     cam.y -= distance * y2 / length;
-    if (hover && mouseFloor) hover = { ...hover, ...grid2(mouseFloor) };
+    if (hover && mouseFloor) hover = { ...hover, ...grid3(mouseFloor) };
     scaleUI();
   }
   function updateKeyboardPan(now, elapsed) {

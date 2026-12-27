@@ -555,9 +555,9 @@ runLab();
 import { archive, sections, labIds, probeError, query } from './src/laboratory';
 assert.deepEqual(
   sections.map((s) => s.ids.length),
-  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8, 8, 10],
+  [4, 12, 12, 12, 8, 12, 4, 8, 8, 8, 8, 7, 10],
 );
-assert.equal(labIds.length, 114);
+assert.equal(labIds.length, 113);
 assert.equal(new Set([...labIds, ...archive]).size, inputOrders.length+18);
 assert(!labIds.includes(5) && !labIds.includes(6));
 assert.equal(inputOrders.filter((m) => m.task?.box).length, 16);
@@ -832,3 +832,6 @@ import {runIndustry627Tests} from './industry627-tests';
 runIndustry627Tests();
 import {runIndustry627TechnologyTests} from './industry627-technology-tests';
 runIndustry627TechnologyTests();
+
+import {runLab628Tests} from "./lab628-tests";
+runLab628Tests();

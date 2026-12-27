@@ -605,17 +605,17 @@ export const additions = [...easy, ...bits, ...others, ...boxes];
 // IDs are stable storage slots, independent of the order shown in the menu.
 export const sections = [
   {
-    name: 'Basics',
-    ids: [1, 8, 11, 12],
-    intro: 'Four warm-ups. Blue stations send ten numbers each. Choose any section to skip ahead.',
+    name: 'Foundations',
+    ids: [1, 8, 12, 11],
+    intro: 'Start with remainder, shipment rounding, Euclidean division and balanced digits. Choose any section to skip ahead.',
   },
   {
-    name: 'Arithmetic',
+    name: 'Number theory',
     ids: [33, 34, 35, 36, 13, 14, 37, 15, 16, 38, 39, 17],
     intro: 'Build one circuit for every input. Check bounds and edge cases in the batch log.',
   },
   {
-    name: 'Binary Logic',
+    name: 'Bit algorithms',
     ids: [40, 49, 23, 41, 42, 43, 44, 45, 46, 47, 48, 50],
     intro: 'Use integer machines to process bits. All words are unsigned, including leading zeros.',
   },
@@ -625,7 +625,7 @@ export const sections = [
     intro: 'Test extreme cases and build reusable stages. Crossings are free.',
   },
   {
-    name: 'Streams',
+    name: 'State & memory',
     ids: [56, 28, 54, 55, 29, 30, 31, 32],
     intro: 'Each answer depends on earlier rows. Lag returns the previous value, starting at zero.',
   },
@@ -651,8 +651,8 @@ sections.push(
   {name:'Matrices',ids:seq(97,104),intro:'Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases.'},
 );
 export const routingSection=sections.length;
-sections.push({name:'Stream routing',ids:routingSlots,intro:'Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research.'});
+sections.push({name:'Stream routing',ids:routingSlots.filter(s=>s!==107),intro:'Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research.'});
 export const congruenceSection=sections.length;
 sections.push({name:'Congruences',ids:congruenceSlots,intro:'Check simultaneous congruences, route or sieve variable inputs, and reconstruct residues using the Chinese remainder theorem. Every admissible input is independently validated.'});
 export const labIds = sections.flatMap((s) => s.ids);
-export const archive = [2, 3, 4, 5, 6, 7, 9, 10];
+export const archive = [2, 3, 4, 5, 6, 7, 9, 10, 107];

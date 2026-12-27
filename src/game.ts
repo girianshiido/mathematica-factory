@@ -6,7 +6,8 @@ import { budgets } from './budgets';
 import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
 import { capacities, delays, compare, flag, counterValue } from './control';
-import { Batch, inputOrders, routingOrders, congruenceOrders, terminals } from './inputs';
+import {lab628Tasks} from './lab628';
+import { Batch, inputOrders, routingOrders, congruenceOrders, terminals, inputMission } from './inputs';
 import { spacing, expand, legacyIndex } from './contracts';
 import { type V, make, source, num, vec, eq, op, add, mul, zero, cubic, I, str } from './math';
 export const domains = [
@@ -316,6 +317,9 @@ export const signalStart=workshopStart+workshopOrders.length;
 export const levels = [...baseOrders, ...inputOrders, ...industrialOrders,...routingOrders,...congruenceOrders,...logisticsOrders,...logisticsRevisionOrders,...workshopOrders,signalExchange];
 export const labSlotIndex=(slot:number)=>slot<=inputOrders.length?baseOrders.length+slot-1:routingStart+slot-inputOrders.length-1;
 export const labSlotNumber=(index:number)=>index>=routingStart?inputOrders.length+index-routingStart+1:index-baseOrders.length+1;
+
+export const lab628Orders=new Map([...lab628Tasks].map(([slot,t])=>[labSlotIndex(slot),inputMission(t)]));
+export const lab628Key=(i:number)=>'v628-order-'+i;
 
 export const sandbox: Mission = {
   name: 'Open workshop',

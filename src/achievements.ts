@@ -1,8 +1,9 @@
 import {Certification} from './certification';
 import {timingCurrent} from './timing';
 import {masteryChallenge,masterySatisfied} from './mastery';
-import {daily,levels,Factory,type Cell,type Mission} from './game';
+import {daily,levels,Factory,lab628Orders,labSlotIndex,type Cell,type Mission} from './game';
 import {activeMission,activeOrderKey} from './campaign5';
+import {orderKey} from './contracts';
 import {goldenStar,visibleOrder,recordOf,currentRecordOf,type Result} from './scoring';
 import {costOf,savedLayout,unpack,pack,type SavedPlan} from './plans';
 import {firstDay,todayISO,validDate} from './daily';
@@ -31,12 +32,14 @@ export function achievementTotals(ledger:AchievementLedger){
 }
 let currentCatalogue:Map<string,{mission:Mission;index:number}>|undefined;
 const currentKeys=()=>currentCatalogue??=(new Map(levels.flatMap((m,i)=>visibleOrder(i)?[[activeOrderKey(i),{mission:activeMission(i,m),index:i}] as const]:[])));
+// Prior Lab awards remain account distinctions, not clears of new objectives.
+const previousLabKeys=()=>new Map([...lab628Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]]));
 export const frontierKey=(stage:number)=>'growth-phase-'+stage;
 export function validAchievementLedger(value:unknown):value is AchievementLedger{
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
-  const entries=Object.entries(value),keys=currentKeys();
+  const entries=Object.entries(value),keys=currentKeys(),old=previousLabKeys();
   return entries.length<=20000&&entries.every(([key,mask])=>
-    (keys.has(key)||(/^growth-phase-\d+$/.test(key)&&validGrowthStage(Number(key.slice(13)))&&frontierKey(Number(key.slice(13)))===key)||
+    (keys.has(key)||old.has(key)||(/^growth-phase-\d+$/.test(key)&&validGrowthStage(Number(key.slice(13)))&&frontierKey(Number(key.slice(13)))===key)||
      (/^daily\d{4}-\d{2}-\d{2}$/.test(key)&&validDate(key.slice(5))&&key.slice(5)>=firstDay))&&
     typeof mask==='number'&&Number.isInteger(mask)&&mask>0&&mask<=allBits&&(!(mask&64)||!!masteryChallenge(key,keys.get(key)?.mission.name??'')));
 }
@@ -142,6 +145,10 @@ export function migrateAchievements(store:Pick<Storage,'getItem'>,prefix:string,
     addAwards(result,key,(oldMask(key)&63)|recordedAwards(mission,s,key));
     if(!priorEvidence&&s.masteryEvidence)persist?.(key,s);
   }
+  for(const [key,mission] of previousLabKeys()){
+    const s=read(key);if(!s||recordOf(s)===undefined)continue;
+    addAwards(result,key,(oldMask(key)&63)|recordedAwards(mission,s,key));
+  }
   for(const full of keys){
     if(!full.startsWith(prefix))continue;const key=full.slice(prefix.length),iso=key.slice(5);
     if(!/^daily\d{4}-\d{2}-\d{2}$/.test(key)||!validDate(iso)||iso<firstDay||iso>today)continue;
@@ -166,6 +173,7 @@ export function achievementLabel(key:string):{title:string;kind:string}|undefine
     const m=order.mission;
     return {title:m.name,kind:m.logistics?'Logistics Lab':m.task?'Input Lab':m.industrial&&!m.foundry?'Industrial Contracts':'Campaign'};
   }
+  const old=previousLabKeys().get(key);if(old)return {title:old.name,kind:'Previously earned · Input Lab'};
   if(key.startsWith('growth-phase-')&&validGrowthStage(Number(key.slice(13))))return {title:growthOrders[Number(key.slice(13))].name,kind:'Industrial Frontier'};
   if(/^daily\d{4}-\d{2}-\d{2}$/.test(key)&&validDate(key.slice(5)))return {title:key.slice(5),kind:'Daily challenge'};
 }
