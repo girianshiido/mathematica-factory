@@ -131,6 +131,8 @@ export class ProductionTest {
   readonly layoutError?:string;
   freightError='';
   rejected=0;
+  readonly rejectedByLane:number[];
+  readonly rejectionReason:string[];
   done=false;
   readonly regimeTests:ProductionTest[];
   private phase=0;
@@ -145,12 +147,16 @@ export class ProductionTest {
   constructor(readonly cells:Cell[],readonly mission:Mission,measureFlow=false,warmupOffset=0,readonly legacyProtocol=false,readonly accelerate=true){
     if(!supportsBenchmark(mission))throw Error('This order has no continuous production benchmark');
     this.counts=Array.from({length:mission.lanes?.length??1},()=>0);
+    this.rejectedByLane=this.counts.map(()=>0);this.rejectionReason=this.counts.map(()=>'');
     this.windows=Array.from({length:windowCount},()=>this.counts.map(()=>0));
     this.origins=this.windows.map(w=>w.map(()=>Array(mission.logistics?.sources.length??0).fill(0)));
     this.layoutError=mission.logistics?floorProblem(mission.logistics,cells):undefined;
     // Count a comparable 180-tick sample, then optional stability windows.
     this.factory=new Factory(cells,mission,(ok,_v,lane)=>{
-      if(!ok){this.rejected++;if(this.factory.freight)this.freightError=this.factory.freight.lastIssue;}
+      if(!ok){this.rejected++;this.rejectedByLane[lane]++;
+        const reason=this.factory.freight?.lastIssue??((mission.lanes?.[lane]??mission).cycle?'Wrong term or order':'Wrong object');
+        this.rejectionReason[lane]=reason;
+        if(this.factory.freight)this.freightError=reason;}
       else if(this.factory.time>this.warmup){
         const w=Math.floor((this.factory.time-this.warmup-1)/windowTicks);
         if(w<windowCount){
@@ -171,7 +177,7 @@ export class ProductionTest {
       this.periodicity=new Periodicity(this.factory);
     this.regimeTests=(mission.logistics?.regimes??[]).map(r=>{
       const s=regimeSpec(mission.logistics!,r);
-      return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}},false,0,legacyProtocol);
+      return new ProductionTest(cells,{...mission,logistics:s,industrial:{...mission.industrial!,quotas:s.customers.map(c=>c.quota)}},measureFlow,0,legacyProtocol,accelerate);
     });
   }
   get progress(){return this.done?1:(this.phase+this.currentTest.factory.time/(this.currentTest.warmup+this.currentTest.measurementTicks))/(1+this.regimeTests.length);}
@@ -221,10 +227,11 @@ export class ProductionTest {
     }
     if(this.diagnostics)this.snapshots.set(elapsed,this.diagnostics.snapshot());
   }
-  get logisticsIssue():string|undefined{
+  // Individual operating condition, distinct from the aggregate freight
+  // commissioning verdict. This does not change certification criteria.
+  get operationIssue():string|undefined{
     if(this.layoutError)return this.layoutError;
     if(this.freightError)return this.freightError;
-    if(this.done)for(let i=0;i<this.regimeTests.length;i++){const t=this.regimeTests[i];if(!t.qualified)return this.mission.logistics!.regimes![i].name+': '+(t.logisticsIssue??'Depot rate below quota');}
     const s=this.mission.logistics;if(!s)return;
     if(this.windows.some(w=>w.reduce((a,b)=>a+b,0)<s.minTotal))return 'Total freight quota: '+s.minTotal+' per window.';
     for(let i=0;i<s.customers.length;i++)for(const [origin,n] of Object.entries(s.customers[i].minimum??{})){
@@ -232,6 +239,15 @@ export class ProductionTest {
       if(worst<n)return 'D'+(i+1)+' requires '+n+' from S'+(+origin+1)+' per window; lowest was '+worst+'.';
     }
     return undefined;
+  }
+  get operationQualified(){return this.done&&!this.operationIssue&&this.rejected===0&&(this.mission.industrial?
+    this.allWindows.every(w=>w.every((n,i)=>n>=this.mission.industrial!.quotas[i])):
+    minCount(this.counts)>=this.mission.count);}
+  get logisticsIssue():string|undefined{
+    if(this.layoutError)return this.layoutError;
+    if(this.freightError)return this.freightError;
+    if(this.done)for(let i=0;i<this.regimeTests.length;i++){const t=this.regimeTests[i];if(!t.qualified)return this.mission.logistics!.regimes![i].name+': '+(t.logisticsIssue??'Depot rate below quota');}
+    return this.operationIssue;
   }
   get qualified(){return this.done&&!this.logisticsIssue&&this.rejected===0&&(this.mission.industrial?
     this.allWindows.every(w=>w.every((n,i)=>n>=this.mission.industrial!.quotas[i])):

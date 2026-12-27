@@ -391,6 +391,7 @@ export type Node = Cell & {
   targets?: (Node|undefined)[];
   transferTick?: number;
   transferCount?: number;
+  transferMask?: number; // diagnostic-only: outlet bits transferred this tick
 };
 export const dx = [1, 0, -1, 0],
   dy = [0, 1, 0, -1],
@@ -779,7 +780,7 @@ export class Factory {
         if(!t||t.input.has(back))continue;
         t.input.set(back,v);
         n.out.delete(pending);
-        if(this.headless){if(n.transferTick!==this.time){n.transferTick=this.time;n.transferCount=0;}n.transferCount!++;}
+        if(this.headless){if(n.transferTick!==this.time){n.transferTick=this.time;n.transferCount=0;n.transferMask=0;}n.transferCount!++;n.transferMask!|=1<<d;}
         else this.moves.push({x:n.x,y:n.y,d,v});
       }
   }

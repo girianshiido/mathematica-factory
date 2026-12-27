@@ -2581,3 +2581,72 @@ dialog:has(.machine-library)>.sectiontop {
 #order h1 .order-title {display:grid;grid-template-columns:minmax(0,1fr) auto;max-width:100%;height:auto;}
 #order h1 .order-title span {display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;}
 #order.compact-hud h1 .order-title span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* Factory report: one stable navigation strip, compact deficit-first rows. */
+.factory-report-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#e8ebe3;border:1px solid #aeb8ac;border-radius:10px;margin:0 0 12px;}
+.factory-report-tabs .report-tab {min-width:0;white-space:normal;padding:7px 4px;line-height:1.15;font-size:.86rem;}
+.factory-report-tabs .report-tab.active {background:var(--ink);color:var(--paper);}
+.report-body {min-width:0;}
+.report-contract {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px;}
+.report-contract>b {min-width:0;overflow-wrap:anywhere;flex:1;}
+.report-contract>small {color:var(--muted);}
+.report-overall,.report-measured,.diagnostic-focus {display:grid;gap:4px;padding:10px 11px;background:#e8ede7;border:1px solid #b7c1b6;border-radius:9px;margin:10px 0;min-width:0;}
+.report-overall.pass,.report-measured.pass {border-left:4px solid #167b65;}
+.report-overall.fail,.report-measured.fail,.diagnostic-focus.industry-fail {border-left:4px solid #ae412b;background:#fae9dd;}
+.report-overall small,.report-measured small,.diagnostic-focus small {font-size:.77rem;line-height:1.4;overflow-wrap:anywhere;}
+.report-overall b,.report-measured b,.diagnostic-focus b {min-width:0;overflow-wrap:anywhere;}
+.diagnostic-focus button {justify-self:start;min-height:33px;}
+.condition-results {display:grid;gap:5px;margin:9px 0;}
+.condition-results button {justify-content:space-between;text-align:left;white-space:normal;min-width:0;font-size:.79rem;}
+.condition-results span {min-width:0;overflow-wrap:anywhere;}
+.report-depot {border:1px solid #c1c8be;border-radius:9px;min-width:0;overflow:hidden;}
+.report-depot.deficit {border-color:#b55c43;border-left:4px solid #b2402b;}
+.report-depot.live-deficit {border-color:#d0ad80;border-left:4px solid #c8893a;}
+.report-depot .industry-lane {border:0;border-radius:0;margin:0;width:100%;min-width:0;}
+.report-depot .industry-lane>span {overflow-wrap:anywhere;}
+.report-depot .industry-lane em {max-width:105px;}
+.depot-actions {padding:4px 8px 7px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;background:#f1f3eb;border-top:1px solid #d6dcd2;}
+.depot-actions span {font:600 .72rem Mono,monospace;}
+.depot-actions button {min-width:0;min-height:30px;font-size:.75rem;padding:4px 8px;white-space:normal;}
+.report-body .good {color:#167b65;}
+.report-body .bad {color:#a73524;}
+.healthy-depots>.industry-lanes {margin-top:8px;}
+.report-raw {margin-top:12px;}
+.cause-row {align-items:center;border-color:#c5cfc4;}
+.cause-row span b {display:block;white-space:normal;overflow-wrap:anywhere;}
+.cause-row small {display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.35;}
+.cause-row .cause-observed {color:#a73524;}
+.cause-row .cause-possible {color:#876321;}
+.report-body .actions button {white-space:normal;min-width:0;overflow-wrap:anywhere;}
+.report-depots .reading {gap:8px;}
+@media (max-width:370px) {
+  .factory-report-tabs .report-tab {font-size:.77rem;}
+  .report-depot .industry-lane {grid-template-columns:auto minmax(0,1fr) auto;gap:5px;padding:7px 5px;}
+  .report-depot .industry-lane em {max-width:72px;font-size:.67rem;}
+  .cause-row em {max-width:57px;}
+  .cause-row img {width:29px;height:29px;}
+}
+.depot-windows {padding:5px 8px 7px;border-top:1px solid #d6dcd2;font-size:.73rem;}
+.depot-windows>div {display:flex;flex-wrap:wrap;gap:4px;padding-top:5px;}
+.depot-windows span {font:600 .72rem Mono,monospace;background:#edf0ea;padding:3px 4px;border-radius:4px;}
+.factory-report-tabs {position:sticky;top:0;z-index:3;box-shadow:0 2px 3px #24313910;}
+.report-picker {display:grid;grid-template-columns:minmax(0,.66fr) minmax(0,1.34fr);gap:8px;align-items:center;margin:5px 0 7px;}
+.report-picker label {margin:0;font-size:.81rem;}
+.report-picker select {width:100%;min-width:0;max-width:100%;padding:5px 7px;}
+.report-rate-cards {margin:5px 0;}
+.report-rate-cards>div {padding:8px 10px;}
+.report-rate-cards small {font-size:.72rem;}
+.report-rate-cards b {font-size:1.12rem;}
+.report-measured,.report-overall {padding:8px 9px;margin:7px 0;gap:3px;}
+.diagnostic-focus {grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;}
+.diagnostic-focus>small {grid-column:1/-1;}
+.diagnostic-focus>button {grid-column:2;grid-row:1;min-width:0;font-size:.74rem;white-space:normal;}
+.report-body .benchmark-actions {margin-top:7px;}
+@media (max-width:480px) {
+  .report-body .report-rate-cards {gap:5px;}
+  .report-contract {margin-bottom:5px;}
+  .report-picker {margin-bottom:5px;}
+  .report-body h3 {margin-top:11px;margin-bottom:6px;}
+  .factory-report-tabs {margin-bottom:7px;}
+  .diagnostic-focus {margin:6px 0;}
+}

@@ -826,3 +826,5 @@ runIndustry624Tests();
 
 import {runStructuralDailyTests} from './structural-daily-tests';
 runStructuralDailyTests();
+import {runDiagnosticsTests} from './diagnostics-tests';
+runDiagnosticsTests();
