@@ -52,16 +52,18 @@ export function unlockResearch(id:string,p:ResearchProgress,research:Research):R
 }
 // Paid engineering research is independent of the free logistics licences.
 // Old purchased licences stay valid, but no longer count against the wallet.
-export type TechnologyMode='research'|'open'|'standard'|'lab';
+export type TechnologyMode='research'|'open'|'standard'|'lab'|'daily-routing';
 export function licenceAllowed(id:string,research:Research,mode:TechnologyMode,wins=0){
   const t=logisticsLicences.find(t=>t.id===id);
   if(!t||mode==='standard')return false;
+  if(mode==='daily-routing')return id==='distribution';
   return mode==='open'||mode==='lab'||wins>=t.wins||research.includes(t.id);
 }
 export function technologyAllowed(id:string,research:Research,mode:TechnologyMode,wins=0){
   const t=machineTechnology(id);
   if(!t)return true;
   if(mode==='standard')return false;
+  if(mode==='daily-routing')return id==='distributor';
   if(logisticsLicences.some(l=>l.id===t.id))return licenceAllowed(t.id,research,mode,wins);
   return mode==='open'||research.includes(t.id);
 }

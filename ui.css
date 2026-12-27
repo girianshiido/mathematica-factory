@@ -2567,3 +2567,9 @@ dialog:has(.machine-library)>.sectiontop {
   #buttons {bottom:var(--edge);}
   #tools {gap:3px;padding-inline:5px;}
 }
+
+/* 6.2.5 — expanded HUD titles must wrap, including long daily names. */
+#order h1 {min-width:0;max-width:100%;}
+#order h1 .order-title {display:grid;grid-template-columns:minmax(0,1fr) auto;max-width:100%;height:auto;}
+#order h1 .order-title span {display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;}
+#order.compact-hud h1 .order-title span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

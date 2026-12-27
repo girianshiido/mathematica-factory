@@ -78,8 +78,8 @@ const funcOrder:Design[]=[
  rule('Coupled modes','A′ = 2A + B; B′ = 3B; A(0)=2, B(0)=1',plus(E(2),E(3)),'Solve the second equation first, then use an integrating factor in the first.',(a,b)=>a.k==='f'&&b.k==='f'&&eq(f0(a),num(2))&&eq(f0(b),num(1))&&eq(deriv(a),add(mul(num(2),a),b))&&eq(deriv(b),mul(num(3),b)),E(3)),
 ];
 
-function make59(d:number,design:Design,key:string):Mission{
- const count=d===5?12:10,par=qualityPars[key]??1;
+export function make59(d:number,design:Design,key:string,par=qualityPars[key]??1):Mission{
+ const count=d===5?12:10;
  if(design.rule){
   const r=design.rule;
   return {d,name:design.name,goal:r.goal,recipe:r.recipe,otherRecipe:r.other,paired:!!r.other,
@@ -127,7 +127,7 @@ const dailyDesigns:Design[][]=[
   job('Fraction network',s('Sum of three',plus(plus(inv(n(7)),inv(n(13))),inv(n(17))),'Build the three unit fractions.'),s('Product of three',times(times(inv(n(7)),inv(n(13))),inv(n(17))),'Reuse the denominators.'),s('Normalized difference',div(minus(inv(n(7)),inv(n(13))),inv(n(17))),'Use the same base rational objects.')),
  ],
  [
-  rule('Gaussian square constraint','z² = 45 − 108i; Re(z)>0',z(9,-6),'Recover the real and imaginary parts from the square and its modulus.',x=>x.k==='c'&&x.v[0][0]>0n&&eq(op('sq',x),v(z(45,-108)))),
+  rule('Gaussian square constraint','z² = 45 − 108i; Re(z)>0',times('3',minus('3',times('2','i'))),'Recover the real and imaginary parts from the square and its modulus; look for a common factor.',x=>x.k==='c'&&x.v[0][0]>0n&&eq(op('sq',x),v(z(45,-108)))),
   job('Quadrature transmitter',s('Signal',div(c0,c1),'Use an exact complex quotient.'),s('Rotated signal',times(div(c0,c1),'i'),'Rotate the common signal by π/2.'),s('Energy',div(c0,c1)+' abs sq','Conjugate multiplication is another route to energy.')),
   coupled('Gaussian roots',z(7,2),z(-3,4),'c','Recover the two roots of the quadratic over the Gaussian integers.'),
   rule('Circle intersection','|z − (2 + 3i)| = 13; Re(z)=7; Im(z)<3',z(7,-9),'Solve the shifted circle equation and choose the negative branch.',x=>x.k==='c'&&coeff(x,0,7)&&x.v[1][0]<3n*x.v[1][1]&&eq(op('abs',subtract(x,v(z(2,3)))),num(13))),
@@ -178,3 +178,5 @@ const dailyDesigns:Design[][]=[
  ],
 ];
 export const qualityDays=dailyDesigns.map((world,d)=>world.map((design,i)=>make59(d,design,'d'+d+':'+i)));
+
+export {s,job,rule,v,n,B,plus,minus,times,div,sq,cube,inv,D,J,frac,z,shift,E,shear,M,int,positive,cmp,coeff,at,deg,rank1,subtract,f0,deriv,ode,first,coupled,seq,rec,fib,alt,S,P,delta,diag};

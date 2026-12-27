@@ -823,3 +823,6 @@ runFoundationTests();
 
 import {runIndustry624Tests} from './industry624-tests';
 runIndustry624Tests();
+
+import {runStructuralDailyTests} from './structural-daily-tests';
+runStructuralDailyTests();

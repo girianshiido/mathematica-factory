@@ -1,4 +1,5 @@
 import {qualityDays} from './quality-contracts';
+import {structuralMission,structuralPosition,structuralLab} from './daily-structure';
 import { budgets } from './budgets';
 import type { Mission } from './game';
 import { reference } from './contracts';
@@ -575,11 +576,18 @@ export function legacyDaily(date: string): DailyMission {
 }
 
 // The commissioned winter calendar begins at a full domain cycle. Past dates
-// keep their exact objectives and certificates; the next release can extend it.
+// keep their exact objectives; later dates use the structural calendar.
 export const qualityDayStart='2026-12-27';
+export const structuralDayStart='2027-03-01';
 export function daily(date:string):DailyMission{
   if(!validDate(date)||date<firstDay)throw Error('Invalid calendar date');
   const {domain}=position(date);
+  if(date>=structuralDayStart){
+    const round=Math.floor((dayOffset(date)-dayOffset(structuralDayStart))/8);
+    if(domain===7)return structuralLab(round);
+    const {f,j}=structuralPosition(domain,round),mission=structuralMission(domain,f,j);
+    return {...mission,difficulty:size(mission.par)};
+  }
   const round=Math.floor((dayOffset(date)-dayOffset(qualityDayStart))/8);
   const selected=domain<7&&round>=0?qualityDays[domain]?.[round]:undefined;
   return selected?{...selected,difficulty:size(selected.par)}:legacyDaily(date);

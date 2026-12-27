@@ -52,7 +52,8 @@ export function runQualityTests(){
  }
  assert.equal(days.size,56);
  assert.deepEqual(signature(daily(iso(start-1))),signature(legacyDaily(iso(start-1))));
- assert.deepEqual(signature(daily(iso(start+64))),signature(legacyDaily(iso(start+64))));
+ assert.notEqual(signature(daily(iso(start+64))),signature(legacyDaily(iso(start+64))));
+ assert.equal(daily('2026-12-27').par,7);
  // Prior releases retain completion/credit progression but not a false clear of the new order.
  const i=168,oldSlot=orderKey(i),newSlot=activeOrderKey(i),old={cells:[{id:'hub',x:5,y:0,dir:0}],count:12,done:true,best:levels[i].par};
  const data=new Map([[oldSlot,JSON.stringify(old)]]);
