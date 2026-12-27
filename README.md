@@ -117,7 +117,7 @@ Version 4.0.1 replaces the initial full-source-speed protocol. Any initial untag
 | Lay belts | B, then drag from an outlet to a machine |
 | Inspect or change a machine | Tap it |
 | Move an element | Hold a machine, belt, depot or input for about half a second, then drag to an empty tile and release. Alternatively, inspect it and select Move (G), then tap an empty tile. |
-| Pan the map | Hand tool (V) or Shift-drag |
+| Pan the map | Hand tool (V), Shift-drag, or arrow keys (hold for continuous movement) |
 | Zoom the floor | Pinch, scroll, or use the plus and minus controls |
 | Fit the whole line | 0 or the frame icon |
 | Minimap | N or Minimap button; tap or drag to recenter without changing magnification. Tap a numbered depot marker to select its order. |
@@ -565,3 +565,7 @@ advertises which research could improve its solution.
 
 - Static interface text, results and matrices can no longer be accidentally selected or invoke the iOS touch callout. Editable fields and share links retain normal text editing and selection.
 - Native page enlargement by pinch and double tap is disabled across the title, panels and dialogs. Normal one-finger scrolling remains available. Pinching on the construction floor continues to operate the game camera; browser gesture cancellation does not intercept the camera handlers. No game rules, records or progress are changed.
+
+## 6.2.5.2 — Keyboard camera navigation
+
+- Arrow keys pan the construction floor without changing the selected tool or zoom. Tap for a step, hold for smooth continuous movement and combine two arrows to move diagonally. Menus and editable fields retain their standard keyboard behavior; the placement preview stays beneath the mouse. Camera position is saved as usual.
