@@ -1274,7 +1274,7 @@
     { "q": [30, 45, 30, 15, 30, 30, 15, 15], "r": [30, 45, 30, 15, 30, 30, 30, 30], "par": 94 },
     { "q": [45, 45, 30, 30, 35, 35, 15, 15, 15, 15], "r": [45, 45, 30, 30, 35, 35, 15, 15, 30, 30], "par": 119 },
     { "q": [45, 45, 30, 30, 55, 35, 35, 15, 30, 30, 15, 15], "r": [45, 45, 30, 30, 55, 35, 35, 15, 30, 30, 30, 30], "par": 173 },
-    // Eleven industrial contracts
+    // Eleven industrial contracts (par is historical; current targets in industrial-pars.ts)
     { "q": [20, 20, 20, 40, 40, 40], "r": [30, 30, 30, 60, 60, 60], "par": 75 },
     { "q": [20, 20, 20, 40, 40, 40, 60, 60, 60, 60, 60, 60], "r": [40, 40, 40, 60, 60, 60, 60, 60, 60, 60, 60, 60], "par": 219 },
     { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 35 },
@@ -1286,7 +1286,7 @@
     { "q": [20, 20, 20, 30, 30, 30], "r": [30, 30, 30, 50, 50, 50], "par": 41 },
     { "q": [15, 15, 15, 30, 30, 30, 45, 45, 45, 45, 45, 45], "r": [30, 30, 30, 50, 50, 50, 45, 45, 45, 45, 45, 45], "par": 166 },
     { "q": [60, 60, 60, 40, 40, 40, 60, 60, 60, 30, 30, 30, 60, 60, 60], "r": [60, 60, 60, 60, 60, 60, 60, 60, 60, 45, 45, 45, 60, 60, 60], "par": 252 },
-    // Ten Frontier phases
+    // Ten Frontier phases (par is historical; current targets in growth-pars.ts)
     { "q": [20, 20], "r": [30, 30], "par": 12 },
     { "q": [30, 30, 20, 20], "r": [30, 30, 30, 30], "par": 29 },
     { "q": [30, 30, 20, 20, 15, 15], "r": [30, 30, 20, 20, 35, 35], "par": 46 },
@@ -1302,7 +1302,7 @@
   function calibrateIndustry(m3, index) {
     const b2 = balances[index], original = m3.industrial;
     const changed2 = b2.q.some((q5, i2) => q5 !== original.quotas[i2]);
-    return { ...m3, par: b2.par, industrial: {
+    return { ...m3, par: index < 40 ? b2.par : m3.par, industrial: {
       ...original,
       quotas: [...b2.q],
       reserve: [...b2.r],
@@ -1311,7 +1311,7 @@
   }
 
   // src/industrial-pars.ts
-  var industrialPars = [75, 219, 35, 141, 33, 151, 34, 138, 41, 166, 252];
+  var industrialPars = [61, 165, 33, 141, 33, 139, 34, 138, 41, 166, 228];
 
   // src/industrial.ts
   var designs2 = [
@@ -6701,7 +6701,7 @@
   };
 
   // src/scoring.ts
-  var scoreVersion = 42;
+  var scoreVersion = 43;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -7068,10 +7068,10 @@
   };
 
   // src/engineering-pars.ts
-  var engineeringPars = [{ "compact": 1628, "sources": 7 }, { "compact": 4686, "sources": 23 }, { "compact": 508, "sources": 8 }, { "compact": 2414, "sources": 21 }, { "compact": 384, "sources": 13 }, { "compact": 2403, "sources": 36 }, { "compact": 481, "sources": 9 }, { "compact": 2270, "sources": 28 }, { "compact": 513, "sources": 15 }, { "compact": 2899, "sources": 39 }, { "compact": 4679, "sources": 48 }];
+  var engineeringPars = [{ "compact": 962, "sources": 6 }, { "compact": 3135, "sources": 23 }, { "compact": 508, "sources": 6 }, { "compact": 2391, "sources": 21 }, { "compact": 384, "sources": 13 }, { "compact": 2066, "sources": 36 }, { "compact": 481, "sources": 9 }, { "compact": 2270, "sources": 28 }, { "compact": 447, "sources": 15 }, { "compact": 2849, "sources": 39 }, { "compact": 3605, "sources": 48 }];
 
   // src/growth-pars.ts
-  var growthPars = [{ "machines": 12, "compact": 122, "sources": 6 }, { "machines": 29, "compact": 455, "sources": 6 }, { "machines": 46, "compact": 676, "sources": 6 }, { "machines": 64, "compact": 1176, "sources": 9 }, { "machines": 120, "compact": 1640, "sources": 31 }, { "machines": 158, "compact": 2288, "sources": 39 }, { "machines": 197, "compact": 2763, "sources": 56 }, { "machines": 237, "compact": 3365, "sources": 64 }, { "machines": 270, "compact": 3997, "sources": 64 }, { "machines": 374, "compact": 5735, "sources": 94 }];
+  var growthPars = [{ "machines": 12, "compact": 122, "sources": 6 }, { "machines": 29, "compact": 455, "sources": 6 }, { "machines": 46, "compact": 676, "sources": 6 }, { "machines": 64, "compact": 1176, "sources": 9 }, { "machines": 90, "compact": 1370, "sources": 17 }, { "machines": 118, "compact": 1915, "sources": 26 }, { "machines": 140, "compact": 2237, "sources": 39 }, { "machines": 170, "compact": 2801, "sources": 51 }, { "machines": 201, "compact": 3671, "sources": 51 }, { "machines": 271, "compact": 5180, "sources": 75 }];
 
   // src/engineering.ts
   var sourceCount = (r3) => r3.plan.tiles?.filter((t3) => t3[2] === "src").length ?? Infinity;

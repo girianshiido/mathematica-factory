@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { growthFloor, growthId, growthSlot, growthOrders, growthStages, growSite, recordMilestone, type GrowthProgress } from './src/growth';
 import { type Cell } from './src/game';
+import {frontier627,industryProofPlans} from './industry627-witnesses';
 import { growthPars } from './src/growth-pars';
 import { growthPlant } from './build-growth';
 import { ProductionTest } from './src/production';
@@ -31,7 +32,8 @@ export function runGrowthTests(){
   for(let i=0;i<growthStages.length;i++){
     const m=growthOrders[i],reference=growthPlant(i),reserve=growthPlant(i,true),separate=growthPlant(i,false,true);
     assert.equal(m.growthStage,i);assert.equal(m.lanes!.length,2*(i+1));assert.equal(m.d,Math.floor(i/2));
-    assert.deepEqual(growthPars[i],{machines:reference.cost,compact:Math.min(reference.cells.length,separate.cells.length),sources:Math.min(reference.cells.filter(c=>c.id==='src').length,separate.cells.filter(c=>c.id==='src').length)});
+    const proof=frontier627[i];
+    assert.deepEqual(growthPars[i],{machines:reference.cost,compact:proof?industryProofPlans[proof.compact].tiles:Math.min(reference.cells.length,separate.cells.length),sources:proof?industryProofPlans[proof.supply].sources:Math.min(reference.cells.filter(c=>c.id==='src').length,separate.cells.filter(c=>c.id==='src').length)});
     const rec=reference.test.record()!,large=reserve.test.record()!;
     assert(distinctions(undefined,large,m).reserve);
     assert.deepEqual(reserveQuotas(m).slice(0,-2),m.industrial!.quotas.slice(0,-2));

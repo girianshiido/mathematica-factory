@@ -1,3 +1,4 @@
+import {frontier627,industryProofPlans} from './industry627-witnesses';
 import {sharedFrontierWitnesses} from './industry624-witnesses';
 import {unpack} from './src/plans';
 import {legacyIndustry} from './src/industrial-balance';
@@ -71,6 +72,8 @@ function department(i:number,rate:number,stage:number){
   cache.set(key,best);return best;
 }
 export function growthPlant(stage:number,reserve=false,independent=false){
+  const proof=!reserve&&!independent?frontier627[stage]:undefined;
+  if(proof){const cells=unpack(industryProofPlans[proof.optimized].floor),test=new ProductionTest(cells,growthOrders[stage]);while(!test.done)test.step();assert(test.qualified);return {cells,test,cost:machineCount(cells)};}
   const shared=!reserve&&!independent?sharedFrontierWitnesses[stage]:undefined;
   if(shared){const cells=unpack(shared.floor),test=new ProductionTest(cells,growthOrders[stage]);while(!test.done)test.step();assert(test.qualified);return {cells,test,cost:machineCount(cells)};}
   const base=growthOrders[stage],seed=legacyIndustry(base),quotas=reserve?reserveQuotas(seed):seed.industrial!.quotas,m={...base,industrial:{...base.industrial!,quotas:reserve?reserveQuotas(base):base.industrial!.quotas}};
@@ -90,7 +93,8 @@ export function growthPlant(stage:number,reserve=false,independent=false){
 if(process.argv.includes('--generate')){
   const pars=growthStages.map((s,i)=>{
     const normal=growthPlant(i),large=growthPlant(i,true),separate=growthPlant(i,false,true);
-    const result={machines:normal.cost,compact:Math.min(normal.cells.length,separate.cells.length),sources:Math.min(normal.cells.filter(c=>c.id==='src').length,separate.cells.filter(c=>c.id==='src').length)};
+    const proof=frontier627[i];
+    const result={machines:normal.cost,compact:proof?industryProofPlans[proof.compact].tiles:Math.min(normal.cells.length,separate.cells.length),sources:proof?industryProofPlans[proof.supply].sources:Math.min(normal.cells.filter(c=>c.id==='src').length,separate.cells.filter(c=>c.id==='src').length)};
     console.log('Growth',i+1,s.name,JSON.stringify(result),'reserve',large.cost,'machines',large.cells.length,'tiles');
     if(process.argv.includes('--fixtures')){
       writeFileSync('/tmp/mf44-plant-'+i+'.json',JSON.stringify(normal.cells));

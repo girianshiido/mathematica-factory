@@ -1,2 +1,2 @@
-// Simulated industrial reference plans. Reserve verified separately.
-export const engineeringPars=[{"compact":1628,"sources":7},{"compact":4686,"sources":23},{"compact":508,"sources":8},{"compact":2414,"sources":21},{"compact":384,"sources":13},{"compact":2403,"sources":36},{"compact":481,"sources":9},{"compact":2270,"sources":28},{"compact":513,"sources":15},{"compact":2899,"sources":39},{"compact":4679,"sources":48}];
+// 6.2.7: independent targets from commissioned ordinary-machine layouts.
+export const engineeringPars=[{"compact":962,"sources":6},{"compact":3135,"sources":23},{"compact":508,"sources":6},{"compact":2391,"sources":21},{"compact":384,"sources":13},{"compact":2066,"sources":36},{"compact":481,"sources":9},{"compact":2270,"sources":28},{"compact":447,"sources":15},{"compact":2849,"sources":39},{"compact":3605,"sources":48}];

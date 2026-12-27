@@ -7,6 +7,7 @@ import { makeBackup, parseBackup } from './src/backups';
 import { orderKey, rating } from './src/contracts';
 import { pack } from './src/plans';
 import { testPlant } from './build-industrial';
+import {industry627,industryProofPlans} from './industry627-witnesses';
 import { industrialPars } from './src/industrial-pars';
 import { engineeringGoals, sourceCount } from './src/engineering';
 
@@ -44,7 +45,8 @@ export function runIndustrialTests(){
     assert.equal(rating(cost,m),3);
     const record=test.record()!;
     assert.equal(record.windows!.length,windowCount);
-    assert.deepEqual(engineeringGoals(m),{compact:cells.length,sources:sourceCount(record)});
+    const proof=industry627[i];
+    assert.deepEqual(engineeringGoals(m),{compact:industryProofPlans[proof.compact].tiles,sources:industryProofPlans[proof.supply].sources});
     assert(record.windows!.every(w=>w.every(n=>n<=windowTicks)));
     const profile={name:'Industrial',last:1,completed:0,active:industrialStart+i,legacy:0,stars:0};
     const slot=orderKey(industrialStart+i);

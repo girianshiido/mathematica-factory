@@ -828,3 +828,7 @@ import {runStructuralDailyTests} from './structural-daily-tests';
 runStructuralDailyTests();
 import {runDiagnosticsTests} from './diagnostics-tests';
 runDiagnosticsTests();
+import {runIndustry627Tests} from './industry627-tests';
+runIndustry627Tests();
+import {runIndustry627TechnologyTests} from './industry627-technology-tests';
+runIndustry627TechnologyTests();

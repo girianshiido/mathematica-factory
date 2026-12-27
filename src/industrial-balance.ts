@@ -44,7 +44,7 @@ const balances:Balance[]=[
   {"q":[30,45,30,15,30,30,15,15],"r":[30,45,30,15,30,30,30,30],"par":94},
   {"q":[45,45,30,30,35,35,15,15,15,15],"r":[45,45,30,30,35,35,15,15,30,30],"par":119},
   {"q":[45,45,30,30,55,35,35,15,30,30,15,15],"r":[45,45,30,30,55,35,35,15,30,30,30,30],"par":173},
-  // Eleven industrial contracts
+  // Eleven industrial contracts (par is historical; current targets in industrial-pars.ts)
   {"q":[20,20,20,40,40,40],"r":[30,30,30,60,60,60],"par":75},
   {"q":[20,20,20,40,40,40,60,60,60,60,60,60],"r":[40,40,40,60,60,60,60,60,60,60,60,60],"par":219},
   {"q":[20,20,20,30,30,30],"r":[30,30,30,50,50,50],"par":35},
@@ -56,7 +56,7 @@ const balances:Balance[]=[
   {"q":[20,20,20,30,30,30],"r":[30,30,30,50,50,50],"par":41},
   {"q":[15,15,15,30,30,30,45,45,45,45,45,45],"r":[30,30,30,50,50,50,45,45,45,45,45,45],"par":166},
   {"q":[60,60,60,40,40,40,60,60,60,30,30,30,60,60,60],"r":[60,60,60,60,60,60,60,60,60,45,45,45,60,60,60],"par":252},
-  // Ten Frontier phases
+  // Ten Frontier phases (par is historical; current targets in growth-pars.ts)
   {"q":[20,20],"r":[30,30],"par":12},
   {"q":[30,30,20,20],"r":[30,30,30,30],"par":29},
   {"q":[30,30,20,20,15,15],"r":[30,30,20,20,35,35],"par":46},
@@ -72,7 +72,7 @@ export const balanceVersion=1;
 export function calibrateIndustry(m:Mission,index:number):Mission{
   const b=balances[index],original=m.industrial!;
   const changed=b.q.some((q,i)=>q!==original.quotas[i]);
-  return {...m,par:b.par,industrial:{...original,quotas:[...b.q],reserve:[...b.r],
+  return {...m,par:index<40?b.par:m.par,industrial:{...original,quotas:[...b.q],reserve:[...b.r],
     ...(changed?{previousQuotas:[...original.quotas],balanceVersion}: {})}};
 }
 // Reference generators retain the original rate tiers as construction seeds.

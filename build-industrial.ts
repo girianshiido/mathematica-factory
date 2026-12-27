@@ -1,3 +1,5 @@
+import {industry627,industryProofPlans} from './industry627-witnesses';
+import {unpack} from './src/plans';
 import {legacyIndustry} from './src/industrial-balance';
 import {reserveQuotas} from './src/engineering';
 import {quotaUnit,quotaCeiling,timedQuota} from './src/timing';
@@ -77,8 +79,9 @@ export function referencePlant(index:number,reserve=false):Cell[]{
   assert.equal(new Set(cells.map(c=>c.x+','+c.y)).size,cells.length);
   return cells;
 }
-export function testPlant(index:number,reserve=false){
-  const cells=referencePlant(index,reserve),base=industrialOrders[index],m=reserve?{...base,industrial:{...base.industrial!,quotas:reserveQuotas(base)}}:base,test=new ProductionTest(cells,m);
+export function testPlant(index:number,reserve=false,legacy=false){
+  const proof=!reserve&&!legacy?industry627[index]:undefined;
+  const cells=proof?unpack(industryProofPlans[proof.optimized].floor):referencePlant(index,reserve),base=industrialOrders[index],m=reserve?{...base,industrial:{...base.industrial!,quotas:reserveQuotas(base)}}:base,test=new ProductionTest(cells,m);
   while(!test.done)test.step();
   if(!test.qualified)console.error(m.name,test.counts,test.windows,test.rejected,[...test.factory.nodes.values()].filter(n=>n.err).slice(0,8).map(n=>[n.id,n.x,n.y,n.err]));
   assert(test.qualified,m.name+' not qualified');
@@ -99,7 +102,8 @@ if(process.argv.includes('--generate')){
 if(process.argv.includes('--engineering')){
   const goals=industrialOrders.map((m,i)=>{
     const base=testPlant(i),large=testPlant(i,true);
-    const compact=base.cells.length,sources=base.cells.filter(c=>c.id==='src').length;
+    const proof=industry627[i];
+    const compact=proof?industryProofPlans[proof.compact].tiles:base.cells.length,sources=proof?industryProofPlans[proof.supply].sources:base.cells.filter(c=>c.id==='src').length;
     console.log('ENGINEERING',m.name,compact+' tiles',sources+' sources','reserve '+large.cost+' machines / '+large.cells.length+' tiles');
     if(process.argv.includes('--fixtures')){
       writeFileSync('/tmp/mf43-plant-'+i+'.json',JSON.stringify(base.cells));
