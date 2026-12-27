@@ -1,5 +1,5 @@
 const prefix = 'mathematica-factory-',
-  cacheName = prefix + '6.2.14';
+  cacheName = prefix + '6.3.0';
 const files = [
   './',
   './index.html',
@@ -11,6 +11,10 @@ const files = [
   './icon-512.png',
   './space.woff2',
   './mono.woff2',
+  './audio/title.mp3',
+  './audio/factory.mp3',
+  './audio/ambience.mp3',
+  './audio/effects.mp3',
 ];
 self.addEventListener('install', (event) =>
   event.waitUntil(

@@ -1,5 +1,338 @@
 "use strict";
 (() => {
+  // src/sound.ts
+  var AUDIO_KEY = "mathematica-factory:audio:v1";
+  var audioDefaults = Object.freeze({ muted: false, music: 42, effects: 58, ambience: 35 });
+  var channels = ["music", "effects", "ambience"];
+  var cueWindows = {
+    click: [0, 0.42, 75],
+    build: [1, 0.49, 115],
+    rotate: [2, 0.42, 100],
+    remove: [3, 0.42, 115],
+    warning: [4, 0.38, 1800],
+    success: [5, 0.9, 750]
+  };
+  function audioPreferences(value) {
+    const raw3 = value && typeof value === "object" ? value : {};
+    const prefs = { ...audioDefaults };
+    prefs.muted = raw3.muted === true;
+    for (const k of channels) if (typeof raw3[k] === "number" && Number.isFinite(raw3[k]))
+      prefs[k] = Math.round(Math.max(0, Math.min(100, raw3[k])));
+    return prefs;
+  }
+  function readAudioPreferences(storage) {
+    try {
+      return audioPreferences(JSON.parse(storage?.getItem(AUDIO_KEY) ?? "null"));
+    } catch {
+      return { ...audioDefaults };
+    }
+  }
+  function writeAudioPreferences(storage, prefs) {
+    try {
+      storage?.setItem(AUDIO_KEY, JSON.stringify(prefs));
+    } catch {
+    }
+  }
+  function localActivity(moves, cam2, width, height) {
+    if (!moves.length || cam2.s <= 0) return 0;
+    let visible = 0, samples2 = 0;
+    const stride = Math.max(1, Math.ceil(moves.length / 128));
+    for (let i3 = 0; i3 < moves.length; i3 += stride) {
+      const p4 = moves[i3], x3 = cam2.x + p4.x * cam2.s, y3 = cam2.y + p4.y * cam2.s;
+      if (x3 >= -cam2.s && y3 >= -cam2.s && x3 <= width + cam2.s && y3 <= height + cam2.s) visible++;
+      samples2++;
+    }
+    return Math.min(1, Math.log2(1 + visible / samples2 * moves.length) / 5) * Math.min(1, cam2.s / 40);
+  }
+  var defaultHost = {
+    context: () => {
+      const C5 = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+      return C5 ? new C5() : void 0;
+    },
+    fetch: (path2) => fetch(path2),
+    now: () => performance.now()
+  };
+  var FactoryAudio = class {
+    constructor(prefs, host = defaultHost) {
+      this.host = host;
+      this.preferences = audioPreferences(prefs);
+    }
+    preferences;
+    ctx;
+    master;
+    buses;
+    ambienceGain;
+    buffers = /* @__PURE__ */ new Map();
+    decoded = /* @__PURE__ */ new Map();
+    music;
+    ambient;
+    wantedMusic;
+    wantedAmbient = false;
+    musicGeneration = 0;
+    ambientGeneration = 0;
+    musicPosition = {};
+    scene = "title";
+    visible = true;
+    activity = 0;
+    resumed = false;
+    resuming = false;
+    unsupported = false;
+    lastCue = /* @__PURE__ */ new Map();
+    voices = /* @__PURE__ */ new Set();
+    previewVoice;
+    previewGeneration = 0;
+    voiceGeneration = 0;
+    get available() {
+      return !this.unsupported;
+    }
+    get unlocked() {
+      return this.ctx?.state === "running";
+    }
+    enabled() {
+      return this.visible && !this.preferences.muted && channels.some((k) => this.preferences[k] > 0);
+    }
+    /** Call only from trusted user input, or after a previously unlocked tab becomes visible. */
+    activate() {
+      if (!this.enabled() || this.unsupported) return;
+      try {
+        if (!this.ctx) {
+          const c7 = this.host.context();
+          if (!c7) {
+            this.unsupported = true;
+            return;
+          }
+          this.ctx = c7;
+          this.master = c7.createGain();
+          this.master.gain.value = 0.8;
+          this.master.connect(c7.destination);
+          this.buses = { music: c7.createGain(), effects: c7.createGain(), ambience: c7.createGain() };
+          for (const k of channels) this.buses[k].connect(this.master);
+          this.ambienceGain = c7.createGain();
+          this.ambienceGain.gain.value = 0;
+          this.ambienceGain.connect(this.buses.ambience);
+          this.applyGains();
+        }
+        const c6 = this.ctx;
+        if (c6.state === "running") {
+          this.resumed = true;
+          this.sync();
+          return;
+        }
+        if (this.resuming) return;
+        this.resuming = true;
+        void c6.resume().then(() => {
+          this.resumed = c6.state === "running";
+          this.sync();
+        }, () => {
+        }).catch(() => {
+        }).finally(() => {
+          this.resuming = false;
+        });
+      } catch {
+        this.unsupported = true;
+      }
+    }
+    update(prefs) {
+      this.preferences = audioPreferences(prefs);
+      this.applyGains();
+      if (!this.enabled()) this.stopVoices();
+      this.sync();
+    }
+    setScene(scene) {
+      if (scene === this.scene) return;
+      const previous = this.scene;
+      this.scene = scene;
+      this.activity = 0;
+      this.stopPreview();
+      this.buffers.delete(previous);
+      this.decoded.delete(previous);
+      this.applyGains();
+      this.sync();
+    }
+    setVisible(visible) {
+      if (this.visible === visible) return;
+      this.visible = visible;
+      if (!visible) {
+        this.activity = 0;
+        this.stopVoices();
+      }
+      this.applyGains();
+      this.sync();
+      if (visible && this.resumed) this.activate();
+    }
+    setActivity(value) {
+      const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+      if (Math.abs(target - this.activity) < 0.025 && target !== 0) return;
+      if (target === this.activity) return;
+      this.activity = target;
+      if (this.ctx && this.ambienceGain) this.ramp(this.ambienceGain.gain, this.activity, 0.21);
+    }
+    ramp(param, target, tau = 0.06) {
+      const t4 = this.ctx.currentTime;
+      param.cancelScheduledValues(t4);
+      param.setTargetAtTime(target, t4, tau);
+    }
+    applyGains() {
+      if (!this.ctx || !this.buses) return;
+      const p4 = this.preferences;
+      this.ramp(this.master.gain, p4.muted || !this.visible ? 0 : 0.8, 0.025);
+      this.ramp(this.buses.music.gain, p4.music * 8e-3);
+      this.ramp(this.buses.effects.gain, p4.effects * 6e-3);
+      this.ramp(this.buses.ambience.gain, p4.ambience * 8e-3);
+      this.ramp(this.ambienceGain.gain, this.activity, 0.2);
+    }
+    load(asset) {
+      const existing = this.buffers.get(asset);
+      if (existing) return existing;
+      const c6 = this.ctx;
+      const task3 = this.host.fetch("audio/" + asset + ".mp3").then((r3) => {
+        if (!r3.ok) throw Error("Audio unavailable");
+        return r3.arrayBuffer();
+      }).then((data) => c6.decodeAudioData(data)).then((buffer) => {
+        if (this.buffers.get(asset) === task3) this.decoded.set(asset, buffer);
+        return buffer;
+      }).catch(() => void 0);
+      this.buffers.set(asset, task3);
+      return task3;
+    }
+    loop(buffer, destination, offset = 0) {
+      const c6 = this.ctx, source2 = c6.createBufferSource(), gain = c6.createGain(), t4 = c6.currentTime;
+      source2.buffer = buffer;
+      source2.loop = true;
+      source2.connect(gain);
+      gain.connect(destination);
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(1, t4, 0.15);
+      offset = offset % buffer.duration;
+      source2.start(t4, offset);
+      source2.onended = () => {
+        source2.disconnect();
+        gain.disconnect();
+      };
+      return { source: source2, gain, started: t4, offset, duration: buffer.duration };
+    }
+    stopLoop(loop, fade = 0.14) {
+      if (!loop || !this.ctx) return;
+      try {
+        const t4 = this.ctx.currentTime;
+        loop.gain.gain.cancelScheduledValues(t4);
+        loop.gain.gain.setTargetAtTime(0, t4, fade / 4);
+        loop.source.stop(t4 + fade);
+      } catch {
+      }
+    }
+    sync() {
+      if (!this.ctx || !this.buses) return;
+      const canPlay = this.enabled() && this.ctx.state === "running";
+      const wanted = canPlay && this.preferences.music > 0 ? this.scene : void 0;
+      if (wanted !== this.wantedMusic) {
+        const previous = this.wantedMusic;
+        this.wantedMusic = wanted;
+        const token = ++this.musicGeneration;
+        if (previous && this.music) this.musicPosition[previous] = (this.music.offset + this.ctx.currentTime - this.music.started) % this.music.duration;
+        this.stopLoop(this.music);
+        this.music = void 0;
+        if (wanted) void this.load(wanted).then((buffer) => {
+          if (buffer && token === this.musicGeneration && this.wantedMusic === wanted && this.enabled() && this.ctx?.state === "running")
+            this.music = this.loop(buffer, this.buses.music, this.musicPosition[wanted] ?? 0);
+        }).catch(() => {
+        });
+      }
+      const ambient = canPlay && this.scene === "factory" && this.preferences.ambience > 0;
+      if (ambient !== this.wantedAmbient) {
+        this.wantedAmbient = ambient;
+        const token = ++this.ambientGeneration;
+        this.stopLoop(this.ambient);
+        this.ambient = void 0;
+        if (ambient) void this.load("ambience").then((buffer) => {
+          if (buffer && token === this.ambientGeneration && this.wantedAmbient && this.enabled() && this.ctx?.state === "running") this.ambient = this.loop(buffer, this.ambienceGain);
+        }).catch(() => {
+        });
+      }
+      if (canPlay && this.preferences.effects > 0) void this.load("effects");
+    }
+    stopVoices() {
+      this.voiceGeneration++;
+      for (const voice of this.voices) try {
+        voice.stop();
+      } catch {
+      }
+      this.voices.clear();
+      this.stopPreview();
+    }
+    stopPreview() {
+      this.previewGeneration++;
+      if (this.previewVoice) try {
+        this.previewVoice.stop();
+      } catch {
+      }
+      this.previewVoice = void 0;
+    }
+    play(cue, preview2 = false) {
+      if (!this.ctx || !this.enabled() || !this.preferences.effects) return;
+      const started = this.host.now(), generation = this.voiceGeneration, [offset, duration, interval] = cueWindows[cue];
+      if (!preview2 && started - (this.lastCue.get(cue) ?? -Infinity) < interval) return;
+      this.lastCue.set(cue, started);
+      const emit = (buffer, alreadyDecoded = false) => {
+        try {
+          if (generation !== this.voiceGeneration || !buffer || !this.ctx || !this.enabled() || this.ctx.state !== "running" || !this.preferences.effects || !alreadyDecoded && !preview2 && this.host.now() - started > 350) return;
+          if (this.voices.size >= 3) {
+            if (cue === "click" && !preview2) return;
+            const first2 = this.voices.values().next().value;
+            if (first2) {
+              this.voices.delete(first2);
+              try {
+                first2.stop();
+              } catch {
+              }
+            }
+          }
+          const voice = this.ctx.createBufferSource();
+          voice.buffer = buffer;
+          voice.connect(this.buses.effects);
+          this.voices.add(voice);
+          voice.onended = () => {
+            this.voices.delete(voice);
+            voice.disconnect();
+          };
+          voice.start(0, offset, Math.min(duration, buffer.duration - offset));
+        } catch {
+        }
+      };
+      const ready2 = this.decoded.get("effects");
+      if (ready2) emit(ready2, true);
+      else void this.load("effects").then((buffer) => emit(buffer)).catch(() => {
+      });
+    }
+    previewAmbience() {
+      if (!this.ctx || !this.enabled() || !this.preferences.ambience) return;
+      this.stopPreview();
+      const generation = this.previewGeneration;
+      void this.load("ambience").then((buffer) => {
+        if (generation !== this.previewGeneration || !buffer || !this.ctx || !this.enabled() || this.ctx.state !== "running" || !this.preferences.ambience) return;
+        this.stopPreview();
+        const source2 = this.ctx.createBufferSource();
+        source2.buffer = buffer;
+        const gain = this.ctx.createGain();
+        source2.connect(gain);
+        gain.connect(this.buses.ambience);
+        const t4 = this.ctx.currentTime, duration = Math.min(2.4, buffer.duration);
+        gain.gain.setValueAtTime(0, t4);
+        gain.gain.linearRampToValueAtTime(1, t4 + 0.14);
+        gain.gain.setValueAtTime(1, t4 + duration - 0.25);
+        gain.gain.linearRampToValueAtTime(0, t4 + duration);
+        this.previewVoice = source2;
+        source2.onended = () => {
+          if (this.previewVoice === source2) this.previewVoice = void 0;
+          source2.disconnect();
+          gain.disconnect();
+        };
+        source2.start(t4, 0, duration);
+      }).catch(() => {
+      });
+    }
+  };
+
   // src/math.ts
   function fail(s2) {
     throw new Error(s2);
@@ -8635,37 +8968,37 @@
   function analyzeOptimization(cells, mission2) {
     const sim2 = new Factory(cells, mission2, () => {
     });
-    const channels = /* @__PURE__ */ new Map();
+    const channels2 = /* @__PURE__ */ new Map();
     const channel = (n5, d) => key(n5.x, n5.y) + (n5.id === "cross" ? ":" + d : "");
-    for (const n5 of sim2.nodes.values()) for (const d of n5.id === "cross" ? n5.exits : [n5.dir]) channels.set(channel(n5, d), { n: n5, d, in: [], out: [] });
-    for (const [from, ch] of channels) {
+    for (const n5 of sim2.nodes.values()) for (const d of n5.id === "cross" ? n5.exits : [n5.dir]) channels2.set(channel(n5, d), { n: n5, d, in: [], out: [] });
+    for (const [from, ch] of channels2) {
       const n5 = ch.n;
       for (const d of n5.id === "cross" ? [ch.d] : n5.exits) {
         const t4 = sim2.outlet(n5, d), port = (d + 2) % 4;
         if (!t4 || t4.id === "src" || t4.id === "feed" || !t4.inlets.includes(port) || t4.id === "tunnelOut" && sim2.inletSource(t4, port) !== n5) continue;
-        const to = channel(t4, d), next = channels.get(to);
+        const to = channel(t4, d), next = channels2.get(to);
         if (!next) continue;
         const edge = { from, to, port };
         ch.out.push(edge);
         next.in.push(edge);
       }
     }
-    const connected = /* @__PURE__ */ new Set(), queue = [...channels].filter(([_, c6]) => c6.n.id === "hub").map(([k]) => k);
+    const connected = /* @__PURE__ */ new Set(), queue = [...channels2].filter(([_, c6]) => c6.n.id === "hub").map(([k]) => k);
     for (let i3 = 0; i3 < queue.length; i3++) {
       const k = queue[i3];
       if (connected.has(k)) continue;
       connected.add(k);
-      for (const e of channels.get(k).in) if (!connected.has(e.from)) queue.push(e.from);
+      for (const e of channels2.get(k).in) if (!connected.has(e.from)) queue.push(e.from);
     }
     const disconnected = cells.filter((c6) => !free.has(c6.id) && !connected.has(key(c6.x, c6.y)));
     const constant = !mission2.logistics && !mission2.task && !mission2.stream && !mission2.cycle && !mission2.lanes?.some((l) => l.stream || l.cycle);
     const repetitions = [];
     if (constant) {
-      const indegree = new Map([...channels].map(([k, c6]) => [k, c6.in.length]));
+      const indegree = new Map([...channels2].map(([k, c6]) => [k, c6.in.length]));
       const work = [...indegree].filter(([_, v3]) => v3 === 0).map(([k]) => k), values = /* @__PURE__ */ new Map();
       const groups = /* @__PURE__ */ new Map();
       for (let i3 = 0; i3 < work.length; i3++) {
-        const k = work[i3], c6 = channels.get(k), n5 = c6.n;
+        const k = work[i3], c6 = channels2.get(k), n5 = c6.n;
         const args = c6.in.slice().sort((a2, b2) => n5.inlets.indexOf(a2.port) - n5.inlets.indexOf(b2.port)).map((e) => values.get(e.from));
         let v3;
         try {
@@ -10363,6 +10696,12 @@
   }
 
   // src/main.ts
+  var audioStorage;
+  try {
+    audioStorage = window.localStorage;
+  } catch {
+  }
+  var soundscape = new FactoryAudio(readAudioPreferences(audioStorage));
   var $ = (id3) => document.getElementById(id3);
   var world = $("world");
   var ctx = world.getContext("2d");
@@ -10377,6 +10716,8 @@
     install: "M12 3v12M7 10l5 5 5-5M4 15v5h16v-5",
     update: "M20 10a8 8 0 00-14-4L3 9m0-6v6h6M4 14a8 8 0 0014 4l3-3m0 6v-6h-6",
     help: "M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 3-3 2-3 5m0 3v.2",
+    volume: "M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12",
+    muted: "M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6",
     settings: "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0",
     pause: "M7 5h3v14H7zM14 5h3v14h-3z",
     play: "M6 4l13 8-13 8z",
@@ -10418,6 +10759,7 @@
     toastId = window.setTimeout(() => $("toast").hidden = true, 2700);
   }
   function show(title2, s2) {
+    soundscape.setActivity(0);
     heldPanKeys.clear();
     cancelCopy();
     cancelRelocation();
@@ -10430,7 +10772,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.14";
+  var version = "6.3.0";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -10780,6 +11122,8 @@
     phase = 0;
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     document.body.classList.add("home");
+    soundscape.setScene("title");
+    audioHeader();
     const last3 = [...profiles].sort((a2, b2) => b2.last - a2.last)[0];
     $("landing").innerHTML = '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' + version + '</div><h1>Mathematica <em>Factory</em></h1></div><div class="title-actions">' + (last3 ? btn(
       "resume:" + last3.key,
@@ -10981,6 +11325,7 @@
     }
     if (!ok) {
       if (mission.task || mission.stream || mission.lanes?.[lane2]?.stream) {
+        if (badLane < 0) soundscape.play("warning");
         badLane = lane2;
       } else if (mission.count) {
         const before = mission.lanes ? laneCounts[lane2] : state.count;
@@ -10990,6 +11335,7 @@
         } else state.count = 0;
         if (before) {
           save();
+          soundscape.play("warning");
           toast("Rejected shipment \xB7 Streak reset");
         }
       }
@@ -11049,6 +11395,7 @@
     save(extra);
     updateBadge();
     progress();
+    soundscape.play("success");
     win(grant().total - before, earned);
   }
   function rebuild() {
@@ -11136,6 +11483,8 @@
     mouseFloor = void 0;
     home = false;
     document.body.classList.remove("home");
+    soundscape.setScene("factory");
+    audioHeader();
     hide();
     id2 = i3;
     if (i3 >= 0 && i3 < 224) write("lastCampaign", i3);
@@ -11436,6 +11785,7 @@
   }
   function setSpeed(n5) {
     speed = n5;
+    if (!n5) soundscape.setActivity(0);
     if (n5) lastSpeed = n5;
     $("speed").innerHTML = btn("pause", svg(n5 ? "pause" : "play"), n5 ? "Pause (Space)" : "Resume (Space)", !n5 ? "active" : "") + [1, 2, 4].map((v3) => btn("speed" + v3, v3 + "\xD7", "", n5 === v3 ? "active" : "")).join("");
   }
@@ -12704,18 +13054,20 @@
   function snapshot() {
     return cloneCells(state.cells);
   }
-  function updateMap(before) {
+  function updateMap(before, cue) {
     if (mission.logistics) {
       const issue = floorProblem(mission.logistics, state.cells);
       if (issue) {
         state.cells = before;
         sim.cells = before;
         floorIndexCells = void 0;
+        soundscape.play("warning");
         toast(issue);
         return;
       }
     }
     if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
+    soundscape.play(cue ?? (state.cells.length < before.length ? "remove" : "build"));
     undo.push(before);
     if (undo.length > 60) undo.shift();
     redo = [];
@@ -12742,6 +13094,7 @@
     state.count = 0;
     to.push(snapshot());
     state.cells = from.pop();
+    soundscape.play("click");
     changed();
   }
   function edit(c6, props, again = false) {
@@ -12753,7 +13106,7 @@
     const before = snapshot();
     if (props) Object.assign(c6, props);
     else state.cells.splice(state.cells.indexOf(c6), 1);
-    updateMap(before);
+    updateMap(before, props ? props.dir !== void 0 ? "rotate" : "build" : "remove");
     hide();
     if (again) inspect(c6);
   }
@@ -13180,6 +13533,7 @@
       return true;
     }
     if (a2 === "rotateBlock") {
+      soundscape.play("rotate");
       rotateClipboard();
       return true;
     }
@@ -13771,13 +14125,62 @@
     }
     return false;
   }
+  function audioHeader() {
+    const b2 = $("settings");
+    b2.innerHTML = svg(home ? soundscape.preferences.muted ? "muted" : "volume" : "settings") + (home ? '<span class="audio-header-text">Audio</span>' : "");
+    b2.setAttribute("aria-label", home ? "Audio settings" : "Settings");
+    b2.title = home ? "Audio settings" : "Settings";
+  }
+  function audioSettings() {
+    const p4 = soundscape.preferences;
+    const labels2 = { music: "Music", effects: "Sound effects", ambience: "Factory ambience" };
+    const sliders = ["music", "effects", "ambience"].map((k) => '<label class="audio-control"><span><b>' + labels2[k] + '</b><output id="audio-value-' + k + '">' + p4[k] + '%</output></span><input aria-label="' + labels2[k] + '" type="range" min="0" max="100" step="1" value="' + p4[k] + '" data-audio="' + k + '"></label>').join("");
+    show(
+      "Audio settings",
+      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + '</div><div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>' + (!soundscape.available ? '<p role="status">Audio is unavailable in this browser.</p>' : "") + '<div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
+    );
+  }
+  function setAudio(patch) {
+    soundscape.update({ ...soundscape.preferences, ...patch });
+    writeAudioPreferences(audioStorage, soundscape.preferences);
+    soundscape.activate();
+    audioHeader();
+  }
   function settings() {
+    if (home) {
+      audioSettings();
+      return;
+    }
     show(
       "Workshop settings",
-      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best !== void 0 ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Factory report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (id2 === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
+      "<p>Version " + version + ' \xB7 <span id="storageStatus">' + esc(dataStore.status) + '</span></p><div class="actions">' + btn("audioSettings", "Audio \xB7 " + (soundscape.preferences.muted ? "Off" : "On"), "", "outline") + btn("labels", "Labels \xB7 " + (labels ? "On" : "Off"), "", "outline") + btn("graphicsSettings", "Graphics \xB7 " + { auto: "Auto", full: "Full", economy: "Economy" }[graphics], "", "outline") + btn("navigator", "Factory navigator", "", "outline") + btn("minimapSettings", "Minimap \xB7 " + ({ auto: "Auto", always: "Expanded", off: "Collapsed", hidden: "Off" }[mapMode] ?? "Auto"), "", "outline") + btn("manual", "Save now", "", "outline") + btn("saves", "Saved games", "", "outline") + btn("exportCurrent", "Export backup", "", "outline") + "</div><h3>Best factory</h3>" + (state.plan ? "<p>Saved successful layout \xB7 " + state.plan.cost + " machines" + (state.plan.certified ? " \xB7 Lab certified" : "") + ".</p>" + btn("bestFactory", "Restore best factory", "", "outline") : "<p>" + (state.best !== void 0 ? "Your historical score is preserved. Complete the order again to archive a verified factory." : "Complete this order to save its best factory automatically.") + "</p>") + "<h3>Production</h3>" + btn("production", "Factory report", "", "outline") + btn("scores", "Technology tree", "", "outline") + btn("blueprints", "Blueprints", "", "outline") + (id2 === growthId ? btn("growthMenu", "Frontier roadmap", "", "outline") : "") + '<h3>Current floor</h3><p>Reset restores the original layout and terminal positions. Clear removes production equipment and keeps inputs and depots where you placed them. Both keep your best score.</p><div class="actions">' + btn("reset", "Reset layout", "", "outline") + btn("clear", "Clear floor", "", "outline") + '</div><div class="actions">' + btn("menu", "Game modes", "", "dark") + btn("help", "How to play", "", "outline") + "</div>"
     );
   }
   function dispatch(a2) {
+    if (a2 === "audioSettings") {
+      audioSettings();
+      return;
+    }
+    if (a2 === "audioMute") {
+      setAudio({ muted: !soundscape.preferences.muted });
+      audioSettings();
+      return;
+    }
+    if (a2 === "audioReset") {
+      setAudio({ ...audioDefaults });
+      audioSettings();
+      return;
+    }
+    if (a2 === "audioPreviewEffects") {
+      soundscape.activate();
+      soundscape.play("success", true);
+      return;
+    }
+    if (a2 === "audioPreviewAmbience") {
+      soundscape.activate();
+      soundscape.previewAmbience();
+      return;
+    }
     if (a2 === "achievements") {
       achievementMenu();
       return;
@@ -14285,12 +14688,14 @@
         break;
       case "rotate":
         if (copyMode && clipboard.length && !movingBlock) {
+          soundscape.play("rotate");
           rotateClipboard();
           return;
         }
         if (c6 && c6.id !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6))) dispatch("turn");
         else {
           dir = (dir + 1) % 4;
+          soundscape.play("rotate");
           if (!catalog[tool]) tool = "belt";
           if (copyMode || relocating || selected) {
             choose2(tool);
@@ -14314,6 +14719,19 @@
     scaleUI();
   }
   var clickFromFloor = false;
+  for (const type of ["pointerdown", "pointerup", "click", "keydown"])
+    document.addEventListener(type, (e) => {
+      if (e.isTrusted && !document.hidden) soundscape.activate();
+    }, true);
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    const channel = el?.dataset.audio;
+    if (!channel || !["music", "effects", "ambience"].includes(channel)) return;
+    const value = Number(el.value);
+    setAudio({ [channel]: value });
+    const output = $("audio-value-" + channel);
+    if (output) output.textContent = soundscape.preferences[channel] + "%";
+  });
   document.addEventListener("pointerdown", (e) => {
     clickFromFloor = e.target === world;
   }, true);
@@ -14328,7 +14746,11 @@
       modal.showModal();
       return;
     }
-    if (b2) dispatch(b2.dataset.a || b2.id);
+    if (b2 && !b2.disabled) {
+      const action = b2.dataset.a || b2.id;
+      if (!["rotate", "turn", "remove", "undo", "redo", "rotateBlock", "audioMute", "audioReset", "audioPreviewEffects", "audioPreviewAmbience"].includes(action)) soundscape.play("click");
+      dispatch(action);
+    }
     if (e.target === modal) {
       const r3 = modal.getBoundingClientRect();
       if (e.clientX < r3.left || e.clientX > r3.right || e.clientY < r3.top || e.clientY > r3.bottom) hide();
@@ -14553,8 +14975,13 @@
     el.value = "";
     if (file) void chooseBackup(file);
   };
-  window.onpagehide = () => save();
+  window.onpagehide = () => {
+    soundscape.setVisible(false);
+    save();
+  };
+  window.addEventListener("pageshow", () => soundscape.setVisible(!document.hidden));
   document.onvisibilitychange = () => {
+    soundscape.setVisible(!document.hidden);
     if (document.hidden) {
       heldPanKeys.clear();
       save();
@@ -14564,6 +14991,8 @@
   var then = performance.now();
   var lastGap = false;
   var lastPaint = 0;
+  var lastAudioUpdate = 0;
+  var lastAudioFailure;
   void document.fonts.ready.then(clearArtCaches);
   function render(now) {
     if (screenSize.width !== innerWidth || screenSize.height !== innerHeight) resize();
@@ -14629,9 +15058,19 @@
       progress();
       if (test2.complete) finishOrder(true);
       else if (test2.issue) {
+        soundscape.play("warning");
         toast("Independent validation failed");
         showBatch();
       }
+    }
+    if (sim.batch?.failure && lastAudioFailure !== sim) {
+      lastAudioFailure = sim;
+      soundscape.play("warning");
+    }
+    if (now - lastAudioUpdate >= 220) {
+      lastAudioUpdate = now;
+      const running = !soundscape.preferences.muted && soundscape.preferences.ambience > 0 && !!speed && !modal.open && !document.hidden && !sim.batch?.failure && !sim.batch?.complete && !certification && !gesture?.drag && !pinching && !relocating && !fastTicks;
+      soundscape.setActivity(running ? localActivity(sim.moves, cam, innerWidth, innerHeight) : 0);
     }
     if (gap2() !== lastGap) {
       scaleUI();

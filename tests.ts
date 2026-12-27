@@ -853,3 +853,6 @@ runCampaign6213Tests();
 
 import {runPilot6214Tests} from './pilot6214-tests';
 runPilot6214Tests();
+
+import {runSoundTests} from './sound-tests';
+void runSoundTests().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,3 +1,4 @@
+import {FactoryAudio,audioDefaults,readAudioPreferences,writeAudioPreferences,localActivity,type AudioChannel,type Cue} from './sound';
 import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
@@ -72,6 +73,9 @@ import {
   dy,
 } from './game';
 import { paint, icon, clearArtCaches, type Graphics } from './art';
+let audioStorage:Storage|undefined;
+try{audioStorage=window.localStorage;}catch{}
+const soundscape=new FactoryAudio(readAudioPreferences(audioStorage));
 const $ = (id: string) => document.getElementById(id)!;
 const world = $('world') as HTMLCanvasElement,
   ctx = world.getContext('2d')!,
@@ -86,6 +90,8 @@ const paths: Record<string, string> = {
   install: 'M12 3v12M7 10l5 5 5-5M4 15v5h16v-5',
   update: 'M20 10a8 8 0 00-14-4L3 9m0-6v6h6M4 14a8 8 0 0014 4l3-3m0 6v-6h-6',
   help: 'M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 3-3 2-3 5m0 3v.2',
+  volume: 'M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
+  muted: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6',
   settings: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0',
   pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
   play: 'M6 4l13 8-13 8z',
@@ -142,6 +148,7 @@ function toast(s: string) {
   toastId = window.setTimeout(() => ($('toast').hidden = true), 2700);
 }
 function show(title: string, s: string) {
+  soundscape.setActivity(0);
   heldPanKeys.clear();
   cancelCopy();
   cancelRelocation();
@@ -160,7 +167,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.14';
+const version = '6.3.0';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -583,6 +590,8 @@ function title() {
   phase = 0;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   document.body.classList.add('home');
+  soundscape.setScene('title');
+  audioHeader();
   const last = [...profiles].sort((a, b) => b.last - a.last)[0];
   $('landing').innerHTML =
     '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' +
@@ -785,6 +794,7 @@ function deliver(ok: boolean, values: V[], lane: number) {
   }
   if (!ok) {
     if (mission.task || mission.stream || mission.lanes?.[lane]?.stream) {
+      if(badLane<0)soundscape.play('warning');
       badLane = lane;
     } else if (mission.count) {
       const before = mission.lanes ? laneCounts[lane] : state.count;
@@ -794,6 +804,7 @@ function deliver(ok: boolean, values: V[], lane: number) {
       } else state.count = 0;
       if (before) {
         save();
+        soundscape.play('warning');
         toast('Rejected shipment · Streak reset');
       }
     }
@@ -846,6 +857,7 @@ function finishOrder(certified: boolean,extra:Entry[]=[]){
   save(extra);
   updateBadge();
   progress();
+  soundscape.play('success');
   win(grant().total - before,earned);
 }
 function rebuild() {
@@ -924,6 +936,8 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   mouseFloor = undefined;
   home = false;
   document.body.classList.remove('home');
+  soundscape.setScene('factory');
+  audioHeader();
   hide();
   id = i;
   if(i>=0&&i<224)write('lastCampaign',i);
@@ -1281,6 +1295,7 @@ function runBenchmark(){
 }
 function setSpeed(n: number) {
   speed = n;
+  if(!n)soundscape.setActivity(0);
   if (n) lastSpeed = n;
   $('speed').innerHTML =
     btn('pause', svg(n ? 'pause' : 'play'), n ? 'Pause (Space)' : 'Resume (Space)', !n ? 'active' : '') +
@@ -2948,9 +2963,11 @@ function program(c: Cell) {
 function snapshot() {
   return cloneCells(state.cells);
 }
-function updateMap(before: Cell[]) {
-  if(mission.logistics){const issue=floorProblem(mission.logistics,state.cells);if(issue){state.cells=before;sim.cells=before;floorIndexCells=undefined;toast(issue);return;}}
+function updateMap(before: Cell[],cue?:Cue) {
+  if(mission.logistics){const issue=floorProblem(mission.logistics,state.cells);if(issue){state.cells=before;sim.cells=before;floorIndexCells=undefined;soundscape.play('warning');toast(issue);return;}}
   if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
+  // One cue per committed edit (including a long conveyor stroke or block).
+  soundscape.play(cue??(state.cells.length<before.length?'remove':'build'));
   undo.push(before);
   if (undo.length > 60) undo.shift();
   redo = [];
@@ -2977,6 +2994,7 @@ function replay(from: Cell[][], to: Cell[][]) {
   state.count = 0;
   to.push(snapshot());
   state.cells = from.pop()!;
+  soundscape.play('click');
   changed();
 }
 function edit(c: Cell, props?: Partial<Cell>, again = false) {
@@ -2985,7 +3003,7 @@ function edit(c: Cell, props?: Partial<Cell>, again = false) {
   const before = snapshot();
   if (props) Object.assign(c, props);
   else state.cells.splice(state.cells.indexOf(c), 1);
-  updateMap(before);
+  updateMap(before,props?(props.dir!==undefined?'rotate':'build'):'remove');
   hide();
   if (again) inspect(c);
 }
@@ -3363,7 +3381,7 @@ function rotateClipboard(){
 function handleBlueprint(a:string){
   if(a==='blueprints'){pendingBlueprint=undefined;blueprintMenu();return true;}
   if(a==='captureBlueprint'){hide();cancelCopy();dispatch('duplicate');return true;}
-  if(a==='rotateBlock'){rotateClipboard();return true;}
+  if(a==='rotateBlock'){soundscape.play('rotate');rotateClipboard();return true;}
   if(a==='saveBlueprint'){
     if(!clipboard.length||movingBlock)return true;
     if(blueprints().length>=blueprintLimit){toast('Blueprint library is full');return true;}
@@ -3897,7 +3915,35 @@ function handleNavigator(a:string){
   if(m){const i=+m[2],marks=state.viewpoints??[];if(marks[i]){if(m[1]==='View')navigateView(marks[i].view);else{state.viewpoints=marks.filter((_,j)=>i!==j);save();factoryNavigator();}}return true;}
   return false;
 }
+function audioHeader(){
+  const b=$('settings');
+  b.innerHTML=svg(home?(soundscape.preferences.muted?'muted':'volume'):'settings')+(home?'<span class="audio-header-text">Audio</span>':'');
+  b.setAttribute('aria-label',home?'Audio settings':'Settings');
+  b.title=home?'Audio settings':'Settings';
+}
+function audioSettings(){
+  const p=soundscape.preferences;
+  const labels:Record<AudioChannel,string>={music:'Music',effects:'Sound effects',ambience:'Factory ambience'};
+  const sliders=(['music','effects','ambience'] as AudioChannel[]).map(k=>
+    '<label class="audio-control"><span><b>'+labels[k]+'</b><output id="audio-value-'+k+'">'+p[k]+'%</output></span>'+
+    '<input aria-label="'+labels[k]+'" type="range" min="0" max="100" step="1" value="'+p[k]+'" data-audio="'+k+'"></label>').join('');
+  show('Audio settings',
+    '<div class="audio-master">'+btn('audioMute',svg(p.muted?'muted':'volume')+'<span>Sound · '+(p.muted?'Off':'On')+'</span>','','outline '+(p.muted?'':'chosen'))+'</div>'+
+    '<div class="audio-mixer">'+sliders+'</div>'+
+    '<div class="actions audio-preview">'+btn('audioPreviewEffects','Test effects','','outline')+
+    btn('audioPreviewAmbience','Test ambience','','outline')+'</div>'+
+    '<p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>'+
+    (!soundscape.available?'<p role="status">Audio is unavailable in this browser.</p>':'')+
+    '<div class="actions">'+btn('audioReset','Reset audio defaults','','outline')+btn(home?'close':'settings',home?'Done':'Back to settings','','primary')+'</div>');
+}
+function setAudio(patch:Partial<typeof soundscape.preferences>){
+  soundscape.update({...soundscape.preferences,...patch});
+  writeAudioPreferences(audioStorage,soundscape.preferences);
+  soundscape.activate();
+  audioHeader();
+}
 function settings() {
+  if(home){audioSettings();return;}
   show(
     'Workshop settings',
     '<p>Version ' +
@@ -3905,6 +3951,7 @@ function settings() {
       ' · ' +
       '<span id="storageStatus">'+esc(dataStore.status)+'</span>' +
       '</p><div class="actions">' +
+      btn('audioSettings', 'Audio · '+(soundscape.preferences.muted?'Off':'On'), '', 'outline') +
       btn('labels', 'Labels · ' + (labels ? 'On' : 'Off'), '', 'outline') +
       btn('graphicsSettings','Graphics · '+({auto:'Auto',full:'Full',economy:'Economy'}[graphics]),'','outline') +
       btn('navigator','Factory navigator','','outline') +
@@ -3928,6 +3975,11 @@ function settings() {
   );
 }
 function dispatch(a: string) {
+  if(a==='audioSettings'){audioSettings();return;}
+  if(a==='audioMute'){setAudio({muted:!soundscape.preferences.muted});audioSettings();return;}
+  if(a==='audioReset'){setAudio({...audioDefaults});audioSettings();return;}
+  if(a==='audioPreviewEffects'){soundscape.activate();soundscape.play('success',true);return;}
+  if(a==='audioPreviewAmbience'){soundscape.activate();soundscape.previewAmbience();return;}
   if(a==='achievements'){achievementMenu();return;}
   const awardPage=/^achievementDetail(\d+)-(\d+)$/.exec(a);
   if(awardPage){achievementDetail(Number(awardPage[1]),Number(awardPage[2]));return;}
@@ -4355,10 +4407,11 @@ function dispatch(a: string) {
       edit(c, { dir: (c.dir + 1) % 4 }, true);
       break;
     case 'rotate':
-      if(copyMode&&clipboard.length&&!movingBlock){rotateClipboard();return;}
+      if(copyMode&&clipboard.length&&!movingBlock){soundscape.play('rotate');rotateClipboard();return;}
       if (c && c.id !== 'hub'&&(!mission.logistics||mission.logistics.workshop!==undefined||!isFixed(c))) dispatch('turn');
       else {
         dir = (dir + 1) % 4;
+        soundscape.play('rotate');
         if (!catalog[tool]) tool = 'belt';
         if(copyMode||relocating||selected){choose(tool);break;}
         // Rotation changes the build direction, not the selected tool or the
@@ -4383,6 +4436,18 @@ function dispatch(a: string) {
 // Mobile browsers can retarget the synthetic click to an inspector opened
 // beneath the finger by pointerup. Only dispatch UI clicks begun on the UI.
 let clickFromFloor = false;
+// A saved mute setting is respected before any context is constructed. Do not
+// depend on autoplay: pointerup/click also cover mobile Safari activation.
+for(const type of ['pointerdown','pointerup','click','keydown'] as const)
+  document.addEventListener(type,e=>{if(e.isTrusted&&!document.hidden)soundscape.activate();},true);
+document.addEventListener('input',e=>{
+  const el=e.target as HTMLInputElement|null;
+  const channel=el?.dataset.audio as AudioChannel|undefined;
+  if(!channel||!['music','effects','ambience'].includes(channel))return;
+  const value=Number(el!.value);
+  setAudio({[channel]:value});
+  const output=$('audio-value-'+channel);if(output)output.textContent=soundscape.preferences[channel]+'%';
+});
 document.addEventListener('pointerdown', (e) => {
   clickFromFloor = e.target === world;
 }, true);
@@ -4404,7 +4469,11 @@ document.addEventListener('click', (e) => {
     modal.showModal();
     return;
   }
-  if (b) dispatch(b.dataset.a || b.id);
+  if (b&&!b.disabled) {
+    const action=b.dataset.a||b.id;
+    if(!['rotate','turn','remove','undo','redo','rotateBlock','audioMute','audioReset','audioPreviewEffects','audioPreviewAmbience'].includes(action))soundscape.play('click');
+    dispatch(action);
+  }
   if (e.target === modal) {
     const r = modal.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) hide();
@@ -4623,14 +4692,16 @@ window.visualViewport?.addEventListener('resize',checkViewport);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(checkViewport).observe(document.documentElement);
 window.onhashchange = ()=>{if(storageReady)init();};
 ($('backupInput') as HTMLInputElement).onchange=e=>{const el=e.currentTarget as HTMLInputElement,file=el.files?.[0];el.value='';if(file)void chooseBackup(file);};
-window.onpagehide = () => save();
+window.onpagehide = () => {soundscape.setVisible(false);save();};
+window.addEventListener('pageshow',()=>soundscape.setVisible(!document.hidden));
 document.onvisibilitychange = () => {
+  soundscape.setVisible(!document.hidden);
   if (document.hidden) { heldPanKeys.clear(); save(); }
   else reg?.update().catch(() => {});
 };
 let then = performance.now(),
   lastGap = false;
-let lastPaint=0;
+let lastPaint=0,lastAudioUpdate=0,lastAudioFailure:Factory|undefined;
 void document.fonts.ready.then(clearArtCaches);
 function render(now: number) {
   if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();
@@ -4703,7 +4774,14 @@ function render(now: number) {
     do { test.step(); } while(--budget && !test.complete && !test.issue && performance.now()<stop);
     progress();
     if(test.complete) finishOrder(true);
-    else if(test.issue) { toast('Independent validation failed'); showBatch(); }
+    else if(test.issue) { soundscape.play('warning'); toast('Independent validation failed'); showBatch(); }
+  }
+  if(sim.batch?.failure&&lastAudioFailure!==sim){lastAudioFailure=sim;soundscape.play('warning');}
+  // Sample existing transfer data, never step the simulation for audio.
+  if(now-lastAudioUpdate>=220){
+    lastAudioUpdate=now;
+    const running=!soundscape.preferences.muted&&soundscape.preferences.ambience>0&&!!speed&&!modal.open&&!document.hidden&&!sim.batch?.failure&&!sim.batch?.complete&&!certification&&!gesture?.drag&&!pinching&&!relocating&&!fastTicks;
+    soundscape.setActivity(running?localActivity(sim.moves,cam,innerWidth,innerHeight):0);
   }
   if (gap() !== lastGap) {
     scaleUI();
