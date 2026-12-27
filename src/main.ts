@@ -54,6 +54,7 @@ import {
   labSlotIndex,
   lab628Orders,
   lab629Orders,
+  lab6210Orders,
   labSlotNumber,
   sandbox,
   daily,
@@ -157,7 +158,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.9';
+const version = '6.2.10';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -538,7 +539,7 @@ function selectProfile(p: Profile) {
   purchases = read<Purchases>('hints', {});
   let refunded=false;
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
-  for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
@@ -1106,7 +1107,7 @@ function progress() {
         ? 'Validating…'
         : mission.task?.box
           ? failure ? 'Test failed' : 'Ask the box'
-          : failure ? 'Error #' + (failure.row + 1) + ' · D' + (failure.lane + 1) : 'Batch log';
+          : failure ? 'Error #' + (sim.batch!.task.routing?Math.floor(failure.row/sim.batch!.task.routing.period)+1:failure.row+1) + ' · D' + (failure.lane + 1) : 'Batch log';
     const extra = $('extra');
     if (extra.dataset.label !== label) {
       extra.dataset.label = label;
@@ -1532,10 +1533,12 @@ function validationPanel() {
     ? '<p class="lab-note">✓ Independent validation passed. '+(task.history?'Finite independent histories; not an exhaustive proof of all histories.':task.pair&&!task.domain&&!task.euclid?'Boundary and sampled inputs; not an exhaustive proof of all pairs.':'Full input domain tested in the prescribed batches.')+'</p>'
     : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
   if(c?.issue) {
-    const e=c.issue;
+    const e=c.issue,period=task.routing?.period??1;
+    const position=task.routing?' · block '+(Math.floor((e.row-1)/period)+1)+' · item '+((e.row-1)%period+1):' · row '+e.row;
+    const input=task.routing&&e.prefix?e.prefix.slice(Math.floor((e.row-1)/period)*period).map(r=>r.join(', ')).join(' · '):e.objects?.join(' · ')??e.input.join(', ');
     return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test +
-      ' · row ' + e.row + ' · D' + e.lane + '<br>' + esc(e.reason) +
-      '<br>Input: ' + esc(e.objects?.join(' · ')??e.input.join(', ')) +
+      position + ' · D' + e.lane + '<br>' + esc(e.reason) +
+      '<br>'+(task.routing?'Block input: ':'Input: ') + esc(input) +
       (e.actual!==undefined ? ' · Got: ' + esc(e.actual) : '') +
       (task.box ? '' : ' · Need: ' + esc(String(e.expected))) +
       (e.prefix ? '<br>History: ' + esc(e.prefix.map(r=>r.join(',')).join(' / ')) : '') +
@@ -1678,9 +1681,14 @@ function showBatch() {
     fail = b.failure,
     pair = task.pair;
   const inputs = pair ? 'X and Y' : 'X';
+  const period=task.routing?.period??1;
+  const blocks=Array.from({length:Math.ceil(b.rows.length/period)},(_,k)=>b.rows.slice(k*period,(k+1)*period).map((r,j)=>({r,j:k*period+j})));
+  const blockLabel=period===2?'Pair':period===3?'Triple':period===4?'Packet':'Block';
+  const label=(row:number)=>task.routing?blockLabel+' '+(Math.floor(row/period)+1)+' · item '+(row%period+1):'Row '+(row+1);
+
   const explain = fail
-    ? '<div class="error output">Row ' +
-      (fail.row + 1) +
+    ? '<div class="error output">' +
+      label(fail.row) +
       ' · D' +
       (fail.lane + 1) +
       ' · ' +
@@ -1695,7 +1703,7 @@ function showBatch() {
     mission.name,
     '<div class="tag">' +
       (id === -2 ? 'Daily' : task.fixed ? 'Fixed' : 'Random') +
-      ' batch · '+b.rows.length+' rows</div>' +
+      ' batch · '+(task.routing?blocks.length+' '+blockLabel.toLowerCase()+'s · '+b.rows.length+' items':b.rows.length+' rows')+'</div>' +
       (task.dispatch&&task.outputs.length===1?'<p class="lab-note"><b>Solutions · '+b.shipments+' / '+b.rows.filter((_,i)=>b.active(i,0)).length+'</b></p>':'')+
       (task.brief
         ? '<p>' + esc(task.brief) + '</p><p class="lab-note">' + esc(task.range!) + '</p>'
@@ -1706,14 +1714,14 @@ function showBatch() {
           (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
           '</p>') +
       (task.dispatch?'<p class="lab-note">'+(task.outputs.length===1?'Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions.':'Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.')+'</p>':'')+
-      (task.routing?'<p class="lab-note">A dash means no shipment is due at this depot for that input position. Deliveries are validated by both value and original input positions. Each completed block counts '+task.routing.period+' input rows.</p>':'')+
+      (task.routing?'<p class="lab-note">Each line shows '+period+' consecutive items from X, in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>':'')+
       explain +
       validationPanel() +
       (!fail && !b.complete
         ? btn('runBatch', 'Fast-forward batch', '', 'dark fast-forward')
         : '') +
       btn('hint', '★★★ ≤ ' + mission.par + ' · Hints ' + svg('bulb') + credits(), '', 'batch-hints') +
-      '<table class="batch"><thead><tr><th>#</th><th>X</th>' +
+      '<table class="batch'+(task.routing?' grouped-batch':'')+'"><thead><tr><th>#</th><th>'+(task.routing?'X · '+blockLabel:'X')+'</th>' +
       (pair ? '<th>Y</th>' : '') +
       task.outputs.map((_, i) => '<th colspan="2">D' + (i + 1) + '</th>').join('') +
       '</tr><tr><td colspan="' +
@@ -1721,32 +1729,17 @@ function showBatch() {
       '"></td>' +
       task.outputs.map(() => '<th>Need</th><th>Got</th>').join('') +
       '</tr></thead><tbody>' +
-      b.rows
-        .map(
-          (r, j) =>
-            '<tr><td>' +
-            (j + 1) +
-            '</td>' +
-            r.input.map((x) => '<td class="inlet">' + x + '</td>').join('') +
-            r.expected
-              .map(
-                (v, i) =>
-                  !b.active(j,i)?'<td colspan="2" class="routing-inactive">—</td>':'<td>' +
-                  esc(batchValue(v)) +
-                  '</td><td class="' +
-                  (r.actual[i] === undefined
-                    ? 'empty'
-                    : fail?.row === j && fail.lane === i
-                      ? 'error'
-                      : 'valid') +
-                  '">' +
-                  esc(r.actual[i] ?? '·') +
-                  '</td>',
-              )
-              .join('') +
-            '</tr>',
-        )
-        .join('') +
+      blocks.map((block,k)=>{
+        const incoming=task.routing?'<td class="inlet tuple"><span class="tuple-values">'+block.map(({r},i)=>'<span title="Item '+(i+1)+'">'+esc(String(r.input[0]))+'</span>').join('')+'</span></td>':
+          block[0].r.input.map(x=>'<td class="inlet">'+esc(String(x))+'</td>').join('');
+        const outputs=task.outputs.map((_,i)=>{
+          const due=block.filter(({j})=>b.active(j,i));
+          if(!due.length)return '<td colspan="2" class="routing-inactive">—</td>';
+          const got=due.map(({r,j})=>'<span class="'+(r.actual[i]===undefined?'empty':fail?.row===j&&fail.lane===i?'error':'valid')+'">'+esc(r.actual[i]??'·')+'</span>').join('');
+          return '<td>'+due.map(({r})=>'<span>'+esc(batchValue(r.expected[i]))+'</span>').join('')+'</td><td>'+got+'</td>';
+        }).join('');
+        return '<tr><td>'+ (k+1)+'</td>'+incoming+outputs+'</tr>';
+      }).join('')+
       '</tbody></table><div class="actions">' +
       btn('rerun', 'Retry', '', 'outline') +
       (task.fixed || id === -2 ? '' : btn('reroll', 'New batch', '', 'outline')) +

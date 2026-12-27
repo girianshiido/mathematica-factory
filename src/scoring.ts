@@ -3,14 +3,14 @@ import {timingCurrent} from './timing';
 import type {Mission} from './game';
 import {repriceWorkshop} from './plans';
 import { orderKey, rating } from './contracts';
-import { levels,lab628Orders,lab628Key,lab629Orders,lab629Key,labSlotNumber,logisticsRevisionStart,logisticsStart } from './game';
+import { levels,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,labSlotNumber,logisticsRevisionStart,logisticsStart } from './game';
 import { labIds } from './laboratory';
 import { revised, revisionKey } from './revisions';
 import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campaign5';
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 45;
+export const scoreVersion = 46;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -66,7 +66,7 @@ export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
     if(best!==undefined)records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,m));
   }
-  for(const [i,m] of [...lab628Orders,...lab629Orders]){
+  for(const [i,m] of [...lab628Orders,...lab629Orders,...lab6210Orders]){
     let best:number|undefined;
     try{best=currentRecordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'),m);}catch{}
     if(best!==undefined) records[i]=records[i]??best;

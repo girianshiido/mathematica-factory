@@ -638,3 +638,11 @@ cycle; the 480-objective schedule retains its category spacing. Past dates
 are unchanged. Earlier Object Lab results retain earned account progression
 and achievements, but don't clear the new objectives. Indices purchased for
 replaced orders are refunded when a profile is opened.
+
+## 6.2.10 — Serial packets and modular algorithms
+
+Seven repetitious Input Lab objectives have been replaced without increasing the 113-contract catalogue. The Routing Lab now includes median and range of a triple, four-field instruction packets with checksum validation, and two synchronized streaming cross-correlations. The congruence section adds a three-way quadratic-character sorter, modular linear equations with least solution and root count, multiplication in packed residue channels with reconstruction, and inclusive interval counts and sums of simultaneous congruences. Introductory routing, CRT reconstruction, multiway routing and zero-safe sieves remain.
+
+Batch logs for serial inputs now show one line per logical pair, triple or packet, with the original input positions together and every required depot's expected and received outputs. Error reports identify the block and its item position. The grouping is presentation only: certification still validates the original ordered stream and its provenance. Practice sets include boundary cases and fresh randomized rows, independent of validation.
+
+All seven replacements have certified physical references with ordinary machines (including the standard Distributor in serial routing). The thresholds are the measured costs of achievable factories, not claims of globally minimal costs. Earlier achievements and progression are retained; old contract saves are readable for backup imports only and cannot certify a different objective. Previously spent hints on replaced objectives are refunded on profile load. The future structural daily roster includes the seven new contracts; earlier published dates remain unchanged.

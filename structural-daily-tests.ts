@@ -14,6 +14,8 @@ import {revisedLabWitness} from './lab628-tests';
 import {objectWired} from './object-tests';
 import {object629Tasks} from './src/object629';
 import {object629Witness} from './object629-tests';
+import {lab6210Tasks} from './src/lab6210';
+import {lab6210Witness} from './lab6210-tests';
 import {referenceRouting} from './routing-tests';
 import {referenceCongruence} from './congruence-tests';
 import {costOf} from './src/plans';
@@ -46,6 +48,7 @@ export function runStructuralDailyTests(){
  }
  assert(counts.every(n=>n===60));assert.equal(exact.size,length);assert.equal(seen.size,420);assert.equal(Object.keys(structuralPars).length,420);
  assert.equal(new Set(dailyLabFamilies.flat()).size,60);
+ assert([...lab6210Tasks.keys()].every(slot=>dailyLabFamilies.flat().includes(slot)));
  assert([...object629Tasks.keys()].every(slot=>dailyLabFamilies.flat().includes(slot)));
  // Rebuild every frozen reference at all three source cadences. References are
  // generated test-only, not shipped as solutions or exposed in the factory UI.
@@ -57,8 +60,8 @@ export function runStructuralDailyTests(){
  // fixed roster and a real delivery batch; the full Lab suites certify domains.
  for(let i=0;i<60;i++){
   const m=structuralLab(i),slot=m.labSlot,mode=m.task.routing?'daily-routing':'standard';
-  let c=object629Tasks.has(slot)?object629Witness(slot):lab628Tasks.has(slot)?revisedLabWitness(slot):slot<=72?wired(slot):slot<=104?objectWired(slot):slot<=112?referenceRouting(slot-105):undefined;
-  if(slot>=113){
+  let c=lab6210Tasks.has(slot)?lab6210Witness(slot):object629Tasks.has(slot)?object629Witness(slot):lab628Tasks.has(slot)?revisedLabWitness(slot):slot<=72?wired(slot):slot<=104?objectWired(slot):slot<=112?referenceRouting(slot-105):undefined;
+  if(slot>=113&&!lab6210Tasks.has(slot)){
    for(const variant of [0,1])try{const candidate=referenceCongruence(slot-113,variant);if(candidate&&costOf(candidate)===m.par){c=candidate;break;}}catch{}
   }
   assert(c,m.name);assert.equal(costOf(c),m.par,m.name);

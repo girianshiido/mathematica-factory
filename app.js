@@ -699,8 +699,8 @@
         continue;
       }
       if (token === "sum" || token === "prod") {
-        let last2;
-        stack.push(b2.map((v2) => last2 = last2 ? (token === "sum" ? add : mul)(last2, v2) : v2));
+        let last3;
+        stack.push(b2.map((v2) => last3 = last3 ? (token === "sum" ? add : mul)(last3, v2) : v2));
         continue;
       }
       if (unary.has(token)) {
@@ -709,9 +709,9 @@
       }
       const a2 = stack.pop();
       if (token === "rec") {
-        const seq5 = [num(0), num(1)];
-        for (let j = 2; j < count; j++) seq5.push(add(mul(a2[j], seq5[j - 1]), mul(b2[j], seq5[j - 2])));
-        stack.push(seq5);
+        const seq6 = [num(0), num(1)];
+        for (let j = 2; j < count; j++) seq6.push(add(mul(a2[j], seq6[j - 1]), mul(b2[j], seq6[j - 2])));
+        stack.push(seq6);
         continue;
       }
       stack.push(a2.slice(0, b2.length).map((v2, i3) => op(token, v2, b2[i3])));
@@ -2233,9 +2233,160 @@
     } }];
   }));
 
+  // src/lab6210-pars.ts
+  var lab6210Pars = { "109": 21, "111": 38, "112": 8, "114": 32, "116": 39, "117": 29, "119": 32 };
+
+  // src/lab6210.ts
+  var seq3 = (a2, b2) => Array.from({ length: b2 - a2 + 1 }, (_, i3) => a2 + i3);
+  var one2 = (xs) => xs.map((x3) => [x3, 0]);
+  var pairs = (xs, ys = xs) => xs.flatMap((x3) => ys.map((y3) => [x3, y3]));
+  var mod2 = (a2, m3) => (a2 % m3 + m3) % m3;
+  var packet = (period, lanes2) => ({
+    period,
+    active: (row, lane2) => row % period === period - 1 && lane2 < lanes2,
+    origins: (row) => seq3(row - period + 1, row)
+  });
+  var last = (r3, n4) => r3.slice(-n4).map((v2) => v2.input[0]);
+  var tasks = /* @__PURE__ */ new Map();
+  function put(slot2, t4) {
+    tasks.set(slot2, { ...t4, par: lab6210Pars[slot2] ?? 1 });
+  }
+  put(109, {
+    name: "Median and spread",
+    goal: "(a,b,c) \u2192 median \xB7 max\u2212min",
+    brief: "Read triples from the serial input. Send the middle value (including ties) to D1 and the difference between the largest and smallest value to D2. Both outputs must use the same three items.",
+    lead: "Compare two values first; the third can lie above, below or between them.",
+    hint: "Find L=min(a,b) and H=max(a,b) with Comparators and Selectors. Then m=min(L,c), M=max(H,c). The median is L if c<L, H if c>H, or c otherwise; the spread is M\u2212m. Reuse the comparison flags.",
+    outputs: ["Median", "Spread"],
+    history: true,
+    routing: packet(3, 2),
+    domain: one2(seq3(-3, 3)),
+    range: "\u22123 \u2264 each item \u2264 3. Consecutive triples; one delivery per depot per triple.",
+    cases: one2([3, -2, 1, -1, -1, 2, 0, 0, 0]),
+    evaluate: (_x, _y, r3) => {
+      if (r3.length % 3) return [0, 0];
+      const [a2, b2, c6] = last(r3, 3).sort((a3, b3) => a3 - b3);
+      return [b2, c6 - a2];
+    }
+  });
+  put(111, {
+    name: "Instruction packets",
+    goal: "(op,a,b,p) \u2192 checked result \xB7 validity",
+    brief: "Each packet is four consecutive integers. The opcode 0 means a+b, 1 means a\u2212b, 2 means ab, 3 means the Euclidean quotient of a by b+1. A packet is valid when p=(op+a+b) mod 4. D1 receives the result if valid, otherwise \u22129; D2 receives 1 if valid, 0 otherwise. Process every packet.",
+    lead: "Separate instruction, operands and checksum. Decode the two opcode bits with Remainder and Euclidean quotient.",
+    hint: "Build all four arithmetic results. Select within each pair using op mod 2, then select the pair using op div 2. Compare p against the calculated checksum. A final Selector outputs the result or \u22129; send a copy of the validity flag to D2.",
+    outputs: ["Checked result", "Validity"],
+    history: true,
+    routing: packet(4, 2),
+    domain: one2(seq3(0, 3)),
+    batchSize: 24,
+    range: "All four fields are in 0\u20263. One result and one flag per four items; invalid packets still need both deliveries.",
+    cases: one2([0, 1, 2, 3, 1, 3, 2, 2, 2, 3, 2, 3, 3, 3, 1, 3, 0, 0, 3, 2]),
+    evaluate: (_x, _y, r3) => {
+      if (r3.length % 4) return [0, 0];
+      const [op2, a2, b2, p4] = last(r3, 4), valid = Number(p4 === mod2(op2 + a2 + b2, 4));
+      return [valid ? [a2 + b2, a2 - b2, a2 * b2, Math.floor(a2 / (b2 + 1))][op2] : -9, valid];
+    }
+  });
+  put(112, {
+    name: "Streaming cross-correlation",
+    goal: "D1: \u03A3 a\u2C7Cb\u2C7C \xB7 D2: \u03A3 a\u2C7Cb\u2C7C\u208B\u2081",
+    brief: "Interpret consecutive pairs as two sampled signals a\u2C7C and b\u2C7C. After every pair, deliver the running sum of simultaneous products to D1 and the running sum of delayed products a\u2C7Cb\u2C7C\u208B\u2081 to D2. Set b\u2080=0. Keep both ledgers synchronized across the entire batch.",
+    lead: "The delayed channel must remember the preceding b from the same demultiplexed stream, not the preceding raw item.",
+    hint: "Separate a and b with a Distributor; duplicate both streams. Multiply one pair directly; send the other b stream through Lag before multiplying. Accumulate the two products independently.",
+    outputs: ["Zero-lag correlation", "One-step correlation"],
+    history: true,
+    routing: packet(2, 2),
+    domain: one2(seq3(-5, 5)),
+    batchSize: 16,
+    range: "\u22125 \u2264 each item \u2264 5. Consecutive pairs; output both running totals after each pair.",
+    cases: one2([2, 3, -1, 4, 0, -2]),
+    evaluate: (_x, _y, r3) => {
+      let direct = 0, delayed = 0, prev = 0;
+      for (let j = 1; j < r3.length; j += 2) {
+        const a2 = r3[j - 1].input[0], b2 = r3[j].input[0];
+        direct += a2 * b2;
+        delayed += a2 * prev;
+        prev = b2;
+      }
+      return [direct, delayed];
+    }
+  });
+  var character = (x3, p4) => mod2(x3, p4) === 0 ? 0 : seq3(1, p4 - 1).some((a2) => mod2(a2 * a2, p4) === mod2(x3, p4)) ? 1 : -1;
+  put(114, {
+    name: "Quadratic character sorter",
+    goal: "Jacobi (X/35): 0 \xB7 +1 \xB7 \u22121",
+    brief: "Classify every integer X by the product of its quadratic characters modulo 5 and modulo 7 (the Jacobi symbol). For a prime p, the character is 0 for multiples of p, +1 for nonzero squares modulo p, and \u22121 otherwise. Route unchanged X to D1 for character 0, D2 for +1 and D3 for \u22121. No duplicates or missing items.",
+    lead: "Euler\u2019s criterion gives the two characters through modular powers. A product of characters is not the same as testing whether X is a square modulo 35.",
+    hint: "Compute r=X\xB2 mod 5 and s=X\xB3 mod 7. Their possible values are 0,1,4 and 0,1,6. Set P=rs: P=0 means zero character, P=1 or 24 means positive, P=4 or 6 means negative. Route by zero first. For the nonzero branch, P mod 8 < 2 identifies the positive character; filter out zero on that control stream to keep it aligned.",
+    outputs: ["Zero", "Positive", "Negative"],
+    domain: one2(seq3(-35, 35)),
+    batchSize: 18,
+    range: "\u221235 \u2264 X \u2264 35. Deliver each original item once, to its correct class.",
+    cases: one2([0, 1, 2, 3, 5, 7, -1, -2, 6, 12, 35, -35]),
+    dispatch: (x3) => {
+      const c6 = character(x3, 5) * character(x3, 7);
+      return c6 === 0 ? 0 : c6 === 1 ? 1 : 2;
+    },
+    evaluate: (x3) => [x3, x3, x3]
+  });
+  put(116, {
+    name: "Modular equation solver",
+    goal: "Xk \u2261 Y (mod 8) \xB7 least root & number of roots",
+    brief: "For each row, solve Xk \u2261 Y (mod 8) over k=0,\u2026,7. D1 receives the least solution, or \u22121 if none exists. D2 receives the number of solutions, including 8 when every residue is a solution.",
+    lead: "Let g=gcd(X,8). A solution exists precisely when g divides Y. Odd residues are self-inverse modulo 8, 4 and 2.",
+    hint: "Build g=1+[2 divides X]+2[4 divides X]+4[X=0]. Set m=8/g and k=((X div g)(Y div g)) mod m. If Y mod g=0, deliver k and g; otherwise deliver \u22121 and 0. This includes X=0.",
+    outputs: ["Least root", "Root count"],
+    pair: true,
+    domain: pairs(seq3(0, 7)),
+    batchSize: 16,
+    range: "0 \u2264 X,Y \u2264 7. One least-root result and one count per pair.",
+    cases: [[0, 0], [0, 1], [2, 5], [2, 6], [4, 4], [4, 2], [6, 2], [7, 6], [1, 0], [3, 7], [6, 0], [4, 0]],
+    evaluate: (x3, y3) => {
+      const roots = seq3(0, 7).filter((k) => mod2(x3 * k - y3, 8) === 0);
+      return [roots[0] ?? -1, roots.length];
+    }
+  });
+  put(117, {
+    name: "Residue arithmetic",
+    goal: "Multiply two residue codes \xB7 packed & reconstructed",
+    brief: "Each input code C=a+3b stores residues a modulo 3 and b modulo 5 of one integer in 0\u202614. Multiply the two represented integers modulo 15. D1 receives the resulting packed code; D2 receives its unique representative in 0\u202614.",
+    lead: "Multiplication can be carried out independently in the two residue channels. Reconstruct only after multiplying.",
+    hint: "Extract a=C mod 3 and b=C div 3 for each input. Compute u=(a\u2093a\u1D67) mod 3 and v=(b\u2093b\u1D67) mod 5. D1 receives u+3v; D2 receives u+3(2(v\u2212u) mod 5), or equivalently (10u+6v) mod 15.",
+    outputs: ["Residue code", "Representative"],
+    pair: true,
+    domain: pairs(seq3(0, 14)),
+    batchSize: 16,
+    range: "0 \u2264 X,Y \u2264 14. Codes are a+3b with 0 \u2264 a < 3 and 0 \u2264 b < 5.",
+    cases: [[0, 0], [1, 3], [14, 14], [2, 6], [5, 11], [10, 7], [4, 4], [3, 12], [13, 2]],
+    evaluate: (x3, y3) => {
+      const unpack3 = (c6) => seq3(0, 14).find((n5) => mod2(n5, 3) + 3 * mod2(n5, 5) === c6);
+      const n4 = mod2(unpack3(x3) * unpack3(y3), 15);
+      return [mod2(n4, 3) + 3 * mod2(n4, 5), n4];
+    }
+  });
+  put(119, {
+    name: "Congruence interval census",
+    goal: "X \u2264 n \u2264 Y; n \u2261 2 (mod 5), n \u2261 1 (mod 3)",
+    brief: "For each interval [X,Y], D1 receives the number of integers satisfying both congruences, D2 their sum. Report 0 and 0 for an empty solution set. Negative intervals and boundary solutions count.",
+    lead: "Reduce the simultaneous congruences to one arithmetic progression, then count its indices between the two bounds.",
+    hint: "All solutions are 7+15k. Let a=(X\u22128) div 15 and b=(Y\u22127) div 15. Count N=b\u2212a. Sum N(14+15(a+b+1))/2. Euclidean quotient handles negative endpoints.",
+    outputs: ["Number of solutions", "Sum of solutions"],
+    pair: true,
+    domain: pairs(seq3(-16, 21)).filter(([x3, y3]) => x3 <= y3),
+    batchSize: 16,
+    range: "\u221216 \u2264 X \u2264 Y \u2264 21, inclusive. Use both matching inputs; one count and sum per interval.",
+    cases: [[-16, 21], [-8, -8], [7, 7], [8, 21], [-16, -9], [-8, 7], [-7, 6], [0, 0], [-16, -16], [21, 21], [-9, -7]],
+    evaluate: (x3, y3) => {
+      const a2 = seq3(x3, y3).filter((n4) => mod2(n4, 5) === 2 && mod2(n4, 3) === 1);
+      return [a2.length, a2.reduce((s2, n4) => s2 + n4, 0)];
+    }
+  });
+  var lab6210Tasks = tasks;
+
   // src/routing-lab.ts
   var domain = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i3) => [lo + i3, 0]);
-  var last = (r3, n4) => r3.slice(-n4).map((x3) => x3.input[0]);
+  var last2 = (r3, n4) => r3.slice(-n4).map((x3) => x3.input[0]);
   var every = (period, lanes2) => ({ period, active: (row, lane2) => row % period === period - 1 && lane2 < lanes2, origins: (row) => Array.from({ length: period }, (_, i3) => row - period + 1 + i3) });
   var phased = (period) => ({ period, active: (row, lane2) => row % period === lane2, origins: (row) => [row] });
   var task = (name2, goal2, par, brief, lead, hint, outputs, routing2, evaluate, lo = -9, hi = 9) => ({
@@ -2285,7 +2436,7 @@
       ["Difference"],
       every(2, 1),
       (_x, _y, r3) => {
-        const [a2, b2] = last(r3, 2);
+        const [a2, b2] = last2(r3, 2);
         return [r3.length % 2 === 0 ? a2 - b2 : 0];
       }
     ),
@@ -2299,7 +2450,7 @@
       ["Sum", "Difference"],
       every(2, 2),
       (_x, _y, r3) => {
-        const [a2, b2] = last(r3, 2);
+        const [a2, b2] = last2(r3, 2);
         return r3.length % 2 === 0 ? [a2 + b2, a2 - b2] : [0, 0];
       }
     ),
@@ -2313,7 +2464,7 @@
       ["Weighted sum"],
       every(3, 1),
       (_x, _y, r3) => {
-        const [a2, b2, c6] = last(r3, 3);
+        const [a2, b2, c6] = last2(r3, 3);
         return [r3.length % 3 === 0 ? a2 + 2 * b2 + 3 * c6 : 0];
       },
       -5,
@@ -2329,7 +2480,7 @@
       ["Determinant"],
       every(4, 1),
       (_x, _y, r3) => {
-        const [a2, b2, c6, d] = last(r3, 4);
+        const [a2, b2, c6, d] = last2(r3, 4);
         return [r3.length % 4 === 0 ? a2 * d - b2 * c6 : 0];
       },
       -5,
@@ -2345,7 +2496,7 @@
       ["Unsigned word"],
       every(4, 1),
       (_x, _y, r3) => {
-        const [a2, b2, c6, d] = last(r3, 4);
+        const [a2, b2, c6, d] = last2(r3, 4);
         return [r3.length % 4 === 0 ? 8 * a2 + 4 * b2 + 2 * c6 + d : 0];
       },
       0,
@@ -2361,7 +2512,7 @@
       ["Determinant", "Trace"],
       { ...every(4, 2), origins: (row, lane2) => lane2 === 1 ? [row - 3, row] : [row - 3, row - 2, row - 1, row] },
       (_x, _y, r3) => {
-        const [a2, b2, c6, d] = last(r3, 4);
+        const [a2, b2, c6, d] = last2(r3, 4);
         return r3.length % 4 === 0 ? [a2 * d - b2 * c6, a2 + d] : [0, 0];
       },
       -5,
@@ -2371,11 +2522,11 @@
   var routingSlots = routingTasks.map((_, i3) => 105 + i3);
 
   // src/congruence-lab.ts
-  var mod2 = (x3, m3) => (x3 % m3 + m3) % m3;
-  var is2 = (x3, m3, r3) => mod2(x3, m3) === r3;
-  var one2 = (xs) => xs.map((x3) => [x3, 0]);
-  var domain2 = (lo, hi) => one2(Array.from({ length: hi - lo + 1 }, (_, i3) => lo + i3));
-  var pairs = (lo, hi) => domain2(lo, hi).flatMap(([x3]) => domain2(lo, hi).map(([y3]) => [x3, y3]));
+  var mod3 = (x3, m3) => (x3 % m3 + m3) % m3;
+  var is2 = (x3, m3, r3) => mod3(x3, m3) === r3;
+  var one3 = (xs) => xs.map((x3) => [x3, 0]);
+  var domain2 = (lo, hi) => one3(Array.from({ length: hi - lo + 1 }, (_, i3) => lo + i3));
+  var pairs2 = (lo, hi) => domain2(lo, hi).flatMap(([x3]) => domain2(lo, hi).map(([y3]) => [x3, y3]));
   var route = (name2, goal2, par, brief, lead, hint, outputs, dispatch2, range3, admissible, cases, pair2 = false) => ({
     name: name2,
     goal: goal2,
@@ -2405,7 +2556,7 @@
       (x3) => is2(x3, 3, 1) && is2(x3, 4, 2) ? 0 : 1,
       "\u221224 \u2264 X \u2264 47.",
       domain2(-24, 47),
-      one2([10, -2, 22, 9, 13, 14, 0, -1])
+      one3([10, -2, 22, 9, 13, 14, 0, -1])
     ),
     route(
       "Triple lock",
@@ -2418,7 +2569,7 @@
       (x3) => is2(x3, 7, 2) && is2(x3, 11, 4) && is2(x3, 13, 3) ? 0 : 1,
       "\u2212360 \u2264 X \u2264 660.",
       domain2(-360, 660),
-      one2([653, -348, 652, 654, 0])
+      one3([653, -348, 652, 654, 0])
     ),
     route(
       "Exclusive windows",
@@ -2431,7 +2582,7 @@
       (x3) => Number(is2(x3, 6, 1)) + Number(is2(x3, 8, 5)) === 1 ? 0 : 1,
       "\u221248 \u2264 X \u2264 71.",
       domain2(-48, 71),
-      one2([1, 5, 13, 0, -11, -7, 7, 21, 37])
+      one3([1, 5, 13, 0, -11, -7, 7, 21, 37])
     ),
     route(
       "Phase agreement",
@@ -2443,7 +2594,7 @@
       yesNo,
       (x3, y3) => is2(x3 - y3, 4, 0) && is2(x3 - y3, 6, 0) ? 0 : 1,
       "\u221218 \u2264 X,Y \u2264 18.",
-      pairs(-18, 18),
+      pairs2(-18, 18),
       [[0, 0], [12, 0], [-18, 6], [1, 5], [6, 0], [7, 1], [-12, 0], [18, -18]],
       true
     ),
@@ -2458,7 +2609,7 @@
       (x3) => 2 - Number(is2(x3, 3, 1)) - Number(is2(x3, 5, 2)),
       "\u221230 \u2264 X \u2264 59.",
       domain2(-30, 59),
-      one2([7, 1, 2, 0, -8, -3, -2, 22, 11])
+      one3([7, 1, 2, 0, -8, -3, -2, 22, 11])
     ),
     route(
       "Four-way sorter",
@@ -2471,7 +2622,7 @@
       (x3) => (is2(x3, 3, 1) ? 0 : 2) + (is2(x3, 4, 2) ? 0 : 1),
       "\u221236 \u2264 X \u2264 47.",
       domain2(-36, 47),
-      one2([10, 1, 2, 0, -2, -5, -6, -1, 22])
+      one3([10, 1, 2, 0, -2, -5, -6, -1, 22])
     ),
     route(
       "Paired congruence gate",
@@ -2483,7 +2634,7 @@
       yesNo,
       (x3, y3) => is2(x3 + y3, 5, 2) && is2(x3 - y3, 4, 1) ? 0 : 1,
       "\u221210 \u2264 X,Y \u2264 10.",
-      pairs(-10, 10),
+      pairs2(-10, 10),
       [[4, 3], [2, 0], [1, 1], [0, 0], [-4, -5], [6, 1], [4, -1], [9, 8], [-1, -6]],
       true
     ),
@@ -2500,7 +2651,7 @@
       outputs: ["Reconstructed integer"],
       domain: Array.from({ length: 5 }, (_, x3) => Array.from({ length: 7 }, (_2, y3) => [x3, y3])).flat(),
       cases: [[0, 0], [4, 6], [4, 0], [0, 6], [1, 1], [2, 3], [3, 5]],
-      evaluate: (x3, y3) => [mod2(21 * x3 + 15 * y3, 35)]
+      evaluate: (x3, y3) => [mod3(21 * x3 + 15 * y3, 35)]
     },
     route(
       "Triple residue sieve",
@@ -2513,7 +2664,7 @@
       (x3) => is2(x3, 3, 2) && is2(x3, 5, 1) && is2(x3, 7, 4) ? 0 : -1,
       "\u2212220 \u2264 X \u2264 230.",
       domain2(-220, 230),
-      one2([11, -94, 116, 12, 0])
+      one3([11, -94, 116, 12, 0])
     ),
     route(
       "Zero-safe sieve",
@@ -2526,19 +2677,19 @@
       (x3) => is2(x3, 4, 0) && is2(x3, 6, 0) ? 0 : -1,
       "\u221236 \u2264 X \u2264 36.",
       domain2(-36, 36),
-      one2([0, 12, -12, 1, -1])
+      one3([0, 12, -12, 1, -1])
     )
   ];
   var congruenceSlots = congruenceTasks.map((_, i3) => 113 + i3);
 
   // src/laboratory.ts
-  var seq3 = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i3) => i3 + lo);
+  var seq4 = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i3) => i3 + lo);
   function scope(hi, pair2 = false, lo = 0) {
-    const xs = seq3(lo, hi);
+    const xs = seq4(lo, hi);
     const domain3 = xs.flatMap((x3) => (pair2 ? xs : [0]).map((y3) => [x3, y3]));
     return { domain: domain3, pair: pair2, range: lo + " \u2264 " + (pair2 ? "X, Y" : "X") + " \u2264 " + hi + "." };
   }
-  var one3 = (xs) => xs.map((x3) => [x3, 0]);
+  var one4 = (xs) => xs.map((x3) => [x3, 0]);
   var wt = (x3) => x3.toString(2).split("1").length - 1;
   function valuation(x3) {
     let n4 = 0;
@@ -2549,12 +2700,12 @@
     return n4;
   }
   function factors(x3) {
-    return seq3(1, x3).filter((d) => x3 % d === 0).length;
+    return seq4(1, x3).filter((d) => x3 % d === 0).length;
   }
   var stream = { ...scope(9), history: true };
   var word = scope(15, true);
   var short = scope(7, true);
-  var pairs2 = [
+  var pairs3 = [
     [0, 0],
     [7, 7],
     [5, 2],
@@ -2590,7 +2741,7 @@
         while (x3 > 9) x3 = [...String(x3)].reduce((s2, d) => s2 + Number(d), 0);
         return [x3];
       },
-      one3([0, 9, 10, 99, 999])
+      one4([0, 9, 10, 99, 999])
     ),
     task2(
       scope(63, false, 1),
@@ -2601,7 +2752,7 @@
       "Count the successive powers of 2 that divide X.",
       "Sum Tester(X mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.",
       (x3) => [valuation(x3)],
-      one3([1, 3, 8, 32, 48])
+      one4([1, 3, 8, 32, 48])
     ),
     task2(
       scope(199),
@@ -2616,7 +2767,7 @@
         for (let i3 = 2; i3 <= x3; i3++) n4 *= BigInt(i3);
         return [String(n4).match(/0*$/)[0].length];
       },
-      one3([0, 5, 24, 25, 125])
+      one4([0, 5, 24, 25, 125])
     ),
     task2(
       scope(12, false, 1),
@@ -2627,7 +2778,7 @@
       "Every positive divisor except X is at most X/2.",
       "Count divisors 1 to 6 using zero remainders. Add 1 for X itself only when X \u2265 7, using (X + 6) div 13.",
       (x3) => [factors(x3)],
-      one3([1, 2, 4, 9, 12])
+      one4([1, 2, 4, 9, 12])
     ),
     task2(
       ordered,
@@ -2657,8 +2808,8 @@
       "Sum all positive integers at most X that are divisible by 3 or 5. Count each integer only once.",
       "Whole arithmetic progressions can be summed in a few operations. Which terms overlap?",
       "For d = 3, 5 and 15 set n = X div d and S(d) = dn(n+1) div 2. Send S(3) + S(5) \u2212 S(15).",
-      (x3) => [seq3(1, x3).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
-      one3([0, 3, 5, 15, 30])
+      (x3) => [seq4(1, x3).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
+      one4([0, 3, 5, 15, 30])
     ),
     task2(
       scope(63),
@@ -2672,7 +2823,7 @@
         while (x3 && x3 % 2 === 0) x3 /= 2;
         return [x3];
       },
-      one3([0, 1, 16, 32, 48])
+      one4([0, 1, 16, 32, 48])
     )
   ];
   var bits = [
@@ -2685,7 +2836,7 @@
       "Which four-bit word has every bit set?",
       "Subtract X from 15. Build 15 as 3 \xD7 (2 + 3).",
       (x3) => [15 ^ x3],
-      one3([0, 1, 7, 8, 15])
+      one4([0, 1, 7, 8, 15])
     ),
     task2(
       short,
@@ -2696,7 +2847,7 @@
       binaryLead,
       "Multiply each matching bit pair. " + bitHint,
       (x3, y3) => [x3 & y3],
-      pairs2
+      pairs3
     ),
     task2(
       short,
@@ -2707,7 +2858,7 @@
       "An ordinary sum overcounts the common bits.",
       "Compute W = X AND Y by multiplying corresponding bits and recombining. Deliver X + Y \u2212 W.",
       (x3, y3) => [x3 | y3],
-      pairs2
+      pairs3
     ),
     task2(
       word,
@@ -2740,7 +2891,7 @@
       binaryLead,
       "Start with the low bit. Double the result and add the next bit, three times.",
       (x3) => [parseInt(x3.toString(2).padStart(4, "0").split("").reverse().join(""), 2)],
-      one3([0, 1, 3, 8, 15])
+      one4([0, 1, 3, 8, 15])
     ),
     task2(
       word,
@@ -2762,7 +2913,7 @@
       "Adjacent binary digits determine a Gray digit.",
       "The top bit stays unchanged. For each lower bit, use the parity of that bit plus its immediate higher neighbour. " + bitHint,
       (x3) => [gray(x3)],
-      one3([0, 1, 2, 7, 16, 31])
+      one4([0, 1, 2, 7, 16, 31])
     ),
     task2(
       bitInput,
@@ -2772,8 +2923,8 @@
       "Treat X as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
       "Start from the most significant bit. Each 1 in the Gray word toggles the decoded bit.",
       "Copy the first bit. Each next decoded bit is the sum of the preceding decoded bit and the incoming Gray bit modulo 2. " + bitHint,
-      (x3) => [seq3(0, 31).find((n4) => gray(n4) === x3)],
-      one3([0, 1, 3, 7, 16, 31])
+      (x3) => [seq4(0, 31).find((n4) => gray(n4) === x3)],
+      one4([0, 1, 3, 7, 16, 31])
     ),
     task2(
       word,
@@ -2800,8 +2951,8 @@
       "Build a six-bit word. From most significant to least significant, use X\u2082 Y\u2082 X\u2081 Y\u2081 X\u2080 Y\u2080.",
       "Each pair of digits forms one base-four digit.",
       "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating X and Y.",
-      (x3, y3) => [seq3(0, 2).reduce((s2, i3) => s2 + ((x3 >> i3 & 1) * 2 + (y3 >> i3 & 1)) * 4 ** i3, 0)],
-      pairs2
+      (x3, y3) => [seq4(0, 2).reduce((s2, i3) => s2 + ((x3 >> i3 & 1) * 2 + (y3 >> i3 & 1)) * 4 ** i3, 0)],
+      pairs3
     )
   ];
   var others = [
@@ -2835,7 +2986,7 @@
           dp.push(1 + Math.min(...[1, 3, 4].filter((d) => d <= i3).map((d) => dp[i3 - d])));
         return [dp[x3]];
       },
-      one3([0, 2, 5, 6, 9, 10])
+      one4([0, 2, 5, 6, 9, 10])
     ),
     task2(
       scope(999),
@@ -2846,7 +2997,7 @@
       "The matching test depends on the number of digits.",
       "Let p = X div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise X. Switch with Tester flags.",
       (x3) => [Number(String(x3) === String(x3).split("").reverse().join(""))],
-      one3([0, 7, 10, 11, 101, 110, 999])
+      one4([0, 7, 10, 11, 101, 110, 999])
     ),
     task2(
       stream,
@@ -2857,7 +3008,7 @@
       "Delay a copy twice to compare three consecutive values.",
       "Use Lag for the previous value p and another Lag for q. Multiply the quotients (X\u2212p) div 10 and (q\u2212p) div 10. Suppress row two with a delayed stream of ones delayed twice.",
       (x3, y3, r3) => [Number(r3.length > 2 && r3.at(-2).input[0] > Math.max(x3, r3.at(-3).input[0]))],
-      one3([6, 1, 7, 7, 2, 8, 0])
+      one4([6, 1, 7, 7, 2, 8, 0])
     ),
     task2(
       stream,
@@ -2871,7 +3022,7 @@
         const a2 = [0, 0, ...r3.map((v2) => v2.input[0])].slice(-3);
         return [a2.reduce((s2, n4, j) => s2 + (n4 - a2[(j + 1) % 3]) ** 2, 0)];
       },
-      one3([3, 3, 3, 0, 9])
+      one4([3, 3, 3, 0, 9])
     ),
     task2(
       stream,
@@ -2882,7 +3033,7 @@
       "How much does the answer increase when the next value arrives?",
       "Chain two Sum accumulators. The second keeps adding each prefix sum.",
       (x3, y3, r3) => [r3.reduce((s2, a2, i3) => s2 + (r3.length - i3) * a2.input[0], 0)],
-      one3([2, 0, 1, 3])
+      one4([2, 0, 1, 3])
     )
   ];
   var PROBES = 5;
@@ -3130,21 +3281,21 @@
     },
     {
       name: "Mystery Lab",
-      ids: seq3(57, 68),
+      ids: seq4(57, 68),
       intro: "Study six examples. Choose five more inputs yourself. Your factory must pass every possible case."
     },
     {
       name: "Mystery Streams",
-      ids: seq3(69, 72),
+      ids: seq4(69, 72),
       intro: "Probe with a sequence of up to six values. Reproduce the rule on independent longer hidden streams."
     }
   ];
   var integerSectionCount = sections.length;
   sections.push(
-    { name: "Rationals", ids: seq3(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
-    { name: "Complex numbers", ids: seq3(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
-    { name: "Polynomials", ids: seq3(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
-    { name: "Matrices", ids: seq3(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
+    { name: "Rationals", ids: seq4(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
+    { name: "Complex numbers", ids: seq4(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
+    { name: "Polynomials", ids: seq4(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
+    { name: "Matrices", ids: seq4(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
   );
   var routingSection = sections.length;
   sections.push({ name: "Stream routing", ids: routingSlots.filter((s2) => s2 !== 107), intro: "Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research." });
@@ -3165,7 +3316,7 @@
   function twiceArea(a2, b2, c6 = [0, 0]) {
     return (a2[0] - c6[0]) * (b2[1] - c6[1]) - (a2[1] - c6[1]) * (b2[0] - c6[0]);
   }
-  function pairs3(rows2, f3) {
+  function pairs4(rows2, f3) {
     let answer = 0;
     for (let j = 1; j < rows2.length; j++) for (let i3 = 0; i3 < j; i3++) answer += f3(rows2[i3].input, rows2[j].input);
     return answer;
@@ -3514,7 +3665,7 @@
       brief: "After each row, count all index pairs i < j seen so far with X\u1D62 = 1 and X\u2C7C = 0. Include the current row. Restart at zero for each batch.",
       lead: "A new 1 never creates an inversion. How many new pairs does a 0 create?",
       hint: "Split X. Use Accumulator in Sum mode to count the ones. Multiply that count by 1 \u2212 X, then accumulate this product on a second machine.",
-      evaluate: (_x, _y, rows2) => [pairs3(rows2, (a2, b2) => Number(a2[0] > b2[0]))]
+      evaluate: (_x, _y, rows2) => [pairs4(rows2, (a2, b2) => Number(a2[0] > b2[0]))]
     },
     {
       name: "Spread meter",
@@ -3532,7 +3683,7 @@
       brief: "After every row, sum (X\u1D62 \u2212 X\u2C7C)\xB2 over all pairs i < j seen so far. The first result is zero. Include repeated values as separate rows.",
       lead: "Expand the squares and collect equal terms. Three running totals suffice.",
       hint: "Use Sum accumulators for n = \u03A31, S = \u03A3X and Q = \u03A3(X\xB2). Send nQ \u2212 S\xB2. The counter can come from an ordinary source of 1s.",
-      evaluate: (_x, _y, rows2) => [pairs3(rows2, (a2, b2) => (a2[0] - b2[0]) ** 2)]
+      evaluate: (_x, _y, rows2) => [pairs4(rows2, (a2, b2) => (a2[0] - b2[0]) ** 2)]
     },
     {
       name: "Surveyor",
@@ -3576,7 +3727,7 @@
       brief: "Treat each row as a vector. For all pairs i < j received so far, sum the squares of the areas of their parallelograms. Send the new total after every row.",
       lead: "Expand (X\u1D62Y\u2C7C \u2212 X\u2C7CY\u1D62)\xB2. A determinant of order two collects all the pairs at once.",
       hint: "Accumulate A = \u03A3X\xB2, B = \u03A3XY and C = \u03A3Y\xB2 on three lines. Send AC \u2212 B\xB2. Do not square a sum in place of summing the squares.",
-      evaluate: (_x, _y, rows2) => [pairs3(rows2, (a2, b2) => twiceArea(a2, b2) ** 2)]
+      evaluate: (_x, _y, rows2) => [pairs4(rows2, (a2, b2) => twiceArea(a2, b2) ** 2)]
     },
     {
       name: "Triangle census",
@@ -3596,7 +3747,7 @@
       evaluate: (_x, _y, rows2) => {
         let s2 = 0;
         for (let k = 2; k < rows2.length; k++)
-          s2 += pairs3(rows2.slice(0, k), (a2, b2) => twiceArea(a2, b2, rows2[k].input) ** 2);
+          s2 += pairs4(rows2.slice(0, k), (a2, b2) => twiceArea(a2, b2, rows2[k].input) ** 2);
         return [s2];
       }
     }
@@ -3611,7 +3762,7 @@
   var x2 = f2("X");
   var y2 = f2("Y");
   var t2 = raw2("X");
-  var one4 = raw2("1");
+  var one5 = raw2("1");
   var two2 = raw2("2");
   var three2 = raw2("3");
   var i2 = raw2("i");
@@ -3631,10 +3782,10 @@
   var det2 = (a2) => f2("det", a2);
   var tr2 = (a2) => f2("tr", a2);
   var quo2 = (a2, b2) => f2("quo", a2, b2);
-  var c0 = sub2(one4, one4);
+  var c0 = sub2(one5, one5);
   var c4 = sq2(two2);
   var c12 = mul3(three2, c4);
-  var minusOne = sub2(one4, two2);
+  var minusOne = sub2(one5, two2);
   var cmp2 = (mode, a2, b2) => ({ ...f2("compare", a2, b2), mode });
   var ev = (formula, a2, b2) => {
     const { id: id3, args, res: res2, mode } = formula;
@@ -3693,11 +3844,11 @@
   addOrder(R, "Newton workshop", "(X + 2/X) / 2", "Perform one Newton step for the positive square root of 2.", "X is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by X. Add X, divide the sum by 2.", positive, void 0, [div2(add3(x2, div2(two2, x2)), two2)]);
   var floor = quo2(mul3(x2, c12), c12);
   addOrder(R, "Fraction refinery", "D1: \u230AX\u230B \xB7 D2: {X}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 X \u2264 2; 12X is always an integer.", "Clear the denominator without rounding.", "Multiply X by 12, use Euclidean Quotient by 12 for D1, subtract that floor from X for D2.", twelfths2, void 0, [floor, sub2(x2, floor)], ["Floor", "Fractional part"]);
-  var clipped = sub2(mul3(x2, cmp2(4, x2, c0)), mul3(sub2(x2, one4), cmp2(4, x2, one4)));
+  var clipped = sub2(mul3(x2, cmp2(4, x2, c0)), mul3(sub2(x2, one5), cmp2(4, x2, one5)));
   addOrder(R, "Saturation gate", "min(1, max(0, X))", "Clamp the rational input into the interval [0,1]. Do not drop out-of-range items.", "X may be negative, zero, inside the interval or above one.", "Turn two comparisons into numerical 0/1 masks.", "Use X\xB7[X>0] \u2212 (X\u22121)\xB7[X>1]. Comparator modes produce the masks.", fractions, void 0, [clipped], void 0, void 0, void 0, (a2) => [a2.v[0][0] < 0n ? num(0) : a2.v[0][0] > a2.v[0][1] ? num(1) : a2]);
-  addOrder(R, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div2(add3(x2, y2), add3(one4, mul3(x2, y2)))]);
+  addOrder(R, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div2(add3(x2, y2), add3(one5, mul3(x2, y2)))]);
   var gap = sub2(x2, y2);
-  var sign2 = sub2(one4, mul3(two2, cmp2(2, x2, y2)));
+  var sign2 = sub2(one5, mul3(two2, cmp2(2, x2, y2)));
   addOrder(R, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive, positive, [div2(mul3(gap, sign2), add3(x2, y2))]);
   addOrder(R, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive, positive, [div2(add3(x2, y2), sub2(x2, y2))], void 0, void 0, (a2, b2) => !eq(a2, b2));
   addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive, positive, [div2(sub2(inv2(y2), inv2(x2)), sub2(y2, x2))], void 0, [mul3(minusOne, inv2(mul3(x2, y2)))], (a2, b2) => !eq(a2, b2));
@@ -3715,7 +3866,7 @@
   addOrder(P, "Taylor remainder", "P(t) \u2212 P(0) \u2212 tP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue X supplies P; the raw X source is the formal variable t.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the raw variable and subtract both terms.", polys2, void 0, [sub2(sub2(x2, comp2(x2, c0)), mul3(t2, comp2(diff2(x2), c0)))]);
   var reflected = comp2(x2, mul3(minusOne, t2));
   addOrder(P, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue X supplies P; the raw X source is the indeterminate t.", "Reflect the argument.", "Compose P with \u2212t. Send (P(t)+P(\u2212t))/2 to D1, (P(t)\u2212P(\u2212t))/2 to D2.", polys2, void 0, [div2(add3(x2, reflected), two2), div2(sub2(x2, reflected), two2)], ["Even part", "Odd part"]);
-  addOrder(P, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys2, void 0, [div2(sub2(comp2(x2, add3(t2, one4)), comp2(x2, sub2(t2, one4))), two2)]);
+  addOrder(P, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys2, void 0, [div2(sub2(comp2(x2, add3(t2, one5)), comp2(x2, sub2(t2, one5))), two2)]);
   var derivative = diff2(x2);
   addOrder(P, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(t)=at\xB2+bt+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The t-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub2(sq2(derivative), mul3(two2, mul3(x2, diff2(derivative))))], void 0, void 0, void 0, (a2) => {
     const [c6, b2, k] = a2.v;
@@ -3766,7 +3917,7 @@
     while (b2) [a2, b2] = [b2, a2 % b2];
     return a2;
   }
-  var tasks = [
+  var tasks2 = [
     {
       name: "Last digit",
       goal: "Units digit of X",
@@ -3885,7 +4036,7 @@
     ...advanced,
     ...additions
   ];
-  tasks.forEach((task3, i3) => {
+  tasks2.forEach((task3, i3) => {
     task3.par = budgets.lab[i3];
   });
   var batchLength = (task3) => task3.batchSize ?? (task3.routing ? task3.routing.period * 4 : task3.box ? task3.history ? 24 : task3.domain.length : 10);
@@ -3899,7 +4050,7 @@
     task: task3,
     test: () => false
   });
-  var inputOrders = [...tasks, ...objectTasks].map(inputMission);
+  var inputOrders = [...tasks2, ...objectTasks].map(inputMission);
   var routingOrders = routingTasks.map(inputMission);
   var congruenceOrders = congruenceTasks.map(inputMission);
   var isFixed = (c6) => c6.id === "feed" || c6.id === "hub";
@@ -4121,36 +4272,36 @@
     const p4 = pairSumProduct(a2, b2, kind, integer3);
     return rule(name2, p4.goal, a2, lead, p4.test, b2);
   };
-  var seq4 = "1 sum";
+  var seq5 = "1 sum";
   var rec = "2 1 rec";
   var fib = "1 1 rec";
   var alt = "1 2 sub prod";
   var S2 = (a2) => a2 + " sum";
   var P2 = (a2) => a2 + " prod";
   var delta = (a2) => a2 + " delta";
-  var q2 = plus2(sq3(seq4), times2("2", seq4));
-  var r = plus2(rec, seq4);
+  var q2 = plus2(sq3(seq5), times2("2", seq5));
+  var r = plus2(rec, seq5);
   var F = times2(plus2("X", "1"), E(2));
   var G = times2(sq3("X"), E(-1));
   var H = plus2(E(2), E(-1));
   var L = times2(plus2(sq3("X"), "1"), E(1));
   var seqOrder = [
-    job("Triangular packing", s("Triangular stream", S2(seq4), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq3(seq4), "Square the same counting stream."), s("Tetrahedral stream", S2(S2(seq4)), "Accumulate the triangular output once more.")),
-    job("Binomial tower", s("Cube sequence", cube(seq4), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq4)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq4))), "Differentiate the previous stream once more.")),
+    job("Triangular packing", s("Triangular stream", S2(seq5), "One counter can supply the triangular and square streams.", "1, 3, 6, 10, \u2026"), s("Square stream", sq3(seq5), "Square the same counting stream."), s("Tetrahedral stream", S2(S2(seq5)), "Accumulate the triangular output once more.")),
+    job("Binomial tower", s("Cube sequence", cube(seq5), "Use a common counter for both the cube and its increments."), s("First differences", delta(cube(seq5)), "Take differences of consecutive cubes."), s("Second differences", delta(delta(cube(seq5))), "Differentiate the previous stream once more.")),
     job("Pell transmission", s("Pell terms", rec, "Identify the second-order recurrence from the first terms."), s("Pell partial sums", S2(rec), "Branch before accumulating."), s("Pell increments", delta(rec), "Use one recurrence to feed the original and the difference unit.")),
-    job("Factorial gearbox", s("Factorial", P2(seq4), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq4, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq3(P2(seq4)), "The first exported product can supply the squared stream.")),
-    job("Signed accumulator", s("Alternating squares", times2(sq3(seq4), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S2(times2(sq3(seq4), alt)), "Accumulate the signed values, not the magnitudes.")),
+    job("Factorial gearbox", s("Factorial", P2(seq5), "Keep a monotonically increasing multiplicative input."), s("Rising factorial", P2(plus2(seq5, "1")), "Shift the factor stream by one before taking products."), s("Factorial squares", sq3(P2(seq5)), "The first exported product can supply the squared stream.")),
+    job("Signed accumulator", s("Alternating squares", times2(sq3(seq5), alt), "Multiply a quadratic stream by powers of \u22121."), s("Cumulative alternating squares", S2(times2(sq3(seq5), alt)), "Accumulate the signed values, not the magnitudes.")),
     job("Finite-difference recovery", s("Quadratic signal", q2, "A single counter provides both n\xB2 and 2n."), s("Linear increments", delta(q2), "The differences of the quadratic signal are linear."), s("Cumulative increments", S2(delta(q2)), "A running sum recovers a translated copy of the original stream.")),
     job("Geometric bridge", s("Amplified clock", plus2(P2("2"), P2("3")), "Two product accumulators provide two exponential signals."), s("Interference clock", minus2(P2("3"), P2("2")), "Reverse the sign of one combination."), s("Compound clock", times2(P2("2"), P2("3")), "The product is itself a geometric progression.")),
-    job("Harmonic moment", s("Harmonic sum", S2(inv3(seq4)), "Generate consecutive reciprocals before summing."), s("Second moment", S2(sq3(inv3(seq4))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq4), "The same rational stream is exported directly.")),
-    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq4), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq4)), "Take forward differences only after the two streams have combined.")),
-    job("Complex oscillator", s("Rotating amplitude", times2(seq4, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq4, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq4, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
+    job("Harmonic moment", s("Harmonic sum", S2(inv3(seq5)), "Generate consecutive reciprocals before summing."), s("Second moment", S2(sq3(inv3(seq5))), "Square the reciprocal stream before accumulating."), s("Harmonic increment", inv3(seq5), "The same rational stream is exported directly.")),
+    job("Coupled recurrence", s("Fibonacci signal", fib, "The recurrence machine begins at 0,1."), s("Offset signal", plus2(fib, seq5), "Combine the nth terms of both streams, starting with n=1."), s("Difference of offset", delta(plus2(fib, seq5)), "Take forward differences only after the two streams have combined.")),
+    job("Complex oscillator", s("Rotating amplitude", times2(seq5, P2("i")), "Use powers of i and a separate counting stream."), s("Real channel", times2(seq5, P2("i")) + " re", "Split the complex result; the real channel has alternating zeros."), s("Imaginary channel", times2(seq5, P2("i")) + " im", "Extract the imaginary coefficient of the same signal.")),
     job("Gaussian growth", s("Gaussian signal", P2(plus2("1", "i")), "The modulus grows, while the phase advances by \u03C0/4."), s("Energy", P2(plus2("1", "i")) + " abs sq", "Squared modulus is an integer geometric sequence."), s("Conjugate signal", P2(plus2("1", "i")) + " conj", "Conjugate each original value.")),
     job("Polynomial inventory", s("Polynomial powers", P2(shift(-2)), "Keep multiplying by the same shifted linear factor."), s("Slopes", D2(P2(shift(-2))), "Differentiate each polynomial object, not the sequence index."), s("Finite differences", delta(P2(shift(-2))), "The other branch subtracts consecutive polynomial objects.")),
     job("Noncommuting clock", s("Forward clock", P2(plus2("I", "E12")), "A unipotent matrix gives linear growth in its upper entry."), s("Reverse clock", P2(plus2("I", "E21")), "The lower shear is the transpose of the upper shear."), s("Ordered assembly", times2(P2(plus2("I", "E12")), P2(plus2("I", "E21"))), "The two ordered streams must combine at matching indices.")),
     job("Matrix recurrence", s("Fibonacci power", P2(plus2(plus2("E12", "E21"), "E22")), "A fixed matrix generates Fibonacci entries."), s("Trace clock", P2(plus2(plus2("E12", "E21"), "E22")) + " tr", "Trace gives the Lucas sequence with the corresponding offset."), s("Determinant clock", P2(plus2(plus2("E12", "E21"), "E22")) + " det", "The determinant alternates. A cheaper independent sequence may suffice.")),
     job("Cauchy sequence", s("Mixed recurrence", r, "Construct a linear drift and an independent recurrence."), s("Running sum", S2(r), "A common intermediate supplies the accumulating branch."), s("Second difference", delta(delta(r)), "Two finite differences remove the linear drift.")),
-    job("Clockworks dispatch", s("Integer clock", plus2(S2(sq3(seq4)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div3(seq4, plus2(seq4, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq4, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq4, P2("i")), "Reuse the counter with a periodic signal."))
+    job("Clockworks dispatch", s("Integer clock", plus2(S2(sq3(seq5)), P2("2")), "Join a sum of squares with a geometric clock."), s("Rational clock", div3(seq5, plus2(seq5, "1")), "Pair n and n+1 without losing their first terms."), s("Polynomial clock", times2(seq5, P2("X")), "Scale each monomial by its degree."), s("Complex clock", times2(seq5, P2("i")), "Reuse the counter with a periodic signal."))
   ];
   var funcOrder = [
     job("Response and slope", s("Response", F, "Build one exponential polynomial."), s("First derivative", D2(F), "Reuse the response before differentiation."), s("Integral from zero", J(F), "A definite primitive is a different branch of the same function.")),
@@ -4276,12 +4427,12 @@
       job("Matrix polynomial network", s("Second power", sq3(A0), "Build a single transmission matrix."), s("Shifted polynomial", plus2(minus2(sq3(A0), times2(n(7), A0)), "I"), "A polynomial in the same matrix can be reduced using Cayley\u2013Hamilton."), s("Inverse response", inv3(plus2(minus2(sq3(A0), times2(n(7), A0)), "I")), "Invert the shifted operator."))
     ],
     [
-      job("Cumulative cubes", s("Cube clock", cube(plus2(seq4, "2")), "Start the counter at three."), s("Cumulative clock", S2(cube(plus2(seq4, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq4, "2"))), "Take finite differences on the same input.")),
+      job("Cumulative cubes", s("Cube clock", cube(plus2(seq5, "2")), "Start the counter at three."), s("Cumulative clock", S2(cube(plus2(seq5, "2"))), "Sum the cubic stream."), s("Difference clock", delta(cube(plus2(seq5, "2"))), "Take finite differences on the same input.")),
       job("Recurrence bridge", s("Recurrence", "3 2 rec", "Infer the coefficients from the initial terms."), s("Running recurrence", S2("3 2 rec"), "Reuse one recurrence."), s("Second difference", delta(delta("3 2 rec")), "Differentiate the stream twice.")),
       job("Compound interest", s("Ratio growth", P2(frac(3, 2)), "Generate an exact geometric progression."), s("Accumulated growth", S2(P2(frac(3, 2))), "Sum each successive term."), s("Discount clock", inv3(P2(frac(3, 2))), "Use the reciprocal of each term.")),
-      job("Alternating drift", s("Signed signal", times2(plus2(sq3(seq4), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S2(times2(plus2(sq3(seq4), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq3(times2(plus2(sq3(seq4), "3"), alt)), "Squaring removes the alternating sign.")),
-      job("Vector clock", s("Complex orbit", P2(z2(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z2(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z2(2, 1)) + " re", seq4), "Combine the real channel with a counter.")),
-      job("Rational telescoping", s("Rational increment", inv3(times2(seq4, plus2(seq4, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S2(inv3(times2(seq4, plus2(seq4, "1")))), "The sum telescopes to a rational function of the index.")),
+      job("Alternating drift", s("Signed signal", times2(plus2(sq3(seq5), "3"), alt), "A quadratic envelope changes sign on each step."), s("Partial charge", S2(times2(plus2(sq3(seq5), "3"), alt)), "Accumulate the signed terms."), s("Sign-free energy", sq3(times2(plus2(sq3(seq5), "3"), alt)), "Squaring removes the alternating sign.")),
+      job("Vector clock", s("Complex orbit", P2(z2(2, 1)), "Multiply repeatedly by the same Gaussian number."), s("Energy clock", P2(z2(2, 1)) + " abs sq", "Squared norm grows geometrically."), s("Cartesian drift", plus2(P2(z2(2, 1)) + " re", seq5), "Combine the real channel with a counter.")),
+      job("Rational telescoping", s("Rational increment", inv3(times2(seq5, plus2(seq5, "1"))), "Build 1/[n(n+1)] directly or as a difference of unit fractions."), s("Partial telescope", S2(inv3(times2(seq5, plus2(seq5, "1")))), "The sum telescopes to a rational function of the index.")),
       job("Polynomial pulse train", s("Power stream", P2(plus2("X", "3")), "Repeated polynomial multiplication raises the degree."), s("Derivative stream", D2(P2(plus2("X", "3"))), "Differentiate each polynomial separately."), s("Second difference stream", delta(delta(P2(plus2("X", "3")))), "Compare objects two index steps apart.")),
       job("Ordered matrix clocks", s("Upper powers", P2(shear(2)), "Use the powers of a fixed shear."), s("Lower powers", P2(shear(3, false)), "Use a second shear."), s("Matrix commutators", minus2(times2(P2(shear(2)), P2(shear(3, false))), times2(P2(shear(3, false)), P2(shear(2)))), "Combine both synchronized streams in both orders."))
     ],
@@ -4304,7 +4455,7 @@
   // src/daily-structure.ts
   var familyCount = 12;
   var variantCount = 5;
-  var mod3 = (a2, b2) => B2(a2, b2, "mod");
+  var mod4 = (a2, b2) => B2(a2, b2, "mod");
   var quo3 = (a2, b2) => B2(a2, b2, "quo");
   var C2 = (a2, b2) => B2(a2, b2, "comp");
   var T = (a2) => a2 + " trans";
@@ -4339,7 +4490,7 @@
           case 0:
             return rr("Bounded Diophantine freight", "" + (x3 + 2) + "A + " + (x3 + 3) + "B = 1; |A| \u2264 " + (x3 + 3) + "; A > 0", n(x3 + 2), "Back-substitute the Euclidean algorithm.", (a3, b3) => positive2(a3) && int2(b3) && integerValue(a3) <= BigInt(x3 + 3) && eq(add(mul(num(x3 + 2), a3), mul(num(x3 + 3), b3)), num(1)), n(-(x3 + 1)));
           case 1:
-            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo3(target, n(q5)), "Divide the common payload."], ["Checksum", mod3(target, n(q5)), "Take the remainder."]);
+            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo3(target, n(q5)), "Divide the common payload."], ["Checksum", mod4(target, n(q5)), "Take the remainder."]);
           case 2: {
             const m3 = 2 * k + 1, nn = 2 * k + 3, scale2 = k + 1, aa = m3 * scale2, bb = nn * scale2;
             return rr("GCD\u2013LCM pair", "gcd(A,B)=" + scale2 + "; lcm(A,B)=" + m3 * nn * scale2 + "; A+B=" + (aa + bb) + "; 0<A<B", n(aa), "Remove the common divisor before factoring.", (a3, b3) => positive2(a3) && positive2(b3) && cmp3(a3, b3) && gcd3(integerValue(a3), integerValue(b3)) === BigInt(scale2) && integerValue(a3) * integerValue(b3) === BigInt(m3 * nn * scale2 * scale2) && same(add(a3, b3), n(aa + bb)), n(bb));
@@ -4364,7 +4515,7 @@
           }
           case 9: {
             const m3 = 2 * k + 1, N5 = (k + 1) * m3 * m3 + (k - 1) * m3 + k;
-            return jobs("Nested radix decoder", ["Packed radix blocks", n(N5), "Reconstruct the encoded word."], ["First digit", mod3(n(N5), n(m3)), "Remainder in the chosen base."], ["Second digit", mod3(quo3(n(N5), n(m3)), n(m3)), "Peel off one block."], ["Leading digit", quo3(quo3(n(N5), n(m3)), n(m3)), "Peel off a second block."]);
+            return jobs("Nested radix decoder", ["Packed radix blocks", n(N5), "Reconstruct the encoded word."], ["First digit", mod4(n(N5), n(m3)), "Remainder in the chosen base."], ["Second digit", mod4(quo3(n(N5), n(m3)), n(m3)), "Peel off one block."], ["Leading digit", quo3(quo3(n(N5), n(m3)), n(m3)), "Peel off a second block."]);
           }
           case 10: {
             const m3 = 5 * k + 2, nn = 3 * k + 1;
@@ -4523,7 +4674,7 @@
             return jobs("Matrix polynomial response", ["Operator", plus2(sq3(A5), times2(n(k), A5)), "A single matrix supplies its square and linear term."], ["Inverse response", inv3(plus2(sq3(A5), times2(n(k), A5))), "Invert that response."], ["Trace response", tr3(plus2(sq3(A5), times2(n(k), A5))), "Measure the same response."]);
         }
       case 5: {
-        const clock = plus2(seq4, n(k)), recur = n(k) + " " + n(h2) + " rec", geom = P2(frac(k + 1, k)), osc = times2(clock, P2("i")), poly2 = P2(shift(-h2)), mat3 = P2(shear(k));
+        const clock = plus2(seq5, n(k)), recur = n(k) + " " + n(h2) + " rec", geom = P2(frac(k + 1, k)), osc = times2(clock, P2("i")), poly2 = P2(shift(-h2)), mat3 = P2(shear(k));
         switch (t4) {
           case 0:
             return jobs("Figurate dispatch", ["Triangular clock", S2(clock), "Accumulate the shifted counter."], ["Tetrahedral clock", S2(S2(clock)), "Accumulate the first output."], ["Squares", sq3(clock), "Square the same counter."]);
@@ -4548,7 +4699,7 @@
           case 10:
             return jobs("Harmonic moments", ["Harmonic increments", inv3(clock), "Invert the shifted counter."], ["Harmonic moment", S2(inv3(clock)), "Accumulate reciprocals."], ["Second moment", S2(sq3(inv3(clock))), "Square before accumulation."]);
           default:
-            return jobs("Mixed-radix timing", ["Remainder clock", mod3(clock, n(k)), "Take the cyclic remainder of the counter."], ["Block clock", quo3(clock, n(k)), "Use the Euclidean quotient."], ["Reconstructed clock", clock, "Export the unsplit counter too."]);
+            return jobs("Mixed-radix timing", ["Remainder clock", mod4(clock, n(k)), "Take the cyclic remainder of the counter."], ["Block clock", quo3(clock, n(k)), "Use the Euclidean quotient."], ["Reconstructed clock", clock, "Export the unsplit counter too."]);
         }
       }
       default:
@@ -4619,15 +4770,15 @@
     [82, 84, 85, 86, 87],
     [89, 90, 92, 94, 95],
     [97, 100, 101, 103, 104],
-    [106, 108, 109, 110, 112],
+    [108, 109, 110, 111, 112],
     // serial routing, fixed Distributor roster
-    [114, 115, 118, 120, 122]
+    [114, 116, 117, 119, 122]
     // independent congruence checks
   ];
   function structuralLab(round) {
     const f3 = (round * 7 + 4) % familyCount, j = (Math.floor(round / familyCount) * 2 + f3 * 3) % variantCount;
     const labSlot = dailyLabFamilies[f3][j];
-    const replacement = object629Tasks.get(labSlot) ?? lab628Tasks.get(labSlot);
+    const replacement = lab6210Tasks.get(labSlot) ?? object629Tasks.get(labSlot) ?? lab628Tasks.get(labSlot);
     const order4 = replacement ? inputMission(replacement) : labSlot <= 104 ? inputOrders[labSlot - 1] : labSlot <= 112 ? routingOrders[labSlot - 105] : congruenceOrders[labSlot - 113];
     return { ...order4, labSlot, difficulty: order4.par <= 10 ? 1 : order4.par <= 20 ? 2 : order4.par <= 35 ? 3 : order4.par <= 50 ? 4 : 5 };
   }
@@ -5433,6 +5584,8 @@
   var lab628Key = (i3) => "v628-order-" + i3;
   var lab629Orders = new Map([...object629Tasks].map(([slot2, t4]) => [labSlotIndex(slot2), inputMission(t4)]));
   var lab629Key = (i3) => "v629-order-" + i3;
+  var lab6210Orders = new Map([...lab6210Tasks].map(([slot2, t4]) => [labSlotIndex(slot2), inputMission(t4)]));
+  var lab6210Key = (i3) => "v6210-order-" + i3;
   var sandbox = {
     name: "Open workshop",
     d: 6,
@@ -5467,7 +5620,7 @@
   var key = (x3, y3) => x3 + "," + y3;
   function layout(i3, referenceFloor = false) {
     const cells = [];
-    const put = (x3, y3, id3 = "belt", dir2 = 0, res2) => cells.push({ x: x3, y: y3, id: id3, dir: dir2, res: res2 });
+    const put2 = (x3, y3, id3 = "belt", dir2 = 0, res2) => cells.push({ x: x3, y: y3, id: id3, dir: dir2, res: res2 });
     if (levels[i3]?.logistics) return logisticsFloor(levels[i3].logistics);
     if (levels[i3]?.industrial) return industrialFloor(levels[i3]);
     const task3 = levels[i3]?.task;
@@ -5481,16 +5634,16 @@
         lane: lane2
       }));
     i3 = legacyIndex(i3);
-    put(5, 0, "hub");
+    put2(5, 0, "hub");
     if (i3 >= 0 && i3 < 6 || i3 === 10 || i3 === 15 || i3 === 20) {
       for (const s2 of [-1, 1]) {
         const r3 = i3 === 10 ? ["2", "i"] : i3 === 15 ? ["X", "1"] : i3 === 20 ? ["E12", "E21"] : ["2", "3"];
-        put(-5, s2 * 2, "src", 0, r3[s2 === -1 ? 0 : 1]);
-        for (let x3 = -4; x3 < -1; x3++) put(x3, s2 * 2);
-        for (let j = 2; j > 0; j--) put(-1, j * s2, "belt", s2 === 1 ? 3 : 1);
+        put2(-5, s2 * 2, "src", 0, r3[s2 === -1 ? 0 : 1]);
+        for (let x3 = -4; x3 < -1; x3++) put2(x3, s2 * 2);
+        for (let j = 2; j > 0; j--) put2(-1, j * s2, "belt", s2 === 1 ? 3 : 1);
       }
-      if (i3 < 3) put(-1, 0, i3 === 2 ? "mul" : "add");
-      for (let x3 = 0; x3 < 5; x3++) if (!(i3 === 0 && x3 === 2)) put(x3, 0);
+      if (i3 < 3) put2(-1, 0, i3 === 2 ? "mul" : "add");
+      for (let x3 = 0; x3 < 5; x3++) if (!(i3 === 0 && x3 === 2)) put2(x3, 0);
     }
     return cells;
   }
@@ -5862,10 +6015,10 @@
             if (!prev) continue;
             v2 = op("sub", a2, prev);
           } else if (n4.id === "rec") {
-            const seq5 = n4.seq ??= [];
-            v2 = seq5.length < 2 ? num(seq5.length) : add(mul(a2, seq5[1]), mul(b2, seq5[0]));
-            seq5.push(v2);
-            if (seq5.length > 2) seq5.shift();
+            const seq6 = n4.seq ??= [];
+            v2 = seq6.length < 2 ? num(seq6.length) : add(mul(a2, seq6[1]), mul(b2, seq6[0]));
+            seq6.push(v2);
+            if (seq6.length > 2) seq6.shift();
           } else if (n4.id === "test") v2 = num(eq(a2, b2) ? 1 : 0);
           else if (n4.id === "compare") v2 = compare(a2, b2, n4.mode ?? 0);
           else if (n4.id === "selector") v2 = flag(condition) ? a2 : b2;
@@ -6685,8 +6838,8 @@
   var campaign5 = /* @__PURE__ */ new Map();
   var pilotIndex = (d, phase2) => d * 32 + 16 + phase2;
   var campaign5Key = (i3) => "v5-order-" + i3;
-  var activeOrderKey = (i3) => lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
-  var activeMission = (i3, base2) => lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base2;
+  var activeOrderKey = (i3) => lab6210Orders.has(i3) ? lab6210Key(i3) : lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
+  var activeMission = (i3, base2) => lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base2;
   function challengeMission(d, i3, ch) {
     const budget = campaign5Pars[i3]?.machines ?? 1, count = i3 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
@@ -7366,7 +7519,7 @@
   };
 
   // src/scoring.ts
-  var scoreVersion = 45;
+  var scoreVersion = 46;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -7421,7 +7574,7 @@
       if (best !== void 0) records2[i3] = records2[i3] ?? best;
       grades2[i3] = Math.max(grades2[i3], rating(best, m3));
     }
-    for (const [i3, m3] of [...lab628Orders, ...lab629Orders]) {
+    for (const [i3, m3] of [...lab628Orders, ...lab629Orders, ...lab6210Orders]) {
       let best;
       try {
         best = currentRecordOf(JSON.parse(store.getItem(key2 + activeOrderKey(i3)) ?? "null"), m3);
@@ -7599,7 +7752,7 @@
     }
     return list;
   }
-  var unique3 = (pairs4) => [...new Map(pairs4.map((p4) => [p4.join(","), p4])).values()];
+  var unique3 = (pairs5) => [...new Map(pairs5.map((p4) => [p4.join(","), p4])).values()];
   function validationSuite(t4, seed) {
     const roll = rng(seed);
     let scenarios, description;
@@ -7660,17 +7813,17 @@
       description = domain3.length + " inputs \xB7 full domain" + (scenarios.length > 1 ? " + independent batches" : "");
     } else {
       const xs = [1, 2, 3, 7, 9, 10, 99, 100, 998, 999].flatMap((x3) => t4.signed ? [x3, -x3] : [x3]);
-      const pairs4 = xs.flatMap((x3) => [2, 3, 4, 10, 38, 39].map((y3) => [x3, y3]));
-      const seen = new Set(pairs4.map((p4) => p4.join(",")));
-      while (pairs4.length < 320) {
+      const pairs5 = xs.flatMap((x3) => [2, 3, 4, 10, 38, 39].map((y3) => [x3, y3]));
+      const seen = new Set(pairs5.map((p4) => p4.join(",")));
+      while (pairs5.length < 320) {
         const x3 = (1 + roll(999)) * (t4.signed && roll(2) ? -1 : 1), y3 = 2 + roll(38);
         const k = x3 + "," + y3;
         if (!seen.has(k)) {
           seen.add(k);
-          pairs4.push([x3, y3]);
+          pairs5.push([x3, y3]);
         }
       }
-      scenarios = [shuffle(unique3(pairs4), roll)];
+      scenarios = [shuffle(unique3(pairs5), roll)];
       description = scenarios[0].length + " boundary and sampled inputs";
     }
     return { scenarios, description, total: scenarios.reduce((n4, r3) => n4 + r3.length, 0) };
@@ -7822,9 +7975,9 @@
     const keys = new Set(cells.map(tileKey));
     if (keys.size !== cells.length || cells.length + targets.length - oldHubs.length > constructionLimit)
       return;
-    let last2 = oldHubs[oldHubs.length - 1];
+    let last3 = oldHubs[oldHubs.length - 1];
     for (const target of targets.slice(oldHubs.length)) {
-      const preferred = automatic ? { x: last2.x, y: last2.y + spacing } : target;
+      const preferred = automatic ? { x: last3.x, y: last3.y + spacing } : target;
       let spot;
       const clear = (p4) => {
         for (let dx2 = -1; dx2 <= 1; dx2++)
@@ -7842,7 +7995,7 @@
       }
       cells.push({ ...target, x: spot.x, y: spot.y });
       keys.add(tileKey(spot));
-      last2 = spot;
+      last3 = spot;
     }
     return cells;
   }
@@ -7975,7 +8128,7 @@
   }
   var currentCatalogue;
   var currentKeys = () => currentCatalogue ??= new Map(levels.flatMap((m3, i3) => visibleOrder(i3) ? [[activeOrderKey(i3), { mission: activeMission(i3, m3), index: i3 }]] : []));
-  var previousLabKeys = () => new Map([...lab628Orders.keys(), ...lab629Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), levels[i3]]));
+  var previousLabKeys = () => new Map([...lab628Orders.keys(), ...lab629Orders.keys(), ...lab6210Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), levels[i3]]));
   var frontierKey = (stage) => "growth-phase-" + stage;
   function validAchievementLedger(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -8655,6 +8808,7 @@
   for (const [i3, m3] of foundationCampaign) ordersBySlot.set(foundationKey(i3), m3);
   for (const [i3, m3] of lab628Orders) ordersBySlot.set(lab628Key(i3), m3);
   for (const [i3, m3] of lab629Orders) ordersBySlot.set(lab629Key(i3), m3);
+  for (const [i3, m3] of lab6210Orders) ordersBySlot.set(lab6210Key(i3), m3);
   var orderSlots = new Set(ordersBySlot.keys());
   var dateSlot = (s2) => /^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s2) && validDate(s2.slice(-10));
   var reviewStage = (s2) => {
@@ -8811,12 +8965,12 @@
     return true;
   }
   function makeBackup(profile2, entries) {
-    const { name: name2, last: last2, completed, active, legacy, stars: stars2, guided, lab64, dailySlot, starCredits, scoreVersion: scoreVersion2, activeClassic, campaign5: campaign52, activeEdition, campaignPath } = profile2;
+    const { name: name2, last: last3, completed, active, legacy, stars: stars2, guided, lab64, dailySlot, starCredits, scoreVersion: scoreVersion2, activeClassic, campaign5: campaign52, activeEdition, campaignPath } = profile2;
     return {
       format: "mathematica-factory-save",
       schema: 1,
       created: (/* @__PURE__ */ new Date()).toISOString(),
-      profile: { name: name2, last: last2, completed, active, legacy, stars: stars2, guided, lab64, dailySlot, starCredits, scoreVersion: scoreVersion2, activeClassic, campaign5: campaign52, activeEdition, campaignPath },
+      profile: { name: name2, last: last3, completed, active, legacy, stars: stars2, guided, lab64, dailySlot, starCredits, scoreVersion: scoreVersion2, activeClassic, campaign5: campaign52, activeEdition, campaignPath },
       entries
     };
   }
@@ -8917,7 +9071,8 @@
     const f3 = /^v623-order-(\d+)$/.exec(slot2), foundationOrder = f3 && foundationCampaign.has(Number(f3[1])) && foundationKey(Number(f3[1])) === slot2;
     const l = /^v628-order-(\d+)$/.exec(slot2), labOrder = l && lab628Orders.has(Number(l[1])) && lab628Key(Number(l[1])) === slot2;
     const o = /^v629-order-(\d+)$/.exec(slot2), objectOrder = o && lab629Orders.has(Number(o[1])) && lab629Key(Number(o[1])) === slot2;
-    if (!objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
+    const r3 = /^v6210-order-(\d+)$/.exec(slot2), routingOrder = r3 && lab6210Orders.has(Number(r3[1])) && lab6210Key(Number(r3[1])) === slot2;
+    if (!routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot2)) return;
     const mask = owned[slot2] ?? 0;
     if (mask & tier || balance(earned, owned) < tier) return;
     return { ...owned, [slot2]: mask | tier };
@@ -9902,7 +10057,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.9";
+  var version = "6.2.10";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -10197,7 +10352,7 @@
         refunded = true;
       }
     }
-    for (const i3 of [...lab628Orders.keys(), ...lab629Orders.keys(), labSlotIndex(107)]) {
+    for (const i3 of [...lab628Orders.keys(), ...lab629Orders.keys(), ...lab6210Orders.keys(), labSlotIndex(107)]) {
       const k = orderKey(i3);
       if (purchases[k]) {
         delete purchases[k];
@@ -10246,13 +10401,13 @@
     phase = 0;
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     document.body.classList.add("home");
-    const last2 = [...profiles].sort((a2, b2) => b2.last - a2.last)[0];
-    $("landing").innerHTML = '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' + version + '</div><h1>Mathematica <em>Factory</em></h1></div><div class="title-actions">' + (last2 ? btn(
-      "resume:" + last2.key,
-      "<span>Continue <small>" + esc(last2.name) + " \xB7 " + last2.completed + " / " + totalOrders + "</small></span>",
+    const last3 = [...profiles].sort((a2, b2) => b2.last - a2.last)[0];
+    $("landing").innerHTML = '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' + version + '</div><h1>Mathematica <em>Factory</em></h1></div><div class="title-actions">' + (last3 ? btn(
+      "resume:" + last3.key,
+      "<span>Continue <small>" + esc(last3.name) + " \xB7 " + last3.completed + " / " + totalOrders + "</small></span>",
       "",
       "primary"
-    ) : "") + "<div>" + btn("new", "New Game", "", last2 ? "outline" : "primary") + btn("saves", "Load Game", "", "outline") + "</div></div>";
+    ) : "") + "<div>" + btn("new", "New Game", "", last3 ? "outline" : "primary") + btn("saves", "Load Game", "", "outline") + "</div></div>";
   }
   function saveList() {
     if (!home) save();
@@ -10734,7 +10889,7 @@
       const c6 = certification;
       const testing = c6 && !c6.issue && !state.done;
       const invalid = !!failure || !!c6?.issue;
-      const label2 = c6?.issue ? "Validation failed" : testing ? "Validating\u2026" : mission.task?.box ? failure ? "Test failed" : "Ask the box" : failure ? "Error #" + (failure.row + 1) + " \xB7 D" + (failure.lane + 1) : "Batch log";
+      const label2 = c6?.issue ? "Validation failed" : testing ? "Validating\u2026" : mission.task?.box ? failure ? "Test failed" : "Ask the box" : failure ? "Error #" + (sim.batch.task.routing ? Math.floor(failure.row / sim.batch.task.routing.period) + 1 : failure.row + 1) + " \xB7 D" + (failure.lane + 1) : "Batch log";
       const extra = $("extra");
       if (extra.dataset.label !== label2) {
         extra.dataset.label = label2;
@@ -11041,8 +11196,10 @@
     if (!task3) return "";
     if (state.done) return state.plan?.certified ? '<p class="lab-note">\u2713 Independent validation passed. ' + (task3.history ? "Finite independent histories; not an exhaustive proof of all histories." : task3.pair && !task3.domain && !task3.euclid ? "Boundary and sampled inputs; not an exhaustive proof of all pairs." : "Full input domain tested in the prescribed batches.") + "</p>" : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
     if (c6?.issue) {
-      const e = c6.issue;
-      return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test + " \xB7 row " + e.row + " \xB7 D" + e.lane + "<br>" + esc(e.reason) + "<br>Input: " + esc(e.objects?.join(" \xB7 ") ?? e.input.join(", ")) + (e.actual !== void 0 ? " \xB7 Got: " + esc(e.actual) : "") + (task3.box ? "" : " \xB7 Need: " + esc(String(e.expected))) + (e.prefix ? "<br>History: " + esc(e.prefix.map((r3) => r3.join(",")).join(" / ")) : "") + "</div><p>Edit the factory or retry. This attempt earns no new stars.</p>";
+      const e = c6.issue, period = task3.routing?.period ?? 1;
+      const position2 = task3.routing ? " \xB7 block " + (Math.floor((e.row - 1) / period) + 1) + " \xB7 item " + ((e.row - 1) % period + 1) : " \xB7 row " + e.row;
+      const input = task3.routing && e.prefix ? e.prefix.slice(Math.floor((e.row - 1) / period) * period).map((r3) => r3.join(", ")).join(" \xB7 ") : e.objects?.join(" \xB7 ") ?? e.input.join(", ");
+      return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test + position2 + " \xB7 D" + e.lane + "<br>" + esc(e.reason) + "<br>" + (task3.routing ? "Block input: " : "Input: ") + esc(input) + (e.actual !== void 0 ? " \xB7 Got: " + esc(e.actual) : "") + (task3.box ? "" : " \xB7 Need: " + esc(String(e.expected))) + (e.prefix ? "<br>History: " + esc(e.prefix.map((r3) => r3.join(",")).join(" / ")) : "") + "</div><p>Edit the factory or retry. This attempt earns no new stars.</p>";
     }
     if (c6) return '<div class="output">Validating \xB7 ' + c6.processed + " / " + c6.suite.total + "<br>" + esc(c6.suite.description) + "</div><p>Close this panel to continue testing.</p>" + (task3.box ? "" : btn("runBatch", "Continue validation", "", "primary"));
     return '<p class="lab-note">Complete this practice batch to start independent validation. ' + (task3.history ? "Several fresh histories, including repeats and extremes, must pass." : task3.domain || task3.euclid || !task3.pair ? "Every value in the supported finite input domain must pass." : "320 additional boundary and sampled input pairs must pass.") + " Stars are awarded only after validation.</p>";
@@ -11099,14 +11256,23 @@
     if (b2.task.box) return mysteryPanel();
     const task3 = b2.task, fail2 = b2.failure, pair2 = task3.pair;
     const inputs = pair2 ? "X and Y" : "X";
-    const explain = fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + esc(fail2.reason.startsWith("Extra shipment") || !b2.active(fail2.row, fail2.lane) ? "no shipment" : batchValue(b2.rows[fail2.row].expected[fail2.lane])) + ", got " + esc(fail2.actual ?? b2.rows[fail2.row].actual[fail2.lane] ?? "\u2014") + ".</div>" : "";
+    const period = task3.routing?.period ?? 1;
+    const blocks = Array.from({ length: Math.ceil(b2.rows.length / period) }, (_, k) => b2.rows.slice(k * period, (k + 1) * period).map((r3, j) => ({ r: r3, j: k * period + j })));
+    const blockLabel = period === 2 ? "Pair" : period === 3 ? "Triple" : period === 4 ? "Packet" : "Block";
+    const label2 = (row) => task3.routing ? blockLabel + " " + (Math.floor(row / period) + 1) + " \xB7 item " + (row % period + 1) : "Row " + (row + 1);
+    const explain = fail2 ? '<div class="error output">' + label2(fail2.row) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + esc(fail2.reason.startsWith("Extra shipment") || !b2.active(fail2.row, fail2.lane) ? "no shipment" : batchValue(b2.rows[fail2.row].expected[fail2.lane])) + ", got " + esc(fail2.actual ?? b2.rows[fail2.row].actual[fail2.lane] ?? "\u2014") + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + b2.rows.length + " rows</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">A dash means no shipment is due at this depot for that input position. Deliveries are validated by both value and original input positions. Each completed block counts ' + task3.routing.period + " input rows.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch"><thead><tr><th>#</th><th>X</th>' + (pair2 ? "<th>Y</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + b2.rows.map(
-        (r3, j) => "<tr><td>" + (j + 1) + "</td>" + r3.input.map((x3) => '<td class="inlet">' + x3 + "</td>").join("") + r3.expected.map(
-          (v2, i3) => !b2.active(j, i3) ? '<td colspan="2" class="routing-inactive">\u2014</td>' : "<td>" + esc(batchValue(v2)) + '</td><td class="' + (r3.actual[i3] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i3 ? "error" : "valid") + '">' + esc(r3.actual[i3] ?? "\xB7") + "</td>"
-        ).join("") + "</tr>"
-      ).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task3.fixed || id2 === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings, tunnel endpoints and belts are free. Your best score is saved.</p>'
+      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + (task3.routing ? blocks.length + " " + blockLabel.toLowerCase() + "s \xB7 " + b2.rows.length + " items" : b2.rows.length + " rows") + "</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">Each line shows ' + period + " consecutive items from X, in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch' + (task3.routing ? " grouped-batch" : "") + '"><thead><tr><th>#</th><th>' + (task3.routing ? "X \xB7 " + blockLabel : "X") + "</th>" + (pair2 ? "<th>Y</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + blocks.map((block2, k) => {
+        const incoming = task3.routing ? '<td class="inlet tuple"><span class="tuple-values">' + block2.map(({ r: r3 }, i3) => '<span title="Item ' + (i3 + 1) + '">' + esc(String(r3.input[0])) + "</span>").join("") + "</span></td>" : block2[0].r.input.map((x3) => '<td class="inlet">' + esc(String(x3)) + "</td>").join("");
+        const outputs = task3.outputs.map((_, i3) => {
+          const due = block2.filter(({ j }) => b2.active(j, i3));
+          if (!due.length) return '<td colspan="2" class="routing-inactive">\u2014</td>';
+          const got = due.map(({ r: r3, j }) => '<span class="' + (r3.actual[i3] === void 0 ? "empty" : fail2?.row === j && fail2.lane === i3 ? "error" : "valid") + '">' + esc(r3.actual[i3] ?? "\xB7") + "</span>").join("");
+          return "<td>" + due.map(({ r: r3 }) => "<span>" + esc(batchValue(r3.expected[i3])) + "</span>").join("") + "</td><td>" + got + "</td>";
+        }).join("");
+        return "<tr><td>" + (k + 1) + "</td>" + incoming + outputs + "</tr>";
+      }).join("") + '</tbody></table><div class="actions">' + btn("rerun", "Retry", "", "outline") + (task3.fixed || id2 === -2 ? "" : btn("reroll", "New batch", "", "outline")) + btn("close", "Back to work", "", "primary") + '</div><p class="lab-note">Retry keeps the practice numbers. Validation uses independent test inputs. Required stations, crossings, tunnel endpoints and belts are free. Your best score is saved.</p>'
     );
   }
   var dayLabel = (date, style = "long") => new Date(date).toLocaleDateString("en-GB", {
@@ -11256,10 +11422,10 @@
       show("Phase review certified", '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(rating(rec3?.plan.cost, mission), rec3?.plan.cost, mission.par) + "</div>" + newAchievementPanel(earned) + "<p>Phase " + (i3 + 1) + ' records updated. Your main factory and later contracts are unchanged.</p><div class="output">Best ' + rec3.plan.cost + " machines \xB7 " + growthStars(g3) + ' Frontier stars</div><div class="actions">' + btn("load" + growthId, "Return to main factory", "", "primary") + btn("close", "Keep optimizing", "", "outline") + btn("growthMenu", "Roadmap", "", "outline") + "</div>");
       return;
     }
-    const g2 = state.growth, stage = g2.stage, rec2 = g2.records[stage], last2 = stage === growthStages.length - 1, grade2 = rating(rec2?.plan.cost, mission);
+    const g2 = state.growth, stage = g2.stage, rec2 = g2.records[stage], last3 = stage === growthStages.length - 1, grade2 = rating(rec2?.plan.cost, mission);
     show(
-      last2 ? "Frontier complete" : "Phase certified",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(grade2, rec2?.plan.cost, mission.par) + "</div>" + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + newAchievementPanel(earned) + "<p>All " + mission.lanes.length + ' depots passed commissioning. Zero rejections.</p><div class="output">Best ' + (rec2?.plan.cost ?? machineCount()) + " machines \xB7 " + thresholds(mission) + "</div><p>" + g2.records.length + " / " + growthStages.length + " phases certified \xB7 " + growthStars(g2) + " Frontier stars</p>" + (last2 ? "<p>All twenty customers are under contract. Keep optimizing your metropolis.</p>" : "<p>Next: two new customers" + (growthStages[stage + 1].raised.length ? " and higher quotas" : "") + ". Your factory stays in place.</p>") + '<div class="actions">' + btn(last2 ? "close" : "growthExpand", last2 ? "Keep building" : "Expand factory", "", "primary") + '</div><div class="actions order-actions">' + (!last2 ? btn("close", "Keep building", "", "outline") : "") + btn("growthMenu", "Roadmap", "", "outline") + '</div><div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Factory report", "", "outline") + "</div>"
+      last3 ? "Frontier complete" : "Phase certified",
+      '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(grade2, rec2?.plan.cost, mission.par) + "</div>" + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + newAchievementPanel(earned) + "<p>All " + mission.lanes.length + ' depots passed commissioning. Zero rejections.</p><div class="output">Best ' + (rec2?.plan.cost ?? machineCount()) + " machines \xB7 " + thresholds(mission) + "</div><p>" + g2.records.length + " / " + growthStages.length + " phases certified \xB7 " + growthStars(g2) + " Frontier stars</p>" + (last3 ? "<p>All twenty customers are under contract. Keep optimizing your metropolis.</p>" : "<p>Next: two new customers" + (growthStages[stage + 1].raised.length ? " and higher quotas" : "") + ". Your factory stays in place.</p>") + '<div class="actions">' + btn(last3 ? "close" : "growthExpand", last3 ? "Keep building" : "Expand factory", "", "primary") + '</div><div class="actions order-actions">' + (!last3 ? btn("close", "Keep building", "", "outline") : "") + btn("growthMenu", "Roadmap", "", "outline") + '</div><div class="actions">' + btn("scores", "Technology \xB7 " + researchPoints() + " RP", "", "outline") + btn("production", "Factory report", "", "outline") + "</div>"
     );
   }
   function growthExpansion() {

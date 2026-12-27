@@ -838,3 +838,6 @@ runLab628Tests();
 
 import {runObject629Tests} from "./object629-tests";
 runObject629Tests();
+
+import {runLab6210Tests} from "./lab6210-tests";
+runLab6210Tests();
