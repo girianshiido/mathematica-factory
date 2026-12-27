@@ -1,3 +1,4 @@
+import {campaign6213} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
 import {timingCurrent} from './timing';
 import type {Mission} from './game';
@@ -10,7 +11,7 @@ import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campai
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 47;
+export const scoreVersion = 48;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -66,7 +67,7 @@ export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
     if(best!==undefined)records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,m));
   }
-  for(const [i,m] of [...lab628Orders,...lab629Orders,...lab6210Orders,...logistics6212Orders]){
+  for(const [i,m] of [...lab628Orders,...lab629Orders,...lab6210Orders,...logistics6212Orders,...campaign6213]){
     let best:number|undefined;
     try{best=currentRecordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'),m);}catch{}
     if(best!==undefined) records[i]=records[i]??best;

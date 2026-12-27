@@ -1,3 +1,4 @@
+import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
 import {synthesisIndex,largeFoundryIndex,commissioned,synthesisResults,grandfatherAccess,worldRequirement} from './campaign-path';
 import {LoadTrial,loadScenarios,loadTrialNames,supportsLoadTrial,betterLoadTrial,loadTrialView,type LoadTrialRecord} from './load-trials';
@@ -36,7 +37,7 @@ import {
 } from './daily';
 import { PROBES, sections, integerSectionCount, routingSection, labIds, probeError, query } from './laboratory';
 import { revised, revisionKey, revisionFloor } from './revisions';
-import { campaign5, campaign5Key, campaign5Floor, activeOrderKey, activeMission } from './campaign5';
+import { campaign5, campaign5Key, campaign5Floor, activeOrderKey, activeMission, retiredCampaignKey } from './campaign5';
 
 import {goldenStar, recordOf, currentRecordOf, campaignScores, currentScores, visibleOrder, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
 import { progressOf, grade, rating, twoStar, orderKey } from './contracts';
@@ -158,7 +159,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.12';
+const version = '6.2.13';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -192,7 +193,7 @@ function refreshStorageStatus(){
 dataStore.onChange=refreshStorageStatus;
 const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : mission.logistics ? logisticsFloor(mission.logistics) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
-const isV5=()=>id>=0&&(campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
+const isV5=()=>id>=0&&(campaign6213.has(id)&&slot===campaign6213Key(id)||campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
 
 let id = 0,
@@ -540,6 +541,7 @@ function selectProfile(p: Profile) {
   let refunded=false;
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of campaign6213.keys())for(const k of new Set([retiredCampaignKey(i),orderKey(i),revisionKey(i),campaign5Key(i),foundationKey(i)])){if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
@@ -2642,6 +2644,7 @@ function cycleDetails(m:Mission){
 }
 function streamDetails(m: Mission) {
   return (
+    (campaign6213.has(id)&&slot===campaign6213Key(id)?'<p class="lab-note">'+esc(m.goal)+'</p>':'') +
     '<div class="terms">' +
     m.stream!.map((v, i) => '<div><small>' + (i + 1) + '</small>' + notation(v) + '</div>').join('') +
     '</div>'

@@ -847,3 +847,6 @@ runDistributorArtTests();
 
 import {runLogistics6212Tests} from './logistics6212-tests';
 runLogistics6212Tests();
+
+import {runCampaign6213Tests} from './campaign6213-tests';
+runCampaign6213Tests();

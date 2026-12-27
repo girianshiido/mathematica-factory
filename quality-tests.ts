@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {campaign6213,campaign6213Key} from './src/campaign6213';
 import {qualityCampaign,qualityDays} from './src/quality-contracts';
 import {qualityPars} from './src/quality-pars';
 import {qualityWitnesses} from './quality-witnesses';
@@ -29,7 +30,7 @@ export function runQualityTests(){
    const [lead,route]=hintsFor(l);assert(lead&&route&&lead!==route&&!/undefined|NaN/.test(lead+route),m.name);
   }
   if(key.startsWith('c')){
-   const i=+key.slice(1);assert.equal(activeMission(i,levels[i]),m);assert.equal(activeOrderKey(i),campaign5Key(i));
+   const i=+key.slice(1);assert.equal(activeMission(i,levels[i]),campaign6213.get(i)??m);assert.equal(activeOrderKey(i),campaign6213.has(i)?campaign6213Key(i):campaign5Key(i));
    assert(buy(5,{},activeOrderKey(i),1));assert.equal(campaign5Floor(m).length,m.lanes?.length??1);
   }else{
    const sig=signature(m);assert(!distinct.has(sig),'Repeated daily objective '+m.name);distinct.add(sig);
@@ -55,7 +56,7 @@ export function runQualityTests(){
  assert.notEqual(signature(daily(iso(start+64))),signature(legacyDaily(iso(start+64))));
  assert.equal(daily('2026-12-27').par,7);
  // Prior releases retain completion/credit progression but not a false clear of the new order.
- const i=168,oldSlot=orderKey(i),newSlot=activeOrderKey(i),old={cells:[{id:'hub',x:5,y:0,dir:0}],count:12,done:true,best:levels[i].par};
+ const i=169,oldSlot=orderKey(i),newSlot=activeOrderKey(i),old={cells:[{id:'hub',x:5,y:0,dir:0}],count:12,done:true,best:levels[i].par};
  const data=new Map([[oldSlot,JSON.stringify(old)]]);
  const store={getItem:(k:string)=>data.get(k)??null};
  assert(campaignScores(store,'').records[i]!==undefined);assert.equal(currentScores(store,'').records[i],undefined);
@@ -64,6 +65,6 @@ export function runQualityTests(){
  assert.deepEqual(JSON.parse(backup.entries.find(([k])=>k==='achievements')![1]),{});
  const m=qualityCampaign.get(i)!;data.set(newSlot,JSON.stringify({cells:unpack(qualityWitnesses['c'+i]),count:m.count,done:true,best:m.par}));
  assert.equal(currentScores(store,'').grades[i],3);
- console.log('5.9: 32 current campaign and 56 new calendar orders physically proved at three cadences; '+multiple+' multi-depot, '+paired+' coupled and '+streams+' sequence contracts. Date and save migration passed.');
+ console.log('5.9: 32 original campaign and 56 calendar orders physically proved at three cadences; '+multiple+' multi-depot, '+paired+' coupled and '+streams+' sequence contracts. Date and save migration passed.');
 }
 if(process.argv.includes('--quality-tests'))runQualityTests();
