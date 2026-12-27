@@ -1,5 +1,5 @@
 import {foundationCampaign,foundationKey} from './foundations';
-import {LoadTrial,loadTrialVersion,supportsLoadTrial} from './load-trials';
+import {LoadTrial,loadTrialVersion,legacyLoadTrialVersion,supportsLoadTrial,supportsLegacyLoadTrial} from './load-trials';
 import {lateFoundrySlots} from './late-foundries';
 import {qualityCampaign} from './quality-contracts';
 import {timingVersion,timingCurrent} from './timing';
@@ -167,13 +167,13 @@ function validWorkshop(v:unknown,slot:string){
   if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;
   if(v.loadTrial!==undefined){
     const r=v.loadTrial;
-    if(!m||!supportsLoadTrial(m)||!object(r)||r.version!==loadTrialVersion||!object(r.plan)||
+    if(!m||!object(r)||!(r.version===loadTrialVersion&&supportsLoadTrial(m)||r.version===legacyLoadTrialVersion&&supportsLegacyLoadTrial(m))||!object(r.plan)||
       !int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||r.plan.tiles.length>constructionLimit||
       r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     try{
       const cells=unpack(r.plan.tiles);
       if(!validCells(cells)||!topology(cells,expected)||!processorFloor(cells,slot,m)||costOf(cells)!==r.plan.cost)return false;
-      const t=new LoadTrial(cells,m);while(!t.done)t.step();const actual=t.record();
+      const t=new LoadTrial(cells,m,false,r.version);while(!t.done)t.step();const actual=t.record();
       if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows))return false;
     }catch{return false;}
   }

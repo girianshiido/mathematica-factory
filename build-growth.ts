@@ -1,3 +1,5 @@
+import {sharedFrontierWitnesses} from './industry624-witnesses';
+import {unpack} from './src/plans';
 import {legacyIndustry} from './src/industrial-balance';
 import {quotaUnit} from './src/timing';
 import assert from 'node:assert/strict';
@@ -68,7 +70,9 @@ function department(i:number,rate:number,stage:number){
   assert(best,'No reference department '+i+' at '+rate);
   cache.set(key,best);return best;
 }
-export function growthPlant(stage:number,reserve=false){
+export function growthPlant(stage:number,reserve=false,independent=false){
+  const shared=!reserve&&!independent?sharedFrontierWitnesses[stage]:undefined;
+  if(shared){const cells=unpack(shared.floor),test=new ProductionTest(cells,growthOrders[stage]);while(!test.done)test.step();assert(test.qualified);return {cells,test,cost:machineCount(cells)};}
   const base=growthOrders[stage],seed=legacyIndustry(base),quotas=reserve?reserveQuotas(seed):seed.industrial!.quotas,m={...base,industrial:{...base.industrial!,quotas:reserve?reserveQuotas(base):base.industrial!.quotas}};
   const cells:Cell[]=[];let right=0,top=0,rowHeight=0;
   for(let i=0;i<=stage;i++){
@@ -85,8 +89,8 @@ export function growthPlant(stage:number,reserve=false){
 }
 if(process.argv.includes('--generate')){
   const pars=growthStages.map((s,i)=>{
-    const normal=growthPlant(i),large=growthPlant(i,true);
-    const result={machines:normal.cost,compact:normal.cells.length,sources:normal.cells.filter(c=>c.id==='src').length};
+    const normal=growthPlant(i),large=growthPlant(i,true),separate=growthPlant(i,false,true);
+    const result={machines:normal.cost,compact:Math.min(normal.cells.length,separate.cells.length),sources:Math.min(normal.cells.filter(c=>c.id==='src').length,separate.cells.filter(c=>c.id==='src').length)};
     console.log('Growth',i+1,s.name,JSON.stringify(result),'reserve',large.cost,'machines',large.cells.length,'tiles');
     if(process.argv.includes('--fixtures')){
       writeFileSync('/tmp/mf44-plant-'+i+'.json',JSON.stringify(normal.cells));

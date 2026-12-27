@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {LoadTrial,loadScenarios,supportsLoadTrial,betterLoadTrial} from './src/load-trials';
+import {LoadTrial,loadScenarios,supportsLoadTrial,betterLoadTrial,loadTrialVersion,legacyLoadTrialVersion,supportsLegacyLoadTrial,loadTrialView} from './src/load-trials';
 import {ProductionTest} from './src/production';
 import {lateFoundries} from './src/late-foundries';
 import {lateFoundryWitnesses} from './late-foundry-witnesses';
@@ -11,7 +11,7 @@ import {activeMission,activeOrderKey} from './src/campaign5';
 import {unpack,costOf,pack} from './src/plans';
 import {parseBackup,makeBackup} from './src/backups';
 import {technologyAllowed} from './src/research';
-const run=(cells:Cell[],m:Mission)=>{const t=new LoadTrial(cells,m);while(!t.done)t.step();return t;};
+const run=(cells:Cell[],m:Mission,version=loadTrialVersion)=>{const t=new LoadTrial(cells,m,false,version);while(!t.done)t.step();return t;};
 const normal=(cells:Cell[],m:Mission)=>{const t=new ProductionTest(cells,m);while(!t.done)t.step();return t;};
 function buffered(c:Cell[]){
   const cells=structuredClone(c);
@@ -33,11 +33,12 @@ export function runLoadTrialTests(){
     assert(normal(cells,m).qualified,m.name+' baseline');
     const t=run(cells,m),r=t.record();
     assert(r,m.name+' / '+JSON.stringify(t.tests.map(t=>t.allWindows))+' rejected '+t.tests.map(t=>t.rejected));
-    assert.equal(r.plan.cost,costOf(cells));assert.equal(r.windows.length,2);
+    assert.equal(r.plan.cost,costOf(cells));assert.equal(r.windows.length,1);
     assert(r.windows.every(w=>w.length===12&&w.every(row=>row.every((n,i)=>n>=m.industrial!.quotas[i]))));
     const scenarios=loadScenarios(m);
     assert(scenarios.every(s=>s.depotService!.length===m.lanes!.length&&s.depotService!.every((p,i)=>p.length===60&&p.split('1').length-1>=m.industrial!.quotas[i])));
-    assert.notDeepEqual(scenarios[0].depotService,scenarios[1].depotService);
+    assert.equal(scenarios.length,1);
+    assert.deepEqual(scenarios[0].depotService,loadScenarios(m,legacyLoadTrialVersion)[1].depotService);
     const plain=d<5?cells.map(c=>c.id==='buffer'?{...c,id:'belt',mode:undefined}:c):ordinary;
     if(plain.some((c,j)=>c.id!==cells[j].id)){
       assert(normal(plain,m).qualified,'Without buffering baseline '+m.name);
@@ -60,15 +61,42 @@ export function runLoadTrialTests(){
   const bad=structuredClone(save);bad.loadTrial.plan={cost:costOf(ordinary),tiles:pack(ordinary)}; // Replace with nonqualifying ordinary factory
   assert.throws(()=>validate(bad),/Invalid save entry/);
   assert(!supportsLoadTrial(levels[0]));
-  assert.equal(passed,Object.keys(coreLoadWitnesses).length+12);assert(causal>=4);
-  console.log(passed+' proven load trials, '+causal+' causal buffering gains, replay-validated archives.');
+  assert.equal(passed,9);assert.equal(causal,5);
+  console.log(passed+' targeted load trials, '+causal+' causal buffering gains, replay-validated archives.');
+  // Previously passed batch evidence is retained exactly; old backups must still
+  // prove BOTH original schedules. Retired sites can restore a record but not run.
+  const legacy=run(floor,m,legacyLoadTrialVersion).record()!;
+  assert.equal(legacy.windows.length,2);assert.deepEqual(loadTrialView(legacy,m),rec);
+  assert(validate({...save,loadTrial:legacy}));
+  const forgedLegacy=structuredClone(legacy);forgedLegacy.windows[0][0][0]++;
+  assert.throws(()=>validate({...save,loadTrial:forgedLegacy}),/Invalid save entry/);
+  const retiredIndex=186,retired=activeMission(retiredIndex,levels[retiredIndex]),retiredFloor=unpack(lateFoundryWitnesses[retiredIndex].base);
+  assert(supportsLegacyLoadTrial(retired)&&!supportsLoadTrial(retired));assert.equal(loadScenarios(retired).length,0);
+  const retiredRecord=run(retiredFloor,retired,legacyLoadTrialVersion).record()!;
+  assert(retiredRecord);assert.equal(loadTrialView(retiredRecord,retired)?.windows.length,1);
+  assert.deepEqual(loadTrialView(retiredRecord,retired)?.plan,retiredRecord.plan);
+  assert.throws(()=>new LoadTrial(retiredFloor,retired));
+  const retiredSave={cells:retiredFloor,count:0,done:false,loadTrial:retiredRecord};
+  assert(parseBackup(JSON.stringify(makeBackup({...p,active:retiredIndex},[[activeOrderKey(retiredIndex),JSON.stringify(retiredSave)]]))));
+  const retiredForged={...retiredSave,loadTrial:{...retiredRecord,version:loadTrialVersion,windows:[retiredRecord.windows[1]]}};
+  assert.throws(()=>parseBackup(JSON.stringify(makeBackup({...p,active:retiredIndex},[[activeOrderKey(retiredIndex),JSON.stringify(retiredForged)]]))),/Invalid save entry/);
+  assert.equal([...foundries,...lateFoundries].flat().filter(supportsLegacyLoadTrial).length,28);
+  // Every retained site must have a known meaningful alternative, not just
+  // TWO names for equivalent gates. Five standard examples above and these
+  // compact examples cover all nine sites (one overlaps).
+  for(const [index,tech] of [[26,'constant'],[91,'combined'],[154,'dual'],[221,'combined'],[223,'combined']] as const){
+    const w=industrialTechWitnesses.find(w=>w.index===index&&w.tech===tech)!;
+    const goal=activeMission(index,levels[index]),c=unpack(w.tiles);
+    assert(supportsLoadTrial(goal));assert(normal(c,goal).qualified);
+    assert(!run(c,goal).record(),goal.name+' compact plant must lose reserve under intermittent collection');
+  }
   // Previously proven research layouts can also reduce the cost of resilient
   // factories. Conversely, a smaller but tightly coupled layout can lose
   // resilience: the stress trial tests an independent engineering objective.
   for(const [index,tech,limit] of [[186,'constant',23],[189,'dual',56],[220,'combined',59],[223,'pipeline',144]] as const){
     const w=industrialTechWitnesses.find(w=>w.index===index&&w.tech===tech)!;
     const goal=activeMission(index,levels[index]),floor=unpack(w.tiles);
-    assert(w.cost<limit&&run(floor,goal).record(),index+' / '+tech);
+    assert(w.cost<limit&&run(floor,goal,supportsLoadTrial(goal)?loadTrialVersion:legacyLoadTrialVersion).record(),index+' / '+tech);
   }
   const compact=industrialTechWitnesses.find(w=>w.index===223&&w.tech==='combined')!;
   const goal=activeMission(223,levels[223]),compactFloor=unpack(compact.tiles);

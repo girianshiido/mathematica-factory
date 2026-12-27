@@ -29,9 +29,9 @@ export function runGrowthTests(){
   validate({cells:growthFloor(0),count:0,done:false,growth:progress});
 
   for(let i=0;i<growthStages.length;i++){
-    const m=growthOrders[i],reference=growthPlant(i),reserve=growthPlant(i,true);
+    const m=growthOrders[i],reference=growthPlant(i),reserve=growthPlant(i,true),separate=growthPlant(i,false,true);
     assert.equal(m.growthStage,i);assert.equal(m.lanes!.length,2*(i+1));assert.equal(m.d,Math.floor(i/2));
-    assert.deepEqual(growthPars[i],{machines:reference.cost,compact:reference.cells.length,sources:reference.cells.filter(c=>c.id==='src').length});
+    assert.deepEqual(growthPars[i],{machines:reference.cost,compact:Math.min(reference.cells.length,separate.cells.length),sources:Math.min(reference.cells.filter(c=>c.id==='src').length,separate.cells.filter(c=>c.id==='src').length)});
     const rec=reference.test.record()!,large=reserve.test.record()!;
     assert(distinctions(undefined,large,m).reserve);
     assert.deepEqual(reserveQuotas(m).slice(0,-2),m.industrial!.quotas.slice(0,-2));

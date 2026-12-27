@@ -1,3 +1,4 @@
+import {pilotReserves} from './pilot-reserves';
 import {foundationCampaign,foundationKey} from './foundations';
 import {qualityCampaign} from './quality-contracts';
 import type { Mission, Cell } from './game';
@@ -280,7 +281,7 @@ export const pilots:Mission[][]=plants.map((plant,d)=>{
     for(const [i,rate] of raises[d][stage])quota[i]=rate;
     const i=pilotIndex(d,stage),par=campaign5Pars[i]?.machines??1;
     const m:Mission={name:plant.name+' '+(stage+1),d,goal:size+' continuous depots',lanes:products.slice(0,size),count:20,par,
-      industrial:{index:-1,quotas:[...quota]},foundry:{stage,previous,brief:phaseBriefs[d][stage],pilot:true,raised:raises[d][stage].map(([i])=>i)},
+      industrial:{index:-1,quotas:[...quota],...(pilotReserves[i]?{reserve:[...pilotReserves[i]]}:{})},foundry:{stage,previous,brief:phaseBriefs[d][stage],pilot:true,raised:raises[d][stage].map(([i])=>i)},
       hint:phaseBriefs[d][stage],test:()=>false};
     campaign5.set(i,m);return m;
   });

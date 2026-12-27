@@ -820,3 +820,6 @@ runLoadTrialTests();
 
 import {runFoundationTests} from './foundation-tests';
 runFoundationTests();
+
+import {runIndustry624Tests} from './industry624-tests';
+runIndustry624Tests();
