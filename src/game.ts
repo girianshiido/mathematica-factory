@@ -52,7 +52,7 @@ export const catalog: Record<string, [string, string, number, number, string]> =
     'Emits a seed once, then forwards input. Loop back through a splitter to generate a recurrence.',
   ],
   merger: ['Merger', '⇉', 1, 0, 'Combine up to three input streams into one. Round-robin arbitration; waits only when every input is empty.'],
-  distributor: ['Distributor', '⇶', 1, 0, 'Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. A blocked selected outlet waits.'],
+  distributor: ['Distributor', '⇶', 1, 0, 'Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. Numbers show the order of connected outlets. A blocked selected outlet waits.'],
   priorityMerger: ['Priority merger', 'P↑', 1, 0, 'Combine up to three streams. Prefer the rear input, then the counterclockwise and clockwise inputs.'],
   overflow: ['Overflow valve', '↳', 1, 0, 'Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait.'],
   tunnelIn: ['Tunnel entrance', 'IN', 1, 0, 'Send cargo to the first aligned Tunnel exit 1–12 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free.'],

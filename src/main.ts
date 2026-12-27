@@ -158,7 +158,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.10';
+const version = '6.2.11';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -2807,7 +2807,7 @@ function live() {
     n.id==='pipeline'?line('Machining slots',((n.queue?.length??0)+n.out.size)+' / 2')+line('Operation',pipelineModes[n.mode??0].name)+(n.queue?.length?line('Next result',Math.max(0,n.queue[0].ready-sim.time)+' tick(s)'):''):n.id==='buffer'||n.id==='delay'?line('Queued',String(n.queue?.length??0)):
     n.id==='counter'?line('Items counted',String(n.sent??0)):
     ['tunnelIn','tunnelOut'].includes(n.id)?line('Partner',sim.tunnelPartner(n)?'('+sim.tunnelPartner(n)!.x+', '+sim.tunnelPartner(n)!.y+')':'Not connected'):
-    n.id==='distributor'?line('Routing','Strict round-robin'):
+    n.id==='distributor'?line('Routing','Strict round-robin')+((n.activeExits?.length??0)?n.activeExits!.map((d,i)=>line('Outlet '+(i+1),sides[d])).join(''):line('Outlets','Not connected')):
     n.id==='overflow'?line('Routing','Forward first'):
     n.id==='priorityMerger'?line('Routing','Rear input first'):'';
   const ordered=n.id==='hub'?mission.lanes?.[n.lane??0]?.cycle:undefined;

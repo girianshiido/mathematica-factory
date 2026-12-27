@@ -65,7 +65,27 @@ const colors = [
   ['#92cfef', '#467699', '#cfedff'],
   ['#ffb37a', '#a45636', '#ffebaa'],
 ];
-function block(n: Cell, hot = false, error = false) {
+// Active exits are in the simulator's strict round-robin order. Draw the
+// ordinal next to the corresponding physical direction, with upright digits.
+function distributorGlyph(dir:number,exits?:readonly number[]){
+  const cx=0,cy=-7,scaleX=19,scaleY=14.5;
+  const rear=(dir+2)%4;
+  const sides=[dir,(dir+1)%4,(dir+3)%4];
+  const point=(d:number)=>[cx+dx[d]*scaleX,cy+dy[d]*scaleY];
+  const [rx,ry]=point(rear);
+  path([rx,ry,cx,cy],ink,3.8);
+  for(const d of sides){
+    const [x,y]=point(d);
+    const active=exits===undefined||exits.includes(d);
+    path([cx,cy,x,y],active?ink:'#d3dbdf',active?3.8:2);
+  }
+  if(exits)exits.forEach((d,i)=>{
+    const [x,y]=point(d);
+    rect(x-8.5,y-8.5,17,17,5,'#e3eaff',1.8,'#405b9f');
+    label(String(i+1),x,y+0.5,14,'#405b9f',14,'Mono');
+  });
+}
+function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = false) {
   const { id, dir } = n;
   if (id === 'cross') {
     c.save();
@@ -137,7 +157,8 @@ function block(n: Cell, hot = false, error = false) {
       );
     } else {
       const t = id === 'sum' && n.mode ? 'Π' : id === 'compare' ? comparisons[n.mode??0] : catalog[id][1];
-      if (['split','merger','switch','distributor','priorityMerger','overflow'].includes(id)) {
+      if(id==='distributor') distributorGlyph(dir,n.activeExits);
+      else if (['split','merger','switch','priorityMerger','overflow'].includes(id)) {
         c.save();
         c.translate(0, -7);
         c.rotate((dir * Math.PI) / 2);
@@ -146,7 +167,6 @@ function block(n: Cell, hot = false, error = false) {
         if(id!=='switch'&&id!=='overflow')path([-6, 0, 5, -11, 14, -11], ink, 4);
         path([-6, 0, 5, 11, 14, 11], ink, 4);
         if(id==='switch')path([-6, -13, -6, -5], '#208675', 4);
-        if(id==='distributor') {label('1',-8,-10,12,'#405b9f',15);label('2',-8,11,12,'#405b9f',15);}
         if(id==='priorityMerger'||id==='overflow')path([-10,0,13,0],'#4168a1',5);
 
         c.restore();
@@ -481,7 +501,7 @@ export function paint(
     if (n.id !== 'belt')
       here(n, () => {
         const hot = n.tick !== undefined && f.time - n.tick < 1;
-        if(raster)sprite(JSON.stringify([n.id,n.dir,n.res,n.lane,n.mode,n.flip,hot,!!n.err]),()=>block(n,hot,!!n.err));
+        if(raster)sprite(JSON.stringify([n.id,n.dir,n.res,n.lane,n.mode,n.flip,hot,!!n.err,n.id==='distributor'?n.activeExits:undefined]),()=>block(n,hot,!!n.err));
         else block(n,hot,!!n.err);
         if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
           const name = n.id === 'feed' ? 'INPUT ' + n.res : catalog[n.id][0].toUpperCase();

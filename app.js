@@ -5352,7 +5352,7 @@
       "Emits a seed once, then forwards input. Loop back through a splitter to generate a recurrence."
     ],
     merger: ["Merger", "\u21C9", 1, 0, "Combine up to three input streams into one. Round-robin arbitration; waits only when every input is empty."],
-    distributor: ["Distributor", "\u21F6", 1, 0, "Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. A blocked selected outlet waits."],
+    distributor: ["Distributor", "\u21F6", 1, 0, "Alternates items evenly among connected outlets (front, clockwise, counterclockwise). Unlike Splitter, never copies cargo. Numbers show the order of connected outlets. A blocked selected outlet waits."],
     priorityMerger: ["Priority merger", "P\u2191", 1, 0, "Combine up to three streams. Prefer the rear input, then the counterclockwise and clockwise inputs."],
     overflow: ["Overflow valve", "\u21B3", 1, 0, "Feed from behind. Send each item forward if the next slot is free; otherwise divert clockwise. If both are blocked, wait."],
     tunnelIn: ["Tunnel entrance", "IN", 1, 0, "Send cargo to the first aligned Tunnel exit 1\u201312 tiles ahead. Other tunnel endpoints obstruct a pairing; ordinary machinery above is unaffected. Free."],
@@ -9534,6 +9534,24 @@
     ["#92cfef", "#467699", "#cfedff"],
     ["#ffb37a", "#a45636", "#ffebaa"]
   ];
+  function distributorGlyph(dir2, exits) {
+    const cx = 0, cy = -7, scaleX = 19, scaleY = 14.5;
+    const rear = (dir2 + 2) % 4;
+    const sides2 = [dir2, (dir2 + 1) % 4, (dir2 + 3) % 4];
+    const point = (d) => [cx + dx[d] * scaleX, cy + dy[d] * scaleY];
+    const [rx, ry] = point(rear);
+    path([rx, ry, cx, cy], ink, 3.8);
+    for (const d of sides2) {
+      const [x3, y3] = point(d);
+      const active = exits === void 0 || exits.includes(d);
+      path([cx, cy, x3, y3], active ? ink : "#d3dbdf", active ? 3.8 : 2);
+    }
+    if (exits) exits.forEach((d, i3) => {
+      const [x3, y3] = point(d);
+      rect(x3 - 8.5, y3 - 8.5, 17, 17, 5, "#e3eaff", 1.8, "#405b9f");
+      label(String(i3 + 1), x3, y3 + 0.5, 14, "#405b9f", 14, "Mono");
+    });
+  }
   function block(n4, hot = false, error = false) {
     const { id: id3, dir: dir2 } = n4;
     if (id3 === "cross") {
@@ -9593,7 +9611,8 @@
         );
       } else {
         const t4 = id3 === "sum" && n4.mode ? "\u03A0" : id3 === "compare" ? comparisons[n4.mode ?? 0] : catalog[id3][1];
-        if (["split", "merger", "switch", "distributor", "priorityMerger", "overflow"].includes(id3)) {
+        if (id3 === "distributor") distributorGlyph(dir2, n4.activeExits);
+        else if (["split", "merger", "switch", "priorityMerger", "overflow"].includes(id3)) {
           c5.save();
           c5.translate(0, -7);
           c5.rotate(dir2 * Math.PI / 2);
@@ -9602,10 +9621,6 @@
           if (id3 !== "switch" && id3 !== "overflow") path([-6, 0, 5, -11, 14, -11], ink, 4);
           path([-6, 0, 5, 11, 14, 11], ink, 4);
           if (id3 === "switch") path([-6, -13, -6, -5], "#208675", 4);
-          if (id3 === "distributor") {
-            label("1", -8, -10, 12, "#405b9f", 15);
-            label("2", -8, 11, 12, "#405b9f", 15);
-          }
           if (id3 === "priorityMerger" || id3 === "overflow") path([-10, 0, 13, 0], "#4168a1", 5);
           c5.restore();
         } else if (id3 === "multiplexer") {
@@ -9947,7 +9962,7 @@
       if (n4.id !== "belt")
         here(n4, () => {
           const hot = n4.tick !== void 0 && f3.time - n4.tick < 1;
-          if (raster) sprite(JSON.stringify([n4.id, n4.dir, n4.res, n4.lane, n4.mode, n4.flip, hot, !!n4.err]), () => block(n4, hot, !!n4.err));
+          if (raster) sprite(JSON.stringify([n4.id, n4.dir, n4.res, n4.lane, n4.mode, n4.flip, hot, !!n4.err, n4.id === "distributor" ? n4.activeExits : void 0]), () => block(n4, hot, !!n4.err));
           else block(n4, hot, !!n4.err);
           if (s2 > 35 && showLabels && !f3.at(n4.x, n4.y + 1) && n4.dir !== 1) {
             const name2 = n4.id === "feed" ? "INPUT " + n4.res : catalog[n4.id][0].toUpperCase();
@@ -10057,7 +10072,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.2.10";
+  var version = "6.2.11";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12271,7 +12286,7 @@
       const d = (n4.dir + i3) % 4, v2 = n4.lastOutputs?.get(d);
       return line(mark + " \u2192 " + sides2[d], v2 ? notation(v2, true) : "\u2014", true);
     }).join("") : line("Output", n4.last ? notation(n4.last, true) : "\u2014", true);
-    const extra = mux ? line("Selection", "C=1 \u2192 A \xB7 C=0 \u2192 B") : n4.id === "constant" ? line("Formula", esc(constantFormula(n4))) : onSwitch ? line("C=1 \u2192 " + sides2[n4.dir] + " \xB7 C=0 \u2192 " + sides2[(n4.dir + 1) % 4], "") : n4.id === "pipeline" ? line("Machining slots", (n4.queue?.length ?? 0) + n4.out.size + " / 2") + line("Operation", pipelineModes[n4.mode ?? 0].name) + (n4.queue?.length ? line("Next result", Math.max(0, n4.queue[0].ready - sim.time) + " tick(s)") : "") : n4.id === "buffer" || n4.id === "delay" ? line("Queued", String(n4.queue?.length ?? 0)) : n4.id === "counter" ? line("Items counted", String(n4.sent ?? 0)) : ["tunnelIn", "tunnelOut"].includes(n4.id) ? line("Partner", sim.tunnelPartner(n4) ? "(" + sim.tunnelPartner(n4).x + ", " + sim.tunnelPartner(n4).y + ")" : "Not connected") : n4.id === "distributor" ? line("Routing", "Strict round-robin") : n4.id === "overflow" ? line("Routing", "Forward first") : n4.id === "priorityMerger" ? line("Routing", "Rear input first") : "";
+    const extra = mux ? line("Selection", "C=1 \u2192 A \xB7 C=0 \u2192 B") : n4.id === "constant" ? line("Formula", esc(constantFormula(n4))) : onSwitch ? line("C=1 \u2192 " + sides2[n4.dir] + " \xB7 C=0 \u2192 " + sides2[(n4.dir + 1) % 4], "") : n4.id === "pipeline" ? line("Machining slots", (n4.queue?.length ?? 0) + n4.out.size + " / 2") + line("Operation", pipelineModes[n4.mode ?? 0].name) + (n4.queue?.length ? line("Next result", Math.max(0, n4.queue[0].ready - sim.time) + " tick(s)") : "") : n4.id === "buffer" || n4.id === "delay" ? line("Queued", String(n4.queue?.length ?? 0)) : n4.id === "counter" ? line("Items counted", String(n4.sent ?? 0)) : ["tunnelIn", "tunnelOut"].includes(n4.id) ? line("Partner", sim.tunnelPartner(n4) ? "(" + sim.tunnelPartner(n4).x + ", " + sim.tunnelPartner(n4).y + ")" : "Not connected") : n4.id === "distributor" ? line("Routing", "Strict round-robin") + (n4.activeExits?.length ?? 0 ? n4.activeExits.map((d, i3) => line("Outlet " + (i3 + 1), sides2[d])).join("") : line("Outlets", "Not connected")) : n4.id === "overflow" ? line("Routing", "Forward first") : n4.id === "priorityMerger" ? line("Routing", "Rear input first") : "";
     const ordered2 = n4.id === "hub" ? mission.lanes?.[n4.lane ?? 0]?.cycle : void 0;
     const next = ordered2 ? line("Next term \xB7 n = " + ((n4.sent ?? 0) + 1), notation(ordered2[(n4.sent ?? 0) % ordered2.length], true)) : "";
     const busy = n4.readyAt !== void 0 && sim.time < n4.readyAt;
