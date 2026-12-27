@@ -1,7 +1,7 @@
 import {Certification} from './certification';
 import {timingCurrent} from './timing';
 import {masteryChallenge,masterySatisfied} from './mastery';
-import {daily,levels,Factory,lab628Orders,lab629Orders,lab6210Orders,labSlotIndex,type Cell,type Mission} from './game';
+import {logistics6212Orders,daily,levels,Factory,lab628Orders,lab629Orders,lab6210Orders,labSlotIndex,type Cell,type Mission} from './game';
 import {activeMission,activeOrderKey} from './campaign5';
 import {orderKey} from './contracts';
 import {goldenStar,visibleOrder,recordOf,currentRecordOf,type Result} from './scoring';
@@ -33,7 +33,7 @@ export function achievementTotals(ledger:AchievementLedger){
 let currentCatalogue:Map<string,{mission:Mission;index:number}>|undefined;
 const currentKeys=()=>currentCatalogue??=(new Map(levels.flatMap((m,i)=>visibleOrder(i)?[[activeOrderKey(i),{mission:activeMission(i,m),index:i}] as const]:[])));
 // Prior Lab awards remain account distinctions, not clears of new objectives.
-const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]]));
+const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]]));
 export const frontierKey=(stage:number)=>'growth-phase-'+stage;
 export function validAchievementLedger(value:unknown):value is AchievementLedger{
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
@@ -173,7 +173,7 @@ export function achievementLabel(key:string):{title:string;kind:string}|undefine
     const m=order.mission;
     return {title:m.name,kind:m.logistics?'Logistics Lab':m.task?'Input Lab':m.industrial&&!m.foundry?'Industrial Contracts':'Campaign'};
   }
-  const old=previousLabKeys().get(key);if(old)return {title:old.name,kind:'Previously earned · Input Lab'};
+  const old=previousLabKeys().get(key);if(old)return {title:old.name,kind:old.logistics?'Previously earned · Logistics Lab':'Previously earned · Input Lab'};
   if(key.startsWith('growth-phase-')&&validGrowthStage(Number(key.slice(13))))return {title:growthOrders[Number(key.slice(13))].name,kind:'Industrial Frontier'};
   if(/^daily\d{4}-\d{2}-\d{2}$/.test(key)&&validDate(key.slice(5)))return {title:key.slice(5),kind:'Daily challenge'};
 }

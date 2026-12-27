@@ -650,3 +650,7 @@ All seven replacements have certified physical references with ordinary machines
 ## 6.2.11 — Distributor outlet labels
 
 The Distributor's live pictogram numbers only connected, valid outlets, in exactly the strict round-robin order used by the simulator (front, clockwise, counterclockwise, skipping disconnected outlets). Digits remain upright on rotation. Labels are recomputed whenever the layout changes and are included in the sprite-cache key; the library icon has no fictitious topology. The machine inspector lists the corresponding numbered directions. This is exclusively a presentation change: routing, certification, machine costs and saved layouts are unchanged.
+
+### Version 6.2.12 — Logistics Lab
+
+The twelve fixed-site contracts have been rebuilt around distinct industrial problems: heterogeneous products, finite processing capacity, shipment positions and provenance, changing reserve and service schedules, protected sites and deadlines. Exact sixth-power and reciprocal-square freight specifications enable multi-stage production. Every three-star benchmark has a physically simulated reference factory, certified in every required regime. Belts, crossings and both tunnel endpoints remain free. The three evolving Tooling Workshop phases now form the fifth group within the Logistics Lab (15 contracts/phases total). Workshop checkpoints and equipment carry forward unchanged. Earlier fixed-site achievements and unlocks are retained, but do not certify new objectives; hints bought for replaced objectives are refunded.

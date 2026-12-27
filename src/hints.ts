@@ -1,5 +1,5 @@
 import {foundationCampaign,foundationKey} from './foundations';
-import { type Mission, baseOrders, catalog,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key } from './game';
+import { logistics6212Orders,logistics6212Key,type Mission, baseOrders, catalog,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key } from './game';
 import { inputOrders } from './inputs';
 import {optimizedHints} from './optimization-hints';
 import {campaign5, campaign5Key} from './campaign5';
@@ -35,7 +35,8 @@ export function buy(earned: number, owned: Purchases, slot: string, tier: Tier) 
   const l=/^v628-order-(\d+)$/.exec(slot),labOrder=l&&lab628Orders.has(Number(l[1]))&&lab628Key(Number(l[1]))===slot;
   const o=/^v629-order-(\d+)$/.exec(slot),objectOrder=o&&lab629Orders.has(Number(o[1]))&&lab629Key(Number(o[1]))===slot;
   const r=/^v6210-order-(\d+)$/.exec(slot),routingOrder=r&&lab6210Orders.has(Number(r[1]))&&lab6210Key(Number(r[1]))===slot;
-  if (!routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
+  const q=/^v6212-order-(\d+)$/.exec(slot),logisticsOrder=q&&logistics6212Orders.has(Number(q[1]))&&logistics6212Key(Number(q[1]))===slot;
+  if (!logisticsOrder && !routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
   const mask = owned[slot] ?? 0;
   if (mask & tier || balance(earned, owned) < tier) return;
   return { ...owned, [slot]: mask | tier };
@@ -316,9 +317,24 @@ const freightLeads = [
   'Trace one crate from its source. Count transfers along the shortest surface path before considering throughput.',
   'Identify which decisions depend on cargo origin, which depend on capacity and which always use equal shares.',
 ];
+const freight6212Leads=[
+  'Each item is unique. Compare the three customer quotas with the source capacity.',
+  'A processor can accept only 20 pieces per window. How many processing slots are required for each stage?',
+  'Write out the first eight shipment indices. One customer needs half the arrivals, the others a quarter each.',
+  'Check the number of pieces each preferred source emits in both shifts and compare it with the customer requirements.',
+  'The common reserve must follow the missing capacity in each premium line, not a fixed fraction.',
+  'In the second shift D1 needs no reserve freight at all. D2 has to absorb up to 60 pieces per window.',
+  'The manufacturing bottleneck changes from 20 to 30 pieces per window; the surplus changes with it.',
+  'Compute the surplus after the first customer, then after the second, for all three schedules.',
+  'The surplus of S1 is 30, 40 or 20 depending on the regime. Preserve it and all of S2 before accepting S3.',
+  'The two sources have distinct destinations. Trace their shortest routes and count transfers, including processing.',
+  'The urgent product requires two processing stages and 40 pieces per window; time spent moving cargo also counts.',
+  'Separate supplier priority, changing processing capacity, and equal distribution of the remaining pieces.',
+];
 export function hintsFor(m: Mission): [string, string] {
   if(m.logistics?.workshop!==undefined)return [
     ['Look for a common factor of both ordered values.','Compare the arrival cadence of S1 with one square processor’s maximum throughput.','Premium freight must never wait behind reserve freight; compare the two arrival schedules.'][m.logistics.workshop],m.hint];
+  if(m.logistics?.revision===3)return [freight6212Leads[m.logistics.index]??m.logistics.brief,m.hint];
   if(m.logistics?.revision)return [freightLeads[m.logistics.index]??m.logistics.brief,m.hint];
   if(m.logistics)return [[
     'Original crates must be divided, not copied. Work backward from each customer’s quota.',

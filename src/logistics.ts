@@ -2,12 +2,13 @@ import type {Cell,Mission} from './game';
 import {num,op,eq,type V} from './math';
 import {logisticsData} from './logistics-data';
 import {logisticsRevisionData} from './logistics-revision-data';
+import {logistics6212Data} from './logistics6212-data';
 
 export type Rect=[number,number,number,number]; // inclusive x1,y1,x2,y2
 export type Supply={pattern:string;value:number;values?:number[]};
-export type Customer={product?:number;pattern:string;quota:number;allowed:number[];minimum?:Record<number,number>;rule?:'sq'|'cube'|'inv';position?:[number,number];deadline?:number};
+export type Customer={product?:number;pattern:string;quota:number;allowed:number[];minimum?:Record<number,number>;rule?:'sq'|'cube'|'inv'|'sixth'|'invSq';position?:[number,number];deadline?:number};
 export type Regime={name:string;sources?:string[];customers?:Partial<Customer>[];minTotal?:number;cycle?:number};
-export type LogisticsSpec={workshop?:number;revision?:2;cycle?:number;regimes?:Regime[];index:number;name:string;brief:string;hint:string;par:number;terminals:Cell[];sources:Supply[];customers:Customer[];bounds?:Rect;walls?:Rect[];footprint:number;minTotal:number};
+export type LogisticsSpec={workshop?:number;revision?:2|3;cycle?:number;regimes?:Regime[];index:number;name:string;brief:string;hint:string;par:number;terminals:Cell[];sources:Supply[];customers:Customer[];bounds?:Rect;walls?:Rect[];footprint:number;minTotal:number};
 export const logisticsFamilies=['Flow distribution','Priority supply','Overflow management','Underground works'];
 export const logisticsSpecs:LogisticsSpec[]=logisticsData;
 export const logisticsRevisionSpecs:LogisticsSpec[]=logisticsRevisionData;
@@ -20,6 +21,7 @@ const asOrder=(s:LogisticsSpec):Mission=>({
 });
 export const logisticsOrders=logisticsSpecs.map(asOrder);
 export const logisticsRevisionOrders=logisticsRevisionSpecs.map(asOrder);
+export const logistics6212List=logistics6212Data.map(asOrder);
 
 // One evolving integer workshop. Value orders and uniquely identified
 // physical shipments coexist. Only the latter obey conservation of cargo.
@@ -70,7 +72,7 @@ export function customerText(c:Customer){
   if(c.product!==undefined)return c.product+' · '+c.quota+' / 60 ticks · reproducible stock';
   return c.quota+' / 60 ticks · '+c.allowed.map(i=>'S'+(i+1)).join(' or ')+
     (c.minimum?' · '+Object.entries(c.minimum).map(([i,n])=>'≥ '+n+' from S'+(+i+1)).join(', '):'')+
-    (rate60(c.pattern)<60?' · service capacity '+rate60(c.pattern):'')+(c.rule?' · '+({sq:'x²',cube:'x³',inv:'1/x'}[c.rule]):' · unchanged')+(c.position?' · item index ≡ '+c.position[1]+' mod '+c.position[0]+' (first = 0)':'')+(c.deadline?' · ≤ '+c.deadline+' ticks from emission':'');
+    (rate60(c.pattern)<60?' · service capacity '+rate60(c.pattern):'')+(c.rule?' · '+({sq:'x²',cube:'x³',inv:'1/x',sixth:'x⁶',invSq:'1/x²'}[c.rule]):' · unchanged')+(c.position?' · item index ≡ '+c.position[1]+' mod '+c.position[0]+' (first = 0)':'')+(c.deadline?' · ≤ '+c.deadline+' ticks from emission':'');
 }
 // A shipment is an exact object with a unique identity, not merely a number.
 // Routers pass its wrapper unchanged. Copies or fabricated / transformed cargo
@@ -107,7 +109,7 @@ export class FreightLedger {
     this.lastIssue=!tag?'Not original freight':this.delivered.has(tag)?'Duplicate shipment':!c?.allowed.includes(tag.origin)?'Wrong supply station':
       c.position&&tag.serial%c.position[0]!==c.position[1]?'Wrong shipment position':
       c.deadline!==undefined&&tick-tag.tick>c.deadline?'Delivery deadline exceeded':
-      !eq(v,c.rule?op(c.rule,tag.original):tag.original)?'Wrong processing result':'';
+      !eq(v,c.rule==='sixth'?op('cube',op('sq',tag.original)):c.rule==='invSq'?op('inv',op('sq',tag.original)):c.rule?op(c.rule,tag.original):tag.original)?'Wrong processing result':'';
     if(this.lastIssue)return false;
     this.delivered.add(tag!);return true;
   }

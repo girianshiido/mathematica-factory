@@ -151,7 +151,7 @@ export function runProcessorTests(){
   const map=new Map([[orderKey(old),JSON.stringify({done:true,best:1})],[orderKey(logisticsStart),JSON.stringify({done:true,best:1})],[orderKey(4),JSON.stringify({done:true,best:1})],[activeOrderKey(4),JSON.stringify({done:true,best:8})],[orderKey(current),JSON.stringify({done:true,best:1})]]);
   const storage={getItem:(k:string)=>map.get(k)??null},newScores=currentScores(storage,'');
   assert.equal(newScores.records[old],undefined);assert.equal(newScores.records[logisticsStart],undefined);
-  assert.equal(newScores.records[4],8);assert.equal(newScores.records[current],1);
+  assert.equal(newScores.records[4],8);assert.equal(newScores.records[current],undefined);assert.equal(campaignScores(storage,'').records[current],1);
   assert.equal(campaignScores(storage,'').records[logisticsStart],1);
   const m=levels[examples[0].index],cells=activeExamples['Euclidean works'];
   assert.deepEqual(unpack(pack(cells)),cells);

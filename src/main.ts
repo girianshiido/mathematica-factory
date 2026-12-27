@@ -7,7 +7,7 @@ import {masteryChallenge} from './mastery';
 import {achievements,achievementTotals,achievementLabel,awardCount,frontierKey,migrateAchievements,addAwards,completedAwards,type AchievementLedger,type MasteryEvidence} from './achievements';
 import {dualModes,dualArity,pipelineModes,constantModes,constantFormula,constantDefault,processorConstants,processorModes,processorProblem,isProcessor} from './processors';
 import {repriceWorkshop} from './plans';
-import {logisticsOrders, logisticsRevisionOrders, workshopOrders, extendWorkshop, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
+import {logisticsOrders, logisticsRevisionOrders, logistics6212List, logisticsFloor, workshopOrders, extendWorkshop, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
 import {analyzeOptimization} from './optimization-report';
 import { technologies, logisticsLicences, licenceAllowed, researchRefund, validResearch, researchEarned, researchSpent, researchBalance, researchProblem, unlockResearch, technologyAllowed, machineTechnology, arrayAllowed, type TechnologyMode, type Research } from './research';
 import { growthId, growthSlot, growthOrders, growthStages, validGrowthStage, growthFloor, growSite, recordMilestone, reviewMilestone, reviewSlot, type GrowthProgress } from './growth';
@@ -54,7 +54,7 @@ import {
   labSlotIndex,
   lab628Orders,
   lab629Orders,
-  lab6210Orders,
+  lab6210Orders, logistics6212Orders,
   labSlotNumber,
   sandbox,
   daily,
@@ -158,7 +158,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.2.11';
+const version = '6.2.12';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -190,7 +190,7 @@ function refreshStorageStatus(){
   if(label)label.textContent=dataStore.status;
 }
 dataStore.onChange=refreshStorageStatus;
-const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
+const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : mission.logistics ? logisticsFloor(mission.logistics) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
 const isV5=()=>id>=0&&(campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
@@ -539,7 +539,7 @@ function selectProfile(p: Profile) {
   purchases = read<Purchases>('hints', {});
   let refunded=false;
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
-  for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
@@ -896,7 +896,7 @@ function available(i: number) {
   if(i>=0&&!visibleOrder(i))return false;
   if(i===signalStart)return tree.foundations[5]===8||!!read(activeOrderKey(i),null)||records[i]!==undefined;
   if(i>=workshopStart&&i<signalStart)return !!read(activeOrderKey(i),null)||records[i]!==undefined||(i===workshopStart?tree.foundations[0]>=2:visibleRecords[i-1]!==undefined);
-  if(levels[i]?.logistics){const l=levels[i].logistics!;return l.index%groupSize(l)===0||records[i]!==undefined||records[i-1]!==undefined||!!read(orderKey(i),null);}
+  if(levels[i]?.logistics){const l=activeMission(i,levels[i]).logistics!;return l.index%groupSize(l)===0||records[i]!==undefined||records[i-1]!==undefined||!!read(activeOrderKey(i),null)||!!read(orderKey(i),null);}
   if(levels[i]?.industrial)return industrialUnlocked(i-industrialStart,tree.foundations,j=>records[industrialStart+j]!==undefined)||!!read(orderKey(i),null);
   if(i<0)return true;if(!levels[i])return false;
   if(i<224)return !lockReason(i);
@@ -991,7 +991,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   $('menu').innerHTML =
     svg(i === growthId ? 'machine' : i >= 0 ? 'campaign' : i === -1 ? 'box' : i === -2 ? 'daily' : 'edit') +
     '<span>' +
-    (i===growthId?(review!==undefined?'Phase review':'Frontier'):mission.foundry?'Campaign':mission.logistics?.workshop!==undefined?'Workshop':mission.logistics?'Logistics':mission.industrial?'Industry':i >= 0 ? 'Campaign' : i === -1 ? 'Sandbox' : i === -2 ? 'Daily' : 'Custom') +
+    (i===growthId?(review!==undefined?'Phase review':'Frontier'):mission.foundry?'Campaign':mission.logistics?'Logistics':mission.industrial?'Industry':i >= 0 ? 'Campaign' : i === -1 ? 'Sandbox' : i === -2 ? 'Daily' : 'Custom') +
     '</span>' +
     svg('down');
   $('menu').title = 'Factory map · Campaign and challenges';
@@ -1410,7 +1410,7 @@ function win(reward = 0,earned=0) {
       '</div>' + masteryPanel() +
       (id === -2
         ? '<p>' + dayLabel(slot.slice(-10)) + ' · ' + domainLabel(mission) + '</p>'
-        : mission.foundry?'<p>'+esc(domains[d])+' · '+(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.logistics?.workshop!==undefined?'<p>Tooling workshop · '+completedWorkshop()+' / 3 phases certified.</p>': mission.logistics?'<p>Logistics Lab · '+completedLogistics()+' / '+logisticsRevisionOrders.length+' certified.</p>': mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+(industrialOrders.length+1)+' certified.</p>'
+        : mission.foundry?'<p>'+esc(domains[d])+' · '+(mission.foundry.pilot?'Pilot ':'Foundry ')+(mission.foundry.stage+1)+' / 8 certified.</p>' : mission.logistics?.workshop!==undefined?'<p>Tooling workshop · '+completedWorkshop()+' / 3 phases certified.</p>': mission.logistics?'<p>Logistics Lab · '+completedLogistics()+' / '+logisticsCount+' certified.</p>': mission.industrial?'<p>Industrial Contracts · '+completedIndustrial()+' / '+(industrialOrders.length+1)+' certified.</p>'
         : mission.task
           ? '<p>Input Lab · ' + completedLab() + ' / ' + labIds.length + ' complete.</p>'
           : id >= 0
@@ -1430,7 +1430,7 @@ function win(reward = 0,earned=0) {
       (id>=0&&!mission.task&&!mission.industrial&&[4,8,16,24,32].includes(engineeringWins())?
         '<p>Engineering milestone · '+({4:'Comparator and Merger',8:'Selector and Switch',16:'Buffer, Delay and Counter',24:'16-slot Buffer',32:'32-slot Buffer'}[engineeringWins()]??'')+'</p>':'')+
       '<div class="actions">' + btn('scores','Technology · '+researchPoints()+' RP','','outline') + btn('production','Factory report','','outline')+'</div>' +
-      (id===1&&available(workshopStart)&&!completedWorkshop()?'<div class="actions">'+btn('workshopMenu','Open tooling workshop','','primary')+'</div>':'')+
+      (id===1&&available(workshopStart)&&!completedWorkshop()?'<div class="actions">'+btn('workshopMenu','Logistics Lab · Tooling workshop','','primary')+'</div>':'')+
       (state.plan ? '<div class="actions">' + btn('bestFactory', 'Best factory · ' + state.plan.cost + ' machines', '', 'outline') + '</div>' : '') +
       '<div class="actions order-actions">' +
       btn('close', 'Keep building', '', 'outline') +
@@ -1460,19 +1460,16 @@ function completedLab() {
   return labIds.filter((i) => visibleRecords[labIndex(i)]!==undefined).length;
 }
 const completedIndustrial=()=>visibleRecords.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+Number(visibleRecords[signalStart]!==undefined);
-const completedLogistics=()=>visibleRecords.slice(logisticsRevisionStart,logisticsRevisionStart+logisticsRevisionOrders.length).filter(n=>n!==undefined).length;
+const logisticsCount=logistics6212List.length+workshopOrders.length;
+const completedLogistics=()=>visibleRecords.slice(logisticsRevisionStart,workshopStart+workshopOrders.length).filter(n=>n!==undefined).length;
 const completedClassicLogistics=()=>records.slice(logisticsStart,logisticsRevisionStart).filter(n=>n!==undefined).length;
 const completedAllLogistics=()=>records.slice(logisticsRevisionStart,logisticsRevisionStart+logisticsRevisionOrders.length).filter(n=>n!==undefined).length+completedClassicLogistics();
 const completedWorkshop=()=>visibleRecords.slice(workshopStart,workshopStart+workshopOrders.length).filter(n=>n!==undefined).length;
 const totalOrders = baseOrders.length + labIds.length + industrialOrders.length+logisticsRevisionOrders.length+workshopOrders.length+1;
 function workshopLink(){
-  return btn('workshopMenu',svg('machine')+'<span>Tooling workshop<small>'+(available(workshopStart)?'Three evolving contracts':'Complete integer orders 1–2')+'</small></span><em>'+completedWorkshop()+' / 3</em>','','calendar-link');
+  return btn('workshopMenu',svg('machine')+'<span>Logistics Lab · Tooling workshop<small>'+(available(workshopStart)?'Three evolving contracts':'Complete integer orders 1–2')+'</small></span><em>'+completedWorkshop()+' / 3</em>','','calendar-link');
 }
-function workshopMenu(){
-  show('Tooling workshop','<div class="row">'+btn('branch0','Integers','','outline')+'<b>'+completedWorkshop()+' / 3 certified</b></div>'+
-    '<p>Build one factory, then keep it working as contracts expand. Earlier phases remain available as independent checkpoints. Free logistics equipment is provided; mathematical research remains optional.</p>'+
-    workshopOrders.map((m,j)=>{const index=workshopStart+j,open=available(index);return btn('load'+index,'<b>'+String(j+1).padStart(2,'0')+'</b><span>'+esc(m.name)+'<small>'+esc(open?m.logistics!.brief:j?'Certify the preceding phase':'Complete integer orders 1–2')+'</small></span><em>'+(open?stars(index):'Locked')+'</em>','','level '+(id===index?'chosen':'')).replace('<button',open?'<button':'<button disabled');}).join(''));
-}
+function workshopMenu(){logisticsMenu(4);}
 function workshopExpansion(){
   if(mission.logistics?.workshop===undefined||!state.done||!available(id+1)||mission.logistics.workshop>=2)return;
   const m=levels[id+1],s=m.logistics!;
@@ -1481,16 +1478,18 @@ function workshopExpansion(){
 }
 let logisticsTab=0;
 function logisticsLink(){
-  return btn('logistics',svg('machine')+'<span>Logistics Lab<small>Adaptive factories · processing · express freight</small></span><em>'+completedLogistics()+' / '+logisticsRevisionOrders.length+'</em>','','calendar-link '+(mission.logistics?'chosen':''));
+  return btn('logistics',svg('machine')+'<span>Logistics Lab<small>Adaptive factories · processing · express freight</small></span><em>'+completedLogistics()+' / '+logisticsCount+'</em>','','calendar-link '+(mission.logistics?'chosen':''));
 }
 function logisticsMenu(tab?:number){
-  const n=3,orders=logisticsRevisionOrders,start=logisticsRevisionStart;
-  logisticsTab=tab??(mission.logistics&&mission.logistics.workshop===undefined?Math.floor(mission.logistics.index/n):0);
-  const items=orders.slice(logisticsTab*n,logisticsTab*n+n);
-  show('Logistics Lab','<div class="row">'+btn('menu','Factory map','','outline')+'<b>'+completedLogistics()+' / '+orders.length+'</b></div>'+
-    '<p>One introductory order per technology, then machining capacity, routing by shipment position, shared reserves, changing demand and delivery deadlines. All researched equipment is provided.</p>'+
-    '<div class="lab-groups">'+logisticsFamilies.map((f,i)=>btn('logisticsTab'+i,f+'<small>'+visibleRecords.slice(start+i*n,start+i*n+n).filter(n=>n!==undefined).length+' / '+n+'</small>','','outline '+(i===logisticsTab?'chosen':''))).join('')+'</div>'+
-    items.map((m,j)=>{const index=start+logisticsTab*n+j,open=available(index);return btn('load'+index,'<b>'+String(index-start+1).padStart(2,'0')+'</b><span>'+esc(m.name)+'<small>'+esc(m.logistics!.brief)+' · ★★★ ≤ '+m.par+'</small></span><em>'+(open?stars(index):'Locked')+'</em>','','level '+(id===index?'chosen':'')).replace('<button',open?'<button':'<button disabled');}).join(''));
+  const n=3,start=logisticsRevisionStart;
+  logisticsTab=tab??(mission.logistics?(mission.logistics.workshop!==undefined?4:Math.floor(mission.logistics.index/n)):logisticsTab);
+  const workshop=logisticsTab===4;
+  const items=workshop?workshopOrders:logistics6212List.slice(logisticsTab*n,logisticsTab*n+n);
+  const families=[...logisticsFamilies,'Tooling workshop'];
+  show('Logistics Lab','<div class="row">'+btn('menu','Factory map','','outline')+'<b>'+completedLogistics()+' / '+logisticsCount+'</b></div>'+
+    '<div class="lab-groups">'+families.map((f,i)=>btn('logisticsTab'+i,f+'<small>'+visibleRecords.slice(start+i*n,start+i*n+n).filter(n=>n!==undefined).length+' / '+n+'</small>','','outline '+(i===logisticsTab?'chosen':''))).join('')+'</div>'+
+    (workshop?'<p>Build one evolving factory. Earlier phases remain available as checkpoints; existing equipment carries forward when new contracts arrive.</p>':'<p>Fixed sites, numbered freight, processing, changing schedules and deadlines. Tunnels and belts cost no machines. Logistics equipment is available without research.</p>')+
+    items.map((m,j)=>{const index=workshop?workshopStart+j:start+logisticsTab*n+j,open=available(index),label=workshop?'Phase '+(j+1):String(index-start+1).padStart(2,'0');return btn('load'+index,'<b>'+label+'</b><span>'+esc(m.name)+'<small>'+esc(open?m.logistics!.brief:workshop?(j?'Certify the preceding phase':'Complete integer orders 1–2'):'Certify the preceding contract')+' · ★★★ ≤ '+m.par+'</small></span><em>'+(open?stars(index):'Locked')+'</em>','','level '+(id===index?'chosen':'')).replace('<button',open?'<button':'<button disabled');}).join(''));
 }
 function labLink() {
   return btn(
@@ -2446,8 +2445,7 @@ function menu() {
     challenge('lab','campaign','Input Lab',completedLab()+' / '+labIds.length)+
     challenge('growthMenu','machine','Industrial Frontier',growthProgress().records.length+' / '+growthStages.length)+
     challenge('industry','machine','Industrial Contracts',completedIndustrial()+' / '+(industrialOrders.length+1))+
-    challenge('workshopMenu','machine','Tooling workshop',completedWorkshop()+' / 3')+
-    challenge('logistics','machine','Logistics Lab',completedLogistics()+' / '+logisticsRevisionOrders.length)+
+    challenge('logistics','machine','Logistics Lab',completedLogistics()+' / '+logisticsCount)+
     '</div><div class="map-section-heading"><h3>Workshop &amp; progress</h3></div>'+
     '<div class="map-challenges">'+
     challenge('scores','speed','Technology',researchPoints()+' RP available')+
@@ -3970,7 +3968,7 @@ function dispatch(a: string) {
     importLine(+a.slice(6));
     return;
   }
-  if(/^logisticsTab[0-3]$/.test(a)){logisticsMenu(Number(a.slice(-1)));return;}
+  if(/^logisticsTab[0-4]$/.test(a)){logisticsMenu(Number(a.slice(-1)));return;}
   if (a.startsWith('load')) {
     start(+a.slice(4));
     return;

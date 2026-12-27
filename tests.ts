@@ -844,3 +844,6 @@ runLab6210Tests();
 
 import {runDistributorArtTests} from './distributor-art-tests';
 runDistributorArtTests();
+
+import {runLogistics6212Tests} from './logistics6212-tests';
+runLogistics6212Tests();

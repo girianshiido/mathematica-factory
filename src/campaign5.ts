@@ -1,7 +1,7 @@
 import {pilotReserves} from './pilot-reserves';
 import {foundationCampaign,foundationKey} from './foundations';
 import {qualityCampaign} from './quality-contracts';
-import {lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key,type Mission,type Cell} from './game';
+import {logistics6212Orders,logistics6212Key,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key,type Mission,type Cell} from './game';
 import { reference, orderKey } from './contracts';
 import { type V, num, make, eq, op, add, mul, str, zero, I } from './math';
 import { revised, revisionKey, revisionFloor } from './revisions';
@@ -249,8 +249,8 @@ const phaseBriefs=[
 export const campaign5=new Map<number,Mission>();
 export const pilotIndex=(d:number,phase:number)=>d*32+16+phase;
 export const campaign5Key=(i:number)=>'v5-order-'+i;
-export const activeOrderKey=(i:number)=>lab6210Orders.has(i)?lab6210Key(i):lab629Orders.has(i)?lab629Key(i):lab628Orders.has(i)?lab628Key(i):foundationCampaign.has(i)?foundationKey(i):campaign5.has(i)?campaign5Key(i):revised.has(i)?revisionKey(i):orderKey(i);
-export const activeMission=(i:number,base:Mission)=>lab6210Orders.get(i)??lab629Orders.get(i)??lab628Orders.get(i)??foundationCampaign.get(i)??campaign5.get(i)??revised.get(i)??base;
+export const activeOrderKey=(i:number)=>logistics6212Orders.has(i)?logistics6212Key(i):lab6210Orders.has(i)?lab6210Key(i):lab629Orders.has(i)?lab629Key(i):lab628Orders.has(i)?lab628Key(i):foundationCampaign.has(i)?foundationKey(i):campaign5.has(i)?campaign5Key(i):revised.has(i)?revisionKey(i):orderKey(i);
+export const activeMission=(i:number,base:Mission)=>logistics6212Orders.get(i)??lab6210Orders.get(i)??lab629Orders.get(i)??lab628Orders.get(i)??foundationCampaign.get(i)??campaign5.get(i)??revised.get(i)??base;
 function challengeMission(d:number,i:number,ch:Challenge):Mission{
   const budget=campaign5Pars[i]?.machines??1,count=i%32<8?8:12;
   if(ch.paired||ch.test){
