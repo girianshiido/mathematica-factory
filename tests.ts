@@ -1,3 +1,5 @@
+import {runReference632Tests} from './reference632-tests';
+runReference632Tests();
 import {runStability631Tests} from "./stability631-tests";
 runStability631Tests();
 import {runBalanceTests} from './balance-tests';

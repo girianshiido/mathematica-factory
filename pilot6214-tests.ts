@@ -1,3 +1,4 @@
+import {calibrated632} from './src/reference632';
 import assert from 'node:assert/strict';
 import {pilot6214,pilot6214Key} from './src/pilot6214';
 import {pilot6214Pars} from './src/pilot6214-pars';
@@ -52,7 +53,7 @@ export function runPilot6214Tests(){
  let oldTotal=0,total=0,compact=0,supply=0,capacityOnly=0,sharedPhases=0;
  for(const [i,m] of pilot6214){
   const old=retiredCampaignMission(i,levels[i]),w=pilot6214Witnesses[i],g=pilot6214Pars[i],b=unpack(w.base),r=unpack(w.reserve),quotas=m.industrial!.quotas;
-  assert.equal(activeMission(i,levels[i]),m);assert.equal(activeOrderKey(i),pilot6214Key(i));assert.notEqual(activeOrderKey(i),retiredCampaignKey(i));assert(old.foundry?.pilot);
+  assert.equal(activeMission(i,levels[i]),calibrated632(i,m));assert.equal(activeOrderKey(i),pilot6214Key(i));assert.notEqual(activeOrderKey(i),retiredCampaignKey(i));assert(old.foundry?.pilot);
   assert.equal(m.foundry!.previous,old.foundry!.previous);assert.equal(m.lanes!.length,old.lanes!.length);
   assert.equal(new Set(m.lanes!.map(l=>l.goal)).size,m.lanes!.length,'duplicate cargo '+m.name);
   assert.equal(campaign5Floor(m).length,m.lanes!.length);assert.equal(m.par,costOf(b));assert.equal(m.par,g.machines);assert.equal(rating(m.par,m),3);
@@ -136,7 +137,7 @@ export function runPilot6214Tests(){
  const profile={name:'Existing industrial plant',active:i,legacy:0,stars:3,completed:1,last:1};
  assert(parseBackup(JSON.stringify(makeBackup(profile,[[oldKey,JSON.stringify(oldSave)],['achievements',JSON.stringify(ledger)],['hints',JSON.stringify({[oldKey]:3})]]))));
  const newSave=saved(newFloor,m);assert(commissioned(newSave,m));bank.set(newKey,JSON.stringify(newSave));
- assert.equal(currentScores(store,'').grades[i],3);
+ assert.equal(currentScores(store,'').grades[i],rating(newSave.best,m));
  assert(parseBackup(JSON.stringify(makeBackup(profile,[[oldKey,JSON.stringify(oldSave)],[newKey,JSON.stringify(newSave)],['hints',JSON.stringify({[newKey]:1})],['achievements',JSON.stringify(ledger)]]))));
  console.log('6.2.14: 40 new physical pilot references, '+oldTotal+' → '+total+' machines, '+capacityOnly+' meaningful capacity-only phases, '+compact+' compact and '+supply+' source targets from independent layouts; five reserve revisions and migration passed.');
 }

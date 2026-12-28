@@ -682,3 +682,11 @@ Open **Audio** from the title header or **Settings → Audio** in the factory. M
 - Full finite packet coverage up to 14,641 combinations, with bounded independent batches and seeded history tests.
 - All non-freight industrial orders require twelve consecutive quota windows; passing floors without an exact repeating state are observed for up to twenty-four. Optional batch-collection tests retain their twelve-window schedule. Freight retains its independent operating regimes.
 - Prior commissioning and input validation records retain earned access and can be restored; current tests use revision 2. The final Frontier reserve reference was rebuilt under the same quotas and construction limit. Finite observations are explicitly distinguished from deterministic cycle proofs.
+
+### Version 6.3.2 — Reference factories & industrial distinctions
+
+- Recalibrate 50 current campaign contracts without changing their identifiers, mathematical goals, demands, or certification protocol. Fourteen ordinary contracts and two pilot contracts have lower three-star budgets (202 → 153 machines in total across these sixteen contracts). Every tightened machine bound has an executable ordinary-machine proof; none requires paid research.
+- Tighten the occupied-tile targets for 36 of the 40 pilot phases (35,349 → 30,627 reference tiles). Five entry phases use independently built compact layouts; further targets are derived by removing redundant straight transport rows and columns from the physical references and re-certifying the resulting factory.
+- Make the first five pilot phases meaningful engineering trade-offs: compactness and low-source supply are not simultaneously awarded by the compact reference at three-star cost. Each separate goal, including reserve, has a certified no-research witness. Two source-count targets are tightened.
+- The ordinary references are tested at source cadences of 1, 2 and 3; industrial ones use current commissioning at offsets 0 and 37. Reference budgets are achieved constructions, not mathematical minima.
+- Existing saves keep their factories, measured costs, certifications, earned credits and achievements. Current grades, gold distinctions and engineering comparisons use the new bounds; prior completion-based access is preserved. No specific optimization routes or research shortcuts are shown to players.

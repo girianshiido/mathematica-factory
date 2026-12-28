@@ -1,3 +1,4 @@
+import {calibrated632} from './src/reference632';
 import {pilot6214Witnesses} from './pilot6214-witnesses';
 import assert from 'node:assert/strict';
 import {foundationCampaign,foundationKey} from './src/foundations';
@@ -6,7 +7,7 @@ import {activeMission,activeOrderKey,campaign5Floor} from './src/campaign5';
 import {levels} from './src/game';
 import {unpack} from './src/plans';
 import {verifyQuality} from './build-quality';
-import {progressOf,orderKey} from './src/contracts';
+import {progressOf,orderKey,rating} from './src/contracts';
 import {campaignScores,currentScores} from './src/scoring';
 import {synthesisIndex,synthesisResults,grandfatherAccess,commissioned,largeFoundryIndex} from './src/campaign-path';
 import {makeBackup,parseBackup} from './src/backups';
@@ -21,7 +22,7 @@ export function runFoundationTests(){
  for(const [i,m] of foundationCampaign){
    const cells=unpack(foundationWitnesses[i]);
    assert.equal(verifyQuality(m,cells),m.par,m.name);
-   assert.equal(activeMission(i,levels[i]),m);
+   assert.equal(activeMission(i,levels[i]),calibrated632(i,m));
    assert.equal(activeOrderKey(i),foundationKey(i));
    assert.equal(campaign5Floor(m).length,m.lanes?.length??1);
    assert(buy(5,{},foundationKey(i),1));
@@ -34,7 +35,7 @@ export function runFoundationTests(){
    assert.equal(currentScores(store,'').records[i],undefined);
    assert(campaignScores(store,'').records[i]!==undefined);
    data.set(foundationKey(i),JSON.stringify(current));
-   assert.equal(currentScores(store,'').grades[i],3);
+   assert.equal(currentScores(store,'').grades[i],rating(m.par,calibrated632(i,m)));
    const backup=parseBackup(JSON.stringify(makeBackup(p,[...data,['hints',JSON.stringify({[foundationKey(i)]:1})],['achievements',JSON.stringify({[orderKey(i)]:1,[foundationKey(i)]:1})]])));
    assert.equal(backup.profile.campaignPath,true);
    const achievements=JSON.parse(backup.entries.find(([k])=>k==='achievements')![1]);

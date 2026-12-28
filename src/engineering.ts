@@ -1,3 +1,4 @@
+import {calibration632} from './reference632';
 import {pilot6214Pars} from './pilot6214-pars';
 import {signalExchangePars} from './signal-exchange-pars';
 import {lateFoundryPars} from './late-foundry-pars';
@@ -46,7 +47,10 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
 export function engineeringGoals(m:Mission){
   if(m.logistics)return {machines:m.par,compact:m.logistics.footprint,sources:0};
   if(m.signalExchange)return signalExchangePars;
-  if(m.foundry?.pilot&&m.foundry.edition===6214)return pilot6214Pars[pilotIndex(m.d,m.foundry.stage)];
+  if(m.foundry?.pilot&&m.foundry.edition===6214){
+    const original=pilot6214Pars[pilotIndex(m.d,m.foundry.stage)],c=calibration632(m);
+    return c?{...original,...c}:original;
+  }
   return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.foundry?(m.d>=5?lateFoundryPars:foundryPars)[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){

@@ -1,3 +1,4 @@
+import {calibrated632} from './src/reference632';
 import assert from 'node:assert/strict';
 import {campaign6213,campaign6213Key} from './src/campaign6213';
 import {qualityCampaign,qualityDays} from './src/quality-contracts';
@@ -30,7 +31,7 @@ export function runQualityTests(){
    const [lead,route]=hintsFor(l);assert(lead&&route&&lead!==route&&!/undefined|NaN/.test(lead+route),m.name);
   }
   if(key.startsWith('c')){
-   const i=+key.slice(1);assert.equal(activeMission(i,levels[i]),campaign6213.get(i)??m);assert.equal(activeOrderKey(i),campaign6213.has(i)?campaign6213Key(i):campaign5Key(i));
+   const i=+key.slice(1);assert.equal(activeMission(i,levels[i]),calibrated632(i,campaign6213.get(i)??m));assert.equal(activeOrderKey(i),campaign6213.has(i)?campaign6213Key(i):campaign5Key(i));
    assert(buy(5,{},activeOrderKey(i),1));assert.equal(campaign5Floor(m).length,m.lanes?.length??1);
   }else{
    const sig=signature(m);assert(!distinct.has(sig),'Repeated daily objective '+m.name);distinct.add(sig);

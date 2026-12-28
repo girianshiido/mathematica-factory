@@ -12,7 +12,7 @@ import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campai
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 49;
+export const scoreVersion = 50;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -48,31 +48,32 @@ export function recordsFor(store: Pick<Storage, 'getItem'>, key: string) {
 // Preserve earned progression without granting a second completion or comparing
 // an old factory's cost against a different mathematical objective.
 export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
+  const gradeMission=(i:number,slot:string,m:Mission)=>slot===activeOrderKey(i)?activeMission(i,levels[i]):m;
   const records = recordsFor(store,key);
   const grades:number[] = records.map((best,i)=>rating(best,levels[i]));
   for(const [i,m] of revised){
     let best:number|undefined;
     try{best=currentRecordOf(JSON.parse(store.getItem(key+revisionKey(i))??'null'),m);}catch{}
     if(best!==undefined) records[i]=records[i]??best;
-    grades[i]=Math.max(grades[i],rating(best,m));
+    grades[i]=Math.max(grades[i],rating(best,gradeMission(i,revisionKey(i),m)));
   }
   for(const [i,m] of campaign5){
     let best:number|undefined;
     try{best=recordOf(JSON.parse(store.getItem(key+campaign5Key(i))??'null'));}catch{}
     if(best!==undefined)records[i]=records[i]??best;
-    grades[i]=Math.max(grades[i],rating(best,m));
+    grades[i]=Math.max(grades[i],rating(best,gradeMission(i,campaign5Key(i),m)));
   }
   for(const [i,m] of foundationCampaign){
     let best:number|undefined;
     try{best=recordOf(JSON.parse(store.getItem(key+foundationKey(i))??'null'));}catch{}
     if(best!==undefined)records[i]=records[i]??best;
-    grades[i]=Math.max(grades[i],rating(best,m));
+    grades[i]=Math.max(grades[i],rating(best,gradeMission(i,foundationKey(i),m)));
   }
   for(const [i,m] of [...lab628Orders,...lab629Orders,...lab6210Orders,...logistics6212Orders,...campaign6213,...pilot6214]){
     let best:number|undefined;
     try{best=currentRecordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'),m);}catch{}
     if(best!==undefined) records[i]=records[i]??best;
-    grades[i]=Math.max(grades[i],rating(best,m));
+    grades[i]=Math.max(grades[i],rating(best,gradeMission(i,activeOrderKey(i),m)));
   }
   return {records,grades};
 }

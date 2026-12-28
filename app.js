@@ -6742,6 +6742,25 @@
     }
   };
 
+  // src/reference632.ts
+  var reference632 = { "16": { "compact": 22, "machines": 14 }, "17": { "compact": 407 }, "18": { "compact": 547 }, "19": { "compact": 718 }, "21": { "compact": 1662 }, "22": { "compact": 1807 }, "23": { "compact": 2038 }, "48": { "compact": 19, "machines": 10, "sources": 2 }, "49": { "compact": 230 }, "50": { "compact": 305 }, "51": { "compact": 333 }, "52": { "compact": 439 }, "53": { "compact": 567 }, "54": { "compact": 676 }, "55": { "compact": 923 }, "68": { "machines": 8 }, "80": { "compact": 18 }, "81": { "compact": 414 }, "82": { "compact": 322 }, "83": { "compact": 330 }, "84": { "compact": 720 }, "85": { "compact": 952 }, "86": { "compact": 1489 }, "87": { "compact": 2724 }, "100": { "machines": 8 }, "111": { "machines": 13 }, "112": { "compact": 18, "sources": 2 }, "113": { "compact": 176 }, "114": { "compact": 202 }, "115": { "compact": 370 }, "116": { "compact": 722 }, "117": { "compact": 837 }, "118": { "compact": 1450 }, "119": { "compact": 1866 }, "144": { "compact": 24 }, "148": { "compact": 851 }, "149": { "compact": 1589 }, "150": { "compact": 2343 }, "151": { "compact": 2517 }, "194": { "machines": 2 }, "196": { "machines": 7 }, "200": { "machines": 9 }, "201": { "machines": 7 }, "205": { "machines": 7 }, "206": { "machines": 10 }, "207": { "machines": 18 }, "210": { "machines": 10 }, "211": { "machines": 10 }, "213": { "machines": 10 }, "214": { "machines": 10 } };
+  var cache = /* @__PURE__ */ new WeakMap();
+  var targets = /* @__PURE__ */ new WeakMap();
+  function calibrated632(i3, m3) {
+    const c6 = reference632[i3];
+    if (!c6) return m3;
+    let next = cache.get(m3);
+    if (!next) {
+      next = { ...m3, ...c6.machines !== void 0 ? { par: c6.machines, twoStar: Math.ceil(c6.machines * 1.25) } : {} };
+      cache.set(m3, next);
+      targets.set(next, c6);
+    }
+    return next;
+  }
+  function calibration632(m3) {
+    return targets.get(m3);
+  }
+
   // src/pilot-reserves.ts
   var pilotReserves = { "83": [40, 40, 40, 60], "84": [60, 60, 40, 60], "113": [20, 40, 60], "145": [40, 20, 60], "146": [40, 40, 20, 60], "149": [60, 40, 40, 40, 40, 60] };
 
@@ -7503,7 +7522,7 @@
   var retiredCampaignKey = (i3) => foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
   var retiredCampaignMission = (i3, base3) => foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3;
   var activeOrderKey = (i3) => pilot6214.has(i3) ? pilot6214Key(i3) : campaign6213.has(i3) ? campaign6213Key(i3) : logistics6212Orders.has(i3) ? logistics6212Key(i3) : lab6210Orders.has(i3) ? lab6210Key(i3) : lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
-  var activeMission = (i3, base3) => pilot6214.get(i3) ?? campaign6213.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3;
+  var activeMission = (i3, base3) => calibrated632(i3, pilot6214.get(i3) ?? campaign6213.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3);
   function challengeMission(d, i3, ch) {
     const budget = campaign5Pars[i3]?.machines ?? 1, count = i3 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
@@ -8231,7 +8250,7 @@
   };
 
   // src/scoring.ts
-  var scoreVersion = 49;
+  var scoreVersion = 50;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -8257,6 +8276,7 @@
     });
   }
   function campaignScores(store, key2) {
+    const gradeMission = (i3, slot2, m3) => slot2 === activeOrderKey(i3) ? activeMission(i3, levels[i3]) : m3;
     const records2 = recordsFor(store, key2);
     const grades2 = records2.map((best, i3) => rating(best, levels[i3]));
     for (const [i3, m3] of revised) {
@@ -8266,7 +8286,7 @@
       } catch {
       }
       if (best !== void 0) records2[i3] = records2[i3] ?? best;
-      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
+      grades2[i3] = Math.max(grades2[i3], rating(best, gradeMission(i3, revisionKey(i3), m3)));
     }
     for (const [i3, m3] of campaign5) {
       let best;
@@ -8275,7 +8295,7 @@
       } catch {
       }
       if (best !== void 0) records2[i3] = records2[i3] ?? best;
-      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
+      grades2[i3] = Math.max(grades2[i3], rating(best, gradeMission(i3, campaign5Key(i3), m3)));
     }
     for (const [i3, m3] of foundationCampaign) {
       let best;
@@ -8284,7 +8304,7 @@
       } catch {
       }
       if (best !== void 0) records2[i3] = records2[i3] ?? best;
-      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
+      grades2[i3] = Math.max(grades2[i3], rating(best, gradeMission(i3, foundationKey(i3), m3)));
     }
     for (const [i3, m3] of [...lab628Orders, ...lab629Orders, ...lab6210Orders, ...logistics6212Orders, ...campaign6213, ...pilot6214]) {
       let best;
@@ -8293,7 +8313,7 @@
       } catch {
       }
       if (best !== void 0) records2[i3] = records2[i3] ?? best;
-      grades2[i3] = Math.max(grades2[i3], rating(best, m3));
+      grades2[i3] = Math.max(grades2[i3], rating(best, gradeMission(i3, activeOrderKey(i3), m3)));
     }
     return { records: records2, grades: grades2 };
   }
@@ -8664,9 +8684,9 @@
   var reserveQuotas = (m3) => m3.industrial.reserve ?? (m3.logistics ? m3.industrial.quotas : m3.industrial.quotas.map((n5, i3) => m3.growthStage !== void 0 && i3 < m3.industrial.quotas.length - 2 || m3.foundry && i3 < m3.foundry.previous && !(m3.foundry.pilot && m3.foundry.previous === m3.industrial.quotas.length && m3.foundry.raised?.includes(i3)) ? n5 : Math.min(quotaCeiling(m3), n5 + quotaUnit(m3))));
   function reserveScore(record, m3) {
     if (!timingCurrent(record, m3) || !record?.windows || record.cadence !== benchmarkCadence) return 0;
-    const quota = m3.industrial.quotas, targets = reserveQuotas(m3);
-    if (!targets.some((n5, i3) => n5 > quota[i3])) return 0;
-    const ratios = quota.map((n5, i3) => targets[i3] === n5 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i3])) - n5) / (targets[i3] - n5))));
+    const quota = m3.industrial.quotas, targets2 = reserveQuotas(m3);
+    if (!targets2.some((n5, i3) => n5 > quota[i3])) return 0;
+    const ratios = quota.map((n5, i3) => targets2[i3] === n5 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i3])) - n5) / (targets2[i3] - n5))));
     return Math.min(...ratios);
   }
   function hasReserve(record, m3) {
@@ -8690,7 +8710,10 @@
   function engineeringGoals(m3) {
     if (m3.logistics) return { machines: m3.par, compact: m3.logistics.footprint, sources: 0 };
     if (m3.signalExchange) return signalExchangePars;
-    if (m3.foundry?.pilot && m3.foundry.edition === 6214) return pilot6214Pars[pilotIndex(m3.d, m3.foundry.stage)];
+    if (m3.foundry?.pilot && m3.foundry.edition === 6214) {
+      const original = pilot6214Pars[pilotIndex(m3.d, m3.foundry.stage)], c6 = calibration632(m3);
+      return c6 ? { ...original, ...c6 } : original;
+    }
     return m3.foundry?.pilot ? campaign5Pars[pilotIndex(m3.d, m3.foundry.stage)] : m3.foundry ? (m3.d >= 5 ? lateFoundryPars : foundryPars)[foundryIndex(m3.d, m3.foundry.stage)] : m3.growthStage !== void 0 ? growthPars[m3.growthStage] : engineeringPars[m3.industrial.index];
   }
   function distinctions(archive, record, m3) {
@@ -8723,15 +8746,15 @@
   }
   function extendPlant(previous, floor3, automatic = true) {
     const oldHubs = previous.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
-    const targets = floor3.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
-    if (!oldHubs.length || oldHubs.length >= targets.length || oldHubs.some((h2, i3) => h2.lane !== targets[i3].lane))
+    const targets2 = floor3.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
+    if (!oldHubs.length || oldHubs.length >= targets2.length || oldHubs.some((h2, i3) => h2.lane !== targets2[i3].lane))
       return;
     const cells = [...previous, ...floor3.filter((c6) => c6.id !== "hub")].map((c6) => ({ ...c6 }));
     const keys = new Set(cells.map(tileKey));
-    if (keys.size !== cells.length || cells.length + targets.length - oldHubs.length > constructionLimit)
+    if (keys.size !== cells.length || cells.length + targets2.length - oldHubs.length > constructionLimit)
       return;
     let last3 = oldHubs[oldHubs.length - 1];
-    for (const target of targets.slice(oldHubs.length)) {
+    for (const target of targets2.slice(oldHubs.length)) {
       const preferred = automatic ? { x: last3.x, y: last3.y + spacing } : target;
       let spot;
       const clear = (p4) => {
@@ -10858,7 +10881,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.1";
+  var version = "6.3.2";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
