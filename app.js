@@ -11306,7 +11306,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.14";
+  var version = "6.3.15";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12146,13 +12146,24 @@
       return m3.stream.slice(0, 2).map((v3) => notation(v3)).join(" , ") + " \u2026";
     return m3.target ? notation(m3.target, expand5) : esc(m3.goal) + (m3.cycle ? " \xB7 period " + m3.cycle.length : "");
   }
+  function syncOrderPresentation() {
+    const panel = $("order"), collapsed = hudCollapsed(), title2 = panel.querySelector(".order-title");
+    if (!title2) return;
+    if (panel.classList.contains("compact-hud") !== collapsed) {
+      panel.classList.toggle("compact-hud", collapsed);
+      panel.scrollTop = 0;
+    }
+    title2.setAttribute("aria-expanded", String(!collapsed));
+    title2.title = collapsed ? "Expand order" : "Collapse order";
+    title2.querySelector("i").textContent = collapsed ? "\u25BE" : "\u25B4";
+  }
   function order4() {
     const current = mission.lanes?.[focusLane] ?? mission;
     const header = id2 === -2 ? dayLabel(slot.slice(-10), "short") : id2 === growthId ? (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + "/" + growthStages.length : mission.foundry ? (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + "/8" : mission.logistics?.workshop !== void 0 ? "Workshop " + (mission.logistics.workshop + 1) + "/3" : mission.logistics ? "Logistics " + String(mission.logistics.index + 1).padStart(2, "0") : mission.industrial ? "Contract " + String(mission.industrial.index + 1).padStart(2, "0") : mission.task ? labNumber() ? "Lab " + String(labNumber()).padStart(2, "0") : "Lab" : id2 >= 0 ? "Order " + String(id2 % 32 + 1).padStart(2, "0") : id2 === -1 ? "Sandbox" : "Custom";
     $("order").classList.toggle("lab-order", !!mission.task);
     const collapsed = hudCollapsed();
     $("order").classList.toggle("compact-hud", collapsed);
-    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id2 === -1 ? "All tools" : id2 === -2 ? domainLabel(mission) : mission.logistics?.workshop !== void 0 ? "Integers" : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / groupSize(mission.logistics))] : domains[mission.d]) + "</div>" + hintBadge() + '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !collapsed + '" title="' + (collapsed ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (collapsed ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
+    $("order").innerHTML = '<div class="sectiontop"><div class="tag">' + svg("flag") + "<b>" + header + "</b> \xB7 " + (id2 === -1 ? "All tools" : id2 === -2 ? domainLabel(mission) : mission.logistics?.workshop !== void 0 ? "Integers" : mission.logistics ? logisticsFamilies[Math.floor(mission.logistics.index / groupSize(mission.logistics))] : domains[mission.d]) + "</div>" + hintBadge() + '</div><div class="order-main"><h1><button data-a="toggleHUD" class="order-title" aria-expanded="' + !collapsed + '" title="' + (collapsed ? "Expand order" : "Collapse order") + '"><span>' + esc(mission.name) + "</span><i>" + (collapsed ? "\u25BE" : "\u25B4") + '</i></button></h1><div class="row"><div class="' + (current.target?.k === "m" ? "matrix-target" : "") + '">' + (current.target ? "Deliver " : "") + '<span id="goal">' + (current.stream ? "Next term" : goalHTML(current, true)) + '</span></div><span class="count" id="counter"></span></div></div>' + (mission.count ? '<div class="track"><i id="bar"></i></div>' : "") + '<div id="extra"></div><div id="done"></div>';
     if (mission.task) return progress();
     if (mission.industrial) {
       $("extra").innerHTML = btn("depots", "D" + (focusLane + 1) + " / " + mission.lanes.length + " \u25BE", "", "outline") + btn("industrialReport", "Commission", "", "primary");
@@ -13820,7 +13831,7 @@
     world.height = Math.round(innerHeight * r3);
     ctx.setTransform(r3, 0, 0, r3, 0, 0);
     screenSize = { width: innerWidth, height: innerHeight };
-    if (!home && $("order").classList.contains("compact-hud") !== hudCollapsed()) order4();
+    if (!home) syncOrderPresentation();
     if (view && validView(view)) {
       Object.assign(cam, cameraFromView(view, innerWidth, innerHeight));
       scaleUI();
@@ -15079,7 +15090,7 @@
         compactHUD = !compactHUD;
         write("compactHUD", compactHUD);
       }
-      order4();
+      syncOrderPresentation();
       scaleUI();
       return;
     }

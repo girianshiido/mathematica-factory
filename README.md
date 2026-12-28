@@ -867,3 +867,7 @@ certification, research and saved plans remain unchanged.
 ### 6.3.14 — Golden soundtrack milestones
 
 The original title and factory tracks remain available. Earn golden stars on distinct verified contracts to unlock three original factory songs: **Recurrence** (5), **Complex Orbit** (15), and **Matrix Horizon** (30). Replays do not count twice; daily dates and Frontier phases count separately. Existing achievements are recognized at load. Unlocks are permanent, have no research or hint cost, and are saved and exported per profile. Choose a song in Settings → Audio; it never changes automatically on unlock. Volume and mute remain device-wide. All seven sound assets can be downloaded for offline play and are optional for installation.
+
+### 6.3.15 — Responsive order card
+
+Expanding or collapsing the order card and resizing or rotating the viewport use a stable, block-flow card with a flex title/counter row. The expanded title uses the full card width instead of sharing grid cells with its metadata or goal. Layout-only transitions preserve live progress, batch controls and the independent portrait/short-landscape preferences.

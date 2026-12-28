@@ -2306,16 +2306,24 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 /* Large-floor navigation and compact order HUD. */
 #zoom #percent {width:auto;min-width:42px;padding-inline:4px;cursor:pointer;font:700 .83rem Mono,monospace;}
 #zoom #percent:hover {background:#e2eee8;}
-#order h1 .order-title {display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;padding:0;border:0;text-align:left;background:none;color:inherit;font:inherit;min-height:0;white-space:normal;}
-.order-title span {flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25;}
+/* Keep the outer card in normal block flow in both modes. WebKit must
+   never reinterpret its metadata, title or goal as implicit grid cells. */
+#order {display:block;}
+#order .order-main {display:flex;flex-direction:column;min-width:0;width:100%;}
+#order h1 {min-width:0;max-width:100%;width:100%; flex:none;}
+#order h1 .order-title {display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;max-width:100%;min-width:0;padding:0;border:0;text-align:left;background:none;color:inherit;font:inherit;min-height:0;height:auto;white-space:normal;}
+#order h1 .order-title span {display:block;flex:1 1 0%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.25;}
 .order-title i {font-size:.8rem;font-style:normal;color:#61776d;flex:none;}
-#order.compact-hud {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;padding:8px 10px;overflow:hidden;}
-#order.compact-hud h1 {margin:0;font-size:1rem;min-width:0;}
-#order.compact-hud .order-title span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.15;}
+#order .order-main>.row {width:100%;min-width:0;}
+#order #counter {flex:none;}
+#order.compact-hud {padding:8px 10px;overflow:hidden;}
+#order.compact-hud .order-main {flex-direction:row;align-items:center;gap:8px;}
+#order.compact-hud h1 {margin:0;font-size:1rem;min-width:0;width:auto;flex:1 1 0%;}
+#order.compact-hud h1 .order-title span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.15;}
 #order.compact-hud .sectiontop,#order.compact-hud #extra,#order.compact-hud #done,#order.compact-hud .row>div {display:none;}
-#order.compact-hud .row {margin:0;min-width:0;gap:0;display:block;}
+#order.compact-hud .order-main>.row {margin:0;width:auto;min-width:0;gap:0;flex:0 0 auto;display:block;}
 #order.compact-hud #counter {font-size:.75rem;white-space:nowrap;}
-#order.compact-hud .track {grid-column:1/-1;margin:0;height:5px;}
+#order.compact-hud .track {margin:5px 0 0;height:5px;}
 .nav-input,.nav-entry {display:flex;gap:6px;align-items:center;margin:5px 0;}
 .nav-input input {flex:1;min-width:0;width:0;}
 .nav-input button,.nav-entry button:last-child {flex:none;}
@@ -2536,14 +2544,14 @@ dialog .library-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
 @media(max-height:480px) and (orientation:landscape){
   #order.compact-hud {width:300px;max-width:calc(100vw - 120px);min-width:0;padding:6px 8px;gap:4px 6px;}
   #order.compact-hud h1 .order-title {min-height:27px;}
-  #order.compact-hud #extra {display:flex;grid-column:1/-1;gap:4px;margin:0;}
+  #order.compact-hud #extra {display:flex;gap:4px;margin:4px 0 0;}
   #order.compact-hud #extra:empty {display:none;}
   #order.compact-hud #extra>* {display:none;}
   #order.compact-hud #extra button:is([data-a="depots"],[data-a="industrialReport"],[data-a="batch"],[data-a="rerun"],[data-a="retryStream"],[data-a="hint"]) {display:inline-flex;font-size:.73rem;min-height:30px;min-width:0;padding:3px 7px;white-space:normal;}
   #order.compact-hud #extra:not(:has(button:is([data-a="depots"],[data-a="industrialReport"],[data-a="batch"],[data-a="rerun"],[data-a="retryStream"],[data-a="hint"]))) {display:none;}
-  #order.compact-hud #done:has(button) {display:block;grid-column:1/-1;margin:0;}
+  #order.compact-hud #done:has(button) {display:block;margin:4px 0 0;}
   #order.compact-hud #done button {min-height:29px;font-size:.72rem;padding:3px 7px;}
-  #order.compact-hud #done:has(.industry-status) {display:block;grid-column:1/-1;margin:0;}
+  #order.compact-hud #done:has(.industry-status) {display:block;margin:4px 0 0;}
   #order.compact-hud .industry-status {display:block;font-size:.64rem;line-height:1.1;}
   dialog:has(.map-campaign),dialog:has(.branch-tabs),dialog:has(.machine-library){padding:10px;max-height:94dvh;}
   .campaign-worlds {grid-template-columns:repeat(3,minmax(0,1fr));}
@@ -2576,11 +2584,6 @@ dialog:has(.machine-library)>.sectiontop {
   #tools {gap:3px;padding-inline:5px;}
 }
 
-/* 6.2.5 — expanded HUD titles must wrap, including long daily names. */
-#order h1 {min-width:0;max-width:100%;}
-#order h1 .order-title {display:grid;grid-template-columns:minmax(0,1fr) auto;max-width:100%;height:auto;}
-#order h1 .order-title span {display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;}
-#order.compact-hud h1 .order-title span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
 /* Factory report: one stable navigation strip, compact deficit-first rows. */
 .factory-report-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#e8ebe3;border:1px solid #aeb8ac;border-radius:10px;margin:0 0 12px;}

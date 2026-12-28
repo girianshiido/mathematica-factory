@@ -173,7 +173,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.14';
+const version = '6.3.15';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -1062,6 +1062,19 @@ function goalHTML(m: Mission, expand = false) {
     );
   return m.target ? notation(m.target, expand) : esc(m.goal)+(m.cycle?' · period '+m.cycle.length:'');
 }
+// Viewport changes only affect presentation. Keep the existing goal, counter,
+// batch controls and live progress instead of rebuilding their DOM on resize.
+function syncOrderPresentation() {
+  const panel=$('order'),collapsed=hudCollapsed(),title=panel.querySelector<HTMLButtonElement>('.order-title');
+  if(!title)return;
+  if(panel.classList.contains('compact-hud')!==collapsed){
+    panel.classList.toggle('compact-hud',collapsed);
+    panel.scrollTop=0;
+  }
+  title.setAttribute('aria-expanded',String(!collapsed));
+  title.title=collapsed?'Expand order':'Collapse order';
+  title.querySelector('i')!.textContent=collapsed?'▾':'▴';
+}
 function order() {
   const current = mission.lanes?.[focusLane] ?? mission;
   const header =
@@ -1093,7 +1106,7 @@ function order() {
     (id === -1 ? 'All tools' : id === -2 ? domainLabel(mission) : mission.logistics?.workshop!==undefined?'Integers':mission.logistics?logisticsFamilies[Math.floor(mission.logistics.index/groupSize(mission.logistics))]:domains[mission.d]) +
     '</div>' +
     hintBadge() +
-    '</div><h1><button data-a="toggleHUD" class="order-title" aria-expanded="'+!collapsed+'" title="'+(collapsed?'Expand order':'Collapse order')+'"><span>' +
+    '</div><div class="order-main"><h1><button data-a="toggleHUD" class="order-title" aria-expanded="'+!collapsed+'" title="'+(collapsed?'Expand order':'Collapse order')+'"><span>' +
     esc(mission.name) +
     '</span><i>'+(collapsed?'▾':'▴')+'</i></button></h1><div class="row"><div class="' +
     (current.target?.k === 'm' ? 'matrix-target' : '') +
@@ -1101,7 +1114,7 @@ function order() {
     (current.target ? 'Deliver ' : '') +
     '<span id="goal">' +
     (current.stream ? 'Next term' : goalHTML(current, true)) +
-    '</span></div><span class="count" id="counter"></span></div>' +
+    '</span></div><span class="count" id="counter"></span></div></div>' +
     (mission.count ? '<div class="track"><i id="bar"></i></div>' : '') +
     '<div id="extra"></div><div id="done"></div>';
   if (mission.task) return progress();
@@ -3118,7 +3131,7 @@ function resize() {
   world.width=Math.round(innerWidth*r);world.height=Math.round(innerHeight*r);
   ctx.setTransform(r,0,0,r,0,0);
   screenSize={width:innerWidth,height:innerHeight};
-  if(!home&&$('order').classList.contains('compact-hud')!==hudCollapsed())order();
+  if(!home)syncOrderPresentation();
   if(view&&validView(view)){Object.assign(cam,cameraFromView(view,innerWidth,innerHeight));scaleUI();}
   else fit();
 }
@@ -4219,7 +4232,7 @@ function dispatch(a: string) {
   const awardPage=/^achievementDetail(\d+)-(\d+)$/.exec(a);
   if(awardPage){achievementDetail(Number(awardPage[1]),Number(awardPage[2]));return;}
   if(handleNavigator(a))return;
-  if(a==='toggleHUD'){if(shortLandscape()){landscapeHUD=!landscapeHUD;write('landscapeHUD',landscapeHUD);}else{compactHUD=!compactHUD;write('compactHUD',compactHUD);}order();scaleUI();return;}
+  if(a==='toggleHUD'){if(shortLandscape()){landscapeHUD=!landscapeHUD;write('landscapeHUD',landscapeHUD);}else{compactHUD=!compactHUD;write('compactHUD',compactHUD);}syncOrderPresentation();scaleUI();return;}
   if(/^graphics-(auto|full|economy)$/.test(a)){graphics=a.slice(9) as Graphics;write('graphics',graphics);settings();return;}
   if(a==='graphicsSettings'){
     show('Graphics','<p>Rendering options only. Production speed and exact mathematics are unchanged.</p><div class="minimap-options">'+
