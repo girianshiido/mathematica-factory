@@ -3,7 +3,7 @@ import {type Cell,type Mission,Factory,dx,dy,exact,levels,signalStart} from './s
 import {num,str,op,source,eq} from './src/math';
 import {pipelineModes,dualModes,processorProblem,pipelineArity} from './src/processors';
 import {ProductionTest,windowCount,stabilityWindowCount,extendedWindowCount} from './src/production';
-import {activeMission,activeOrderKey} from './src/campaign5';
+import {activeMission,activeOrderKey,retiredCampaignMission} from './src/campaign5';
 import {costOf,unpack,pack} from './src/plans';
 import {industrialTechWitnesses} from './industrial-tech-witnesses';
 import {signalExchangeWitnesses} from './signal-exchange-witnesses';
@@ -81,10 +81,11 @@ export function runIndustrialTechTests(){
   assert(blueprintRestriction(blueprintCells(bp),{...permission,research:['dualProcessing']}));
   assert.deepEqual(unpack(pack(matrix)),matrix);
   // No changes to the current missions, quotas or three-star targets.
-  let causalPipeline=0;const covered=new Set<string>(),indices=new Set<number>();
+  let causalPipeline=0,currentSavings=0;const covered=new Set<string>(),indices=new Set<number>();
   for(const w of industrialTechWitnesses){
     const m=activeMission(w.index,levels[w.index]),cells=unpack(w.tiles);
-    assert.equal(w.par,m.par);assert.equal(costOf(cells),w.cost);assert(w.cost<m.par);
+    assert.equal(w.par,retiredCampaignMission(w.index,levels[w.index]).par);assert.equal(costOf(cells),w.cost);assert(w.cost<w.par);
+    if(w.cost<m.par)currentSavings++;
     const techs=new Set(cells.filter(c=>['constant','dual','pipeline'].includes(c.id)).map(c=>c.id));
     if(w.tech!=='combined')assert(techs.has(w.tech)&&techs.size===1);
     const t=qualify(cells,m,180);assert(t.qualified,m.name+' '+w.tech+' '+JSON.stringify(t.allWindows));
@@ -95,8 +96,9 @@ export function runIndustrialTechTests(){
       if(!qualify(ordinary,m).qualified)causalPipeline++;
     }
     for(const id of techs)covered.add(id);indices.add(w.index);
-    console.log('Industrial technology gain',w.index,m.name,w.tech,m.par,'→',w.cost);
+    console.log('Industrial technology witness',w.index,m.name,w.tech,w.par,'→',w.cost,'current target',m.par);
   }
+  assert(currentSavings>=6,'Research must still beat multiple current reference factories');
   assert(causalPipeline>=3,'Pipelining must causally increase throughput on several real plants');
   assert(covered.has('constant')&&covered.has('dual')&&covered.has('pipeline')&&indices.size>=6);
   // Genuine asymmetric interleaving is independently solvable with an ordinary

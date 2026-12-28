@@ -1,3 +1,4 @@
+import {calibrated634} from './src/reference634';
 import assert from 'node:assert/strict';
 import {LoadTrial,loadScenarios,supportsLoadTrial,betterLoadTrial,loadTrialVersion,legacyLoadTrialVersion,supportsLegacyLoadTrial,loadTrialView} from './src/load-trials';
 import {ProductionTest} from './src/production';
@@ -26,7 +27,7 @@ export function runLoadTrialTests(){
   for(const [d,world] of [...foundries,...lateFoundries].entries())for(const [stage,m] of world.entries()){
     if(!supportsLoadTrial(m))continue;
     const i=foundryIndex(d,stage);
-    assert.equal(activeMission(i,levels[i]),m);
+    assert.equal(activeMission(i,levels[i]),calibrated634(i,m));
     const ordinary=d<5?unpack(coreLoadWitnesses[i]):unpack(lateFoundryWitnesses[i].base);
     const cells=d===6&&stage===2?buffered(ordinary):ordinary;
     assert(cells.every(c=>technologyAllowed(c.id,[],'research',100)),m.name+' cannot require research');

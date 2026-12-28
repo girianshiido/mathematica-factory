@@ -12,7 +12,7 @@ import {ProductionTest,type ProductionRecord} from './src/production';
 import {costOf,unpack} from './src/plans';
 import {rating,twoStar} from './src/contracts';
 import {engineeringGoals,distinctions,hasReserve,sourceCount,archiveEngineering} from './src/engineering';
-import {currentScores,campaignScores,regrade,goldenStar} from './src/scoring';
+import {currentScores,campaignScores,regrade,goldenStar,scoreVersion} from './src/scoring';
 import {commissioned} from './src/campaign-path';
 import {technologyAllowed} from './src/research';
 import {controlIds} from './src/control';
@@ -91,7 +91,7 @@ export function runReference632Tests(){
   assert.equal(currentScores(store,'').grades[i],1);assert.equal(campaignScores(store,'').grades[i],1);
   const p={stars:31,starCredits:3,scoreVersion:49};
   const scores=campaignScores(store,'');regrade(p,scores.records,scores.grades);
-  assert.equal(p.starCredits,3);assert.equal(p.stars,1);assert.equal(p.scoreVersion,50);
+  assert.equal(p.starCredits,3);assert.equal(p.stars,1);assert.equal(p.scoreVersion,scoreVersion);
   // A non-industrial record's grade also changes without changing the saved cost.
   const j=68,ordinaryStore={getItem:(key:string)=>key===activeOrderKey(j)?JSON.stringify({done:true,best:13}):null};
   assert.equal(currentScores(ordinaryStore,'').grades[j],1);assert.equal(campaignScores(ordinaryStore,'').grades[j],1);

@@ -167,7 +167,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.3';
+const version = '6.3.4';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -2231,9 +2231,11 @@ function flowReport(){
     btn('jump'+row.lane,'Locate depot','','outline')+'</div>':'';
   const testAction=reportDataset==='load'?'loadTrialRun':'benchmark';
   const measured=!!d?.ticks;
+  const shared=measured&&t?.qualified&&mission.industrial&&!mission.logistics&&mission.lanes&&mission.lanes.length>1?d!.sharedProduction():undefined;
   reportShell('diagnostics',datasetSelector()+
     (mission.lanes?'<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>'+mission.lanes.map((m,i)=>'<option value="'+i+'" '+(flowLane===i?'selected':'')+'>D'+(i+1)+' · '+esc(m.name)+'</option>').join('')+'</select></div>':'')+
     summary+rejected+
+    (shared?'<details class="benchmark-info"><summary>Shared production · '+shared.processors+' math machines</summary><div class="reading"><span>Shared mathematical processors</span><b>'+shared.processors+'</b></div><div class="reading"><span>Depots connected to shared processors</span><b>'+shared.depots+' / '+mission.lanes!.length+'</b></div><div class="reading"><span>Shared raw sources</span><b>'+shared.sources+'</b></div><p>Measured paths carrying cargo to more than one depot. Each machine is counted once; crossings and logistics devices do not count as mathematical processors. This describes the tested floor, not a target or a proof of optimality.</p></details>':'')+
     (t?.layoutError?'<div class="output industry-fail">'+esc(t.layoutError)+'</div>':'')+
     (row?.origin?'<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>':'')+
     (measured?'<h3>'+(deficient?'Likely causes':'Flow observations')+'</h3>'+

@@ -35,6 +35,17 @@ export function runDiagnosticsTests(){
   assert(!normal.diagnostics!.causes(0).some(c=>c.kind==='service'));
   assert(load.diagnostics!.causes(0).some(c=>c.kind==='service'&&c.x===0&&c.y===1));
   assert(load.diagnostics!.scope(0).has('0,1'));
+  // Shared supply is not the same as shared mathematical processing.
+  assert.deepEqual(normal.diagnostics!.sharedProduction(),{processors:0,sources:1,depots:0});
+  const coproduction=[src(-1,0),src(0,-1,1),tile('add',0,0),tile('split',1,0),depot(2,0),depot(1,1,1)];
+  const combined=run(coproduction,mission([12,12],[two,two]));
+  assert(combined.qualified);assert.deepEqual(combined.diagnostics!.sharedProduction(),{processors:1,sources:2,depots:2});
+  const separate=run([src(-1,0),src(0,-1,1),tile('cross',0,0),depot(1,0),depot(0,1,1)],mission([12,12]));
+  assert(separate.qualified);assert.deepEqual(separate.diagnostics!.sharedProduction(),{processors:0,sources:0,depots:0});
+  // A connected but inactive outlet cannot inflate sharing.
+  const conditional=[src(-1,0),src(0,-1,1),tile('switch',0,0),depot(1,0),depot(0,1,1)];
+  const gated=run(conditional,mission([12,1]));
+  assert(gated.counts[0]>0);assert.equal(gated.counts[1],0);assert.equal(gated.diagnostics!.sharedProduction().sources,0);
   // Errant values, including warm-up, are assigned to their own depot.
   const wrong=run([src(-1,0,0,'2'),depot(0,0),src(-1,4),depot(0,4,1)],mission([10,10]));
   assert(wrong.rejectedByLane[0]>0);assert.equal(wrong.rejectedByLane[1],0);assert.equal(wrong.rejected,wrong.rejectedByLane[0]);assert.equal(wrong.rejectionReason[0],'Wrong object');

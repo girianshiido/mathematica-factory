@@ -10,6 +10,10 @@ type Vertex={id:string;n:Node;m:FlowMetric;exit?:number;prev:Vertex[];next:Map<n
 type Trace={upstream:Set<Vertex>;related:Set<Vertex>;tiles:Set<string>;crossings:Map<string,number[]>;causes:FlowCause[]};
 const counts=()=>[0,0,0,0];
 const routing=new Set(['cross','belt','tunnelIn','tunnelOut']);
+// Actual mathematical work, not the logistics needed to connect it.
+export const mathematicalEquipment=new Set(['add','sub','mul','quo','mod','div','inv','sq','cube','conj','abs','arg','re','im','diff','comp','row','mat','det','trans','tr','exp','integrate','origin','program','sum','delta','rec','counter','constant','dual','pipeline','lag']);
+export type SharedProduction={processors:number;sources:number;depots:number};
+
 const optionalInputs=new Set(['merger','priorityMerger','multiplexer','buffer','delay','pipeline']);
 const sides=['right','bottom','left','top'];
 const causeRank:Record<FlowCauseKind,number>={fault:0,missing:1,outlet:2,service:3,processing:4,starvation:5,supply:7,congestion:6};
@@ -135,6 +139,35 @@ export class FlowDiagnostics {
     }
     causes.sort((a,b)=>causeRank[a.kind]-causeRank[b.kind]||a.y-b.y||a.x-b.x);
     const trace={upstream,related,tiles,crossings,causes};this.traces.set(lane,trace);return trace;
+  }
+  /** Inspect only connections that carried cargo in the measurement window.
+   * Report observed connectivity, not a proof of individual item provenance
+   * or a counterfactual minimum machine count. Crossing channels are distinct. */
+  observedConsumers():Map<Node,Set<number>>{
+    const uses=new Map<Node,Set<number>>();if(!this.ticks)return uses;
+    const {hubs}=this.topology();
+    for(const [lane,hub] of hubs){
+      if(!hub.m.sent)continue;
+      const seen=new Set<Vertex>([hub]),stack=[hub];
+      for(let i=0;i<stack.length;i++){
+        const v=stack[i];
+        if(v.m.sent&&(mathematicalEquipment.has(v.n.id)||v.n.id==='src')){
+          let set=uses.get(v.n);if(!set)uses.set(v.n,set=new Set());set.add(lane);
+        }
+        for(const prev of v.prev)if(!seen.has(prev)&&[...prev.next].some(([dir,dest])=>dest===v&&prev.m.outletSent[dir]>0)){
+          seen.add(prev);stack.push(prev);
+        }
+      }
+    }
+    return uses;
+  }
+  sharedProduction():SharedProduction{
+    let processors=0,sources=0;const depots=new Set<number>();
+    for(const [n,lanes] of this.observedConsumers())if(lanes.size>1){
+      if(n.id==='src')sources++;
+      else {processors++;lanes.forEach(i=>depots.add(i));}
+    }
+    return {processors,sources,depots:depots.size};
   }
   upstream(lane:number):Set<string>{return new Set([...this.trace(lane).upstream].map(v=>key(v.n.x,v.n.y)));}
   scope(lane:number):Set<string>{return this.trace(lane).tiles;}

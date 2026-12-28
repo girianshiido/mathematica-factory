@@ -1,3 +1,4 @@
+import {calibrated634} from './src/reference634';
 import assert from 'node:assert/strict';
 import {lateFoundries,lateFoundrySlots} from './src/late-foundries';
 import {foundryReserves6214Witnesses} from './foundry-reserves6214-witnesses';
@@ -23,7 +24,7 @@ export function runLateFoundryTests(){
  for(const [world,stages] of lateFoundries.entries())for(const [stage,m] of stages.entries()){
   const i=foundryIndex(world+5,stage),prior=stages[stage-1],pars=lateFoundryPars[i],w=lateFoundryWitnesses[i],q=m.industrial!.quotas,r=m.industrial!.reserve!;
   const base=unpack(w.base),reserve=unpack(foundryReserves6214Witnesses[i]??w.reserve);
-  assert.equal(activeMission(i,levels[i]),m);
+  assert.equal(activeMission(i,levels[i]),calibrated634(i,m));
   assert.notEqual(activeOrderKey(i),orderKey(i));
   assert.equal(m.lanes!.length,foundrySizes[stage]);
   assert.equal(m.foundry!.previous,prior?.lanes?.length??0);

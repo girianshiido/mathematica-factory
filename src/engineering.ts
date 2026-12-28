@@ -1,3 +1,4 @@
+import {calibration634} from './reference634';
 import {calibration632} from './reference632';
 import {pilot6214Pars} from './pilot6214-pars';
 import {signalExchangePars} from './signal-exchange-pars';
@@ -51,7 +52,11 @@ export function engineeringGoals(m:Mission){
     const original=pilot6214Pars[pilotIndex(m.d,m.foundry.stage)],c=calibration632(m);
     return c?{...original,...c}:original;
   }
-  return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.foundry?(m.d>=5?lateFoundryPars:foundryPars)[foundryIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
+  if(m.foundry&&!m.foundry.pilot){
+    const original=(m.d>=5?lateFoundryPars:foundryPars)[foundryIndex(m.d,m.foundry.stage)],c=calibration634(m);
+    return c?{...original,...c}:original;
+  }
+  return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
   const goals=engineeringGoals(m);

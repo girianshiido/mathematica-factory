@@ -1,3 +1,4 @@
+import {calibrated634} from './src/reference634';
 import {calibrated632} from './src/reference632';
 import assert from 'node:assert/strict';
 import {pilot6214,pilot6214Key} from './src/pilot6214';
@@ -26,11 +27,11 @@ export function runCampaign6213Tests(){
  for(let i=0;i<224;i++){
   const old=retiredCampaignMission(i,levels[i]),revised=campaign6213.get(i);
   if(old.foundry){industrial++;assert(!revised);}
-  if(!revised){assert.equal(activeMission(i,levels[i]),calibrated632(i,pilot6214.get(i)??old));assert.equal(activeOrderKey(i),pilot6214.has(i)?pilot6214Key(i):retiredCampaignKey(i));continue;}
+  if(!revised){assert.equal(activeMission(i,levels[i]),calibrated634(i,calibrated632(i,pilot6214.get(i)??old)));assert.equal(activeOrderKey(i),pilot6214.has(i)?pilot6214Key(i):retiredCampaignKey(i));continue;}
   assert(!masteryChallenges.some(c=>c.index===i),'Existing mastery unchanged');
   oldTotal+=old.par;newTotal+=revised.par;worlds.add(revised.d);
   assert(!names.has(revised.name));names.add(revised.name);
-  assert.equal(activeMission(i,levels[i]),calibrated632(i,revised));assert.equal(activeOrderKey(i),campaign6213Key(i));
+  assert.equal(activeMission(i,levels[i]),calibrated634(i,calibrated632(i,revised)));assert.equal(activeOrderKey(i),campaign6213Key(i));
   assert.notEqual(activeOrderKey(i),retiredCampaignKey(i));assert.equal(revised.d,old.d);
   const c=unpack(campaign6213Witnesses[i]);
   assert(c.every(c=>!['constant','dual','pipeline','multiplexer'].includes(c.id)));

@@ -6775,23 +6775,42 @@
     }
   };
 
-  // src/reference632.ts
-  var reference632 = { "16": { "compact": 22, "machines": 14 }, "17": { "compact": 407 }, "18": { "compact": 547 }, "19": { "compact": 718 }, "21": { "compact": 1662 }, "22": { "compact": 1807 }, "23": { "compact": 2038 }, "48": { "compact": 19, "machines": 10, "sources": 2 }, "49": { "compact": 230 }, "50": { "compact": 305 }, "51": { "compact": 333 }, "52": { "compact": 439 }, "53": { "compact": 567 }, "54": { "compact": 676 }, "55": { "compact": 923 }, "68": { "machines": 8 }, "80": { "compact": 18 }, "81": { "compact": 414 }, "82": { "compact": 322 }, "83": { "compact": 330 }, "84": { "compact": 720 }, "85": { "compact": 952 }, "86": { "compact": 1489 }, "87": { "compact": 2724 }, "100": { "machines": 8 }, "111": { "machines": 13 }, "112": { "compact": 18, "sources": 2 }, "113": { "compact": 176 }, "114": { "compact": 202 }, "115": { "compact": 370 }, "116": { "compact": 722 }, "117": { "compact": 837 }, "118": { "compact": 1450 }, "119": { "compact": 1866 }, "144": { "compact": 24 }, "148": { "compact": 851 }, "149": { "compact": 1589 }, "150": { "compact": 2343 }, "151": { "compact": 2517 }, "194": { "machines": 2 }, "196": { "machines": 7 }, "200": { "machines": 9 }, "201": { "machines": 7 }, "205": { "machines": 7 }, "206": { "machines": 10 }, "207": { "machines": 18 }, "210": { "machines": 10 }, "211": { "machines": 10 }, "213": { "machines": 10 }, "214": { "machines": 10 } };
+  // src/reference634.ts
+  var reference634 = { "4": { "machines": 10 }, "24": { "machines": 19, "compact": 323, "sources": 3 }, "27": { "machines": 62, "compact": 1050 }, "28": { "machines": 70, "compact": 1203 }, "29": { "machines": 118, "sources": 16 }, "30": { "machines": 151, "compact": 3081, "sources": 24 }, "31": { "machines": 192, "sources": 27 }, "59": { "machines": 45, "compact": 881, "sources": 6 }, "60": { "machines": 77, "compact": 1337 }, "61": { "machines": 111, "sources": 17 }, "63": { "machines": 189, "compact": 4305, "sources": 24 }, "91": { "machines": 31, "sources": 5 }, "93": { "machines": 73, "compact": 1110 }, "94": { "machines": 84, "sources": 17 }, "95": { "machines": 114, "compact": 2126 }, "124": { "machines": 43, "sources": 10 }, "125": { "machines": 75, "compact": 1411 }, "126": { "machines": 110, "sources": 19 }, "158": { "machines": 103, "compact": 1973, "sources": 27 }, "187": { "machines": 37, "compact": 474 }, "188": { "machines": 39, "compact": 571 }, "189": { "machines": 52, "compact": 709 }, "190": { "machines": 70, "compact": 960 }, "219": { "machines": 44, "compact": 610 }, "220": { "machines": 55, "sources": 10 }, "221": { "machines": 75, "compact": 1343, "sources": 9 }, "222": { "machines": 122, "sources": 15 } };
   var cache = /* @__PURE__ */ new WeakMap();
   var targets = /* @__PURE__ */ new WeakMap();
-  function calibrated632(i3, m3) {
-    const c6 = reference632[i3];
+  function calibrated634(i3, m3) {
+    const c6 = reference634[i3];
     if (!c6) return m3;
     let next = cache.get(m3);
     if (!next) {
-      next = { ...m3, ...c6.machines !== void 0 ? { par: c6.machines, twoStar: Math.ceil(c6.machines * 1.25) } : {} };
+      next = { ...m3, par: c6.machines, twoStar: Math.ceil(c6.machines * 1.25) };
       cache.set(m3, next);
       targets.set(next, c6);
     }
     return next;
   }
-  function calibration632(m3) {
+  function calibration634(m3) {
     return targets.get(m3);
+  }
+
+  // src/reference632.ts
+  var reference632 = { "16": { "compact": 22, "machines": 14 }, "17": { "compact": 407 }, "18": { "compact": 547 }, "19": { "compact": 718 }, "21": { "compact": 1662 }, "22": { "compact": 1807 }, "23": { "compact": 2038 }, "48": { "compact": 19, "machines": 10, "sources": 2 }, "49": { "compact": 230 }, "50": { "compact": 305 }, "51": { "compact": 333 }, "52": { "compact": 439 }, "53": { "compact": 567 }, "54": { "compact": 676 }, "55": { "compact": 923 }, "68": { "machines": 8 }, "80": { "compact": 18 }, "81": { "compact": 414 }, "82": { "compact": 322 }, "83": { "compact": 330 }, "84": { "compact": 720 }, "85": { "compact": 952 }, "86": { "compact": 1489 }, "87": { "compact": 2724 }, "100": { "machines": 8 }, "111": { "machines": 13 }, "112": { "compact": 18, "sources": 2 }, "113": { "compact": 176 }, "114": { "compact": 202 }, "115": { "compact": 370 }, "116": { "compact": 722 }, "117": { "compact": 837 }, "118": { "compact": 1450 }, "119": { "compact": 1866 }, "144": { "compact": 24 }, "148": { "compact": 851 }, "149": { "compact": 1589 }, "150": { "compact": 2343 }, "151": { "compact": 2517 }, "194": { "machines": 2 }, "196": { "machines": 7 }, "200": { "machines": 9 }, "201": { "machines": 7 }, "205": { "machines": 7 }, "206": { "machines": 10 }, "207": { "machines": 18 }, "210": { "machines": 10 }, "211": { "machines": 10 }, "213": { "machines": 10 }, "214": { "machines": 10 } };
+  var cache2 = /* @__PURE__ */ new WeakMap();
+  var targets2 = /* @__PURE__ */ new WeakMap();
+  function calibrated632(i3, m3) {
+    const c6 = reference632[i3];
+    if (!c6) return m3;
+    let next = cache2.get(m3);
+    if (!next) {
+      next = { ...m3, ...c6.machines !== void 0 ? { par: c6.machines, twoStar: Math.ceil(c6.machines * 1.25) } : {} };
+      cache2.set(m3, next);
+      targets2.set(next, c6);
+    }
+    return next;
+  }
+  function calibration632(m3) {
+    return targets2.get(m3);
   }
 
   // src/pilot-reserves.ts
@@ -7555,7 +7574,7 @@
   var retiredCampaignKey = (i3) => foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
   var retiredCampaignMission = (i3, base3) => foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3;
   var activeOrderKey = (i3) => pilot6214.has(i3) ? pilot6214Key(i3) : campaign6213.has(i3) ? campaign6213Key(i3) : logistics6212Orders.has(i3) ? logistics6212Key(i3) : lab6210Orders.has(i3) ? lab6210Key(i3) : lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
-  var activeMission = (i3, base3) => calibrated632(i3, pilot6214.get(i3) ?? campaign6213.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3);
+  var activeMission = (i3, base3) => calibrated634(i3, calibrated632(i3, pilot6214.get(i3) ?? campaign6213.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3));
   function challengeMission(d, i3, ch) {
     const budget = campaign5Pars[i3]?.machines ?? 1, count = i3 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
@@ -7714,6 +7733,7 @@
   // src/diagnostics.ts
   var counts = () => [0, 0, 0, 0];
   var routing = /* @__PURE__ */ new Set(["cross", "belt", "tunnelIn", "tunnelOut"]);
+  var mathematicalEquipment = /* @__PURE__ */ new Set(["add", "sub", "mul", "quo", "mod", "div", "inv", "sq", "cube", "conj", "abs", "arg", "re", "im", "diff", "comp", "row", "mat", "det", "trans", "tr", "exp", "integrate", "origin", "program", "sum", "delta", "rec", "counter", "constant", "dual", "pipeline", "lag"]);
   var optionalInputs = /* @__PURE__ */ new Set(["merger", "priorityMerger", "multiplexer", "buffer", "delay", "pipeline"]);
   var sides = ["right", "bottom", "left", "top"];
   var causeRank = { fault: 0, missing: 1, outlet: 2, service: 3, processing: 4, starvation: 5, supply: 7, congestion: 6 };
@@ -7873,6 +7893,43 @@
       const trace = { upstream, related, tiles, crossings, causes };
       this.traces.set(lane2, trace);
       return trace;
+    }
+    /** Inspect only connections that carried cargo in the measurement window.
+     * Report observed connectivity, not a proof of individual item provenance
+     * or a counterfactual minimum machine count. Crossing channels are distinct. */
+    observedConsumers() {
+      const uses = /* @__PURE__ */ new Map();
+      if (!this.ticks) return uses;
+      const { hubs } = this.topology();
+      for (const [lane2, hub2] of hubs) {
+        if (!hub2.m.sent) continue;
+        const seen = /* @__PURE__ */ new Set([hub2]), stack = [hub2];
+        for (let i3 = 0; i3 < stack.length; i3++) {
+          const v3 = stack[i3];
+          if (v3.m.sent && (mathematicalEquipment.has(v3.n.id) || v3.n.id === "src")) {
+            let set = uses.get(v3.n);
+            if (!set) uses.set(v3.n, set = /* @__PURE__ */ new Set());
+            set.add(lane2);
+          }
+          for (const prev of v3.prev) if (!seen.has(prev) && [...prev.next].some(([dir2, dest]) => dest === v3 && prev.m.outletSent[dir2] > 0)) {
+            seen.add(prev);
+            stack.push(prev);
+          }
+        }
+      }
+      return uses;
+    }
+    sharedProduction() {
+      let processors = 0, sources2 = 0;
+      const depots2 = /* @__PURE__ */ new Set();
+      for (const [n5, lanes2] of this.observedConsumers()) if (lanes2.size > 1) {
+        if (n5.id === "src") sources2++;
+        else {
+          processors++;
+          lanes2.forEach((i3) => depots2.add(i3));
+        }
+      }
+      return { processors, sources: sources2, depots: depots2.size };
     }
     upstream(lane2) {
       return new Set([...this.trace(lane2).upstream].map((v3) => key(v3.n.x, v3.n.y)));
@@ -8283,7 +8340,7 @@
   };
 
   // src/scoring.ts
-  var scoreVersion = 50;
+  var scoreVersion = 51;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -8733,9 +8790,9 @@
   var reserveQuotas = (m3) => m3.industrial.reserve ?? (m3.logistics ? m3.industrial.quotas : m3.industrial.quotas.map((n5, i3) => m3.growthStage !== void 0 && i3 < m3.industrial.quotas.length - 2 || m3.foundry && i3 < m3.foundry.previous && !(m3.foundry.pilot && m3.foundry.previous === m3.industrial.quotas.length && m3.foundry.raised?.includes(i3)) ? n5 : Math.min(quotaCeiling(m3), n5 + quotaUnit(m3))));
   function reserveScore(record, m3) {
     if (!timingCurrent(record, m3) || !record?.windows || record.cadence !== benchmarkCadence) return 0;
-    const quota = m3.industrial.quotas, targets2 = reserveQuotas(m3);
-    if (!targets2.some((n5, i3) => n5 > quota[i3])) return 0;
-    const ratios = quota.map((n5, i3) => targets2[i3] === n5 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i3])) - n5) / (targets2[i3] - n5))));
+    const quota = m3.industrial.quotas, targets3 = reserveQuotas(m3);
+    if (!targets3.some((n5, i3) => n5 > quota[i3])) return 0;
+    const ratios = quota.map((n5, i3) => targets3[i3] === n5 ? 1 : Math.max(0, Math.min(1, (Math.min(...testedWindows(record).map((w2) => w2[i3])) - n5) / (targets3[i3] - n5))));
     return Math.min(...ratios);
   }
   function hasReserve(record, m3) {
@@ -8763,7 +8820,11 @@
       const original = pilot6214Pars[pilotIndex(m3.d, m3.foundry.stage)], c6 = calibration632(m3);
       return c6 ? { ...original, ...c6 } : original;
     }
-    return m3.foundry?.pilot ? campaign5Pars[pilotIndex(m3.d, m3.foundry.stage)] : m3.foundry ? (m3.d >= 5 ? lateFoundryPars : foundryPars)[foundryIndex(m3.d, m3.foundry.stage)] : m3.growthStage !== void 0 ? growthPars[m3.growthStage] : engineeringPars[m3.industrial.index];
+    if (m3.foundry && !m3.foundry.pilot) {
+      const original = (m3.d >= 5 ? lateFoundryPars : foundryPars)[foundryIndex(m3.d, m3.foundry.stage)], c6 = calibration634(m3);
+      return c6 ? { ...original, ...c6 } : original;
+    }
+    return m3.foundry?.pilot ? campaign5Pars[pilotIndex(m3.d, m3.foundry.stage)] : m3.growthStage !== void 0 ? growthPars[m3.growthStage] : engineeringPars[m3.industrial.index];
   }
   function distinctions(archive, record, m3) {
     const goals = engineeringGoals(m3);
@@ -8795,15 +8856,15 @@
   }
   function extendPlant(previous, floor3, automatic = true) {
     const oldHubs = previous.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
-    const targets2 = floor3.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
-    if (!oldHubs.length || oldHubs.length >= targets2.length || oldHubs.some((h2, i3) => h2.lane !== targets2[i3].lane))
+    const targets3 = floor3.filter((c6) => c6.id === "hub").sort((a2, b2) => (a2.lane ?? 0) - (b2.lane ?? 0));
+    if (!oldHubs.length || oldHubs.length >= targets3.length || oldHubs.some((h2, i3) => h2.lane !== targets3[i3].lane))
       return;
     const cells = [...previous, ...floor3.filter((c6) => c6.id !== "hub")].map((c6) => ({ ...c6 }));
     const keys = new Set(cells.map(tileKey));
-    if (keys.size !== cells.length || cells.length + targets2.length - oldHubs.length > constructionLimit)
+    if (keys.size !== cells.length || cells.length + targets3.length - oldHubs.length > constructionLimit)
       return;
     let last3 = oldHubs[oldHubs.length - 1];
-    for (const target of targets2.slice(oldHubs.length)) {
+    for (const target of targets3.slice(oldHubs.length)) {
       const preferred = automatic ? { x: last3.x, y: last3.y + spacing } : target;
       let spot;
       const clear = (p4) => {
@@ -10930,7 +10991,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.3";
+  var version = "6.3.4";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12638,7 +12699,8 @@
     const summary = row ? '<div class="diagnostic-focus ' + (row.priority === 0 ? "industry-fail" : "") + '"><b>D' + (row.lane + 1) + " \xB7 " + esc(mission.lanes[row.lane].name) + "</b>" + (row.worst !== void 0 ? "<small>Worst window " + (row.worstWindow + 1) + " \xB7 " + row.worst + " / " + row.quota + " required" + (row.deficit ? " \xB7 deficit " + row.deficit : "") + "</small>" : "<small>No measured window for this condition.</small>") + btn("jump" + row.lane, "Locate depot", "", "outline") + "</div>" : "";
     const testAction = reportDataset === "load" ? "loadTrialRun" : "benchmark";
     const measured = !!d?.ticks;
-    reportShell("diagnostics", datasetSelector() + (mission.lanes ? '<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>' + mission.lanes.map((m3, i3) => '<option value="' + i3 + '" ' + (flowLane === i3 ? "selected" : "") + ">D" + (i3 + 1) + " \xB7 " + esc(m3.name) + "</option>").join("") + "</select></div>" : "") + summary + rejected + (t4?.layoutError ? '<div class="output industry-fail">' + esc(t4.layoutError) + "</div>" : "") + (row?.origin ? '<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>' : "") + (measured ? "<h3>" + (deficient ? "Likely causes" : "Flow observations") + "</h3>" + (mission.lanes && flowLane < 0 ? "<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>" : !deficient ? "<p>No measured quota failure for this depot. Held output or idle equipment may be intentional.</p>" : uniqueCauses.length ? '<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>' + uniqueCauses.map(causeRow).join("") : "<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>") + '<div class="actions">' + btn("flowOverlay", flowMode ? "Hide overlay" : "Show on floor", "", "primary") + '</div><details class="benchmark-info report-raw" id="rawFlow" ' + (flowPage > 0 || flowFilter !== "issues" ? "open" : "") + "><summary>Detailed tile measurements \xB7 " + all.length + ' tiles</summary><p class="lab-note">' + d.ticks + ' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p><div class="actions flow-tabs">' + ["issues", "conveyors", "all"].map((f3) => btn("flowFilter-" + f3, { issues: "Machine issues", conveyors: "Belts", all: "All tiles" }[f3], "", "outline " + (flowFilter === f3 ? "chosen" : ""))).join("") + '</div><div class="flow-summary">' + ["fault", "missing", "blocked", "idle", "running"].map((flag2) => '<span style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + " " + all.filter((m3) => status(m3) === flag2).length + "</span>").join("") + "</div>" + (candidates.length ? candidates.slice(flowPage * pageSize, (flowPage + 1) * pageSize).map(metricRow).join("") : "<p>No matching tiles.</p>") + (pages > 1 ? '<div class="actions">' + (flowPage > 0 ? btn("flowPrev", "Previous", "", "outline") : "") + "<span>Page " + (flowPage + 1) + " / " + pages + "</span>" + (flowPage + 1 < pages ? btn("flowNext", "Next", "", "outline") : "") + "</div>" : "") + "</details>" : (supportsBenchmark(mission) ? "<p>No flow measurements for this unchanged floor and operating condition. Run " + (reportDataset === "load" ? "the load trial" : mission.industrial ? "commissioning" : "a benchmark") + " to trace actual delivery deficits.</p>" : "<p>This order has no continuous production benchmark. Inspect the layout below" + (mission.task ? " or open the batch log" : "") + ".</p>") + (supportsBenchmark(mission) ? btn(testAction, reportDataset === "load" ? "Run " + loadTrialName(mission).toLowerCase() : mission.industrial ? "Commission factory" : "Run benchmark", "", "primary") : "")) + '<details class="benchmark-info report-raw" ' + (!measured ? "open" : "") + "><summary>Layout optimization</summary>" + optimizationMarkup() + "</details>");
+    const shared = measured && t4?.qualified && mission.industrial && !mission.logistics && mission.lanes && mission.lanes.length > 1 ? d.sharedProduction() : void 0;
+    reportShell("diagnostics", datasetSelector() + (mission.lanes ? '<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>' + mission.lanes.map((m3, i3) => '<option value="' + i3 + '" ' + (flowLane === i3 ? "selected" : "") + ">D" + (i3 + 1) + " \xB7 " + esc(m3.name) + "</option>").join("") + "</select></div>" : "") + summary + rejected + (shared ? '<details class="benchmark-info"><summary>Shared production \xB7 ' + shared.processors + ' math machines</summary><div class="reading"><span>Shared mathematical processors</span><b>' + shared.processors + '</b></div><div class="reading"><span>Depots connected to shared processors</span><b>' + shared.depots + " / " + mission.lanes.length + '</b></div><div class="reading"><span>Shared raw sources</span><b>' + shared.sources + "</b></div><p>Measured paths carrying cargo to more than one depot. Each machine is counted once; crossings and logistics devices do not count as mathematical processors. This describes the tested floor, not a target or a proof of optimality.</p></details>" : "") + (t4?.layoutError ? '<div class="output industry-fail">' + esc(t4.layoutError) + "</div>" : "") + (row?.origin ? '<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>' : "") + (measured ? "<h3>" + (deficient ? "Likely causes" : "Flow observations") + "</h3>" + (mission.lanes && flowLane < 0 ? "<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>" : !deficient ? "<p>No measured quota failure for this depot. Held output or idle equipment may be intentional.</p>" : uniqueCauses.length ? '<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>' + uniqueCauses.map(causeRow).join("") : "<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>") + '<div class="actions">' + btn("flowOverlay", flowMode ? "Hide overlay" : "Show on floor", "", "primary") + '</div><details class="benchmark-info report-raw" id="rawFlow" ' + (flowPage > 0 || flowFilter !== "issues" ? "open" : "") + "><summary>Detailed tile measurements \xB7 " + all.length + ' tiles</summary><p class="lab-note">' + d.ticks + ' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p><div class="actions flow-tabs">' + ["issues", "conveyors", "all"].map((f3) => btn("flowFilter-" + f3, { issues: "Machine issues", conveyors: "Belts", all: "All tiles" }[f3], "", "outline " + (flowFilter === f3 ? "chosen" : ""))).join("") + '</div><div class="flow-summary">' + ["fault", "missing", "blocked", "idle", "running"].map((flag2) => '<span style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + " " + all.filter((m3) => status(m3) === flag2).length + "</span>").join("") + "</div>" + (candidates.length ? candidates.slice(flowPage * pageSize, (flowPage + 1) * pageSize).map(metricRow).join("") : "<p>No matching tiles.</p>") + (pages > 1 ? '<div class="actions">' + (flowPage > 0 ? btn("flowPrev", "Previous", "", "outline") : "") + "<span>Page " + (flowPage + 1) + " / " + pages + "</span>" + (flowPage + 1 < pages ? btn("flowNext", "Next", "", "outline") : "") + "</div>" : "") + "</details>" : (supportsBenchmark(mission) ? "<p>No flow measurements for this unchanged floor and operating condition. Run " + (reportDataset === "load" ? "the load trial" : mission.industrial ? "commissioning" : "a benchmark") + " to trace actual delivery deficits.</p>" : "<p>This order has no continuous production benchmark. Inspect the layout below" + (mission.task ? " or open the batch log" : "") + ".</p>") + (supportsBenchmark(mission) ? btn(testAction, reportDataset === "load" ? "Run " + loadTrialName(mission).toLowerCase() : mission.industrial ? "Commission factory" : "Run benchmark", "", "primary") : "")) + '<details class="benchmark-info report-raw" ' + (!measured ? "open" : "") + "><summary>Layout optimization</summary>" + optimizationMarkup() + "</details>");
     const raw3 = document.getElementById("rawFlow");
     if (raw3 && flowRawOpen) raw3.open = true;
     const picker = document.getElementById("flowScope");
