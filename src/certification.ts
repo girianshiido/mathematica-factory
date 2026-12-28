@@ -120,9 +120,9 @@ export class Certification {
   private checkpoint='';
   private checkpointAge=0;
   private checkpointSpan=1;
-  constructor(cells:Cell[],readonly mission:Mission,readonly cadence:number,seed:number) {
+  constructor(cells:Cell[],readonly mission:Mission,readonly cadence:number,seed:number,diagnosticSuite?:Suite) {
     this.cells=cloneCells(cells);
-    this.suite=validationSuite(mission.task!,seed);
+    this.suite=diagnosticSuite??validationSuite(mission.task!,seed);
     this.restart();
   }
   get checkingTail(){return !!this.drainState&&!this.complete&&!this.issue;}

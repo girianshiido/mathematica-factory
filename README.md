@@ -920,3 +920,31 @@ Physical references are kept in test-only files. To regenerate, bundle
 `build-capacity637.ts` with esbuild, run it once for each world (0–4), then
 run `pack-capacity637.py`. The current proof bank is independently replayed
 in `capacity637-tests.ts`.
+
+### 6.3.18 — Mystery Lab experiment journal
+
+- In Mystery Streams, **Compare experiments** aligns two public examples or
+  previously asked probes step by step. The table shows the length of the
+  shared input prefix, the first different input and the first different
+  output. If one sequence ends, unmatched positions are shown as missing,
+  not counted as a divergence. The default comparison uses the latest
+  observation and the earlier observation with the longest shared prefix.
+- **Reuse input A/B** fills the next probe with an observed sequence so a
+  player can change one value without retyping the prefix. This does not
+  spend a probe. Submitting a distinct admissible input still spends one of
+  the existing five free probes; duplicates and invalid inputs do not.
+- **Check observed cases** tests a headless copy of the current factory
+  against only the public examples and the player's saved probes. It uses
+  the real transport, provenance, memory and tail-quiescence checks, resetting
+  memory independently for each observed experiment. The first failing
+  observation identifies its step, known output and received value when
+  available. Tests can be cancelled and yield between frames.
+- Passing all observations is explicitly not a certificate. Only the
+  existing independent hidden validation awards stars; the diagnostic
+  cannot change the active batch, factory layout, speed, score, hint balance
+  or probe count. No hidden oracle result is exposed. Previously stored
+  probes are reused; no save format or challenge rules change.
+- The current 16 black boxes have 155 public or player-supplied probe examples
+  replay-tested at source cadences 1 and 3. Tests also cover unequal sequence
+  lengths, the distinction between input and output divergence, bounded
+  probe history, and failing isolated tests.

@@ -882,3 +882,6 @@ runProgress633Tests();
 
 import {runCapacity637Tests} from "./capacity637-tests";
 runCapacity637Tests();
+
+import {runMysteryJournalTests} from './mystery-journal-tests';
+runMysteryJournalTests();

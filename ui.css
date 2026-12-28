@@ -2823,3 +2823,61 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .audio-diagnostics h3 {margin:0 0 5px;}
 .audio-diagnostics p {margin:0 0 8px;overflow-wrap:anywhere;line-height:1.35;font-size:.86rem;}
 .audio-diagnostics button {max-width:100%;white-space:normal;}
+
+/* Mystery Lab: known experiments remain separate from hidden validation. */
+.probe-compare, .probe-diagnostic {
+  margin: 12px 0;
+  padding: 10px;
+  min-width: 0;
+  border: 1px solid var(--line, #b5c3bb);
+  border-radius: 9px;
+  background: #edf0e9;
+}
+.probe-compare summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.probe-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.probe-choices label { min-width: 0; margin: 0; font-weight: 600 }
+.probe-choices select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  margin-top: 4px;
+}
+.probe-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: 600 .85rem Mono, monospace;
+  text-align: center;
+}
+.probe-table th, .probe-table td {
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #d5dad3;
+}
+.probe-table thead th { background: var(--ink); color: white; }
+.probe-table tbody tr:nth-child(even) { background: #f9faf5; }
+.probe-table .probe-change {
+  background: #ffe4c5;
+  color: #85430d;
+  font-weight: 700;
+}
+.probe-copy {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  margin-top: 9px;
+  gap: 6px;
+}
+.probe-copy button { white-space: normal; min-width: 0; padding: 8px 4px }
+.probe-diagnostic > button { width: 100%; white-space: normal; }
+#probeCheckResult { overflow-wrap: anywhere; }
+#probeForm { flex-wrap: wrap }
+#probeForm label { flex-basis: 60px }
