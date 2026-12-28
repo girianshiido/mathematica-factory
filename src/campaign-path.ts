@@ -1,6 +1,7 @@
+import {isCapacityPilot} from './pilot-capacity637';
 import {levels,type Mission} from './game';
 import {pilot6214} from './pilot6214';
-import {retiredCampaignMission,retiredCampaignKey,activeMission,activeOrderKey} from './campaign5';
+import {retiredCampaignMission,retiredCampaignKey,activeMission,activeOrderKey,preCapacityMission} from './campaign5';
 import {timingCurrent} from './timing';
 import {benchmarkCadence,knownCommissionVersion,windowCount,windowTicks,testedWindows,type ProductionRecord} from './production';
 import {recordOf,type Result} from './scoring';
@@ -18,7 +19,14 @@ export function commissioned(s:Commission|undefined|null,m:Mission){
 // certify any current shipment or carry over a layout for the new product.
 export function priorPilotCommissioned(store:Pick<Storage,'getItem'>,prefix:string,i:number){
   if(!pilot6214.has(i))return false;
-  try{return commissioned(JSON.parse(store.getItem(prefix+retiredCampaignKey(i))??'null'),retiredCampaignMission(i,levels[i]));}catch{return false;}
+  try{
+    if(commissioned(JSON.parse(store.getItem(prefix+retiredCampaignKey(i))??'null'),retiredCampaignMission(i,levels[i])))return true;
+    if(isCapacityPilot(activeMission(i,levels[i]))){
+      const s=JSON.parse(store.getItem(prefix+activeOrderKey(i))??'null') as Commission|null;
+      return !!s?.production&&s.production.timingVersion===undefined&&s.production.balanceVersion===undefined&&commissioned(s,preCapacityMission(i,levels[i]));
+    }
+    return false;
+  }catch{return false;}
 }
 export function synthesisResults(store:Pick<Storage,'getItem'>,prefix:string){
   return Array.from({length:7},(_,d)=>{

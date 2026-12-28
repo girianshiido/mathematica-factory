@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {researchWallet,validResearchSave,buyResearch,researchBalance,researchBreakdown,researchComplete,technologyModeFor,technologyAllowed,researchProblem,researchSpent,type Research} from './src/research';
 import {phaseDemandDelta} from './src/campaign-path';
-import {activeMission,activeOrderKey} from './src/campaign5';
+import {preCapacityMission as activeMission,activeOrderKey} from './src/campaign5';
 import {levels,type Cell,type Mission} from './src/game';
 import {compactManual632} from './reference632-witnesses';
 import {pilot6214Witnesses} from './pilot6214-witnesses';

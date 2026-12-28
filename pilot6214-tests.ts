@@ -7,7 +7,7 @@ import {pilot6214Witnesses} from './pilot6214-witnesses';
 import {foundryReserves6214} from './src/foundry-reserves6214';
 import {foundryReserves6214Witnesses} from './foundry-reserves6214-witnesses';
 import {lateFoundryWitnesses} from './late-foundry-witnesses';
-import {activeMission,activeOrderKey,retiredCampaignMission,retiredCampaignKey,campaign5Floor} from './src/campaign5';
+import {preCapacityMission as activeMission,activeOrderKey,retiredCampaignMission,retiredCampaignKey,campaign5Floor} from './src/campaign5';
 import {Factory,levels,type Cell,type Mission,catalog,resources} from './src/game';
 import {ProductionTest} from './src/production';
 import {costOf,pack,unpack} from './src/plans';
@@ -137,7 +137,7 @@ export function runPilot6214Tests(){
  const profile={name:'Existing industrial plant',active:i,legacy:0,stars:3,completed:1,last:1};
  assert(parseBackup(JSON.stringify(makeBackup(profile,[[oldKey,JSON.stringify(oldSave)],['achievements',JSON.stringify(ledger)],['hints',JSON.stringify({[oldKey]:3})]]))));
  const newSave=saved(newFloor,m);assert(commissioned(newSave,m));bank.set(newKey,JSON.stringify(newSave));
- assert.equal(currentScores(store,'').grades[i],rating(newSave.best,m));
+ assert.equal(currentScores(store,'').grades[i],1);assert(priorPilotCommissioned(store,'',i));
  assert(parseBackup(JSON.stringify(makeBackup(profile,[[oldKey,JSON.stringify(oldSave)],[newKey,JSON.stringify(newSave)],['hints',JSON.stringify({[newKey]:1})],['achievements',JSON.stringify(ledger)]]))));
  console.log('6.2.14: 40 new physical pilot references, '+oldTotal+' → '+total+' machines, '+capacityOnly+' meaningful capacity-only phases, '+compact+' compact and '+supply+' source targets from independent layouts; five reserve revisions and migration passed.');
 }

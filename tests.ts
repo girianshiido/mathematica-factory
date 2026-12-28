@@ -879,3 +879,6 @@ void runSoundTests().catch(error=>{console.error(error);process.exitCode=1;});
 
 import {runProgress633Tests} from './progress633-tests';
 runProgress633Tests();
+
+import {runCapacity637Tests} from "./capacity637-tests";
+runCapacity637Tests();

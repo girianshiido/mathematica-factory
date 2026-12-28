@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {catalog,resources,levels,type Cell,type Mission} from './src/game';
-import {activeMission,activeOrderKey,retiredCampaignMission} from './src/campaign5';
+import {preCapacityMission as activeMission,activeOrderKey,retiredCampaignMission} from './src/campaign5';
 import {pilot6214} from './src/pilot6214';
 import {campaign6213} from './src/campaign6213';
 import {reference632,calibration632} from './src/reference632';
@@ -87,7 +87,7 @@ export function runReference632Tests(){
   const i=16,m=current(i),cells=unpack(pilot6214Witnesses[i].base),r=industrial(cells,m);
   const old={cells,count:m.count,done:true,cleared:true,best:r.plan.cost,finishedCost:r.plan.cost,production:r,plan:r.plan,commissionVersion:r.commissionVersion};
   const store={getItem:(key:string)=>key===activeOrderKey(i)?JSON.stringify(old):null};
-  assert(commissioned(old,m));assert.equal(currentScores(store,'').records[i],21);
+  assert(commissioned(old,m));assert.equal(currentScores(store,'').records[i],Infinity);
   assert.equal(currentScores(store,'').grades[i],1);assert.equal(campaignScores(store,'').grades[i],1);
   const p={stars:31,starCredits:3,scoreVersion:49};
   const scores=campaignScores(store,'');regrade(p,scores.records,scores.grades);

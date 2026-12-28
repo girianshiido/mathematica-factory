@@ -1,3 +1,5 @@
+import {capacityPars637} from './pilot-capacity637-pars';
+import {isCapacityPilot} from './pilot-capacity637';
 import {calibration634} from './reference634';
 import {calibration632} from './reference632';
 import {pilot6214Pars} from './pilot6214-pars';
@@ -48,6 +50,7 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
 export function engineeringGoals(m:Mission){
   if(m.logistics)return {machines:m.par,compact:m.logistics.footprint,sources:0};
   if(m.signalExchange)return signalExchangePars;
+  if(isCapacityPilot(m)){const c=capacityPars637[pilotIndex(m.d,m.foundry!.stage)];return {machines:c.machines,compact:c.compact,sources:c.sources};}
   if(m.foundry?.pilot&&m.foundry.edition===6214){
     const original=pilot6214Pars[pilotIndex(m.d,m.foundry.stage)],c=calibration632(m);
     return c?{...original,...c}:original;

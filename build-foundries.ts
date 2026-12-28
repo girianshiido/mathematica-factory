@@ -222,6 +222,11 @@ export function foundryPlant(d:number,stage:number,reserve=false){
   }catch{}
   assert(best,'No calibrated foundry '+d+'/'+stage+' reserve '+reserve);return best;
 }
+// Independent customers: each group uses its actual lane index so the
+// planner cache cannot confuse different products with equal rate demands.
+export function isolatedPilotPlant(m:Mission){
+  return assemble(m,m.lanes!.map((_,i)=>i+1));
+}
 // The same physical commissioning search is used for the smaller pilot sites.
 export function pilotPlant(m:Mission,tech?:TechVariant){
   const n=m.lanes!.length;

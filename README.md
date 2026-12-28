@@ -875,3 +875,48 @@ Expanding or collapsing the order card and resizing or rotating the viewport use
 ### 6.3.16 — Audio recovery
 
 Touch-down no longer starts a pending Web Audio resume on mobile. Trusted releases and clicks can retry unresolved resume requests; context state changes reconcile paused or interrupted loops, including when a previously decoded track has not started. Explicit sound tests wait for the engine and report loading failures instead of being silently dropped. Settings → Audio shows engine/asset status and offers Restart audio to recreate the graph without resetting the mixer, selected track, rewards or game. The device's system volume, Silent mode and audio routing remain under user control. An independent audio cache preserves unchanged downloaded sound files across game updates; the playable shell stays independent of audio.
+
+### 6.3.17 — Industrial progression under timed machining
+
+All 40 phases of the original five evolving pilot plants now commission under
+**Industrial machining**. The first industrial checkpoint in each of the five
+worlds requires sustained output, not merely a correct mathematical object:
+sources still emit every three ticks, mathematical processors have their real
+one- or two-tick cycles, and Programs add their operation times. All customers
+must be supplied simultaneously. Ordinary mathematical machines and the
+free Merger suffice; no paid research or advanced logistics licence is
+required.
+
+Demand grows monotonically within each site, with deliberately asymmetric
+rates and capacity-only phases in which no new customer appears. Later
+quotas are recalibrated for timed production rather than mechanically keeping
+the old untimed rates. The Factory report shows the next phase's actual
+new products, increased quotas and total demand even before commissioning.
+All depot identities and product specifications remain unchanged, and the
+existing floor carries over into the next stage. The first pilot still unlocks
+the next mathematical world and the large foundry.
+
+Every phase has at least two independently tested ordinary-machine layouts
+and a distinct attainable reserve requirement. Machine-count, occupied-tile
+and physical-source goals come from successful layouts. Each layout is
+verified over the current industrial commissioning protocol, including an
+independent measurement offset. Isolated customer departments remain a
+valid solution; the cheaper references often share mathematical processors
+and production capacity. No machine recipe or technology recommendation is
+shown in the new planning preview. The larger foundries and ordinary
+mathematical orders retain their existing rules.
+
+Older pilot layouts, completed access, earned achievements, purchased hints,
+research and soundtrack unlocks remain. Earlier untimed commissioning records
+no longer certify the new operating conditions: until recommissioning, the
+completion is preserved but the displayed current score is one completion
+star. The previous best layout remains restorable until a new current record
+replaces it. Earlier optional Capacity trials for the first three integer
+phases are now incorporated into normal timed machining; their archived
+layouts remain restorable in Records, but the redundant trial is no longer
+offered as a separate playable condition. Existing exports remain importable.
+
+Physical references are kept in test-only files. To regenerate, bundle
+`build-capacity637.ts` with esbuild, run it once for each world (0–4), then
+run `pack-capacity637.py`. The current proof bank is independently replayed
+in `capacity637-tests.ts`.

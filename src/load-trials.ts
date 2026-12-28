@@ -1,3 +1,4 @@
+import {isCapacityPilot,preCapacityRegime} from './pilot-capacity637';
 import type { Cell, Mission } from './game';
 import { cloneCells, costOf, pack, type SavedPlan } from './plans';
 import { ProductionTest, windowTicks } from './production';
@@ -8,8 +9,9 @@ export const loadTrialNames=['Batch collection'] as const;
 // The first three integer pilot phases offer a timed capacity inspection on
 // the same floor. It is an optional condition of the existing factory report,
 // not a new order or a change to an already certified contract.
-export function supportsCapacityTrial(m:Mission){return !!m.foundry?.pilot&&m.foundry.edition===6214&&m.d===0&&m.foundry.stage<3;}
-export const loadTrialName=(m:Mission)=>supportsCapacityTrial(m)?'Capacity trial':'Batch collection';
+export function supportsCapacityTrial(m:Mission){return !isCapacityPilot(m)&&!!m.foundry?.pilot&&m.foundry.edition===6214&&m.d===0&&m.foundry.stage<3;}
+export const retiredCapacityTrial=(m:Mission)=>isCapacityPilot(m)&&supportsCapacityTrial(preCapacityRegime(m));
+export const loadTrialName=(m:Mission)=>supportsCapacityTrial(m)||retiredCapacityTrial(m)?'Capacity trial':'Batch collection';
 export type LoadTrialRecord={version:number;plan:SavedPlan;windows:number[][][]};
 // Roll out only to plants with independently verified, standard-machine layouts.
 // Customer downtime introduces real back-pressure while preserving the original
@@ -64,7 +66,7 @@ export class LoadTrial{
 // measured windows and layout, never invent a pass. Raw v1 evidence is retained
 // on disk and validated against both original schedules on backup import.
 export function loadTrialView(r:LoadTrialRecord|undefined,m:Mission):LoadTrialRecord|undefined{
-  if(r?.version===loadTrialVersion&&supportsLoadTrial(m)&&r.windows?.length===1)return r;
+  if(r?.version===loadTrialVersion&&(supportsLoadTrial(m)||retiredCapacityTrial(m))&&r.windows?.length===1)return r;
   if(r?.version===legacyLoadTrialVersion&&supportsLegacyLoadTrial(m)&&r.windows?.length===2)
     return {...r,version:supportsLoadTrial(m)?loadTrialVersion:legacyLoadTrialVersion,windows:[r.windows[1]]};
 }

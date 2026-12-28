@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {pilot6214,pilot6214Key} from './src/pilot6214';
 import {campaign6213,campaign6213Key} from './src/campaign6213';
 import {campaign6213Witnesses} from './campaign6213-witnesses';
-import {retiredCampaignMission,retiredCampaignKey,activeMission,activeOrderKey,campaign5Floor} from './src/campaign5';
+import {retiredCampaignMission,retiredCampaignKey,preCapacityMission as activeMission,activeOrderKey,campaign5Floor} from './src/campaign5';
 import {levels} from './src/game';
 import {reference,rating,orderKey} from './src/contracts';
 import {costOf,pack,unpack} from './src/plans';

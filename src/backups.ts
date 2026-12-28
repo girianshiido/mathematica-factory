@@ -1,3 +1,4 @@
+import {isCapacityPilot,preCapacityRegime} from './pilot-capacity637';
 import {validMusicSave} from './music-rewards';
 import {labEntry} from './lab-navigation';
 import {pilot6214,pilot6214Key} from './pilot6214';
@@ -17,7 +18,7 @@ import { validBlueprints } from './blueprints';
 import { logistics6212Orders,logistics6212Key,Factory, catalog, levels, lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key, resources, filters, daily, classicDaily, type Mission } from './game';
 import { orderKey } from './contracts';
 import { revised, revisionKey } from './revisions';
-import { campaign5, campaign5Key } from './campaign5';
+import { campaign5, campaign5Key, activeMission } from './campaign5';
 import { validDate, firstDay } from './daily';
 import { constructionLimit } from './floor';
 import { costOf, unpack, repriceWorkshop } from './plans';
@@ -41,7 +42,7 @@ for(const [i,m] of lab629Orders)ordersBySlot.set(lab629Key(i),m);
 for(const [i,m] of lab6210Orders)ordersBySlot.set(lab6210Key(i),m);
 for(const [i,m] of logistics6212Orders)ordersBySlot.set(logistics6212Key(i),m);
 for(const [i,m] of campaign6213)ordersBySlot.set(campaign6213Key(i),m);
-for(const [i,m] of pilot6214)ordersBySlot.set(pilot6214Key(i),m);
+for(const [i,m] of pilot6214)ordersBySlot.set(pilot6214Key(i),activeMission(i,m));
 const orderSlots=new Set(ordersBySlot.keys());
 const dateSlot=(s:string)=>/^(?:day|daily)\d{4}-\d{2}-\d{2}$/.test(s)&&validDate(s.slice(-10));
 const reviewStage=(s:string)=>{const n=Number(s.slice(14));return validGrowthStage(n)&&s===reviewSlot(n)?n:undefined;};
@@ -91,6 +92,7 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     const industry=(mission??ordersBySlot.get(slot))?.industrial;
     if(r.balanceVersion!==undefined&&r.balanceVersion!==industry?.balanceVersion)return false;
+    if(mission&&isCapacityPilot(mission)&&(r.balanceVersion===undefined)!==(r.timingVersion===undefined))return false;
     const validQuotas=industry&&(r.balanceVersion===undefined?industry.previousQuotas??industry.quotas:industry.quotas);
     if(industry){
       if(r.cadence!==benchmarkCadence||!Array.isArray(r.windows)||r.windows.length!==windowCount||
@@ -179,14 +181,14 @@ function validWorkshop(v:unknown,slot:string){
   if(m?.industrial&&(v.done||v.cleared||v.best>0)&&(!v.production||!v.plan))return false;
   if(v.production!==undefined&&!validProduction(v.production,slot,expected,m))return false;
   if(v.loadTrial!==undefined){
-    const r=v.loadTrial;
-    if(!m||!object(r)||!(r.version===loadTrialVersion&&supportsLoadTrial(m)||r.version===legacyLoadTrialVersion&&supportsLegacyLoadTrial(m))||!object(r.plan)||
+    const r=v.loadTrial,trialMission=m&&preCapacityRegime(m);
+    if(!trialMission||!object(r)||!(r.version===loadTrialVersion&&supportsLoadTrial(trialMission)||r.version===legacyLoadTrialVersion&&supportsLegacyLoadTrial(trialMission))||!object(r.plan)||
       !int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||r.plan.tiles.length>constructionLimit||
       r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     try{
       const cells=unpack(r.plan.tiles);
       if(!validCells(cells)||!topology(cells,expected)||!processorFloor(cells,slot,m)||costOf(cells)!==r.plan.cost)return false;
-      const t=new LoadTrial(cells,m,false,r.version);while(!t.done)t.step();const actual=t.record();
+      const t=new LoadTrial(cells,trialMission,false,r.version);while(!t.done)t.step();const actual=t.record();
       if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows))return false;
     }catch{return false;}
   }
