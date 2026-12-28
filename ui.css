@@ -2727,3 +2727,9 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .offline-audio p {margin:0 0 8px;overflow-wrap:anywhere;}
 .offline-audio button {max-width:100%;white-space:normal;}
 .offline-audio button[hidden] {display:none!important;}
+
+/* Window-specific diagnostics: every observed window can be inspected. */
+.depot-windows .window-chip {font:600 .72rem Mono,monospace;background:#edf0ea;padding:4px 7px;border:1px solid #c5cdc2;border-radius:4px;min-height:32px;min-width:42px;}
+.depot-windows .window-chip.bad {background:#f8e6d9;border-color:#d29c8c;color:#a33d2b;}
+.depot-windows .window-chip.good {color:#23735f;}
+#flowSample {overflow-wrap:anywhere;margin:5px 0 9px;}

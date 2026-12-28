@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {exact, type Cell, type Mission} from './src/game';
 import {num} from './src/math';
 import {ProductionTest} from './src/production';
-import {rankDepots} from './src/diagnostics';
+import {rankDepots,weakestDiagnosticWindow} from './src/diagnostics';
+import {logisticsRevisionOrders} from './src/logistics';
+import {logisticsRevisionWitnesses} from './logistics-revision-witnesses';
 const tile=(id:string,x:number,y:number,dir=0,extra:Partial<Cell>={}):Cell=>({id,x,y,dir,...extra});
 const src=(x:number,y:number,dir=0,res='1')=>tile('src',x,y,dir,{res});
 const depot=(x:number,y:number,lane=0,dir=0)=>tile('hub',x,y,dir,{lane});
@@ -63,5 +65,57 @@ export function runDiagnosticsTests(){
     assert.deepEqual(a.record(),plain.record());assert.deepEqual(a.allWindows,plain.allWindows);
     assert.deepEqual(a.allWindows,slow.allWindows);assert.deepEqual([...a.diagnostics!.metrics],[...slow.diagnostics!.metrics]);
   }
+  // Window history must match the measured tick range, including cycles
+  // accelerated rather than simulated individually.
+  for(const m of [nominal,closed]){
+    const fast=run(shared,m,true,true),slow=run(shared,m,true,false);
+    const df=fast.diagnostics!,ds=slow.diagnostics!;
+    assert.equal(df.windowCount,fast.allWindows.length);
+    assert.equal(df.windowAt(-1),undefined);assert.equal(df.windowAt(df.windowCount),undefined);
+    let sum=0;
+    for(let i=0;i<df.windowCount;i++){
+      const window=df.windowAt(i)!;
+      assert.equal(window.ticks,60);
+      assert.equal(window,df.windowAt(i),'cache selected view');
+      assert.deepEqual([...window.metrics],[...ds.windowAt(i)!.metrics]);
+      assert.equal(window.metrics.get('1,0')!.sent,fast.allWindows[i][0]);
+      sum+=window.metrics.get('1,0')!.sent;
+    }
+    assert.equal(sum,df.metrics.get('1,0')!.sent);
+  }
+  // Alternate a fully open and closed collection window. The extended
+  // 120-tick pattern deliberately isolates intermittent, not permanent,
+  // back-pressure. Only the closed window should flag the second result.
+  const paired=[src(-1,0,0,'2'),src(0,-1,1,'3'),tile('dual',0,0,0,{mode:1}),depot(1,0),depot(0,1,1,1)];
+  const dualMission={...mission([12,1],[exact('Five',0,num(5),'',1,20),one]),depotService:['1'.repeat(60),'1'.repeat(60)+'0'.repeat(60)]};
+  const interrupted=run(paired,dualMission),di=interrupted.diagnostics!;
+  const bad=weakestDiagnosticWindow(interrupted.allWindows.map(w=>w[0]),12)!;
+  const good=interrupted.allWindows.findIndex(w=>w[0]>=12);
+  assert(!interrupted.qualified);assert(bad>=0&&good>=0);
+  assert(di.windowAt(bad)!.causes(0).some(c=>c.kind==='dual'&&c.detail.includes('Second result · bottom outlet')));
+  assert(di.windowAt(bad)!.causes(0).some(c=>c.kind==='service'&&c.x===0&&c.y===1));
+  assert(!di.windowAt(good)!.causes(0).some(c=>c.kind==='dual'));
+  assert(!di.windowAt(good)!.causes(0).some(c=>c.kind==='service'));
+  assert(di.windowAt(bad)!.metrics.get('0,0')!.held[1]>di.windowAt(good)!.metrics.get('0,0')!.held[1]);
+  // Explicit origin shortfalls and rejections should select a measured
+  // interval even if it met the ordinary total quota.
+  assert.equal(weakestDiagnosticWindow([12,12,12],12,[0,3,1]),1);
+  assert.equal(weakestDiagnosticWindow([12,12,12],12,[],[1,0,5]),2);
+  assert.equal(weakestDiagnosticWindow([12,12],12),undefined);
+  assert.equal(weakestDiagnosticWindow([12,2,5],12,[0,0,4]),1);
+  assert(wrong.rejectedByLane[0]>wrong.allWindows.reduce((sum,_,i)=>sum+wrong.rejectedInWindow(i,0),0),'warm-up rejections stay separate');
+  assert(wrong.rejectedInWindow(0,0)>0);assert.equal(wrong.rejectedInWindow(0,1),0);
+  // Freight operating conditions are independent: no aggregate or
+  // window from one condition can leak into a different regime.
+  const freight=run(logisticsRevisionWitnesses[8],logisticsRevisionOrders[8]);
+  assert(freight.qualified&&freight.regimeTests.length);
+  for(const condition of [freight,...freight.regimeTests]){
+    const flow=condition.diagnostics!;
+    assert.equal(flow.windowCount,3);
+    for(let i=0;i<3;i++)for(const hub of condition.factory.nodeList.filter(n=>n.id==='hub')){
+      assert.equal(flow.windowAt(i)!.metrics.get(hub.x+','+hub.y)!.sent,condition.windows[i][hub.lane??0]);
+    }
+  }
+  assert.notEqual(freight.diagnostics!.windowAt(0),freight.regimeTests[0].diagnostics!.windowAt(0));
   console.log('Depot cause tracing: missing operand, shared dead-end, independent crossing, closed service, rejection attribution, tunnel, cycle, ranked windows and exact counters.');
 }

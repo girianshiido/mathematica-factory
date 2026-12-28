@@ -3,6 +3,7 @@ import {Factory,levels,labSlotIndex,type Cell,type Node} from './src/game';
 import {activeMission,activeOrderKey} from './src/campaign5';
 import {Certification,validationSuite} from './src/certification';
 import {ProductionTest,commissionVersion} from './src/production';
+import {weakestDiagnosticWindow} from './src/diagnostics';
 import {customerScope} from './src/periodicity';
 import {coreLoadWitnesses} from './load-trial-witnesses';
 import {unpack} from './src/plans';
@@ -53,10 +54,22 @@ export function runStability631Tests(){
     if(a.length>=3&&edits.size<760){edits.set(n,'tunnelIn');edits.set(cur,'tunnelOut');a.slice(1,-1).forEach(k=>gone.add(k));}
   }
   const cells=c.filter(t=>!gone.has(f.at(t.x,t.y)!)).map(t=>({...t,id:edits.get(f.at(t.x,t.y)!)??t.id}));
-  const run=(revision:number,layout=cells)=>{const t=new ProductionTest(layout,foundry,false,0,false,true,revision);while(!t.done)t.step();return t;};
-  const old=run(1),fresh=run(commissionVersion);
+  const run=(revision:number,layout=cells,measure=false)=>{const t=new ProductionTest(layout,foundry,measure,0,false,true,revision);while(!t.done)t.step();return t;};
+  const old=run(1),fresh=run(commissionVersion,cells,true);
   console.log('Foundry VIII regressions',c.length,cells.length,edits.size,old.qualified,fresh.qualified,old.windows.map(w=>w.slice(-3)),fresh.allWindows.map(w=>w.slice(-3)));
   assert(old.qualified&&!fresh.qualified,'The former short test accepted a later quota deficit');
+  // The actual bad window is independently inspectable, not an average
+  // of the healthy beginning and later transient shortfalls.
+  const d=fresh.diagnostics!;
+  assert.equal(d.windowCount,fresh.allWindows.length);
+  for(const lane of [9,10,11]){
+    const deliveries=fresh.allWindows.map(w=>w[lane]),worst=weakestDiagnosticWindow(deliveries,foundry.industrial!.quotas[lane]);
+    const hub=fresh.factory.nodeList.find(n=>n.id==='hub'&&n.lane===lane)!;
+    assert.equal(deliveries[0]>=foundry.industrial!.quotas[lane],true);
+    assert(worst!==undefined,'This customer exhibits a late deficit');
+    assert(worst>=3);assert.equal(d.windowAt(worst)!.metrics.get(hub.x+','+hub.y)!.sent,deliveries[worst]);
+    assert.equal(d.windowAt(0)!.metrics.get(hub.x+','+hub.y)!.sent,deliveries[0]);
+  }
   const rec=old.record()!;
   const save={cells,count:foundry.count,done:true,cleared:true,best:rec.plan.cost,plan:rec.plan,production:rec,commissionVersion:1};
   const profile={name:'Historical commissioning',last:1,completed:0,active:31,legacy:0,stars:0};

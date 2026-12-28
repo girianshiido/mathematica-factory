@@ -7816,8 +7816,18 @@
   var mathematicalEquipment = /* @__PURE__ */ new Set(["add", "sub", "mul", "quo", "mod", "div", "inv", "sq", "cube", "conj", "abs", "arg", "re", "im", "diff", "comp", "row", "mat", "det", "trans", "tr", "exp", "integrate", "origin", "program", "sum", "delta", "rec", "counter", "constant", "dual", "pipeline", "lag"]);
   var optionalInputs = /* @__PURE__ */ new Set(["merger", "priorityMerger", "multiplexer", "buffer", "delay", "pipeline"]);
   var sides = ["right", "bottom", "left", "top"];
-  var causeRank = { fault: 0, missing: 1, outlet: 2, service: 3, processing: 4, starvation: 5, supply: 7, congestion: 6 };
-  var FlowDiagnostics = class {
+  var causeRank = { fault: 0, missing: 1, outlet: 2, dual: 3, service: 4, processing: 5, starvation: 6, supply: 8, congestion: 7 };
+  var metricFields = ["sent", "blocked", "busy", "active", "faults", "service"];
+  var metricPorts = ["outletSent", "held", "waiting"];
+  var metricWidth = 18;
+  function readCounter(m3, i3) {
+    return i3 < 6 ? m3[metricFields[i3]] : m3[metricPorts[Math.floor((i3 - 6) / 4)]][(i3 - 6) % 4];
+  }
+  function writeCounter(m3, i3, n5) {
+    if (i3 < 6) m3[metricFields[i3]] = n5;
+    else m3[metricPorts[Math.floor((i3 - 6) / 4)]][(i3 - 6) % 4] = n5;
+  }
+  var FlowDiagnostics = class _FlowDiagnostics {
     constructor(factory) {
       this.factory = factory;
       for (const n5 of factory.nodes.values()) {
@@ -7833,6 +7843,17 @@
     pairs = [];
     graph;
     traces = /* @__PURE__ */ new Map();
+    // Store measured deltas, not full cumulative snapshots or a factory per
+    // window. Six scalar and twelve port counters fit in 36 bytes per tile.
+    // Exact repeated periods reuse the same immutable window data.
+    windows = [];
+    previous;
+    previousTick = 0;
+    windowErrors = /* @__PURE__ */ new Map();
+    selected;
+    get windowCount() {
+      return this.windows.length;
+    }
     sample() {
       this.ticks++;
       for (const move of this.factory.moves) {
@@ -7841,7 +7862,8 @@
         m3.outletSent[move.d]++;
       }
       const now = this.factory.time;
-      for (const { n: n5, m: m3, service } of this.pairs) {
+      for (let i3 = 0; i3 < this.pairs.length; i3++) {
+        const { n: n5, m: m3, service } = this.pairs[i3];
         if (this.factory.headless && n5.transferTick === now) {
           m3.sent += n5.transferCount;
           const mask = n5.transferMask ?? 0;
@@ -7863,26 +7885,55 @@
         if (n5.err) {
           m3.faults++;
           m3.error = n5.err;
+          this.windowErrors.set(i3, n5.err);
         }
       }
       this.traces.clear();
     }
-    snapshot() {
-      return this.pairs.map(({ m: m3 }) => [m3.sent, m3.blocked, m3.busy, m3.active, m3.faults, m3.service, ...m3.outletSent, ...m3.held, ...m3.waiting]);
+    captureWindow() {
+      const values = new Uint16Array(this.pairs.length * metricWidth);
+      const previous = this.previous ??= new Uint32Array(values.length);
+      for (let i3 = 0; i3 < this.pairs.length; i3++) for (let j = 0; j < metricWidth; j++) {
+        const k = i3 * metricWidth + j, n5 = readCounter(this.pairs[i3].m, j);
+        values[k] = n5 - previous[k];
+        previous[k] = n5;
+      }
+      this.windows.push({ values, errors: this.windowErrors, ticks: this.ticks - this.previousTick });
+      this.windowErrors = /* @__PURE__ */ new Map();
+      this.previousTick = this.ticks;
     }
-    repeat(snapshot2, repeats, ticks) {
-      const fields = ["sent", "blocked", "busy", "active", "faults", "service"];
-      this.pairs.forEach(({ m: m3 }, i3) => {
-        const before = snapshot2[i3];
-        fields.forEach((f3, j) => {
-          m3[f3] += (m3[f3] - before[j]) * repeats;
-        });
-        [m3.outletSent, m3.held, m3.waiting].forEach((a2, k) => a2.forEach((v3, d) => {
-          a2[d] += (v3 - before[6 + k * 4 + d]) * repeats;
-        }));
-      });
-      this.ticks += ticks;
+    /** The exact cycle was physically observed. Preserve window order and
+     * carry the same delta counters into both the aggregate and the replay. */
+    repeatWindows(from, to, repeats) {
+      const cycle = this.windows.slice(from, to);
+      if (!cycle.length || to !== this.windows.length || !Number.isInteger(repeats) || repeats < 0) throw Error("Invalid diagnostic cycle");
+      if (!repeats) return;
+      for (const w2 of cycle) {
+        for (let i3 = 0; i3 < this.pairs.length; i3++) for (let j = 0; j < metricWidth; j++) {
+          const m3 = this.pairs[i3].m, k = i3 * metricWidth + j, delta2 = w2.values[k] * repeats;
+          writeCounter(m3, j, readCounter(m3, j) + delta2);
+          if (this.previous) this.previous[k] += delta2;
+        }
+        this.ticks += w2.ticks * repeats;
+      }
+      for (let i3 = 0; i3 < repeats; i3++) this.windows.push(...cycle);
+      this.previousTick = this.ticks;
       this.traces.clear();
+    }
+    windowAt(index) {
+      const w2 = this.windows[index];
+      if (!w2) return;
+      if (this.selected?.index === index) return this.selected.view;
+      const view = new _FlowDiagnostics(this.factory);
+      view.ticks = w2.ticks;
+      for (let i3 = 0; i3 < view.pairs.length; i3++) {
+        const m3 = view.pairs[i3].m;
+        for (let j = 0; j < metricWidth; j++) writeCounter(m3, j, w2.values[i3 * metricWidth + j]);
+        m3.error = w2.errors.get(i3);
+        if (m3.error === void 0) delete m3.error;
+      }
+      this.selected = { index, view };
+      return view;
     }
     topology() {
       if (this.graph) return this.graph;
@@ -7949,6 +8000,16 @@
         if (n5.id !== "overflow") {
           for (const d of v3.exit !== void 0 ? [v3.exit] : n5.exits)
             if (held(v3, d) && !v3.next.has(d)) add4(v3, "outlet", true, "Output has no receiver", "The " + sides[d] + " outlet held cargo during " + percent(m3.held[d]) + " of test ticks.");
+        }
+        if (n5.id === "dual") {
+          const outlets = n5.exits.filter((d) => held(v3, d));
+          if (outlets.length) add4(
+            v3,
+            "dual",
+            true,
+            "Dual Processor waiting for output",
+            outlets.map((d) => (d === n5.dir ? "First" : "Second") + " result \xB7 " + sides[d] + " outlet held " + percent(m3.held[d]) + " of measured ticks").join("; ") + ". A new calculation cannot start while either earlier result is held. Inspect the receiving branch."
+          );
         }
         const incomingPressure = v3.prev.some((p4) => [...p4.next].some(([d, t4]) => t4 === v3 && (held(p4, d) || p4.n.id === "overflow" && p4.m.blocked >= this.ticks * 0.2)));
         if (m3.busy >= this.ticks * 0.25 && incomingPressure) add4(v3, "processing", false, "Processing capacity to inspect", percent(m3.busy) + " of ticks spent machining, with held upstream output. This may limit throughput.");
@@ -8053,6 +8114,14 @@
       const priority = rejection || origin || deficit ? 0 : liveDeficit || liveRejection ? 1 : 2;
       return { lane: lane2, quota, worst, worstWindow, rejection, origin, deficit, live: live2?.[lane2], liveDeficit, liveRejection, priority };
     }).sort((a2, b2) => a2.priority - b2.priority || Number(b2.rejection > 0) - Number(a2.rejection > 0) || Number(b2.origin > 0) - Number(a2.origin > 0) || b2.deficit / Math.max(1, b2.quota) - a2.deficit / Math.max(1, a2.quota) || b2.deficit - a2.deficit || Number(b2.liveRejection > 0) - Number(a2.liveRejection > 0) || b2.liveDeficit / Math.max(1, b2.quota) - a2.liveDeficit / Math.max(1, a2.quota) || a2.lane - b2.lane);
+  }
+  function weakestDiagnosticWindow(delivered, quota, rejections = [], originDeficits = []) {
+    const min = Math.min(...delivered);
+    if (min < quota) return delivered.indexOf(min);
+    const maxRejected = Math.max(0, ...rejections);
+    if (maxRejected > 0) return rejections.indexOf(maxRejected);
+    const maxOrigin = Math.max(0, ...originDeficits);
+    if (maxOrigin > 0) return originDeficits.indexOf(maxOrigin);
   }
 
   // src/plans.ts
@@ -8261,6 +8330,12 @@
         if (!ok) {
           this.rejected++;
           this.rejectedByLane[lane2]++;
+          if (this.factory.time > this.warmup) {
+            const window2 = Math.floor((this.factory.time - this.warmup - 1) / windowTicks);
+            const counts2 = this.rejectedWindows.get(window2) ?? this.counts.map(() => 0);
+            counts2[lane2]++;
+            this.rejectedWindows.set(window2, counts2);
+          }
           const reason = this.factory.freight?.lastIssue ?? ((mission2.lanes?.[lane2] ?? mission2).cycle ? "Wrong term or order" : "Wrong object");
           this.rejectionReason[lane2] = reason;
           if (this.factory.freight) this.freightError = reason;
@@ -8307,7 +8382,10 @@
     regimeTests;
     phase = 0;
     periodicity;
-    snapshots = /* @__PURE__ */ new Map();
+    rejectedWindows = /* @__PURE__ */ new Map();
+    rejectedInWindow(window2, lane2) {
+      return this.rejectedWindows.get(window2)?.[lane2] ?? 0;
+    }
     period = 0;
     /** A verified repeated state with all intervening quota windows passing. */
     get periodicWindows() {
@@ -8342,7 +8420,10 @@
         return;
       }
       this.factory.step();
-      if (this.factory.time > this.warmup) this.diagnostics?.sample();
+      if (this.factory.time > this.warmup && this.diagnostics) {
+        this.diagnostics.sample();
+        if ((this.factory.time - this.warmup) % windowTicks === 0) this.diagnostics.captureWindow();
+      }
       if (this.periodicity && this.factory.time >= this.warmup && (this.factory.time - this.warmup) % windowTicks === 0) this.checkPeriod();
       if (this.factory.time >= this.warmup + this.measurementTicks) {
         if (this.mayExtend && this.allWindows.every((w2) => w2.every((n5, i3) => n5 >= this.mission.industrial.quotas[i3]))) {
@@ -8361,8 +8442,7 @@
         const period = elapsed - prior;
         this.period = period;
         const remaining = windows.length - elapsed;
-        const snapshot2 = this.snapshots.get(prior);
-        if (this.accelerate && remaining > 0 && remaining % period === 0 && (!this.diagnostics || snapshot2)) {
+        if (this.accelerate && remaining > 0 && remaining % period === 0 && (!this.diagnostics || this.diagnostics.windowCount === elapsed)) {
           for (let i3 = elapsed; i3 < windows.length; i3++) {
             const source2 = windows[prior + (i3 - elapsed) % period];
             for (let lane2 = 0; lane2 < source2.length; lane2++) {
@@ -8371,7 +8451,7 @@
             }
           }
           const ticks = remaining * windowTicks;
-          if (snapshot2) this.diagnostics.repeat(snapshot2, remaining / period, ticks);
+          this.diagnostics?.repeatWindows(prior, elapsed, remaining / period);
           for (const n5 of this.factory.nodeList) {
             if (n5.readyAt !== void 0) n5.readyAt += ticks;
             if (n5.tick !== void 0) n5.tick += ticks;
@@ -8382,7 +8462,6 @@
           this.factory.time += ticks;
         }
       }
-      if (this.diagnostics) this.snapshots.set(elapsed, this.diagnostics.snapshot());
     }
     // Individual operating condition, distinct from the aggregate freight
     // commissioning verdict. This does not change certification criteria.
@@ -11079,7 +11158,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.8";
+  var version = "6.3.9";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12757,6 +12836,7 @@
   var flowPage = 0;
   var flowRawOpen = false;
   var flowHighlights = [];
+  var flowWindowChoice = "auto";
   var flowMode = false;
   var flowLane = -1;
   var flowFilter = "issues";
@@ -12765,22 +12845,55 @@
   function clearFlowOverlay() {
     flowMode = false;
     flowLane = -1;
+    flowWindowChoice = "auto";
     flowPage = 0;
     flowRawOpen = false;
     flowHighlights = [];
     $("flowHint").hidden = true;
   }
-  function flowData() {
-    return reportTest()?.diagnostics;
+  function windowOriginDeficit(t4, window2, lane2) {
+    const min = t4.mission.logistics?.customers[lane2]?.minimum;
+    return Object.entries(min ?? {}).reduce((sum2, [o, n5]) => sum2 + Math.max(0, n5 - (t4.origins[window2]?.[lane2]?.[+o] ?? 0)), 0);
+  }
+  function automaticFlowWindow(t4) {
+    if (flowLane < 0 || !t4.mission.industrial) return;
+    const lane2 = flowLane, windows = t4.allWindows;
+    return weakestDiagnosticWindow(
+      windows.map((w2) => w2[lane2]),
+      t4.mission.industrial.quotas[lane2],
+      windows.map((_, i3) => t4.rejectedInWindow(i3, lane2)),
+      windows.map((_, i3) => windowOriginDeficit(t4, i3, lane2))
+    );
+  }
+  function activeFlowWindow(t4 = reportTest()) {
+    if (!t4?.diagnostics?.windowCount || flowWindowChoice === "all") return;
+    const n5 = flowWindowChoice === "auto" ? automaticFlowWindow(t4) : flowWindowChoice;
+    if (n5 !== void 0 && n5 >= 0 && n5 < t4.diagnostics.windowCount) return n5;
+  }
+  function flowData(t4 = reportTest()) {
+    const index = activeFlowWindow(t4);
+    return index === void 0 ? t4?.diagnostics : t4?.diagnostics?.windowAt(index);
+  }
+  function flowOverlayLabel() {
+    const index = activeFlowWindow();
+    return (flowLane >= 0 ? "D" + (flowLane + 1) + " \xB7 " : "") + (index !== void 0 ? "W" + (index + 1) + " \xB7 " : "") + "Flow overlay \xB7 Hide";
+  }
+  function flowWindowSelector(t4) {
+    const d = t4?.diagnostics;
+    if (!t4 || !d?.windowCount) return "";
+    const automatic = automaticFlowWindow(t4);
+    const windows = t4.allWindows.slice(0, d.windowCount);
+    return '<div class="report-picker"><label for="flowWindow">Measurement</label><select id="flowWindow"><option value="auto" ' + (flowWindowChoice === "auto" ? "selected" : "") + ">Auto \xB7 " + (automatic === void 0 ? "all windows" : "window " + (automatic + 1)) + '</option><option value="all" ' + (flowWindowChoice === "all" ? "selected" : "") + ">All " + windows.length + " windows</option>" + windows.map((w2, i3) => '<option value="' + i3 + '" ' + (flowWindowChoice === i3 ? "selected" : "") + ">Window " + (i3 + 1) + (flowLane >= 0 ? " \xB7 " + w2[flowLane] + (t4.mission.industrial ? " / " + t4.mission.industrial.quotas[flowLane] : "") : "") + "</option>").join("") + "</select></div>";
   }
   function flowReport() {
-    const t4 = reportTest(), d = flowData();
+    const t4 = reportTest();
     if (!mission.lanes) flowLane = -1;
     else if (flowLane >= mission.lanes.length) flowLane = -1;
+    const window2 = activeFlowWindow(t4), d = flowData(t4);
     const selectedLane = mission.lanes ? flowLane : 0, scope2 = flowLane >= 0 && d ? d.scope(flowLane) : void 0;
     const rows2 = mission.industrial ? reportDepots(t4) : [];
     const row = rows2.find((r3) => r3.lane === selectedLane);
-    const deficient = row ? row.priority === 0 : !!t4 && (selectedLane < 0 ? !t4.operationQualified : t4.counts[selectedLane] < mission.count || !!t4.rejectedByLane[selectedLane]);
+    const deficient = row ? window2 !== void 0 && t4 ? t4.allWindows[window2][row.lane] < row.quota || !!t4.rejectedInWindow(window2, row.lane) || !!windowOriginDeficit(t4, window2, row.lane) : row.priority === 0 : !!t4 && (selectedLane < 0 ? !t4.operationQualified : t4.counts[selectedLane] < mission.count || !!t4.rejectedByLane[selectedLane]);
     const status = (m3) => d.status(m3, flowLane);
     const all = d && d.ticks ? [...d.metrics.values()].filter((m3) => !scope2 || scope2.has(key(m3.x, m3.y))) : [];
     const candidates = all.filter((m3) => flowFilter === "all" || (flowFilter === "conveyors" ? ["belt", "cross", "tunnelIn", "tunnelOut"].includes(m3.id) : !["belt", "cross"].includes(m3.id) && status(m3) !== "running")).sort((a2, b2) => flowRank[status(a2)] - flowRank[status(b2)] || b2.faults - a2.faults || b2.blocked - a2.blocked || a2.sent - b2.sent);
@@ -12791,26 +12904,37 @@
       const flag2 = status(m3), { sent, blocked } = d.scopedCounts(m3, flowLane), out = Math.round(sent * 6e4 / (350 * d.ticks)), held = Math.round(100 * blocked / d.ticks);
       return btn("flowAt" + m3.x + "," + m3.y, locate(m3.x, m3.y, m3.id) + "<span>" + esc(catalog[m3.id][0]) + " \xB7 " + m3.x + ", " + m3.y + "<small>" + esc(m3.error ?? (m3.missing ? m3.missing + " input(s) missing" : out + "/min out \xB7 " + held + "% held" + (m3.busy ? " \xB7 " + Math.round(100 * m3.busy / d.ticks) + "% processing" : ""))) + '</small></span><em style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + "</em>", "", "level flow-row");
     };
-    const causes = deficient && d?.ticks && (!mission.lanes || flowLane >= 0) ? d.causes(selectedLane) : [];
+    const causes = (deficient || window2 !== void 0) && d?.ticks && (!mission.lanes || flowLane >= 0) ? d.causes(selectedLane) : [];
     const uniqueCauses = causes.filter((c6, i3) => i3 === 0 || !(c6.kind === "supply" && causes.slice(0, i3).filter((v3) => v3.kind === "supply").length >= 3)).slice(0, 8);
     flowHighlights = uniqueCauses;
     const causeRow = (c6) => btn("flowAt" + c6.x + "," + c6.y, locate(c6.x, c6.y, c6.id) + "<span><b>" + esc(c6.title) + "</b><small>" + esc(catalog[c6.id][0]) + " \xB7 " + c6.x + ", " + c6.y + "</small><small>" + esc(c6.detail) + '</small></span><em class="' + (c6.observed ? "cause-observed" : "cause-possible") + '">' + (c6.observed ? "Observed" : "Possible") + "</em>", "", "level flow-row cause-row");
     const rejection = t4 && selectedLane >= 0 ? t4.rejectedByLane[selectedLane] ?? 0 : 0;
-    const rejected = rejection ? '<div class="output industry-fail"><b>D' + (selectedLane + 1) + " \xB7 " + rejection + " rejected shipments</b><br>" + esc(t4.rejectionReason[selectedLane]) + " (includes warm-up).</div>" : "";
+    const warmupRejections = rejection ? t4.allWindows.reduce((n5, _, i3) => n5 - t4.rejectedInWindow(i3, selectedLane), rejection) : 0;
+    const rejected = rejection ? '<div class="output industry-fail"><b>D' + (selectedLane + 1) + " \xB7 " + rejection + " rejected shipments in test</b><br>" + esc(t4.rejectionReason[selectedLane]) + ". Warm-up: " + warmupRejections + " \xB7 Measured: " + (rejection - warmupRejections) + "." + (window2 !== void 0 ? " Selected window: " + t4.rejectedInWindow(window2, selectedLane) + " rejected." : "") + "</div>" : "";
     const summary = row ? '<div class="diagnostic-focus ' + (row.priority === 0 ? "industry-fail" : "") + '"><b>D' + (row.lane + 1) + " \xB7 " + esc(mission.lanes[row.lane].name) + "</b>" + (row.worst !== void 0 ? "<small>Worst window " + (row.worstWindow + 1) + " \xB7 " + row.worst + " / " + row.quota + " required" + (row.deficit ? " \xB7 deficit " + row.deficit : "") + "</small>" : "<small>No measured window for this condition.</small>") + btn("jump" + row.lane, "Locate depot", "", "outline") + "</div>" : "";
     const testAction = reportDataset === "load" ? "loadTrialRun" : "benchmark";
     const measured = !!d?.ticks;
-    const shared = measured && t4?.qualified && mission.industrial && !mission.logistics && mission.lanes && mission.lanes.length > 1 ? d.sharedProduction() : void 0;
-    reportShell("diagnostics", datasetSelector() + (mission.lanes ? '<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>' + mission.lanes.map((m3, i3) => '<option value="' + i3 + '" ' + (flowLane === i3 ? "selected" : "") + ">D" + (i3 + 1) + " \xB7 " + esc(m3.name) + "</option>").join("") + "</select></div>" : "") + summary + rejected + (shared ? '<details class="benchmark-info"><summary>Shared production \xB7 ' + shared.processors + ' math machines</summary><div class="reading"><span>Shared mathematical processors</span><b>' + shared.processors + '</b></div><div class="reading"><span>Depots connected to shared processors</span><b>' + shared.depots + " / " + mission.lanes.length + '</b></div><div class="reading"><span>Shared raw sources</span><b>' + shared.sources + "</b></div><p>Measured paths carrying cargo to more than one depot. Each machine is counted once; crossings and logistics devices do not count as mathematical processors. This describes the tested floor, not a target or a proof of optimality.</p></details>" : "") + (t4?.layoutError ? '<div class="output industry-fail">' + esc(t4.layoutError) + "</div>" : "") + (row?.origin ? '<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>' : "") + (measured ? "<h3>" + (deficient ? "Likely causes" : "Flow observations") + "</h3>" + (mission.lanes && flowLane < 0 ? "<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>" : !deficient ? "<p>No measured quota failure for this depot. Held output or idle equipment may be intentional.</p>" : uniqueCauses.length ? '<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>' + uniqueCauses.map(causeRow).join("") : "<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>") + '<div class="actions">' + btn("flowOverlay", flowMode ? "Hide overlay" : "Show on floor", "", "primary") + '</div><details class="benchmark-info report-raw" id="rawFlow" ' + (flowPage > 0 || flowFilter !== "issues" ? "open" : "") + "><summary>Detailed tile measurements \xB7 " + all.length + ' tiles</summary><p class="lab-note">' + d.ticks + ' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p><div class="actions flow-tabs">' + ["issues", "conveyors", "all"].map((f3) => btn("flowFilter-" + f3, { issues: "Machine issues", conveyors: "Belts", all: "All tiles" }[f3], "", "outline " + (flowFilter === f3 ? "chosen" : ""))).join("") + '</div><div class="flow-summary">' + ["fault", "missing", "blocked", "idle", "running"].map((flag2) => '<span style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + " " + all.filter((m3) => status(m3) === flag2).length + "</span>").join("") + "</div>" + (candidates.length ? candidates.slice(flowPage * pageSize, (flowPage + 1) * pageSize).map(metricRow).join("") : "<p>No matching tiles.</p>") + (pages > 1 ? '<div class="actions">' + (flowPage > 0 ? btn("flowPrev", "Previous", "", "outline") : "") + "<span>Page " + (flowPage + 1) + " / " + pages + "</span>" + (flowPage + 1 < pages ? btn("flowNext", "Next", "", "outline") : "") + "</div>" : "") + "</details>" : (supportsBenchmark(mission) ? "<p>No flow measurements for this unchanged floor and operating condition. Run " + (reportDataset === "load" ? "the load trial" : mission.industrial ? "commissioning" : "a benchmark") + " to trace actual delivery deficits.</p>" : "<p>This order has no continuous production benchmark. Inspect the layout below" + (mission.task ? " or open the batch log" : "") + ".</p>") + (supportsBenchmark(mission) ? btn(testAction, reportDataset === "load" ? "Run " + loadTrialName(mission).toLowerCase() : mission.industrial ? "Commission factory" : "Run benchmark", "", "primary") : "")) + '<details class="benchmark-info report-raw" ' + (!measured ? "open" : "") + "><summary>Layout optimization</summary>" + optimizationMarkup() + "</details>");
+    const shared = measured && t4?.qualified && mission.industrial && !mission.logistics && mission.lanes && mission.lanes.length > 1 ? t4.diagnostics.sharedProduction() : void 0;
+    reportShell("diagnostics", datasetSelector() + (mission.lanes ? '<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>' + mission.lanes.map((m3, i3) => '<option value="' + i3 + '" ' + (flowLane === i3 ? "selected" : "") + ">D" + (i3 + 1) + " \xB7 " + esc(m3.name) + "</option>").join("") + "</select></div>" : "") + flowWindowSelector(t4) + summary + rejected + (d?.ticks ? '<p class="lab-note" id="flowSample">' + (window2 === void 0 ? "All measured windows \xB7 " + d.ticks + " ticks." : "Window " + (window2 + 1) + " \xB7 measured ticks " + (t4.warmup + window2 * windowTicks + 1) + "\u2013" + (t4.warmup + (window2 + 1) * windowTicks) + "." + (row ? " D" + (row.lane + 1) + " delivered " + t4.allWindows[window2][row.lane] + " / " + row.quota + "." : "")) + " Warm-up is excluded.</p>" : "") + (shared ? '<details class="benchmark-info"><summary>Shared production \xB7 ' + shared.processors + ' math machines (all windows)</summary><div class="reading"><span>Shared mathematical processors</span><b>' + shared.processors + '</b></div><div class="reading"><span>Depots connected to shared processors</span><b>' + shared.depots + " / " + mission.lanes.length + '</b></div><div class="reading"><span>Shared raw sources</span><b>' + shared.sources + "</b></div><p>Measured paths carrying cargo to more than one depot. Each machine is counted once; crossings and logistics devices do not count as mathematical processors. This describes the tested floor, not a target or a proof of optimality.</p></details>" : "") + (t4?.layoutError ? '<div class="output industry-fail">' + esc(t4.layoutError) + "</div>" : "") + (row?.origin ? '<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>' : "") + (measured ? "<h3>" + (deficient ? "Likely causes" : "Flow observations") + "</h3>" + (mission.lanes && flowLane < 0 ? "<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>" : uniqueCauses.length ? (!deficient ? '<p class="lab-note">This measurement meets the quota. Held output or idle equipment may be intentional.</p>' : '<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>') + uniqueCauses.map(causeRow).join("") : !deficient ? "<p>No measured quota failure for this depot in this selection. Held output or idle equipment may be intentional.</p>" : "<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>") + '<div class="actions">' + btn("flowOverlay", flowMode ? "Hide overlay" : "Show on floor", "", "primary") + '</div><details class="benchmark-info report-raw" id="rawFlow" ' + (flowPage > 0 || flowFilter !== "issues" ? "open" : "") + "><summary>Detailed tile measurements \xB7 " + all.length + ' tiles</summary><p class="lab-note">' + d.ticks + ' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p><div class="actions flow-tabs">' + ["issues", "conveyors", "all"].map((f3) => btn("flowFilter-" + f3, { issues: "Machine issues", conveyors: "Belts", all: "All tiles" }[f3], "", "outline " + (flowFilter === f3 ? "chosen" : ""))).join("") + '</div><div class="flow-summary">' + ["fault", "missing", "blocked", "idle", "running"].map((flag2) => '<span style="color:' + flowColors[flag2] + '">' + flowLabels[flag2] + " " + all.filter((m3) => status(m3) === flag2).length + "</span>").join("") + "</div>" + (candidates.length ? candidates.slice(flowPage * pageSize, (flowPage + 1) * pageSize).map(metricRow).join("") : "<p>No matching tiles.</p>") + (pages > 1 ? '<div class="actions">' + (flowPage > 0 ? btn("flowPrev", "Previous", "", "outline") : "") + "<span>Page " + (flowPage + 1) + " / " + pages + "</span>" + (flowPage + 1 < pages ? btn("flowNext", "Next", "", "outline") : "") + "</div>" : "") + "</details>" : (supportsBenchmark(mission) ? "<p>No flow measurements for this unchanged floor and operating condition. Run " + (reportDataset === "load" ? "the load trial" : mission.industrial ? "commissioning" : "a benchmark") + " to trace actual delivery deficits.</p>" : "<p>This order has no continuous production benchmark. Inspect the layout below" + (mission.task ? " or open the batch log" : "") + ".</p>") + (supportsBenchmark(mission) ? btn(testAction, reportDataset === "load" ? "Run " + loadTrialName(mission).toLowerCase() : mission.industrial ? "Commission factory" : "Run benchmark", "", "primary") : "")) + '<details class="benchmark-info report-raw" ' + (!measured ? "open" : "") + "><summary>Layout optimization</summary>" + optimizationMarkup() + "</details>");
     const raw3 = document.getElementById("rawFlow");
     if (raw3 && flowRawOpen) raw3.open = true;
     const picker = document.getElementById("flowScope");
     if (picker) picker.onchange = () => {
       flowLane = Number(picker.value);
+      flowWindowChoice = "auto";
       flowPage = 0;
-      if (flowMode) $("flowHint").textContent = (flowLane >= 0 ? "D" + (flowLane + 1) + " \xB7 " : "") + "Flow overlay \xB7 Hide";
+      flowRawOpen = false;
       flowReport();
     };
+    const windowPicker = document.getElementById("flowWindow");
+    if (windowPicker) windowPicker.onchange = () => {
+      const v3 = windowPicker.value;
+      flowWindowChoice = v3 === "all" || v3 === "auto" ? v3 : Number(v3);
+      flowPage = 0;
+      flowRawOpen = false;
+      flowReport();
+    };
+    if (flowMode) $("flowHint").textContent = flowOverlayLabel();
   }
   function handleFlow(a2) {
     if (a2.startsWith("report-condition-")) {
@@ -12842,6 +12966,16 @@
     const laneAction = /^diagnoseLane(\d+)$/.exec(a2);
     if (laneAction) {
       flowLane = Number(laneAction[1]);
+      flowWindowChoice = "auto";
+      flowPage = 0;
+      flowRawOpen = false;
+      flowReport();
+      return true;
+    }
+    const windowAction = /^diagnoseWindow(\d+)-(\d+)$/.exec(a2);
+    if (windowAction) {
+      flowLane = Number(windowAction[1]);
+      flowWindowChoice = Number(windowAction[2]);
       flowPage = 0;
       flowRawOpen = false;
       flowReport();
@@ -12876,7 +13010,7 @@
         flowMode = true;
         hide();
         $("flowHint").hidden = false;
-        $("flowHint").textContent = (flowLane >= 0 ? "D" + (flowLane + 1) + " \xB7 " : "") + "Flow overlay \xB7 Hide";
+        $("flowHint").textContent = flowOverlayLabel();
       }
       return true;
     }
@@ -12885,7 +13019,7 @@
       if (!metric || !c6) return true;
       flowMode = true;
       $("flowHint").hidden = false;
-      $("flowHint").textContent = (flowLane >= 0 ? "D" + (flowLane + 1) + " \xB7 " : "") + "Flow overlay \xB7 Hide";
+      $("flowHint").textContent = flowOverlayLabel();
       hide();
       closeInspect();
       cam.s = Math.min(75, Math.max(45, innerWidth / 10));
@@ -13012,7 +13146,7 @@
       }).join("") : "";
       const result = r3.worst !== void 0 ? '<small class="industry-window ' + (r3.deficit || r3.rejection || r3.origin ? "bad" : "good") + '">Lowest: ' + r3.worst + " / " + r3.quota + " \xB7 window " + (r3.worstWindow + 1) + (r3.deficit ? " \xB7 deficit " + r3.deficit : "") + (r3.rejection ? " \xB7 " + r3.rejection + " rejected" : "") + "</small>" : "";
       const liveMetric = r3.worst !== void 0 ? quotaRate(r3.worst) + " / " + quotaRate(r3.quota) : r3.live !== void 0 ? quotaRate(r3.live) + " / " + quotaRate(r3.quota) : "\u2014 / " + quotaRate(r3.quota);
-      return '<section class="report-depot ' + (r3.priority === 0 ? "deficit" : r3.priority === 1 ? "live-deficit" : "") + '" data-lane="' + i3 + '" data-priority="' + r3.priority + '">' + btn("jump" + i3, "<b>D" + (i3 + 1) + "</b><span>" + esc(m3.name) + esc(change) + "<small>" + goalHTML(m3) + "</small>" + (r3.live !== void 0 ? '<span class="industry-rate-track"><i style="width:' + Math.min(100, 100 * r3.live / Math.max(1, r3.quota)) + '%"></i></span><small class="industry-window ' + (good ? "good" : "bad") + '">Live: ' + quotaRate(r3.live) + "/min" + (r3.liveRejection ? " \xB7 " + r3.liveRejection + " rejected" : "") + "</small>" : "") + result + originResults + '</span><em class="' + (r3.worst !== void 0 ? r3.priority === 0 ? "bad" : "good" : r3.live !== void 0 ? good ? "good" : "bad" : "") + '">' + liveMetric + "<small>/min \xB7 " + (r3.worst !== void 0 ? "worst" : r3.live !== void 0 ? "live" : "target") + "</small></em>", "", "level industry-lane " + (focusLane === i3 ? "chosen" : "")) + (r3.priority < 2 || t4 ? '<div class="depot-actions">' + (r3.priority === 0 ? '<span class="bad">Measured issue</span>' : r3.priority === 1 ? '<span class="bad">' + (r3.liveRejection ? "Live rejections" : "Live below quota") + "</span>" : '<span class="good">At target</span>') + btn("diagnoseLane" + i3, "Diagnose D" + (i3 + 1), "", "outline") + "</div>" : "") + (r3.worst !== void 0 ? '<details class="depot-windows"><summary>All measured windows</summary><div>' + t4.allWindows.map((w2, j) => '<span class="' + (w2[i3] < r3.quota ? "bad" : "good") + '">' + (j + 1) + ": " + w2[i3] + "</span>").join("") + "</div></details>" : "") + "</section>";
+      return '<section class="report-depot ' + (r3.priority === 0 ? "deficit" : r3.priority === 1 ? "live-deficit" : "") + '" data-lane="' + i3 + '" data-priority="' + r3.priority + '">' + btn("jump" + i3, "<b>D" + (i3 + 1) + "</b><span>" + esc(m3.name) + esc(change) + "<small>" + goalHTML(m3) + "</small>" + (r3.live !== void 0 ? '<span class="industry-rate-track"><i style="width:' + Math.min(100, 100 * r3.live / Math.max(1, r3.quota)) + '%"></i></span><small class="industry-window ' + (good ? "good" : "bad") + '">Live: ' + quotaRate(r3.live) + "/min" + (r3.liveRejection ? " \xB7 " + r3.liveRejection + " rejected" : "") + "</small>" : "") + result + originResults + '</span><em class="' + (r3.worst !== void 0 ? r3.priority === 0 ? "bad" : "good" : r3.live !== void 0 ? good ? "good" : "bad" : "") + '">' + liveMetric + "<small>/min \xB7 " + (r3.worst !== void 0 ? "worst" : r3.live !== void 0 ? "live" : "target") + "</small></em>", "", "level industry-lane " + (focusLane === i3 ? "chosen" : "")) + (r3.priority < 2 || t4 ? '<div class="depot-actions">' + (r3.priority === 0 ? '<span class="bad">Measured issue</span>' : r3.priority === 1 ? '<span class="bad">' + (r3.liveRejection ? "Live rejections" : "Live below quota") + "</span>" : '<span class="good">At target</span>') + btn("diagnoseLane" + i3, "Diagnose D" + (i3 + 1), "", "outline") + "</div>" : "") + (r3.worst !== void 0 ? '<details class="depot-windows"><summary>All measured windows</summary><div>' + t4.allWindows.map((w2, j) => btn("diagnoseWindow" + i3 + "-" + j, j + 1 + ": " + w2[i3], "Inspect D" + (i3 + 1) + " \xB7 window " + (j + 1), "window-chip " + (w2[i3] < r3.quota ? "bad" : "good"))).join("") + "</div></details>" : "") + "</section>";
     };
     const brief = (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + totalRate + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i3) => '<div class="reading"><span>S' + (i3 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? "<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. At least 12 consecutive windows are tested.</p>" : "") + "<p>" + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 12 consecutive 60-tick windows on non-freight factories, extended to 24 if a passing factory has no proven cycle (standard commissioning). Freight checks 3 windows in each operating regime. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>";
     reportShell(

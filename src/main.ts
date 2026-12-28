@@ -15,7 +15,7 @@ import {analyzeOptimization} from './optimization-report';
 import { technologies, logisticsLicences, licenceAllowed, researchRefund, researchWallet, researchBreakdown, researchEarned, researchSpent, researchBalance, researchProblem, buyResearch, researchComplete, technologyModeFor, technologyModeText, technologyAllowed, machineTechnology, arrayAllowed, type TechnologyMode, type Research } from './research';
 import { growthId, growthSlot, growthOrders, growthStages, validGrowthStage, growthFloor, growSite, recordMilestone, reviewMilestone, reviewSlot, type GrowthProgress } from './growth';
 import { type Blueprint, blueprintArray, blueprintCells, blueprintLimit, blueprintRestriction, createBlueprint, dimensions, normalizeBlock, pasteBlock, rotateBlock, validBlueprints } from './blueprints';
-import { type FlowMetric, type FlowCause, flowRank, rankDepots } from './diagnostics';
+import { type FlowMetric, type FlowCause, flowRank, rankDepots, weakestDiagnosticWindow } from './diagnostics';
 import { type EngineeringArchive, archiveEngineering, betterIndustrialRate, distinctions, engineeringGoals, reserveScore, reserveQuotas, sourceCount } from './engineering';
 import { controlGroups, controlIds, controlUnlocked, controlSetting, modeCount, statefulIds } from './control';
 import { industrialProjects, industrialOrders, industrialUnlocked } from './industrial';
@@ -169,7 +169,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.8';
+const version = '6.3.9';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -2207,18 +2207,53 @@ function handleEngineering(a:string){
 // Diagnostics are transient and refer to an immutable benchmark snapshot.
 // Any edit or new order invalidates them, never painting obsolete metrics.
 let flowPage=0,flowRawOpen=false,flowHighlights:FlowCause[]=[];
+let flowWindowChoice:'auto'|'all'|number='auto';
 let flowMode=false,flowLane=-1,flowFilter:'issues'|'all'|'conveyors'='issues';
 const flowLabels={fault:'Error',missing:'Missing input',blocked:'Back-pressure',idle:'No output',running:'Transferring'};
 const flowColors={fault:'#b52a25',missing:'#6e459d',blocked:'#e48828',idle:'#53697b',running:'#23866c'};
-function clearFlowOverlay(){flowMode=false;flowLane=-1;flowPage=0;flowRawOpen=false;flowHighlights=[];$('flowHint').hidden=true;}
-function flowData(){return reportTest()?.diagnostics;}
+function clearFlowOverlay(){flowMode=false;flowLane=-1;flowWindowChoice='auto';flowPage=0;flowRawOpen=false;flowHighlights=[];$('flowHint').hidden=true;}
+function windowOriginDeficit(t:ProductionTest,window:number,lane:number){
+  const min=t.mission.logistics?.customers[lane]?.minimum;
+  return Object.entries(min??{}).reduce((sum,[o,n])=>sum+Math.max(0,n-(t.origins[window]?.[lane]?.[+o]??0)),0);
+}
+function automaticFlowWindow(t:ProductionTest){
+  if(flowLane<0||!t.mission.industrial)return;
+  const lane=flowLane,windows=t.allWindows;
+  return weakestDiagnosticWindow(windows.map(w=>w[lane]),t.mission.industrial.quotas[lane],
+    windows.map((_,i)=>t.rejectedInWindow(i,lane)),windows.map((_,i)=>windowOriginDeficit(t,i,lane)));
+}
+function activeFlowWindow(t=reportTest()){
+  if(!t?.diagnostics?.windowCount||flowWindowChoice==='all')return;
+  const n=flowWindowChoice==='auto'?automaticFlowWindow(t):flowWindowChoice;
+  if(n!==undefined&&n>=0&&n<t.diagnostics.windowCount)return n;
+}
+function flowData(t=reportTest()){
+  const index=activeFlowWindow(t);
+  return index===undefined?t?.diagnostics:t?.diagnostics?.windowAt(index);
+}
+function flowOverlayLabel(){
+  const index=activeFlowWindow();
+  return (flowLane>=0?'D'+(flowLane+1)+' · ':'')+(index!==undefined?'W'+(index+1)+' · ':'')+'Flow overlay · Hide';
+}
+function flowWindowSelector(t?:ProductionTest){
+  const d=t?.diagnostics;if(!t||!d?.windowCount)return '';
+  const automatic=automaticFlowWindow(t);
+  const windows=t.allWindows.slice(0,d.windowCount);
+  return '<div class="report-picker"><label for="flowWindow">Measurement</label><select id="flowWindow">'+
+    '<option value="auto" '+(flowWindowChoice==='auto'?'selected':'')+'>Auto · '+(automatic===undefined?'all windows':'window '+(automatic+1))+'</option>'+
+    '<option value="all" '+(flowWindowChoice==='all'?'selected':'')+'>All '+windows.length+' windows</option>'+
+    windows.map((w,i)=>'<option value="'+i+'" '+(flowWindowChoice===i?'selected':'')+'>Window '+(i+1)+(flowLane>=0?' · '+w[flowLane]+(t.mission.industrial?' / '+t.mission.industrial.quotas[flowLane]:''):'')+'</option>').join('')+'</select></div>';
+}
 function flowReport(){
-  const t=reportTest(),d=flowData();
+  const t=reportTest();
   if(!mission.lanes)flowLane=-1;else if(flowLane>=mission.lanes.length)flowLane=-1;
+  const window=activeFlowWindow(t),d=flowData(t);
   const selectedLane=mission.lanes?flowLane:0,scope=flowLane>=0&&d?d.scope(flowLane):undefined;
   const rows=mission.industrial?reportDepots(t):[];
   const row=rows.find(r=>r.lane===selectedLane);
-  const deficient=row?row.priority===0:!!t&&(selectedLane<0?!t.operationQualified:(t.counts[selectedLane]<mission.count||!!t.rejectedByLane[selectedLane]));
+  const deficient=row?window!==undefined&&t?
+    t.allWindows[window][row.lane]<row.quota||!!t.rejectedInWindow(window,row.lane)||!!windowOriginDeficit(t,window,row.lane):
+    row.priority===0:!!t&&(selectedLane<0?!t.operationQualified:(t.counts[selectedLane]<mission.count||!!t.rejectedByLane[selectedLane]));
   const status=(m:FlowMetric)=>d!.status(m,flowLane);
   const all=d&&d.ticks?[...d.metrics.values()].filter(m=>!scope||scope.has(key(m.x,m.y))):[];
   const candidates=all.filter(m=>flowFilter==='all'||(flowFilter==='conveyors'?['belt','cross','tunnelIn','tunnelOut'].includes(m.id):!['belt','cross'].includes(m.id)&&status(m)!=='running'))
@@ -2229,28 +2264,30 @@ function flowReport(){
     const flag=status(m),{sent,blocked}=d!.scopedCounts(m,flowLane),out=Math.round(sent*60000/(350*d!.ticks)),held=Math.round(100*blocked/d!.ticks);
     return btn('flowAt'+m.x+','+m.y,locate(m.x,m.y,m.id)+'<span>'+esc(catalog[m.id][0])+' · '+m.x+', '+m.y+'<small>'+esc(m.error??(m.missing?m.missing+' input(s) missing':out+'/min out · '+held+'% held'+(m.busy?' · '+Math.round(100*m.busy/d!.ticks)+'% processing':'')))+'</small></span><em style="color:'+flowColors[flag]+'">'+flowLabels[flag]+'</em>','','level flow-row');
   };
-  const causes=deficient&&d?.ticks&&(!mission.lanes||flowLane>=0)?d.causes(selectedLane):[];
+  const causes=(deficient||window!==undefined)&&d?.ticks&&(!mission.lanes||flowLane>=0)?d.causes(selectedLane):[];
   const uniqueCauses=causes.filter((c,i)=>i===0||!(c.kind==='supply'&&causes.slice(0,i).filter(v=>v.kind==='supply').length>=3)).slice(0,8);
   flowHighlights=uniqueCauses;
   const causeRow=(c:FlowCause)=>btn('flowAt'+c.x+','+c.y,locate(c.x,c.y,c.id)+'<span><b>'+esc(c.title)+'</b><small>'+esc(catalog[c.id][0])+' · '+c.x+', '+c.y+'</small><small>'+esc(c.detail)+'</small></span><em class="'+(c.observed?'cause-observed':'cause-possible')+'">'+(c.observed?'Observed':'Possible')+'</em>','','level flow-row cause-row');
   const rejection=t&&selectedLane>=0?t.rejectedByLane[selectedLane]??0:0;
-  const rejected=rejection?'<div class="output industry-fail"><b>D'+(selectedLane+1)+' · '+rejection+' rejected shipments</b><br>'+esc(t!.rejectionReason[selectedLane])+' (includes warm-up).</div>':'';
+  const warmupRejections=rejection?t!.allWindows.reduce((n,_,i)=>n-t!.rejectedInWindow(i,selectedLane),rejection):0;
+  const rejected=rejection?'<div class="output industry-fail"><b>D'+(selectedLane+1)+' · '+rejection+' rejected shipments in test</b><br>'+esc(t!.rejectionReason[selectedLane])+'. Warm-up: '+warmupRejections+' · Measured: '+(rejection-warmupRejections)+'.'+(window!==undefined?' Selected window: '+t!.rejectedInWindow(window,selectedLane)+' rejected.':'')+'</div>':'';
   const summary=row?'<div class="diagnostic-focus '+(row.priority===0?'industry-fail':'')+'"><b>D'+(row.lane+1)+' · '+esc(mission.lanes![row.lane].name)+'</b>'+
     (row.worst!==undefined?'<small>Worst window '+(row.worstWindow!+1)+' · '+row.worst+' / '+row.quota+' required'+(row.deficit?' · deficit '+row.deficit:'')+'</small>':'<small>No measured window for this condition.</small>')+
     btn('jump'+row.lane,'Locate depot','','outline')+'</div>':'';
   const testAction=reportDataset==='load'?'loadTrialRun':'benchmark';
   const measured=!!d?.ticks;
-  const shared=measured&&t?.qualified&&mission.industrial&&!mission.logistics&&mission.lanes&&mission.lanes.length>1?d!.sharedProduction():undefined;
+  const shared=measured&&t?.qualified&&mission.industrial&&!mission.logistics&&mission.lanes&&mission.lanes.length>1?t.diagnostics!.sharedProduction():undefined;
   reportShell('diagnostics',datasetSelector()+
     (mission.lanes?'<div class="report-picker"><label for="flowScope">Trace to depot</label><select id="flowScope"><option value="-1">Entire factory</option>'+mission.lanes.map((m,i)=>'<option value="'+i+'" '+(flowLane===i?'selected':'')+'>D'+(i+1)+' · '+esc(m.name)+'</option>').join('')+'</select></div>':'')+
-    summary+rejected+
-    (shared?'<details class="benchmark-info"><summary>Shared production · '+shared.processors+' math machines</summary><div class="reading"><span>Shared mathematical processors</span><b>'+shared.processors+'</b></div><div class="reading"><span>Depots connected to shared processors</span><b>'+shared.depots+' / '+mission.lanes!.length+'</b></div><div class="reading"><span>Shared raw sources</span><b>'+shared.sources+'</b></div><p>Measured paths carrying cargo to more than one depot. Each machine is counted once; crossings and logistics devices do not count as mathematical processors. This describes the tested floor, not a target or a proof of optimality.</p></details>':'')+
+    flowWindowSelector(t)+summary+rejected+
+    (d?.ticks?'<p class="lab-note" id="flowSample">'+(window===undefined?'All measured windows · '+d.ticks+' ticks.': 'Window '+(window+1)+' · measured ticks '+(t!.warmup+window*windowTicks+1)+'–'+(t!.warmup+(window+1)*windowTicks)+'.'+(row?' D'+(row.lane+1)+' delivered '+t!.allWindows[window][row.lane]+' / '+row.quota+'.':''))+' Warm-up is excluded.</p>':'')+
+    (shared?'<details class="benchmark-info"><summary>Shared production · '+shared.processors+' math machines (all windows)</summary><div class="reading"><span>Shared mathematical processors</span><b>'+shared.processors+'</b></div><div class="reading"><span>Depots connected to shared processors</span><b>'+shared.depots+' / '+mission.lanes!.length+'</b></div><div class="reading"><span>Shared raw sources</span><b>'+shared.sources+'</b></div><p>Measured paths carrying cargo to more than one depot. Each machine is counted once; crossings and logistics devices do not count as mathematical processors. This describes the tested floor, not a target or a proof of optimality.</p></details>':'')+
     (t?.layoutError?'<div class="output industry-fail">'+esc(t.layoutError)+'</div>':'')+
     (row?.origin?'<div class="output industry-fail">Origin-specific quota failed for this depot. Check its incoming freight streams and required origin mix.</div>':'')+
     (measured?'<h3>'+(deficient?'Likely causes':'Flow observations')+'</h3>'+
       (mission.lanes&&flowLane<0?'<p>Choose an affected depot to trace the exact incoming line and any blocked shared branch.</p>':
-        !deficient?'<p>No measured quota failure for this depot. Held output or idle equipment may be intentional.</p>':
-        uniqueCauses.length?'<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>'+uniqueCauses.map(causeRow).join(''):
+        uniqueCauses.length?(!deficient?'<p class="lab-note">This measurement meets the quota. Held output or idle equipment may be intentional.</p>':'<p class="lab-note">Observed evidence does not establish a unique cause. Possible findings need investigation.</p>')+uniqueCauses.map(causeRow).join(''):
+        !deficient?'<p>No measured quota failure for this depot in this selection. Held output or idle equipment may be intentional.</p>':
         '<p>No single equipment fault was established. Check the delivered values, required origins, schedules and the measured flow below.</p>')+
       '<div class="actions">'+btn('flowOverlay',flowMode?'Hide overlay':'Show on floor','','primary')+'</div>'+
       '<details class="benchmark-info report-raw" id="rawFlow" '+(flowPage>0||flowFilter!=='issues'?'open':'')+'><summary>Detailed tile measurements · '+all.length+' tiles</summary><p class="lab-note">'+d!.ticks+' measured ticks. Crossing channels are scoped independently. Held cargo is an observation, not necessarily a fault.</p>'+
@@ -2263,7 +2300,10 @@ function flowReport(){
     '<details class="benchmark-info report-raw" '+(!measured?'open':'')+'><summary>Layout optimization</summary>'+optimizationMarkup()+'</details>');
   const raw=document.getElementById('rawFlow') as HTMLDetailsElement|null;if(raw&&flowRawOpen)raw.open=true;
   const picker=document.getElementById('flowScope') as HTMLSelectElement|null;
-  if(picker)picker.onchange=()=>{flowLane=Number(picker.value);flowPage=0;if(flowMode)$('flowHint').textContent=(flowLane>=0?'D'+(flowLane+1)+' · ':'')+'Flow overlay · Hide';flowReport();};
+  if(picker)picker.onchange=()=>{flowLane=Number(picker.value);flowWindowChoice='auto';flowPage=0;flowRawOpen=false;flowReport();};
+  const windowPicker=document.getElementById('flowWindow') as HTMLSelectElement|null;
+  if(windowPicker)windowPicker.onchange=()=>{const v=windowPicker.value;flowWindowChoice=v==='all'||v==='auto'?v:Number(v);flowPage=0;flowRawOpen=false;flowReport();};
+  if(flowMode)$('flowHint').textContent=flowOverlayLabel();
 }
 function handleFlow(a:string){
   if(a.startsWith('report-condition-')){
@@ -2273,19 +2313,21 @@ function handleFlow(a:string){
   if(a==='report-records'){benchmarkRun++;recordsReport();return true;}
   if(a==='report-diagnostics'||a==='flowReport'){benchmarkRun++;if(flowLane<0&&mission.industrial)flowLane=reportDepots().find(r=>r.priority===0)?.lane??-1;flowReport();return true;}
   const laneAction=/^diagnoseLane(\d+)$/.exec(a);
-  if(laneAction){flowLane=Number(laneAction[1]);flowPage=0;flowRawOpen=false;flowReport();return true;}
+  if(laneAction){flowLane=Number(laneAction[1]);flowWindowChoice='auto';flowPage=0;flowRawOpen=false;flowReport();return true;}
+  const windowAction=/^diagnoseWindow(\d+)-(\d+)$/.exec(a);
+  if(windowAction){flowLane=Number(windowAction[1]);flowWindowChoice=Number(windowAction[2]);flowPage=0;flowRawOpen=false;flowReport();return true;}
   if(a==='flowPrev'||a==='flowNext'){flowPage+=a==='flowNext'?1:-1;flowRawOpen=true;flowReport();return true;}
   if(a.startsWith('flowFilter-')){const f=a.slice(11);if(f==='issues'||f==='all'||f==='conveyors')flowFilter=f;flowPage=0;flowRawOpen=true;flowReport();return true;}
   if(a==='flowOff'){flowMode=false;$('flowHint').hidden=true;return true;}
   if(a==='flowOverlay'){
     if(!flowData())return true;
-    if(flowMode){flowMode=false;$('flowHint').hidden=true;flowReport();}else{flowMode=true;hide();$('flowHint').hidden=false;$('flowHint').textContent=(flowLane>=0?'D'+(flowLane+1)+' · ':'')+'Flow overlay · Hide';}
+    if(flowMode){flowMode=false;$('flowHint').hidden=true;flowReport();}else{flowMode=true;hide();$('flowHint').hidden=false;$('flowHint').textContent=flowOverlayLabel();}
     return true;
   }
   if(a.startsWith('flowAt')){
     const [x,y]=a.slice(6).split(',').map(Number),metric=flowData()?.metrics.get(key(x,y)),c=find({x,y});
     if(!metric||!c)return true;
-    flowMode=true;$('flowHint').hidden=false;$('flowHint').textContent=(flowLane>=0?'D'+(flowLane+1)+' · ':'')+'Flow overlay · Hide';
+    flowMode=true;$('flowHint').hidden=false;$('flowHint').textContent=flowOverlayLabel();
     hide();closeInspect();cam.s=Math.min(75,Math.max(45,innerWidth/10));
     const top=$('order').getBoundingClientRect().bottom+10,bottom=$('zoom').getBoundingClientRect().top-10;
     cam.x=innerWidth*.58-x*cam.s;cam.y=(bottom>top?(top+bottom)/2:innerHeight*.53)-y*cam.s;
@@ -2394,7 +2436,7 @@ function industrialReport(){
       btn('jump'+i,'<b>D'+(i+1)+'</b><span>'+esc(m.name)+esc(change)+'<small>'+goalHTML(m)+'</small>'+
         (r.live!==undefined?'<span class="industry-rate-track"><i style="width:'+Math.min(100,100*r.live/Math.max(1,r.quota))+'%"></i></span><small class="industry-window '+(good?'good':'bad')+'">Live: '+quotaRate(r.live)+'/min'+(r.liveRejection?' · '+r.liveRejection+' rejected':'')+'</small>':'')+result+originResults+
         '</span><em class="'+(r.worst!==undefined?(r.priority===0?'bad':'good'):r.live!==undefined?(good?'good':'bad'):'')+'">'+liveMetric+'<small>/min · '+(r.worst!==undefined?'worst':r.live!==undefined?'live':'target')+'</small></em>','','level industry-lane '+(focusLane===i?'chosen':''))+
-      ((r.priority<2||t)?'<div class="depot-actions">'+(r.priority===0?'<span class="bad">Measured issue</span>':r.priority===1?'<span class="bad">'+(r.liveRejection?'Live rejections':'Live below quota')+'</span>':'<span class="good">At target</span>')+btn('diagnoseLane'+i,'Diagnose D'+(i+1),'','outline')+'</div>':'')+(r.worst!==undefined?'<details class="depot-windows"><summary>All measured windows</summary><div>'+t!.allWindows.map((w,j)=>'<span class="'+(w[i]<r.quota?'bad':'good')+'">'+(j+1)+': '+w[i]+'</span>').join('')+'</div></details>':'')+'</section>';
+      ((r.priority<2||t)?'<div class="depot-actions">'+(r.priority===0?'<span class="bad">Measured issue</span>':r.priority===1?'<span class="bad">'+(r.liveRejection?'Live rejections':'Live below quota')+'</span>':'<span class="good">At target</span>')+btn('diagnoseLane'+i,'Diagnose D'+(i+1),'','outline')+'</div>':'')+(r.worst!==undefined?'<details class="depot-windows"><summary>All measured windows</summary><div>'+t!.allWindows.map((w,j)=>btn('diagnoseWindow'+i+'-'+j,(j+1)+': '+w[i],'Inspect D'+(i+1)+' · window '+(j+1),'window-chip '+(w[i]<r.quota?'bad':'good'))).join('')+'</div></details>':'')+'</section>';
   };
   const brief=(mission.logistics?'<p>'+esc(mission.logistics.brief)+'</p><div class="output">Total target: '+totalRate+' / 60 ticks. '+(mission.logistics.bounds?'Protected areas and site borders are fixed.':'')+'</div>'+
     (mission.logistics.sources.length?'<details class="benchmark-info"><summary>Supply schedules</summary>'+mission.logistics.sources.map((s,i)=>'<div class="reading"><span>S'+(i+1)+' · '+s.pattern+'</span><b>'+rate60(s.pattern)+'/60 ticks</b></div>').join('')+'<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>':'')+freightRegimeRules():mission.foundry?'<p>'+esc(mission.foundry.brief)+'</p>':'')+

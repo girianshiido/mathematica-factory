@@ -139,7 +139,8 @@ export class ProductionTest {
   readonly regimeTests:ProductionTest[];
   private phase=0;
   private periodicity?:Periodicity;
-  private snapshots=new Map<number,number[][]>();
+  private rejectedWindows=new Map<number,number[]>();
+  rejectedInWindow(window:number,lane:number){return this.rejectedWindows.get(window)?.[lane]??0;}
   private period=0;
   /** A verified repeated state with all intervening quota windows passing. */
   get periodicWindows(){return this.qualified?this.period:0;}
@@ -156,6 +157,11 @@ export class ProductionTest {
     // Count a comparable 180-tick sample, then optional stability windows.
     this.factory=new Factory(cells,mission,(ok,_v,lane)=>{
       if(!ok){this.rejected++;this.rejectedByLane[lane]++;
+        if(this.factory.time>this.warmup){
+          const window=Math.floor((this.factory.time-this.warmup-1)/windowTicks);
+          const counts=this.rejectedWindows.get(window)??this.counts.map(()=>0);
+          counts[lane]++;this.rejectedWindows.set(window,counts);
+        }
         const reason=this.factory.freight?.lastIssue??((mission.lanes?.[lane]??mission).cycle?'Wrong term or order':'Wrong object');
         this.rejectionReason[lane]=reason;
         if(this.factory.freight)this.freightError=reason;}
@@ -193,7 +199,10 @@ export class ProductionTest {
       return;
     }
     this.factory.step();
-    if(this.factory.time>this.warmup)this.diagnostics?.sample();
+    if(this.factory.time>this.warmup&&this.diagnostics){
+      this.diagnostics.sample();
+      if((this.factory.time-this.warmup)%windowTicks===0)this.diagnostics.captureWindow();
+    }
     if(this.periodicity&&this.factory.time>=this.warmup&&(this.factory.time-this.warmup)%windowTicks===0)this.checkPeriod();
     if(this.factory.time>=this.warmup+this.measurementTicks){
       // A passed short sample without an exact cycle is not a proof of
@@ -215,10 +224,10 @@ export class ProductionTest {
       const period=elapsed-prior;
       this.period=period;
       const remaining=windows.length-elapsed;
-      const snapshot=this.snapshots.get(prior);
+
       // A repeated exact state makes whole subsequent cycles identical.
       // Replicate only complete cycles and their measured diagnostic totals.
-      if(this.accelerate&&remaining>0&&remaining%period===0&&(!this.diagnostics||snapshot)){
+      if(this.accelerate&&remaining>0&&remaining%period===0&&(!this.diagnostics||this.diagnostics.windowCount===elapsed)){
         for(let i=elapsed;i<windows.length;i++){
           const source=windows[prior+(i-elapsed)%period];
           for(let lane=0;lane<source.length;lane++){
@@ -227,7 +236,7 @@ export class ProductionTest {
           }
         }
         const ticks=remaining*windowTicks;
-        if(snapshot)this.diagnostics!.repeat(snapshot,remaining/period,ticks);
+        this.diagnostics?.repeatWindows(prior,elapsed,remaining/period);
         for(const n of this.factory.nodeList){
           if(n.readyAt!==undefined)n.readyAt+=ticks;
           if(n.tick!==undefined)n.tick+=ticks;
@@ -238,7 +247,7 @@ export class ProductionTest {
         this.factory.time+=ticks;
       }
     }
-    if(this.diagnostics)this.snapshots.set(elapsed,this.diagnostics.snapshot());
+
   }
   // Individual operating condition, distinct from the aggregate freight
   // commissioning verdict. This does not change certification criteria.

@@ -4,7 +4,7 @@ import { pulse } from './logistics';
 // Measurements are observations, not a proof of the unique mathematical
 // bottleneck. Ports have separate counters, including independent crossings.
 export type FlowMetric={x:number;y:number;id:string;sent:number;blocked:number;busy:number;active:number;faults:number;error?:string;missing:number;ports:number;outletSent:number[];held:number[];waiting:number[];service:number};
-export type FlowCauseKind='fault'|'missing'|'outlet'|'service'|'processing'|'starvation'|'supply'|'congestion';
+export type FlowCauseKind='fault'|'missing'|'outlet'|'dual'|'service'|'processing'|'starvation'|'supply'|'congestion';
 export type FlowCause={x:number;y:number;id:string;kind:FlowCauseKind;observed:boolean;title:string;detail:string};
 type Vertex={id:string;n:Node;m:FlowMetric;exit?:number;prev:Vertex[];next:Map<number,Vertex>};
 type Trace={upstream:Set<Vertex>;related:Set<Vertex>;tiles:Set<string>;crossings:Map<string,number[]>;causes:FlowCause[]};
@@ -16,13 +16,30 @@ export type SharedProduction={processors:number;sources:number;depots:number};
 
 const optionalInputs=new Set(['merger','priorityMerger','multiplexer','buffer','delay','pipeline']);
 const sides=['right','bottom','left','top'];
-const causeRank:Record<FlowCauseKind,number>={fault:0,missing:1,outlet:2,service:3,processing:4,starvation:5,supply:7,congestion:6};
+const causeRank:Record<FlowCauseKind,number>={fault:0,missing:1,outlet:2,dual:3,service:4,processing:5,starvation:6,supply:8,congestion:7};
+const metricFields=['sent','blocked','busy','active','faults','service'] as const;
+const metricPorts=['outletSent','held','waiting'] as const;
+const metricWidth=18;
+type WindowMetrics={values:Uint16Array;errors:Map<number,string>;ticks:number};
+function readCounter(m:FlowMetric,i:number){return i<6?m[metricFields[i]]:m[metricPorts[Math.floor((i-6)/4)]][(i-6)%4];}
+function writeCounter(m:FlowMetric,i:number,n:number){if(i<6)m[metricFields[i]]=n;else m[metricPorts[Math.floor((i-6)/4)]][(i-6)%4]=n;}
+
 export class FlowDiagnostics {
   readonly metrics=new Map<string,FlowMetric>();
   ticks=0;
   private pairs:{n:Node;m:FlowMetric;service?:string}[]=[];
   private graph?:{vertices:Map<string,Vertex>;hubs:Map<number,Vertex>};
   private traces=new Map<number,Trace>();
+  // Store measured deltas, not full cumulative snapshots or a factory per
+  // window. Six scalar and twelve port counters fit in 36 bytes per tile.
+  // Exact repeated periods reuse the same immutable window data.
+  private windows:WindowMetrics[]=[];
+  private previous?:Uint32Array;
+  private previousTick=0;
+  private windowErrors=new Map<number,string>();
+  private selected?:{index:number;view:FlowDiagnostics};
+  get windowCount(){return this.windows.length;}
+
   constructor(readonly factory:Factory){
     for(const n of factory.nodes.values()){
       const missing=n.id==='cross'?0:n.id==='multiplexer'?Number(!n.inlets.includes((n.dir+1)%4))+Number(!n.inlets.some(d=>d===(n.dir+3)%4||d===(n.dir+2)%4)):['merger','priorityMerger'].includes(n.id)?+(n.inlets.length===0):Math.max(0,factory.arity(n)-n.inlets.length);
@@ -35,7 +52,8 @@ export class FlowDiagnostics {
     this.ticks++;
     for(const move of this.factory.moves){const m=this.metrics.get(key(move.x,move.y))!;m.sent++;m.outletSent[move.d]++;}
     const now=this.factory.time;
-    for(const {n,m,service} of this.pairs){
+    for(let i=0;i<this.pairs.length;i++){
+      const {n,m,service}=this.pairs[i];
       if(this.factory.headless&&n.transferTick===now){
         m.sent+=n.transferCount!;
         const mask=n.transferMask??0;for(let d=0;d<4;d++)if(mask&(1<<d))m.outletSent[d]++;
@@ -51,19 +69,49 @@ export class FlowDiagnostics {
         for(const d of n.inlets)if(!n.input.has(d))m.waiting[d]++;
       }
       if(service&&n.input.size&&!pulse(service,now))m.service++;
-      if(n.err){m.faults++;m.error=n.err;}
+      if(n.err){m.faults++;m.error=n.err;this.windowErrors.set(i,n.err);}
     }
     this.traces.clear();
   }
-  snapshot(){return this.pairs.map(({m})=>[m.sent,m.blocked,m.busy,m.active,m.faults,m.service,...m.outletSent,...m.held,...m.waiting]);}
-  repeat(snapshot:number[][],repeats:number,ticks:number){
-    const fields=['sent','blocked','busy','active','faults','service'] as const;
-    this.pairs.forEach(({m},i)=>{
-      const before=snapshot[i];
-      fields.forEach((f,j)=>{m[f]+=(m[f]-before[j])*repeats;});
-      [m.outletSent,m.held,m.waiting].forEach((a,k)=>a.forEach((v,d)=>{a[d]+=(v-before[6+k*4+d])*repeats;}));
-    });
-    this.ticks+=ticks;this.traces.clear();
+  captureWindow(){
+    const values=new Uint16Array(this.pairs.length*metricWidth);
+    const previous=this.previous??=new Uint32Array(values.length);
+    for(let i=0;i<this.pairs.length;i++)for(let j=0;j<metricWidth;j++){
+      const k=i*metricWidth+j,n=readCounter(this.pairs[i].m,j);
+      values[k]=n-previous[k];previous[k]=n;
+    }
+    this.windows.push({values,errors:this.windowErrors,ticks:this.ticks-this.previousTick});
+    this.windowErrors=new Map();this.previousTick=this.ticks;
+  }
+  /** The exact cycle was physically observed. Preserve window order and
+   * carry the same delta counters into both the aggregate and the replay. */
+  repeatWindows(from:number,to:number,repeats:number){
+    const cycle=this.windows.slice(from,to);
+    if(!cycle.length||to!==this.windows.length||!Number.isInteger(repeats)||repeats<0)throw Error('Invalid diagnostic cycle');
+    if(!repeats)return;
+    for(const w of cycle){
+      for(let i=0;i<this.pairs.length;i++)for(let j=0;j<metricWidth;j++){
+        const m=this.pairs[i].m,k=i*metricWidth+j,delta=w.values[k]*repeats;
+        writeCounter(m,j,readCounter(m,j)+delta);
+        if(this.previous)this.previous[k]+=delta;
+      }
+      this.ticks+=w.ticks*repeats;
+    }
+    for(let i=0;i<repeats;i++)this.windows.push(...cycle);
+    this.previousTick=this.ticks;this.traces.clear();
+  }
+  windowAt(index:number):FlowDiagnostics|undefined{
+    const w=this.windows[index];if(!w)return;
+    if(this.selected?.index===index)return this.selected.view;
+    const view=new FlowDiagnostics(this.factory);
+    view.ticks=w.ticks;
+    for(let i=0;i<view.pairs.length;i++){
+      const m=view.pairs[i].m;
+      for(let j=0;j<metricWidth;j++)writeCounter(m,j,w.values[i*metricWidth+j]);
+      m.error=w.errors.get(i);
+      if(m.error===undefined)delete m.error;
+    }
+    this.selected={index,view};return view;
   }
   private topology(){
     if(this.graph)return this.graph;
@@ -116,6 +164,11 @@ export class FlowDiagnostics {
       // does not establish which physical exit was blocked.
       if(n.id!=='overflow')for(const d of v.exit!==undefined?[v.exit]:n.exits)
         if(held(v,d)&&!v.next.has(d))add(v,'outlet',true,'Output has no receiver','The '+sides[d]+' outlet held cargo during '+percent(m.held[d])+' of test ticks.');
+      if(n.id==='dual'){
+        const outlets=n.exits.filter(d=>held(v,d));
+        if(outlets.length)add(v,'dual',true,'Dual Processor waiting for output',
+          outlets.map(d=>(d===n.dir?'First':'Second')+' result · '+sides[d]+' outlet held '+percent(m.held[d])+' of measured ticks').join('; ')+'. A new calculation cannot start while either earlier result is held. Inspect the receiving branch.');
+      }
       const incomingPressure=v.prev.some(p=>[...p.next].some(([d,t])=>t===v&&(held(p,d)||p.n.id==='overflow'&&p.m.blocked>=this.ticks*.2)));
       if(m.busy>=this.ticks*.25&&incomingPressure)add(v,'processing',false,'Processing capacity to inspect',percent(m.busy)+' of ticks spent machining, with held upstream output. This may limit throughput.');
       if(!routing.has(n.id)&&n.id!=='hub'&&!m.missing&&!m.faults&&incomingPressure){
@@ -209,4 +262,16 @@ export function rankDepots(quotas:number[],windows?:number[][],rejected:number[]
     const priority=rejection||origin||deficit?0:liveDeficit||liveRejection?1:2;
     return {lane,quota,worst,worstWindow,rejection,origin,deficit,live:live?.[lane],liveDeficit,liveRejection,priority};
   }).sort((a,b)=>a.priority-b.priority||Number(b.rejection>0)-Number(a.rejection>0)||Number(b.origin>0)-Number(a.origin>0)||b.deficit/Math.max(1,b.quota)-a.deficit/Math.max(1,a.quota)||b.deficit-a.deficit||Number(b.liveRejection>0)-Number(a.liveRejection>0)||b.liveDeficit/Math.max(1,b.quota)-a.liveDeficit/Math.max(1,a.quota)||a.lane-b.lane);
+}
+
+/** Select the actual weakest delivery window. If every delivery quota is
+ * met, prefer an observed rejected shipment or origin-specific deficit.
+ * Warm-up rejections are not silently attributed to a measured window. */
+export function weakestDiagnosticWindow(delivered:number[],quota:number,rejections:number[]=[],originDeficits:number[]=[]):number|undefined{
+  const min=Math.min(...delivered);
+  if(min<quota)return delivered.indexOf(min);
+  const maxRejected=Math.max(0,...rejections);
+  if(maxRejected>0)return rejections.indexOf(maxRejected);
+  const maxOrigin=Math.max(0,...originDeficits);
+  if(maxOrigin>0)return originDeficits.indexOf(maxOrigin);
 }

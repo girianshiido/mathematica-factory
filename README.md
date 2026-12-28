@@ -766,3 +766,31 @@ The touch controls and the existing explicit block tools remain available.
 Free logistics licences are unchanged. Calendar research now grants 1 RP per 10 distinct new daily wins instead of 5; other RP rates are unchanged. New saves begin with 3 hint credits and the revised hint milestones above. Hint prices remain 1/2 credits and hints never penalize stars.
 
 Existing saves keep owned technologies, original purchase prices, existing hint purchases, previously earned hint credits and research income. Each save records a permanent migration checkpoint; only new results count toward the revised calendar and hint milestones. The checkpoint and purchase prices survive export, import and duplication.
+
+### Version 6.3.9 — Diagnose the critical production window
+
+- **Factory report → Diagnostics** automatically selects the lowest-output
+  measured window for a depot below its quota. When output quotas are met,
+  a rejected shipment or origin-specific deficit can select the critical
+  window instead. Warm-up rejections are not silently attributed to a
+  measured window.
+- Choose any measured 60-tick window or the full test in **Measurement**.
+  The window chips in each depot's Production report open its exact
+  diagnostic interval. The report, cause tracing, raw counters and floor
+  overlay use that same interval, including the correct independent crossing
+  channel and the operating condition (normal, load trial or freight
+  regime). Aggregate shared production remains explicitly all-window.
+- A blocked Dual Processor identifies the first or second result, its
+  physical outlet and the fraction of ticks it held cargo. A held output is
+  evidence to inspect, not proof of the unique downstream cause.
+- Window observations use bounded packed counters rather than copies of
+  factories. Exact accelerated cycles reuse the physically observed window
+  records, preserving the measurement of each window. Editing or
+  restarting the tested floor invalidates diagnostics as before; archived
+  best factories, stars, commission criteria, research and saves do not
+  change. Window-level flow observations are session-only, so rerun the
+  measurement after reopening a save.
+- Regression tests reproduce the 3,819-tile tunnel-modified integer Foundry
+  VIII (healthy initial windows followed by a deficit), intermittent
+  back-pressure through a Dual Processor, and equality of accelerated and
+  fully simulated per-window counters.
