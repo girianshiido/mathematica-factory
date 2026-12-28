@@ -2691,3 +2691,10 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
  .audio-control>span {flex-wrap:wrap;}
  .audio-control input[type=range] {height:25px;}
 }
+
+/* Equal-weight choices at the industrial checkpoint. */
+.site-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0;}
+.site-choices>button {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;white-space:normal;min-width:0;gap:5px;padding:10px;overflow-wrap:anywhere;}
+.site-choices strong {display:block;font-size:.95rem;line-height:1.15;}
+.site-choices small {display:block;font-weight:500;line-height:1.25;font-size:.76rem;}
+@media(max-width:350px){.site-choices {grid-template-columns:1fr;}}

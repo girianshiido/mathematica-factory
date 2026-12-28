@@ -8,7 +8,7 @@ import {timingVersion,timingCurrent} from './timing';
 import {validAchievementLedger,validMasteryEvidence} from './achievements';
 import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
-import { validResearch } from './research';
+import { validResearchSave } from './research';
 import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage, reviewSlot } from './growth';
 import { validBlueprints } from './blueprints';
 import { logistics6212Orders,logistics6212Key,Factory, catalog, levels, lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key, resources, filters, daily, classicDaily, type Mission } from './game';
@@ -233,7 +233,7 @@ export function parseBackup(text:string):Backup{
     else if(key==='labels'||key==='compactHUD'||key==='landscapeHUD')valid=typeof value==='boolean';
     else if(key==='graphics')valid=['auto','full','economy'].includes(value);
     else if(key==='minimap')valid=['auto','always','off','hidden'].includes(value);
-    else if(key==='research')valid=validResearch(value);
+    else if(key==='research')valid=validResearchSave(value);
     else if(key==='active')valid=int(value,growthId,levels.length-1);
     else if(key==='lastCampaign')valid=int(value,0,223);
     else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k)||(/^growth-phase-\d+$/.test(k)&&validGrowthStage(Number(k.slice(13)))))&&int(n,0,3));

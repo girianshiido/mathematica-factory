@@ -45,3 +45,11 @@ export function worldRequirement(d:number,foundations:number){
   return foundations<8?'Finish '+name+' foundations · '+foundations+'/8':
     'Commission '+(d<5?'pilot plant 1':'foundry 1')+' · '+name;
 }
+
+/** The expansion preview uses the same quota vectors as commissioning. */
+export function phaseDemandDelta(previous:Mission,next:Mission){
+  const a=previous.industrial?.quotas??[],b=next.industrial?.quotas??[];
+  return {added:b.slice(a.length).map((to,i)=>({lane:a.length+i+1,to})),
+    raised:a.flatMap((from,i)=>b[i]>from?[{lane:i+1,from,to:b[i]}]:[]),
+    previousTotal:a.reduce((s,n)=>s+n,0),nextTotal:b.reduce((s,n)=>s+n,0)};
+}
