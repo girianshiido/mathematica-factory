@@ -1,9 +1,11 @@
-/** Audio is entirely cosmetic. No audio state enters a simulation, score or save. */
+/** Audio is entirely cosmetic. Playback never enters simulation or scoring. */
+import type {FactoryTrack} from "./music-rewards";
 export type AudioChannel = 'music' | 'effects' | 'ambience';
 export type AudioPreferences = Record<AudioChannel, number> & {muted: boolean};
 export type Cue = 'click' | 'build' | 'rotate' | 'remove' | 'warning' | 'success';
 type Scene = 'title' | 'factory';
-type Asset = Scene | 'ambience' | 'effects';
+type MusicTrack = 'title' | FactoryTrack;
+type Asset = MusicTrack | 'ambience' | 'effects';
 export const AUDIO_KEY = 'mathematica-factory:audio:v1';
 export const audioDefaults: Readonly<AudioPreferences> = Object.freeze({muted:false,music:42,effects:58,ambience:35});
 const channels: AudioChannel[] = ['music','effects','ambience'];
@@ -63,12 +65,20 @@ export class FactoryAudio {
   private retryAfter=new Map<Asset,number>();
   private music?:Loop;
   private ambient?:Loop;
-  private wantedMusic?:Scene;
+  private wantedMusic?:MusicTrack;
   private wantedAmbient=false;
   private musicGeneration=0;
   private ambientGeneration=0;
-  private musicPosition:Partial<Record<Scene,number>>={};
+  private musicPosition:Partial<Record<MusicTrack,number>>={};
   private scene:Scene='title';
+  private factoryTrack:FactoryTrack='factory';
+  private musicAsset():MusicTrack{return this.scene==='title'?'title':this.factoryTrack;}
+  setFactoryTrack(track:FactoryTrack){
+    if(this.factoryTrack===track)return;
+    const previous=this.factoryTrack;this.factoryTrack=track;
+    this.buffers.delete(previous);this.decoded.delete(previous);
+    if(this.scene==='factory')this.sync();
+  }
   private visible=true;
   private activity=0;
   private resumed=false;
@@ -112,7 +122,7 @@ export class FactoryAudio {
   }
   setScene(scene:Scene){
     if(scene===this.scene)return;
-    const previous=this.scene;this.scene=scene;this.activity=0;
+    const previous=this.musicAsset();this.scene=scene;this.activity=0;
     this.stopPreview();
     this.buffers.delete(previous);this.decoded.delete(previous); // retain only the current soundtrack
     this.applyGains();this.sync();
@@ -191,7 +201,7 @@ export class FactoryAudio {
   private sync(){
     if(!this.ctx||!this.buses)return;
     const canPlay=this.enabled()&&this.ctx.state==='running';
-    const wanted=canPlay&&this.preferences.music>0?this.scene:undefined;
+    const wanted=canPlay&&this.preferences.music>0?this.musicAsset():undefined;
     if(wanted!==this.wantedMusic || (wanted&&!this.music&&!this.buffers.has(wanted)&&this.canRetry(wanted))){
       const previous=this.wantedMusic;
       this.wantedMusic=wanted;

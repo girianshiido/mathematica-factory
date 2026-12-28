@@ -1,5 +1,5 @@
 const prefix = 'mathematica-factory-',
-  cacheName = prefix + '6.3.13';
+  cacheName = prefix + '6.3.14';
 const core = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const core = [
   './space.woff2',
   './mono.woff2',
 ];
-const audioURLs = ['title', 'factory', 'ambience', 'effects'].map(
+const audioURLs = ['title', 'factory', 'ambience', 'effects', 'recurrence', 'complex-orbit', 'matrix-horizon'].map(
   name => new URL('./audio/' + name + '.mp3', self.registration.scope).href,
 );
 const audioSet = new Set(audioURLs);
@@ -53,7 +53,7 @@ async function audioResponse(url) {
         const response = await fetch(url, {cache: 'reload', signal: controller.signal});
         if (!validAudio(response)) return new Response(null, {status: 503, statusText: 'Audio unavailable'});
         // Read to completion before caching so that a stalled/truncated body cannot
-        // tie up a download indefinitely. At most four small MP3s are in flight.
+        // tie up a download indefinitely. At most seven small MP3s are in flight.
         const bytes = await response.arrayBuffer();
         if (!bytes.byteLength) return new Response(null, {status: 503, statusText: 'Audio unavailable'});
         const full = new Response(bytes, {headers: {'content-type': response.headers.get('content-type')}});

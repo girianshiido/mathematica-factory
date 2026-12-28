@@ -2792,3 +2792,24 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
   .lab-section-select>select {min-height:34px;padding-block:4px;}
   .lab-order {min-height:42px;padding-block:6px;}
 }
+
+/* Factory soundtrack milestones: compact and wrapping on narrow phones. */
+.factory-music {margin:10px 0 14px;min-width:0;}
+.factory-music>.row {display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;}
+.factory-music h3 {margin:0;}
+.music-gold {display:inline-flex;align-items:center;gap:4px;color:#94601c;font:600 .83rem Mono,monospace;}
+.music-gold svg,.music-track-status svg,.song-unlock svg {width:16px;height:16px;flex-shrink:0;fill:#d7a643;stroke:#94601c;}
+.music-tracks {display:grid;gap:6px;margin-top:8px;}
+.music-track {display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;text-align:left;white-space:normal;min-width:0;padding:8px 10px;border:1px solid #b8c2bc;background:#fff;border-radius:9px;}
+.music-track.chosen {border-color:#168773;background:#e5f3ed;}
+.music-track:disabled {background:#eeefe9;opacity:.75;cursor:default;}
+.music-track-name {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;}
+.music-track-name b {font-size:.94rem;}
+.music-track-name small {font-size:.76rem;line-height:1.2;color:#56645e;font-weight:400;}
+.music-track-status {display:flex;align-items:center;gap:4px;flex:0 0 auto;font-size:.78rem;color:#596660;}
+.music-track.chosen .music-track-status {color:#116e5b;font-weight:700;}
+.song-unlock {display:grid;gap:4px;margin:9px 0;padding:12px;border:1px solid #d5ab60;border-radius:10px;background:#fff2d6;color:#82531c;overflow-wrap:anywhere;}
+.song-unlock>div {display:flex;align-items:center;gap:5px;font:600 .8rem Mono,monospace;}
+.song-unlock>small {font-weight:600;}
+.song-unlock>strong {font-size:1.2rem;color:#27343a;}
+.song-unlock>span {font-size:.8rem;color:#745b38;}

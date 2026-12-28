@@ -95,5 +95,33 @@ export async function runSoundTests(){
   recovering.retryMissing();await turn();
   assert.equal(recovery.rows.length,started,'already running music and ambience are not restarted');
   assert.deepEqual([...requests.values()],[3,3,3]);
+  // Music selection must not affect title playback or expose a stale asynchronous load.
+  let delayed!: (r:Response)=>void;
+  const trackContext=new MockContext(),trackRequests:string[]=[];
+  const trackHost={context:()=>trackContext as unknown as AudioContext,now:()=>0,fetch:(url:string)=>{
+    const asset=url.split('/').pop()!;trackRequests.push(asset);
+    if(asset==='recurrence.mp3')return new Promise<Response>(resolve=>delayed=resolve);
+    return Promise.resolve(response(asset==='title.mp3'?53:asset==='complex-orbit.mp3'?95:asset==='matrix-horizon.mp3'?96:110));
+  }};
+  const trackMixer=new FactoryAudio({...audioDefaults,effects:0,ambience:0},trackHost);
+  trackMixer.activate();await turn();await turn();
+  trackMixer.setFactoryTrack('recurrence');await turn();
+  assert.deepEqual(trackRequests,['title.mp3']);
+  trackMixer.setScene('factory');await turn();
+  trackMixer.setFactoryTrack('complex-orbit');await turn();await turn();
+  delayed(response(94));await turn();
+  assert.equal(trackContext.rows.filter(r=>!r.stopped&&r.loop).length,1);
+  assert.equal(trackContext.rows.at(-1)?.length,95);
+  assert(!trackContext.rows.some(r=>r.length===94));
+  trackMixer.setScene('title');await turn();await turn();
+  assert.equal(trackContext.rows.at(-1)?.length,53);
+  trackMixer.setFactoryTrack('matrix-horizon');await turn();
+  assert.equal(trackContext.rows.at(-1)?.length,53);
+  trackMixer.setScene('factory');await turn();await turn();
+  assert.equal(trackContext.rows.at(-1)?.length,96);
+  trackMixer.update({...audioDefaults,muted:true});await turn();
+  assert(trackContext.rows.every(r=>r.stopped));
+  trackMixer.update({...audioDefaults,effects:0,ambience:0});trackMixer.activate();await turn();await turn();
+  assert.equal(trackContext.rows.at(-1)?.length,96);
   console.log('Audio: preferences, silent startup, scene race, local bounded ambience, cue throttling, hidden state, mute and bounded failure recovery passed.');
 }

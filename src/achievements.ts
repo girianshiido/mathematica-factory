@@ -37,6 +37,20 @@ const currentKeys=()=>currentCatalogue??=(new Map(levels.flatMap((m,i)=>visibleO
 // Prior Lab awards remain account distinctions, not clears of new objectives.
 const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),retiredCampaignMission(i,levels[i])] as const)));
 export const frontierKey=(stage:number)=>'growth-phase-'+stage;
+/** One golden star per distinct logical contract, even across replaced editions. */
+let previousIndices:Map<string,number>|undefined;
+export function goldenStarTotal(ledger:AchievementLedger){
+  const old=previousIndices??=new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),i] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),i] as const)));
+  const distinct=new Set<string>(),current=currentKeys();
+  for(const [key,mask] of Object.entries(ledger))if(mask&2){
+    const i=current.get(key)?.index??old.get(key);
+    if(i!==undefined)distinct.add('order:'+i);
+    else if(/^daily\d{4}-\d{2}-\d{2}$/.test(key)&&validDate(key.slice(5))&&key.slice(5)>=firstDay)distinct.add(key);
+    else if(/^growth-phase-\d+$/.test(key)&&validGrowthStage(Number(key.slice(13)))&&frontierKey(Number(key.slice(13)))===key)distinct.add(key);
+  }
+  return distinct.size;
+}
+
 export function validAchievementLedger(value:unknown):value is AchievementLedger{
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const entries=Object.entries(value),keys=currentKeys(),old=previousLabKeys();

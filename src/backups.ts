@@ -1,3 +1,4 @@
+import {validMusicSave} from './music-rewards';
 import {labEntry} from './lab-navigation';
 import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
@@ -232,6 +233,7 @@ export function parseBackup(text:string):Backup{
       }
       valid=validAchievementLedger(value);if(valid)row[1]=JSON.stringify(value);
     }
+    else if(key==='music')valid=validMusicSave(value);
     else if(key==='blueprints')valid=validBlueprints(value);
     else if(key==='labels'||key==='compactHUD'||key==='landscapeHUD')valid=typeof value==='boolean';
     else if(key==='graphics')valid=['auto','full','economy'].includes(value);

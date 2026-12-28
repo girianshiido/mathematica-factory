@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const scope = 'https://factory.test/game/';
-const tracks = ['title', 'factory', 'ambience', 'effects'].map(n => scope+'audio/'+n+'.mp3');
+const tracks = ['title', 'factory', 'ambience', 'effects', 'recurrence', 'complex-orbit', 'matrix-horizon'].map(n => scope+'audio/'+n+'.mp3');
 const source = fs.readFileSync(require('node:path').join(__dirname, 'sw.js'), 'utf8');
 function harness() {
   const handlers = {}, stores = new Map(), requests = new Map(), bad = new Map();
@@ -70,13 +70,13 @@ test('an optional missing soundtrack does not block the core; retry stores only 
   assert((await h.get(scope+'app.js?cachebust=42')).ok);
   assert.equal((await h.message('audio-status')).stored,0);
   h.setOffline(false);
-  assert.equal((await h.message('audio-download')).stored,2);
+  assert.equal((await h.message('audio-download')).stored,tracks.length-2);
   h.setOffline(true);
   assert((await h.get(tracks[0])).ok);
   assert.equal((await h.get(tracks[1])).status,503);
   h.setOffline(false);
   h.bad.clear();
-  assert.equal((await h.message('audio-download')).stored,4);
+  assert.equal((await h.message('audio-download')).stored,tracks.length);
   assert.equal(h.requests.get(tracks[0]),1,'cached healthy asset is not fetched again');
   assert.equal(h.requests.get(tracks[3]),1);
   h.setOffline(true);
@@ -93,11 +93,11 @@ test('partial, empty and unsuccessful downloads never count as offline ready; qu
   h.bad.set(tracks[0],()=>new Response('partial',{status:206,headers:{'content-type':'audio/mpeg'}}));
   h.bad.set(tracks[1],()=>new Response(null,{status:200,headers:{'content-type':'audio/mpeg'}}));
   h.bad.set(tracks[2],()=>new Response(null,{status:500}));
-  assert.equal((await h.message('audio-download')).stored,1);
+  assert.equal((await h.message('audio-download')).stored,tracks.length-3);
   h.bad.clear();h.setQuota(true);
   const [a,b]=await Promise.all([h.get(tracks[0]),h.get(tracks[0])]);
   assert(a.ok&&b.ok);assert.equal(await a.text(),await b.text());
   assert.equal(h.requests.get(tracks[0]),2,'one original failed download and one shared retry');
-  assert.equal((await h.message('audio-status')).stored,1);
+  assert.equal((await h.message('audio-status')).stored,tracks.length-3);
   assert.equal(h.get(tracks[0],{headers:{Range:'bytes=0-10'}}),undefined);
 });

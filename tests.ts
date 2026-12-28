@@ -1,3 +1,5 @@
+import {runMusicRewardsTests} from './music-rewards-tests';
+runMusicRewardsTests();
 import {runLabNavigationTests} from './lab-navigation-tests';
 runLabNavigationTests();
 import {runDailyAccessTests} from './daily-access-tests';

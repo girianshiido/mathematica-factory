@@ -1,5 +1,29 @@
 "use strict";
 (() => {
+  // src/music-rewards.ts
+  var factoryTracks = [
+    { id: "factory", title: "Factory Theme", threshold: 0, description: "Original workshop soundtrack" },
+    { id: "recurrence", title: "Recurrence", threshold: 5, description: "Warm modular sequences" },
+    { id: "complex-orbit", title: "Complex Orbit", threshold: 15, description: "Spacious electronic atmosphere" },
+    { id: "matrix-horizon", title: "Matrix Horizon", threshold: 30, description: "Retro-futurist rhythms" }
+  ];
+  var audioAssetCount = factoryTracks.length + 3;
+  var validCount = (n5) => typeof n5 === "number" && Number.isSafeInteger(n5) && n5 >= 0 && n5 <= 2e4;
+  function validMusicSave(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const v3 = value;
+    return validCount(v3.goldenHigh) && factoryTracks.some((t4) => t4.id === v3.selected && t4.threshold <= v3.goldenHigh);
+  }
+  function reconcileMusic(value, gold) {
+    const prior = validMusicSave(value) ? value : { goldenHigh: 0, selected: "factory" };
+    const goldenHigh = Math.max(prior.goldenHigh, validCount(gold) ? gold : 0);
+    return { state: { goldenHigh, selected: prior.selected }, unlocked: factoryTracks.filter((t4) => t4.threshold > prior.goldenHigh && t4.threshold <= goldenHigh) };
+  }
+  function selectSong(state2, id3) {
+    const track = factoryTracks.find((t4) => t4.id === id3 && t4.threshold <= state2.goldenHigh);
+    return track ? { ...state2, selected: track.id } : void 0;
+  }
+
   // src/math.ts
   function fail(s2) {
     throw new Error(s2);
@@ -1318,9 +1342,9 @@
   var hintRates = { orders: 10, stars: 30, days: 4, growth: 2, unlocks: 1, worlds: 3, start: 3 };
   var dailyResearchRate = 10;
   var object = (o) => !!o && typeof o === "object" && !Array.isArray(o);
-  var validCount = (n5, max = 1e5) => typeof n5 === "number" && Number.isSafeInteger(n5) && n5 >= 0 && n5 <= max;
+  var validCount2 = (n5, max = 1e5) => typeof n5 === "number" && Number.isSafeInteger(n5) && n5 >= 0 && n5 <= max;
   function validProgress(v3) {
-    return object(v3) && Object.keys(v3).length === keys.length && keys.every((k) => validCount(v3[k], k === "growth" ? 10 : k === "unlocks" ? 6 : k === "worlds" ? 7 : 1e5));
+    return object(v3) && Object.keys(v3).length === keys.length && keys.every((k) => validCount2(v3[k], k === "growth" ? 10 : k === "unlocks" ? 6 : k === "worlds" ? 7 : 1e5));
   }
   function validEconomy(v3) {
     if (!object(v3) || Object.keys(v3).length !== 4 || v3.version !== 1 || typeof v3.legacy !== "boolean" || !validProgress(v3.base) || !validProgress(v3.peak)) return false;
@@ -7708,6 +7732,18 @@
     ambientGeneration = 0;
     musicPosition = {};
     scene = "title";
+    factoryTrack = "factory";
+    musicAsset() {
+      return this.scene === "title" ? "title" : this.factoryTrack;
+    }
+    setFactoryTrack(track) {
+      if (this.factoryTrack === track) return;
+      const previous = this.factoryTrack;
+      this.factoryTrack = track;
+      this.buffers.delete(previous);
+      this.decoded.delete(previous);
+      if (this.scene === "factory") this.sync();
+    }
     visible = true;
     activity = 0;
     resumed = false;
@@ -7776,7 +7812,7 @@
     }
     setScene(scene) {
       if (scene === this.scene) return;
-      const previous = this.scene;
+      const previous = this.musicAsset();
       this.scene = scene;
       this.activity = 0;
       this.stopPreview();
@@ -7879,7 +7915,7 @@
     sync() {
       if (!this.ctx || !this.buses) return;
       const canPlay = this.enabled() && this.ctx.state === "running";
-      const wanted = canPlay && this.preferences.music > 0 ? this.scene : void 0;
+      const wanted = canPlay && this.preferences.music > 0 ? this.musicAsset() : void 0;
       if (wanted !== this.wantedMusic || wanted && !this.music && !this.buffers.has(wanted) && this.canRetry(wanted)) {
         const previous = this.wantedMusic;
         this.wantedMusic = wanted;
@@ -9278,6 +9314,18 @@
   var currentKeys = () => currentCatalogue ??= new Map(levels.flatMap((m3, i3) => visibleOrder(i3) ? [[activeOrderKey(i3), { mission: activeMission(i3, m3), index: i3 }]] : []));
   var previousLabKeys = () => new Map([...lab628Orders.keys(), ...lab629Orders.keys(), ...lab6210Orders.keys(), ...logistics6212Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), levels[i3]]).concat([...campaign6213.keys(), ...pilot6214.keys()].map((i3) => [retiredCampaignKey(i3), retiredCampaignMission(i3, levels[i3])])));
   var frontierKey = (stage) => "growth-phase-" + stage;
+  var previousIndices;
+  function goldenStarTotal(ledger2) {
+    const old = previousIndices ??= new Map([...lab628Orders.keys(), ...lab629Orders.keys(), ...lab6210Orders.keys(), ...logistics6212Orders.keys(), labSlotIndex(107)].map((i3) => [orderKey(i3), i3]).concat([...campaign6213.keys(), ...pilot6214.keys()].map((i3) => [retiredCampaignKey(i3), i3])));
+    const distinct = /* @__PURE__ */ new Set(), current = currentKeys();
+    for (const [key2, mask] of Object.entries(ledger2)) if (mask & 2) {
+      const i3 = current.get(key2)?.index ?? old.get(key2);
+      if (i3 !== void 0) distinct.add("order:" + i3);
+      else if (/^daily\d{4}-\d{2}-\d{2}$/.test(key2) && validDate(key2.slice(5)) && key2.slice(5) >= firstDay) distinct.add(key2);
+      else if (/^growth-phase-\d+$/.test(key2) && validGrowthStage(Number(key2.slice(13))) && frontierKey(Number(key2.slice(13))) === key2) distinct.add(key2);
+    }
+    return distinct.size;
+  }
   function validAchievementLedger(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const entries = Object.entries(value), keys2 = currentKeys(), old = previousLabKeys();
@@ -10162,7 +10210,8 @@
         }
         valid = validAchievementLedger(value);
         if (valid) row[1] = JSON.stringify(value);
-      } else if (key2 === "blueprints") valid = validBlueprints(value);
+      } else if (key2 === "music") valid = validMusicSave(value);
+      else if (key2 === "blueprints") valid = validBlueprints(value);
       else if (key2 === "labels" || key2 === "compactHUD" || key2 === "landscapeHUD") valid = typeof value === "boolean";
       else if (key2 === "graphics") valid = ["auto", "full", "economy"].includes(value);
       else if (key2 === "minimap") valid = ["auto", "always", "off", "hidden"].includes(value);
@@ -11237,11 +11286,11 @@
     return '<img alt="" src="' + iconCache.get(key2) + '">';
   };
   var toastId = 0;
-  function toast(s2) {
+  function toast(s2, duration = 2700) {
     $("toast").hidden = false;
     $("toast").textContent = s2;
     clearTimeout(toastId);
-    toastId = window.setTimeout(() => $("toast").hidden = true, 2700);
+    toastId = window.setTimeout(() => $("toast").hidden = true, duration);
   }
   function show(title2, s2) {
     soundscape.setActivity(0);
@@ -11257,7 +11306,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.13";
+  var version = "6.3.14";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -11334,6 +11383,8 @@
   var home = true;
   var achievementLedger = {};
   var achievementsDirty = false;
+  var musicReward = { goldenHigh: 0, selected: "factory" };
+  var retroSongUnlocks = [];
   var visibleRecords = [];
   var visibleGrades = [];
   var campaignSynthesis = [];
@@ -11564,6 +11615,11 @@
     const migratedMastery = [];
     achievementLedger = migrateAchievements(dataStore, prefix, dataStore.keys(), priorAchievements, void 0, (key2, s2) => migratedMastery.push([prefix + key2, JSON.stringify(s2)]));
     achievementsDirty = false;
+    const rawMusic = read("music", void 0), music = reconcileMusic(rawMusic, goldenStarTotal(achievementLedger));
+    musicReward = music.state;
+    retroSongUnlocks = music.unlocked;
+    soundscape.setFactoryTrack(musicReward.selected);
+    if (JSON.stringify(rawMusic) !== JSON.stringify(musicReward)) migratedMastery.push([prefix + "music", JSON.stringify(musicReward)]);
     if (JSON.stringify(priorAchievements) !== JSON.stringify(achievementLedger)) migratedMastery.push([prefix + "achievements", JSON.stringify(achievementLedger)]);
     if (migratedMastery.length) dataStore.setMany(migratedMastery);
     growthCredits = read(growthSlot, void 0)?.growth?.records.length ?? 0;
@@ -11800,7 +11856,7 @@
     const entries = [[prefix + slot, JSON.stringify(compactSave(state))], [indexKey, JSON.stringify(profiles)]];
     if (labEntry(id2)) entries.push([prefix + "lastLab", JSON.stringify(id2)]);
     if (achievementsDirty) {
-      entries.push([prefix + "achievements", JSON.stringify(achievementLedger)]);
+      entries.push([prefix + "achievements", JSON.stringify(achievementLedger)], [prefix + "music", JSON.stringify(musicReward)]);
       achievementsDirty = false;
     }
     dataStore.setMany([...entries, ...extra]);
@@ -11886,17 +11942,22 @@
     state.best = Math.min(state.best ?? Infinity, state.finishedCost);
     state.compactBest = Math.min(state.compactBest ?? (savedLayout(state)?.length ?? Infinity), state.cells.length);
     if (archivePlan(state, certified) && certified) state.plan.validationVersion = validationVersion;
-    let earned = 0;
+    let earned = 0, songs = [];
     if (id2 >= 0 && visibleOrder(id2) || id2 === -2 || id2 === growthId) {
       const key2 = id2 === growthId ? frontierKey(mission.growthStage) : slot;
       earned = addAwards(achievementLedger, key2, completedAwards(mission, state, certified, key2, sim.cadence));
-      if (earned) achievementsDirty = true;
+      if (earned) {
+        achievementsDirty = true;
+        const music = reconcileMusic(musicReward, goldenStarTotal(achievementLedger));
+        musicReward = music.state;
+        songs = music.unlocked;
+      }
     }
     save(extra);
     updateBadge();
     progress();
     soundscape.play("success");
-    win(grant().total - before, earned);
+    win(grant().total - before, earned, songs);
   }
   function rebuild() {
     floorIndexCells = void 0;
@@ -12074,6 +12135,11 @@
     else if (needsUpdatedTest) toast("Updated test \xB7 Earlier records retained. Recommission this floor.");
     else if (review !== void 0) toast("Independent phase review \xB7 Main factory unchanged");
     if (mission.task?.box && !prior) mysteryPanel();
+    if (retroSongUnlocks.length) {
+      const songs = retroSongUnlocks;
+      retroSongUnlocks = [];
+      toast(songs.length === 1 ? songs[0].threshold + " Golden stars \xB7 New Song unlocked \xB7 " + songs[0].title : "New Songs unlocked \xB7 " + songs.map((t4) => t4.title).join(" \xB7 "), 6500);
+    }
   }
   function goalHTML(m3, expand5 = false) {
     if (m3.stream?.[0].k === "m")
@@ -12349,9 +12415,9 @@
     ].filter(Boolean).join(" \xB7 ");
     return '<div class="site-choices">' + btn(expandAction, "<strong>Expand this site</strong><small>" + esc(details || "Continue industrial production") + " \xB7 " + quotaRate(delta2.nextTotal) + "/min total</small>", "", "outline") + btn(worldAction, "<strong>Discover " + esc(domains[d + 1]) + "</strong><small>Start the next mathematical world. Return here anytime.</small>", "", "outline") + "</div>";
   }
-  function win(reward = 0, earned = 0) {
+  function win(reward = 0, earned = 0, songs = []) {
     if (id2 === growthId) {
-      growthWin(reward, earned);
+      growthWin(reward, earned, songs);
       return;
     }
     if (id2 === -3) {
@@ -12369,7 +12435,7 @@
     const mainNextLabel = foundationsDone && !campaignSynthesis[d] ? d < 5 ? "Commission pilot" : "Commission foundry" : firstSite && unlock && !siteFork ? "Continue to " + domains[d + 1] : null;
     show(
       mission.foundry ? mission.foundry.pilot ? "Pilot phase certified" : "Foundry certified" : mission.industrial ? "Contract certified" : "Order complete",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id2 >= 0 || id2 === -2 ? '<div class="medals">' + (id2 === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission), recordOf(state), mission.par)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + newAchievementPanel(earned) + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in all " + (latestProduction?.slot === slot ? latestProduction.test.allWindows.length : testedWindows(state.production ?? {}).length || 3) + " consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (goldenStar(recordOf(state), mission.par) ? "Golden star earned \xB7 Better than the reference. " : "") + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + masteryPanel() + (id2 === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics?.workshop !== void 0 ? "<p>Tooling workshop \xB7 " + completedWorkshop() + " / 3 phases certified.</p>" : mission.logistics ? "<p>Logistics Lab \xB7 " + completedLogistics() + " / " + logisticsCount + " certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + (industrialOrders.length + 1) + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id2 >= 0 ? "<p>" + domains[d] + " \xB7 " + visibleRecords.slice(d * 32, d * 32 + 32).filter((n5) => n5 !== void 0).length + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? (tree.foundations[d] < 8 ? 8 - tree.foundations[d] + " foundations, then the first industrial contract" : "Commission " + (d < 5 ? "pilot plant 1" : "foundry 1")) + " to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id2 >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id2 >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchStatus(), "", "outline") + btn("production", "Factory report", "", "outline") + "</div>" + (id2 === 1 && available(workshopStart) && !completedWorkshop() ? '<div class="actions">' + btn("workshopMenu", "Logistics Lab \xB7 Tooling workshop", "", "primary") + "</div>" : "") + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + (siteFork ? siteChoice(d, id2, "foundryExpand", "branch" + (d + 1)) : "") + (supportsCapacityTrial(mission) ? '<div class="actions">' + btn("loadTrial", "Capacity trial \xB7 optional", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (firstSite && d < 5 && campaignSynthesis[d] ? btn("load" + largeFoundryIndex(d), "Open large foundry", "", "outline") : "") + (foundationsDone ? btn("branch" + d + "-1", "More mathematical orders", "", "outline") : "") + (unlock && !mainNext && !siteFork ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + (siteFork ? "" : btn(
+      '<div class="tag">' + svg("flag") + esc(mission.name) + "</div>" + (id2 >= 0 || id2 === -2 ? '<div class="medals">' + (id2 === -2 ? dayStars(recordOf(state), mission.par) : medals(rating(recordOf(state), mission), recordOf(state), mission.par)) + "</div>" : "") + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + musicUnlockPanel(songs) + newAchievementPanel(earned) + (mission.industrial ? "<p>All " + mission.lanes.length + " depots met their quotas in all " + (latestProduction?.slot === slot ? latestProduction.test.allWindows.length : testedWindows(state.production ?? {}).length || 3) + " consecutive windows. Zero rejected shipments. " : "<p>" + mission.count + (mission.task ? " rows" : mission.lanes ? " per depot" : mission.paired ? " pairs" : mission.stream ? " terms" : " items") + (mission.task?.dispatch ? " processed. " + (mission.task.outputs.length === 1 && sim.batch ? sim.batch.shipments + " solutions delivered. " : "") + (certification?.complete ? "Independent validation passed. " : "") : mission.task && certification?.complete ? " delivered. Independent validation passed. " : " delivered. ")) + (goldenStar(recordOf(state), mission.par) ? "Golden star earned \xB7 Better than the reference. " : "") + (total === void 0 ? "Replay to set a machine record." : total <= mission.par ? "Efficiency target reached." : state.best !== void 0 && state.best <= mission.par ? "Your three-star record stands." : "Use fewer machines to improve your score.") + '</p><div class="output">Machines ' + (total ?? "\u2014") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "<br>" + thresholds(mission) + "</div>" + masteryPanel() + (id2 === -2 ? "<p>" + dayLabel(slot.slice(-10)) + " \xB7 " + domainLabel(mission) + "</p>" : mission.foundry ? "<p>" + esc(domains[d]) + " \xB7 " + (mission.foundry.pilot ? "Pilot " : "Foundry ") + (mission.foundry.stage + 1) + " / 8 certified.</p>" : mission.logistics?.workshop !== void 0 ? "<p>Tooling workshop \xB7 " + completedWorkshop() + " / 3 phases certified.</p>" : mission.logistics ? "<p>Logistics Lab \xB7 " + completedLogistics() + " / " + logisticsCount + " certified.</p>" : mission.industrial ? "<p>Industrial Contracts \xB7 " + completedIndustrial() + " / " + (industrialOrders.length + 1) + " certified.</p>" : mission.task ? "<p>Input Lab \xB7 " + completedLab() + " / " + labIds.length + " complete.</p>" : id2 >= 0 ? "<p>" + domains[d] + " \xB7 " + visibleRecords.slice(d * 32, d * 32 + 32).filter((n5) => n5 !== void 0).length + " / 32 complete. " + (!tree.open[d + 1] && d < domains.length - 1 ? (tree.foundations[d] < 8 ? 8 - tree.foundations[d] + " foundations, then the first industrial contract" : "Commission " + (d < 5 ? "pilot plant 1" : "foundry 1")) + " to unlock " + domains[d + 1] + "." : "") + "</p>" : "") + (id2 >= 0 && !mission.industrial && [8, 24].includes(tree.total) ? "<p>Source upgrade active from your next line. One item every " + tree.cadence + " tick(s).</p>" : "") + (id2 >= 0 && !mission.task && !mission.industrial && [4, 8, 16, 24, 32].includes(engineeringWins()) ? "<p>Engineering milestone \xB7 " + ({ 4: "Comparator and Merger", 8: "Selector and Switch", 16: "Buffer, Delay and Counter", 24: "16-slot Buffer", 32: "32-slot Buffer" }[engineeringWins()] ?? "") + "</p>" : "") + '<div class="actions">' + btn("scores", "Technology \xB7 " + researchStatus(), "", "outline") + btn("production", "Factory report", "", "outline") + "</div>" + (id2 === 1 && available(workshopStart) && !completedWorkshop() ? '<div class="actions">' + btn("workshopMenu", "Logistics Lab \xB7 Tooling workshop", "", "primary") + "</div>" : "") + (state.plan ? '<div class="actions">' + btn("bestFactory", "Best factory \xB7 " + state.plan.cost + " machines", "", "outline") + "</div>" : "") + (siteFork ? siteChoice(d, id2, "foundryExpand", "branch" + (d + 1)) : "") + (supportsCapacityTrial(mission) ? '<div class="actions">' + btn("loadTrial", "Capacity trial \xB7 optional", "", "outline") + "</div>" : "") + '<div class="actions order-actions">' + btn("close", "Keep building", "", "outline") + btn("optimize", "Optimize", "", "outline") + (firstSite && d < 5 && campaignSynthesis[d] ? btn("load" + largeFoundryIndex(d), "Open large foundry", "", "outline") : "") + (foundationsDone ? btn("branch" + d + "-1", "More mathematical orders", "", "outline") : "") + (unlock && !mainNext && !siteFork ? btn("branch" + (d + 1), domains[d + 1], "", "dark") : "") + (siteFork ? "" : btn(
         mainNext ?? (id2 === -2 ? "calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "foundryExpand" : "branch" + d : "branch" + d : mission.logistics?.workshop !== void 0 ? next ? "workshopExpand" : "workshopMenu" : mission.logistics ? next ? "next" : "logistics" : mission.industrial ? "industry" : next ? "next" : mission.task ? "lab" : "menu"),
         mainNextLabel ?? (id2 === -2 ? "Calendar" : mission.foundry ? next ? mission.foundry.stage < 7 ? "Accept next phase" : "World map" : "World map" : mission.logistics?.workshop !== void 0 ? next ? "Expand workshop" : "Workshop roadmap" : mission.logistics ? next ? "Next contract" : "Logistics Lab" : mission.industrial ? "Contracts" : next ? "Next order" : mission.task ? "Input Lab" : "Factory map"),
         "",
@@ -12694,16 +12760,16 @@
       }).join("")
     );
   }
-  function growthWin(reward = 0, earned = 0) {
+  function growthWin(reward = 0, earned = 0, songs = []) {
     if (reviewingGrowth !== void 0) {
       const g3 = growthProgress(), i3 = reviewingGrowth, rec3 = g3.records[i3];
-      show("Phase review certified", '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(rating(rec3?.plan.cost, mission), rec3?.plan.cost, mission.par) + "</div>" + newAchievementPanel(earned) + "<p>Phase " + (i3 + 1) + ' records updated. Your main factory and later contracts are unchanged.</p><div class="output">Best ' + rec3.plan.cost + " machines \xB7 " + growthStars(g3) + ' Frontier stars</div><div class="actions">' + btn("load" + growthId, "Return to main factory", "", "primary") + btn("close", "Keep optimizing", "", "outline") + btn("growthMenu", "Roadmap", "", "outline") + "</div>");
+      show("Phase review certified", '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(rating(rec3?.plan.cost, mission), rec3?.plan.cost, mission.par) + "</div>" + musicUnlockPanel(songs) + newAchievementPanel(earned) + "<p>Phase " + (i3 + 1) + ' records updated. Your main factory and later contracts are unchanged.</p><div class="output">Best ' + rec3.plan.cost + " machines \xB7 " + growthStars(g3) + ' Frontier stars</div><div class="actions">' + btn("load" + growthId, "Return to main factory", "", "primary") + btn("close", "Keep optimizing", "", "outline") + btn("growthMenu", "Roadmap", "", "outline") + "</div>");
       return;
     }
     const g2 = state.growth, stage = g2.stage, rec2 = g2.records[stage], last3 = stage === growthStages.length - 1, grade2 = rating(rec2?.plan.cost, mission);
     show(
       last3 ? "Frontier complete" : "Phase certified",
-      '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(grade2, rec2?.plan.cost, mission.par) + "</div>" + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + newAchievementPanel(earned) + "<p>All " + mission.lanes.length + ' depots passed commissioning. Zero rejections.</p><div class="output">Best ' + (rec2?.plan.cost ?? machineCount()) + " machines \xB7 " + thresholds(mission) + "</div><p>" + g2.records.length + " / " + growthStages.length + " phases certified \xB7 " + growthStars(g2) + " Frontier stars</p>" + (last3 ? "<p>All twenty customers are under contract. Keep optimizing your metropolis.</p>" : "<p>Next: two new customers" + (growthStages[stage + 1].raised.length ? " and higher quotas" : "") + ". Your factory stays in place.</p>") + '<div class="actions">' + btn(last3 ? "close" : "growthExpand", last3 ? "Keep building" : "Expand factory", "", "primary") + '</div><div class="actions order-actions">' + (!last3 ? btn("close", "Keep building", "", "outline") : "") + btn("growthMenu", "Roadmap", "", "outline") + '</div><div class="actions">' + btn("scores", "Technology \xB7 " + researchStatus(), "", "outline") + btn("production", "Factory report", "", "outline") + "</div>"
+      '<div class="tag">' + svg("flag") + esc(mission.name) + '</div><div class="medals">' + medals(grade2, rec2?.plan.cost, mission.par) + "</div>" + (reward ? '<div class="hint-earned">' + svg("bulb") + "+" + reward + " hint credit" + (reward === 1 ? "" : "s") + " \xB7 " + credits() + " available</div>" : "") + musicUnlockPanel(songs) + newAchievementPanel(earned) + "<p>All " + mission.lanes.length + ' depots passed commissioning. Zero rejections.</p><div class="output">Best ' + (rec2?.plan.cost ?? machineCount()) + " machines \xB7 " + thresholds(mission) + "</div><p>" + g2.records.length + " / " + growthStages.length + " phases certified \xB7 " + growthStars(g2) + " Frontier stars</p>" + (last3 ? "<p>All twenty customers are under contract. Keep optimizing your metropolis.</p>" : "<p>Next: two new customers" + (growthStages[stage + 1].raised.length ? " and higher quotas" : "") + ". Your factory stays in place.</p>") + '<div class="actions">' + btn(last3 ? "close" : "growthExpand", last3 ? "Keep building" : "Expand factory", "", "primary") + '</div><div class="actions order-actions">' + (!last3 ? btn("close", "Keep building", "", "outline") : "") + btn("growthMenu", "Roadmap", "", "outline") + '</div><div class="actions">' + btn("scores", "Technology \xB7 " + researchStatus(), "", "outline") + btn("production", "Factory report", "", "outline") + "</div>"
     );
   }
   function growthExpansion() {
@@ -13304,6 +13370,10 @@
     if (!c6) return "";
     const achieved = !!((achievementLedger[slot] ?? 0) & 64);
     return '<section class="mastery-challenge ' + (achieved ? "earned" : "") + '"><div class="mastery-title">' + svg("trophy") + "<b>Mastery challenge" + (achieved ? " \xB7 \u2713 Earned" : "") + "</b></div><h3>" + esc(c6.title) + "</h3><p>" + esc(c6.description) + (c6.budget !== void 0 ? " Maximum " + c6.budget + " machines." : "") + "</p>" + (!achieved ? "<small>Optional \xB7 Complete the same order again under these rules.</small>" : "") + "</section>";
+  }
+  function musicUnlockPanel(songs) {
+    if (!songs.length) return "";
+    return songs.map((t4) => '<section class="song-unlock" role="status"><div>' + svg("star") + " " + t4.threshold + " Golden stars</div><small>New Song unlocked</small><strong>" + esc(t4.title) + "</strong><span>Choose your song in Settings \u2192 Audio.</span></section>").join("");
   }
   function newAchievementPanel(mask) {
     if (!mask) return "";
@@ -14913,13 +14983,21 @@
     b2.setAttribute("aria-label", home ? "Audio settings" : "Settings");
     b2.title = home ? "Audio settings" : "Settings";
   }
+  function factoryMusicPanel() {
+    if (home) return '<p class="lab-note">Load a saved game to select its factory soundtrack. The title theme is unchanged.</p>';
+    const total = musicReward.goldenHigh, next = factoryTracks.find((t4) => t4.threshold > total);
+    return '<section class="factory-music"><div class="row"><h3>Factory soundtrack</h3><span class="music-gold">' + svg("star") + " " + total + ' Golden stars</span></div><p class="lab-note">' + (next ? next.threshold - total + " more to unlock " + esc(next.title) + "." : "All factory songs unlocked.") + ' Earn one golden star per distinct contract by beating its three-star reference.</p><div class="music-tracks">' + factoryTracks.map((t4) => {
+      const locked = t4.threshold > total, selected2 = t4.id === musicReward.selected;
+      return '<button type="button" class="music-track ' + (selected2 ? "chosen" : "") + '" data-a="musicTrack-' + t4.id + '" aria-pressed="' + selected2 + '"' + (locked ? " disabled" : "") + '><span class="music-track-name"><b>' + esc(t4.title) + "</b><small>" + esc(t4.description) + '</small></span><span class="music-track-status">' + (locked ? svg("star") + " " + t4.threshold : selected2 ? "\u2713 Selected" : "Select") + "</span></button>";
+    }).join("") + "</div></section>";
+  }
   function audioSettings() {
     const p4 = soundscape.preferences;
     const labels2 = { music: "Music", effects: "Sound effects", ambience: "Factory ambience" };
     const sliders = ["music", "effects", "ambience"].map((k) => '<label class="audio-control"><span><b>' + labels2[k] + '</b><output id="audio-value-' + k + '">' + p4[k] + '%</output></span><input aria-label="' + labels2[k] + '" type="range" min="0" max="100" step="1" value="' + p4[k] + '" data-audio="' + k + '"></label>').join("");
     show(
       "Audio settings",
-      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + '</div><div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>' + (!soundscape.available ? '<p role="status">Audio is unavailable in this browser.</p>' : "") + '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>' + btn("audioDownload", "Download missing audio", "", "outline") + '</section><div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
+      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + "</div>" + factoryMusicPanel() + '<div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Volume and mute settings apply to all saved games on this device. Song selection and unlocks belong to each saved game.</p>' + (!soundscape.available ? '<p role="status">Audio is unavailable in this browser.</p>' : "") + '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>' + btn("audioDownload", "Download missing audio", "", "outline") + '</section><div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
     );
     renderOfflineAudio();
     void checkOfflineAudio(false);
@@ -14943,6 +15021,19 @@
   function dispatch(a2) {
     if (expireDailyIfNeeded()) return;
     if (a2 === "audioSettings") {
+      audioSettings();
+      return;
+    }
+    if (a2.startsWith("musicTrack-")) {
+      if (!home) {
+        const choice = selectSong(musicReward, a2.slice(11));
+        if (choice) {
+          musicReward = choice;
+          write("music", musicReward);
+          soundscape.setFactoryTrack(choice.selected);
+          soundscape.activate();
+        }
+      }
       audioSettings();
       return;
     }
@@ -15725,7 +15816,7 @@
       channel.port1.onmessage = (e) => {
         finish();
         const v3 = e.data;
-        if (v3?.type === "offline-audio" && v3.total === 4 && Number.isInteger(v3.stored) && v3.stored >= 0 && v3.stored <= v3.total) resolve(v3);
+        if (v3?.type === "offline-audio" && v3.total === audioAssetCount && Number.isInteger(v3.stored) && v3.stored >= 0 && v3.stored <= v3.total) resolve(v3);
         else reject(Error("Invalid audio status"));
       };
       try {

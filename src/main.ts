@@ -1,3 +1,4 @@
+import {factoryTracks,reconcileMusic,selectSong,audioAssetCount,type Song,type MusicRewardSave} from './music-rewards';
 import {labEntry,labEntries,labGroups,labGroupOf,labGroupEntries,labHasWork,labResume,labGroupSection,nextUnfinishedLab} from './lab-navigation';
 import {dailyFloor,dailyWasAttempted,dailyStatus,dailyPlayable,playableMonths,type DailyStatus} from './daily-access';
 import {inputSymbol,inputSymbols,stationSymbol} from './input-symbols';
@@ -10,7 +11,7 @@ import {LoadTrial,loadScenarios,loadTrialName,supportsCapacityTrial,supportsLoad
 import {signalExchange} from './signal-exchange';
 import {processingTicks,processingName,timingCurrent,quotaCeiling} from './timing';
 import {masteryChallenge} from './mastery';
-import {achievements,achievementTotals,achievementLabel,awardCount,frontierKey,migrateAchievements,addAwards,completedAwards,type AchievementLedger,type MasteryEvidence} from './achievements';
+import {achievements,achievementTotals,goldenStarTotal,achievementLabel,awardCount,frontierKey,migrateAchievements,addAwards,completedAwards,type AchievementLedger,type MasteryEvidence} from './achievements';
 import {dualModes,dualArity,pipelineModes,constantModes,constantFormula,constantDefault,processorConstants,processorModes,processorProblem,isProcessor} from './processors';
 import {repriceWorkshop} from './plans';
 import {logisticsOrders, logisticsRevisionOrders, logistics6212List, logisticsFloor, workshopOrders, extendWorkshop, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
@@ -146,11 +147,11 @@ const img = (id: string, res = '2', dir = 0) => {
   return '<img alt="" src="' + iconCache.get(key) + '">';
 };
 let toastId = 0;
-function toast(s: string) {
+function toast(s: string, duration=2700) {
   $('toast').hidden = false;
   $('toast').textContent = s;
   clearTimeout(toastId);
-  toastId = window.setTimeout(() => ($('toast').hidden = true), 2700);
+  toastId = window.setTimeout(() => ($('toast').hidden = true), duration);
 }
 function show(title: string, s: string) {
   soundscape.setActivity(0);
@@ -172,7 +173,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.13';
+const version = '6.3.14';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -269,6 +270,7 @@ let profiles: Profile[] = [],
   profile: Profile | undefined,
   home = true;
 let achievementLedger:AchievementLedger={},achievementsDirty=false;
+let musicReward:MusicRewardSave={goldenHigh:0,selected:"factory"},retroSongUnlocks:Song[]=[];
 let visibleRecords:(number|undefined)[]=[],visibleGrades:number[]=[];
 let campaignSynthesis:boolean[]=[];
 let records: (number | undefined)[] = [], grades:number[] = [],
@@ -540,6 +542,9 @@ function selectProfile(p: Profile) {
   const migratedMastery:Entry[]=[];
   achievementLedger=migrateAchievements(dataStore,prefix,dataStore.keys(),priorAchievements,undefined,(key,s)=>migratedMastery.push([prefix+key,JSON.stringify(s)]));
   achievementsDirty=false;
+  const rawMusic=read<unknown>('music',undefined),music=reconcileMusic(rawMusic,goldenStarTotal(achievementLedger));
+  musicReward=music.state;retroSongUnlocks=music.unlocked;soundscape.setFactoryTrack(musicReward.selected);
+  if(JSON.stringify(rawMusic)!==JSON.stringify(musicReward))migratedMastery.push([prefix+'music',JSON.stringify(musicReward)]);
   if(JSON.stringify(priorAchievements)!==JSON.stringify(achievementLedger))migratedMastery.push([prefix+'achievements',JSON.stringify(achievementLedger)]);
   if(migratedMastery.length)dataStore.setMany(migratedMastery);
   growthCredits=read<Save|undefined>(growthSlot,undefined)?.growth?.records.length??0;
@@ -779,7 +784,7 @@ function save(extra:Entry[]=[]){
   profile.last = Date.now();
   const entries:Entry[]=[[prefix+slot,JSON.stringify(compactSave(state))],[indexKey,JSON.stringify(profiles)]];
   if(labEntry(id))entries.push([prefix+'lastLab',JSON.stringify(id)]);
-  if(achievementsDirty){entries.push([prefix+'achievements',JSON.stringify(achievementLedger)]);achievementsDirty=false;}
+  if(achievementsDirty){entries.push([prefix+'achievements',JSON.stringify(achievementLedger)],[prefix+'music',JSON.stringify(musicReward)]);achievementsDirty=false;}
   dataStore.setMany([...entries,...extra]);
 }
 function deliver(ok: boolean, values: V[], lane: number) {
@@ -853,17 +858,21 @@ function finishOrder(certified: boolean,extra:Entry[]=[]){
   state.best = Math.min(state.best ?? Infinity, state.finishedCost);
   state.compactBest=Math.min(state.compactBest??(savedLayout(state)?.length??Infinity),state.cells.length);
   if(archivePlan(state, certified)&&certified)state.plan!.validationVersion=validationVersion;
-  let earned=0;
+  let earned=0,songs:Song[]=[];
   if(id>=0&&visibleOrder(id)||id===-2||id===growthId){
     const key=id===growthId?frontierKey(mission.growthStage!):slot;
     earned=addAwards(achievementLedger,key,completedAwards(mission,state,certified,key,sim.cadence));
-    if(earned)achievementsDirty=true;
+    if(earned){
+      achievementsDirty=true;
+      const music=reconcileMusic(musicReward,goldenStarTotal(achievementLedger));
+      musicReward=music.state;songs=music.unlocked;
+    }
   }
   save(extra);
   updateBadge();
   progress();
   soundscape.play('success');
-  win(grant().total - before,earned);
+  win(grant().total - before,earned,songs);
 }
 function rebuild() {
   floorIndexCells=undefined;floorCost=costOf(state.cells);
@@ -1037,6 +1046,10 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   else if(needsUpdatedTest)toast('Updated test · Earlier records retained. Recommission this floor.');
   else if(review!==undefined)toast('Independent phase review · Main factory unchanged');
   if (mission.task?.box && !prior) mysteryPanel();
+  if(retroSongUnlocks.length){
+    const songs=retroSongUnlocks;retroSongUnlocks=[];
+    toast(songs.length===1?songs[0].threshold+' Golden stars · New Song unlocked · '+songs[0].title:'New Songs unlocked · '+songs.map(t=>t.title).join(' · '),6500);
+  }
 }
 
 function goalHTML(m: Mission, expand = false) {
@@ -1379,8 +1392,8 @@ function siteChoice(d:number,index:number,expandAction:string,worldAction:string
     btn(expandAction,'<strong>Expand this site</strong><small>'+esc(details||'Continue industrial production')+' · '+quotaRate(delta.nextTotal)+'/min total</small>','','outline')+
     btn(worldAction,'<strong>Discover '+esc(domains[d+1])+'</strong><small>Start the next mathematical world. Return here anytime.</small>','','outline')+'</div>';
 }
-function win(reward = 0,earned=0) {
-  if(id===growthId){growthWin(reward,earned);return;}
+function win(reward = 0,earned=0,songs:Song[]=[]) {
+  if(id===growthId){growthWin(reward,earned,songs);return;}
   if(id===-3){
     show('Order complete','<div class="tag">'+svg('flag')+'Custom order</div><p>'+mission.count+' items delivered.</p>'+
       '<div class="output">Machines '+(state.finishedCost??'—')+'<br>Personal best · '+(state.best??'—')+' machines</div>'+
@@ -1427,7 +1440,7 @@ function win(reward = 0,earned=0) {
           credits() +
           ' available</div>'
         : '') +
-      newAchievementPanel(earned)+
+      musicUnlockPanel(songs)+newAchievementPanel(earned)+
       (mission.industrial?'<p>All '+mission.lanes!.length+' depots met their quotas in all '+(latestProduction?.slot===slot?latestProduction.test.allWindows.length:testedWindows(state.production??{}).length||3)+' consecutive windows. Zero rejected shipments. ':'<p>' +
       mission.count +
       (mission.task
@@ -1980,11 +1993,11 @@ function growthMenu(){
         (record?'<div class="row"><span class="growth-stars">'+medals(current?rating(record.plan.cost,growthOrders[i]):1,current?record.plan.cost:undefined,growthOrders[i].par)+'</span><span class="growth-record">'+record.plan.cost+' machines · '+badges+'/3 badges</span>'+btn('growthCheckpoint'+i,'Checkpoint','','outline')+(i<g.stage?btn('growthReview'+i,reviewingGrowth===i?'Current review':read(reviewSlot(i),null)?'Resume review':'Review phase','','outline'):'')+'</div>':'')+'</section>';
     }).join(''));
 }
-function growthWin(reward=0,earned=0){
+function growthWin(reward=0,earned=0,songs:Song[]=[]){
   if(reviewingGrowth!==undefined){
     const g=growthProgress(),i=reviewingGrowth,rec=g.records[i];
     show('Phase review certified','<div class="tag">'+svg('flag')+esc(mission.name)+'</div><div class="medals">'+medals(rating(rec?.plan.cost,mission),rec?.plan.cost,mission.par)+'</div>'+
-      newAchievementPanel(earned)+'<p>Phase '+(i+1)+' records updated. Your main factory and later contracts are unchanged.</p>'+
+      musicUnlockPanel(songs)+newAchievementPanel(earned)+'<p>Phase '+(i+1)+' records updated. Your main factory and later contracts are unchanged.</p>'+
       '<div class="output">Best '+rec.plan.cost+' machines · '+growthStars(g)+' Frontier stars</div><div class="actions">'+btn('load'+growthId,'Return to main factory','','primary')+btn('close','Keep optimizing','','outline')+btn('growthMenu','Roadmap','','outline')+'</div>');
     return;
   }
@@ -1992,7 +2005,7 @@ function growthWin(reward=0,earned=0){
   show(last?'Frontier complete':'Phase certified',
     '<div class="tag">'+svg('flag')+esc(mission.name)+'</div><div class="medals">'+medals(grade,rec?.plan.cost,mission.par)+'</div>'+
     (reward?'<div class="hint-earned">'+svg('bulb')+'+'+reward+' hint credit'+(reward===1?'':'s')+' · '+credits()+' available</div>':'')+
-    newAchievementPanel(earned)+
+    musicUnlockPanel(songs)+newAchievementPanel(earned)+
     '<p>All '+mission.lanes!.length+' depots passed commissioning. Zero rejections.</p>'+
     '<div class="output">Best '+(rec?.plan.cost??machineCount())+' machines · '+thresholds(mission)+'</div>'+
     '<p>'+g.records.length+' / '+growthStages.length+' phases certified · '+growthStars(g)+' Frontier stars</p>'+
@@ -2467,6 +2480,10 @@ function masteryPanel(){
   return '<section class="mastery-challenge '+(achieved?'earned':'')+'"><div class="mastery-title">'+svg('trophy')+'<b>Mastery challenge'+(achieved?' · ✓ Earned':'')+'</b></div>'+
     '<h3>'+esc(c.title)+'</h3><p>'+esc(c.description)+(c.budget!==undefined?' Maximum '+c.budget+' machines.':'')+'</p>'+
     (!achieved?'<small>Optional · Complete the same order again under these rules.</small>':'')+'</section>';
+}
+function musicUnlockPanel(songs:Song[]){
+  if(!songs.length)return '';
+  return songs.map(t=>'<section class="song-unlock" role="status"><div>'+svg('star')+' '+t.threshold+' Golden stars</div><small>New Song unlocked</small><strong>'+esc(t.title)+'</strong><span>Choose your song in Settings → Audio.</span></section>').join('');
 }
 function newAchievementPanel(mask:number){
   if(!mask)return '';
@@ -4118,6 +4135,16 @@ function audioHeader(){
   b.setAttribute('aria-label',home?'Audio settings':'Settings');
   b.title=home?'Audio settings':'Settings';
 }
+function factoryMusicPanel(){
+  if(home)return '<p class="lab-note">Load a saved game to select its factory soundtrack. The title theme is unchanged.</p>';
+  const total=musicReward.goldenHigh,next=factoryTracks.find(t=>t.threshold>total);
+  return '<section class="factory-music"><div class="row"><h3>Factory soundtrack</h3><span class="music-gold">'+svg('star')+' '+total+' Golden stars</span></div>'+
+    '<p class="lab-note">'+(next?(next.threshold-total)+' more to unlock '+esc(next.title)+'.':'All factory songs unlocked.')+' Earn one golden star per distinct contract by beating its three-star reference.</p>'+
+    '<div class="music-tracks">'+factoryTracks.map(t=>{
+      const locked=t.threshold>total,selected=t.id===musicReward.selected;
+      return '<button type="button" class="music-track '+(selected?'chosen':'')+'" data-a="musicTrack-'+t.id+'" aria-pressed="'+selected+'"'+(locked?' disabled':'')+'><span class="music-track-name"><b>'+esc(t.title)+'</b><small>'+esc(t.description)+'</small></span><span class="music-track-status">'+(locked?svg('star')+' '+t.threshold:selected?'✓ Selected':'Select')+'</span></button>';
+    }).join('')+'</div></section>';
+}
 function audioSettings(){
   const p=soundscape.preferences;
   const labels:Record<AudioChannel,string>={music:'Music',effects:'Sound effects',ambience:'Factory ambience'};
@@ -4126,10 +4153,11 @@ function audioSettings(){
     '<input aria-label="'+labels[k]+'" type="range" min="0" max="100" step="1" value="'+p[k]+'" data-audio="'+k+'"></label>').join('');
   show('Audio settings',
     '<div class="audio-master">'+btn('audioMute',svg(p.muted?'muted':'volume')+'<span>Sound · '+(p.muted?'Off':'On')+'</span>','','outline '+(p.muted?'':'chosen'))+'</div>'+
+    factoryMusicPanel()+
     '<div class="audio-mixer">'+sliders+'</div>'+
     '<div class="actions audio-preview">'+btn('audioPreviewEffects','Test effects','','outline')+
     btn('audioPreviewAmbience','Test ambience','','outline')+'</div>'+
-    '<p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>'+
+    '<p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Volume and mute settings apply to all saved games on this device. Song selection and unlocks belong to each saved game.</p>'+
     (!soundscape.available?'<p role="status">Audio is unavailable in this browser.</p>':'')+
     '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>'+
     btn('audioDownload','Download missing audio','','outline')+'</section>'+
@@ -4178,6 +4206,10 @@ function settings() {
 function dispatch(a: string) {
   if(expireDailyIfNeeded())return;
   if(a==='audioSettings'){audioSettings();return;}
+  if(a.startsWith('musicTrack-')){
+    if(!home){const choice=selectSong(musicReward,a.slice(11));if(choice){musicReward=choice;write('music',musicReward);soundscape.setFactoryTrack(choice.selected);soundscape.activate();}}
+    audioSettings();return;
+  }
   if(a==='audioDownload'){void checkOfflineAudio(true);return;}
   if(a==='audioMute'){setAudio({muted:!soundscape.preferences.muted});audioSettings();return;}
   if(a==='audioReset'){setAudio({...audioDefaults});audioSettings();return;}
@@ -4839,7 +4871,7 @@ function workerAudio(worker:ServiceWorker,download:boolean):Promise<OfflineAudio
     channel.port1.onmessage=e=>{
       finish();
       const v=e.data;
-      if(v?.type==='offline-audio'&&v.total===4&&Number.isInteger(v.stored)&&v.stored>=0&&v.stored<=v.total)resolve(v);
+      if(v?.type==='offline-audio'&&v.total===audioAssetCount&&Number.isInteger(v.stored)&&v.stored>=0&&v.stored<=v.total)resolve(v);
       else reject(Error('Invalid audio status'));
     };
     try{worker.postMessage({type:download?'audio-download':'audio-status'},[channel.port2]);}
