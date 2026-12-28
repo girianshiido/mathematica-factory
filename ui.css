@@ -2733,3 +2733,24 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .depot-windows .window-chip.bad {background:#f8e6d9;border-color:#d29c8c;color:#a33d2b;}
 .depot-windows .window-chip.good {color:#23735f;}
 #flowSample {overflow-wrap:anywhere;margin:5px 0 9px;}
+
+
+/* 6.3.12 — one prominent daily destination; missed days are inert. */
+.daily-map-link {
+  display:flex;align-items:center;text-align:left;gap:10px;
+  width:100%;min-height:48px;margin:6px 0 8px;padding:7px 10px;
+  border:1px solid #d5ab7c;background:#fff2df;border-radius:9px;
+  white-space:normal;
+}
+.daily-map-link svg {width:23px;height:23px;flex:none;color:#a85118;}
+.daily-map-link>span {flex:1;min-width:0;line-height:1.15;}
+.daily-map-link strong {display:block;font-size:.92rem;}
+.daily-map-link small {display:block;margin-top:3px;font:600 .72rem/1.2 Mono,monospace;color:#76522e;overflow-wrap:anywhere;}
+.daily-map-link.complete {background:#e8f4ec;border-color:#95b9a9;}
+.daily-map-link.complete svg,.daily-map-link.complete small {color:#326c57;}
+.daily-map-link:hover {border-color:var(--ink);}
+.daily-signal {width:12px;height:12px;flex:none;border-radius:100%;background:#df721f;box-shadow:0 0 0 3px #f4d0a6;}
+.daily-signal.complete {width:19px;height:19px;display:grid;place-items:center;background:#30826b;color:white;box-shadow:none;font:700 12px Space,sans-serif;font-style:normal;}
+.date-grid button.missed:disabled {color:#a7aaa2;background:#f0f1eb;border-color:#e5e7df;opacity:1;text-decoration:line-through;}
+.date-grid button.future:disabled {color:#b6b9b1;opacity:1;}
+.date-grid button.today:not(.solved):not(.picked) {background:#ffead0;color:#914409;}

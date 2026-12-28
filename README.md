@@ -39,7 +39,7 @@ Sandbox, Daily challenge and the order editor remain available from the factory 
 
 ## Daily calendar
 
-**Factory map → Daily challenge** opens today's order. **Daily calendar** lets you select any day from 1 January 2026 through today. Use the month arrows and the domain selector to highlight dates of interest. A dot marks an attempt and a check marks a win. The selected day shows the objective, size (1–5), two- and three-star limits, best cost and stars. **Resume** reopens an unfinished line. **Replay** starts a fresh batch with your layout and record intact. Reset the floor in Settings to start from scratch. Continue on the title screen restores the exact date you were playing.
+**Factory map → Daily calendar** opens today's order. The calendar retains previous dates on which you committed a construction edit; untouched past dates are locked. Month arrows skip months without playable dates. A dot marks an attempt and a check marks a win. The selected day shows the objective, two- and three-star limits, best cost and stars. **Resume** reopens an unfinished line. **Replay** starts a fresh batch with your layout and record intact. Reset the floor in Settings to start from scratch. Continue on the title screen restores the exact date you were playing if it remains accessible.
 
 Each eight-day block visits all seven campaign domains and Input Lab. Everyone playing the same civil date gets the same goal and Lab inputs, including offline. The calendar contains 480 orders per campaign domain plus the 60 non-tutorial Lab challenges. Campaign goals repeat after 3,840 days. Lab rules rotate after 60 Lab appearances, at least 473 days apart. Each sequence asks for ten consecutive terms. Difficulty estimates build complexity from a tested machine budget. You may find a cheaper construction.
 
@@ -826,3 +826,21 @@ keyboard shortcut remains the erase command. Internal X/Y feed keys,
 save keys, challenge domains, mathematical rules and scores are
 unchanged. The Rotate toolbar icon now points clockwise, matching the
 existing clockwise quarter-turn of machines and selected blocks.
+
+
+### 6.3.12 — Daily challenge availability
+
+The single Daily calendar entry is now directly below the campaign
+resume area. An amber indicator marks an available or in-progress
+daily order; a green check marks today's completion. The size estimate
+is no longer shown, and the separate Today's challenge shortcut is
+removed. A daily order can only be started on its local calendar date.
+A committed floor edit or actual shipment records a durable attempt,
+so players may finish, replay or optimize that order later, even after
+clearing the floor. Merely opening a pristine floor or its preview does
+not reserve it. Missed dates are disabled, and month navigation skips
+months without accessible orders. Legacy saves with actual equipment,
+changed terminals, deliveries or completion records retain access.
+Older empty saves cannot establish an attempt unless a record remains.
+All objectives, score targets and earned research/hint rewards stay
+unchanged; no existing saved factories are deleted.

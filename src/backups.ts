@@ -157,6 +157,7 @@ function validWorkshop(v:unknown,slot:string){
   const m=slot===growthSlot?growthOrders[growth.stage]:review!==undefined?growthOrders[review]:ordersBySlot.get(slot);
   const expected=slot===growthSlot||review!==undefined?{hubs:m!.lanes!.length,feeds:0}:expectedTerminals(slot);
   if(!topology(v.cells,expected)||!processorFloor(v.cells,slot,m)||(m?.logistics&&floorProblem(m.logistics,v.cells)))return false;
+  if(v.dailyAttempted!==undefined&&(!dateSlot(slot)||typeof v.dailyAttempted!=='boolean'))return false;
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
   if(v.plan!==undefined){

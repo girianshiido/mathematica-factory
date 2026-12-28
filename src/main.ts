@@ -1,3 +1,4 @@
+import {dailyFloor,dailyWasAttempted,dailyStatus,dailyPlayable,playableMonths,type DailyStatus} from './daily-access';
 import {inputSymbol,inputSymbols,stationSymbol} from './input-symbols';
 import {FactoryAudio,audioDefaults,readAudioPreferences,writeAudioPreferences,localActivity,type AudioChannel,type Cue} from './sound';
 import {pilot6214,pilot6214Key} from './pilot6214';
@@ -170,7 +171,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.11';
+const version = '6.3.12';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -186,6 +187,7 @@ type Save = Result & {
   growth?:GrowthProgress;
   commissionVersion?:number;
   probes?: number[][];
+  dailyAttempted?: boolean;
   cells: Cell[];
   count: number;
 };
@@ -202,7 +204,7 @@ function refreshStorageStatus(){
   if(label)label.textContent=dataStore.status;
 }
 dataStore.onChange=refreshStorageStatus;
-const floor = (i: number) => (i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : mission.logistics ? logisticsFloor(mission.logistics) : i === -2 && mission.lanes ? revisionFloor(mission) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
+const floor = (i: number) => (i===-2?dailyFloor(mission):i === growthId ? growthFloor(mission.growthStage??0) : mission.task ? terminals(mission.task) : mission.logistics ? logisticsFloor(mission.logistics) : isV5() ? campaign5Floor(mission) : isRevised() ? revisionFloor(mission) : layout(i));
 const fresh = (i: number): Save => ({ cells: floor(i), count: 0, done: false });
 const isV5=()=>id>=0&&(pilot6214.has(id)&&slot===pilot6214Key(id)||campaign6213.has(id)&&slot===campaign6213Key(id)||campaign5.has(id)&&slot===campaign5Key(id)||foundationCampaign.has(id)&&slot===foundationKey(id));
 const isRevised=()=>isV5()||id>=0&&revised.has(id)&&slot===revisionKey(id);
@@ -722,6 +724,11 @@ function profileAction(a: string) {
       else if(i>=0&&!visibleOrder(i))i=labSlotIndex(labIds[0]);
       // A retired objective never resumes as a different current objective's solution.
       const date=(p.dailySlot??('daily'+new Date(p.last).toLocaleDateString('sv-SE'))).slice(-10);
+      if(i===-2&&!dailyPlayable(statusForDate(date))){
+        const previous=read<number>('lastCampaign',0);
+        start(available(previous)?previous:0);
+        calendar(todayISO());toast('That daily order was missed · Today is available');return;
+      }
       start(available(i)?i:0,i===-2?'daily'+date:undefined);
     }
     if (action === 'manage') manageProfile(p);
@@ -774,6 +781,10 @@ function save(extra:Entry[]=[]){
   dataStore.setMany([...entries,...extra]);
 }
 function deliver(ok: boolean, values: V[], lane: number) {
+  if(id===-2&&!state.dailyAttempted){
+    if(slot!=='daily'+todayISO())return;
+    state.dailyAttempted=true;save();
+  }
   lastOutput = values;
   if(mission.industrial){
     if(ok){times.push(sim.time);industrialTimes[lane].push(sim.time);}
@@ -911,6 +922,10 @@ function available(i: number) {
 }
 function start(i: number, dailySlot?: string, replaySolved = false,review?:number) {
   if (!available(i)) return;
+  const key=dailySlot??'daily'+todayISO();
+  if(i===-2&&(!savedDate(key)||!dailyPlayable(statusForDate(key.slice(-10))))){
+    toast('Missed daily order · Start the challenge on its own date');return;
+  }
   const site=i===growthId&&review!==undefined?growthProgress():undefined;
   if(review!==undefined&&(!site||!validGrowthStage(review)||review>=site.stage||!site.records[review]?.plan.tiles))return;
   if (!home) save();
@@ -936,7 +951,6 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
   if (i !== -3 && location.hash.startsWith('#order='))
     history.replaceState(null, '', location.pathname + location.search);
   if (i === -3) history.replaceState(null, '', '#order=' + encodeURIComponent(customCode));
-  const key = dailySlot && savedDate(dailySlot) ? dailySlot : 'daily' + todayISO();
   slot = i === growthId ? (review===undefined?growthSlot:reviewSlot(review)) : i === -2 ? key : i === -3 ? 'build' + customCode : activeOrderKey(i);
   const prior = read<Save | undefined>(slot, undefined);
   mission =
@@ -950,6 +964,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
           ? daily(key.slice(-10))
           : custom;
   state = materialize(prior ?? (review!==undefined?{cells:unpack(site!.records[review].plan.tiles!),count:0,done:false}:fresh(i)));
+  if(i===-2)state.dailyAttempted=dailyWasAttempted(prior,dailyFloor(mission));
   if(inheritedWorkshop)state.cells=inheritedWorkshop;
   if(mission.logistics&&floorProblem(mission.logistics,state.cells))state.cells=floor(i);
   previousView=undefined;
@@ -1793,8 +1808,8 @@ const domainLabel = (m: Mission) => (m.task ? 'Input Lab' : domains[m.d]);
 const dailyButton = () =>
   btn(
     'calendar',
-    svg('daily') + ('Size ' + mission.difficulty + '/5'),
-    'Daily calendar and size',
+    svg('daily') + 'Calendar',
+    'Daily calendar',
     'outline',
   );
 function dayStars(best: number | undefined, par: number) {
@@ -1807,8 +1822,26 @@ function savedDate(key:string){
 let pickedDay='',highlight=-1;
 const calendarDomains=[...domains,'Input Lab'];
 const dayDomain=(iso:string)=>position(iso).domain;
-const currentDaySolved=(iso:string)=>recordOf(slot==='daily'+iso&&!home?state:read<Save|undefined>('daily'+iso,undefined))!==undefined;
+const daySave=(iso:string)=>slot==='daily'+iso&&!home?state:read<Save|undefined>('daily'+iso,undefined);
+const currentDaySolved=(iso:string)=>recordOf(daySave(iso))!==undefined;
 const currentDailyWins=()=>[...solvedDays].filter(k=>currentDaySolved(k.slice(-10))).length;
+function statusForDate(iso:string,today=todayISO()):DailyStatus{
+  if(!validDate(iso)||iso<firstDay||iso>today)return 'future';
+  const saved=daySave(iso);
+  // Inspect the original terminal layout only for ambiguous legacy saves.
+  const initial=saved&&saved.dailyAttempted===undefined&&!dailyWasAttempted(saved)&&saved.cells?dailyFloor(daily(iso)):undefined;
+  return dailyStatus(iso,today,saved,initial);
+}
+function availableDailyDates(today=todayISO()){
+  const dates=dataStore.keys().filter(k=>k.startsWith(prefix+'daily')).map(k=>k.slice(-10)).filter(d=>validDate(d)&&d>=firstDay&&d<=today);
+  return [...new Set([...dates,today])].filter(d=>dailyPlayable(statusForDate(d,today))).sort();
+}
+function dailyMapLink(){
+  const status=statusForDate(todayISO());
+  const complete=status==='solved';
+  const label=complete?'Today complete':status==='started'?'Today in progress':'Today available';
+  return btn('calendar',svg('daily')+'<span><strong>Daily calendar</strong><small>'+label+' · '+currentDailyWins()+' complete</small></span><i class="daily-signal '+(complete?'complete':'pending')+'" aria-hidden="true">'+(complete?'✓':'')+'</i>','Daily calendar · '+label,'daily-map-link '+(complete?'complete':'pending'));
+}
 function highlightDays() {
   const select = $('highlightDomain') as HTMLSelectElement;
   select.value = String(highlight);
@@ -1817,138 +1850,77 @@ function highlightDays() {
     button.classList.toggle('match', highlight >= 0 && dayDomain(date) === highlight);
   }
 }
-function calendar(date = id === -2 ? slot.slice(-10) : todayISO()) {
+function calendar(date = todayISO()) {
   const today = todayISO();
-  if (!validDate(date) || date > today) date = today;
-  if(date<firstDay)date=firstDay;
-  const month = date.slice(0, 7),
-    { start, days } = monthGrid(date);
-  const prev = shiftMonth(date, -1),
-    next = shiftMonth(date, 1);
+  if(!dailyPlayable(statusForDate(date,today)))date=today;
+  const month=date.slice(0,7),{start,days}=monthGrid(date);
+  const playable=availableDailyDates(today),months=playableMonths(today,playable),monthIndex=months.indexOf(month);
   pickedDay=date;
-  const key='daily'+date,m=daily(date);
-  const saved = key === slot ? state : read<Save | undefined>(key, undefined);
-  const best = recordOf(saved);
-  const solved = best!==undefined;
-  const count = Array.from(solvedDays).filter((key) => key.slice(-10, -3) === month&&currentDaySolved(key.slice(-10))).length;
-  const nav = (action: string, text: string, title: string, enabled: boolean) =>
-    enabled ? btn(action, text, title, 'outline') : '<button class="outline" disabled>' + text + '</button>';
-  let grid =
-    '<div class="date-grid">' +
-    ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => '<small>' + w + '</small>').join('') +
-    '<i></i>'.repeat(start);
-  for (let day = 1; day <= days; day++) {
-    const iso = month + '-' + String(day).padStart(2, '0');
-    if (iso > today) {
-      grid += '<button disabled>' + day + '</button>';
+  const m=daily(date),status=statusForDate(date,today),best=recordOf(daySave(date)),solved=status==='solved';
+  const count=playable.filter(iso=>iso.slice(0,7)===month&&currentDaySolved(iso)).length;
+  const nav=(action:string,text:string,title:string,enabled:boolean)=>
+    enabled?btn(action,text,title,'outline'):'<button class="outline" aria-label="'+title+'" disabled>'+text+'</button>';
+  let grid='<div class="date-grid">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map(w=>'<small>'+w+'</small>').join('')+'<i></i>'.repeat(start);
+  for(let day=1;day<=days;day++){
+    const iso=month+'-'+String(day).padStart(2,'0'),status=statusForDate(iso,today);
+    if(!dailyPlayable(status)){
+      grid+='<button disabled class="'+(status==='missed'?'missed':'future')+'" aria-label="'+esc(dayLabel(iso)+' · '+(status==='missed'?'Missed · Not available':'Not yet available'))+'">'+day+'</button>';
       continue;
     }
-    const done=currentDaySolved(iso);
-    const started = !done && (read('daily' + iso, null));
-    const status = done ? 'Solved' : started ? 'Started' : 'Unplayed';
-    grid += btn(
-      'pickDay' + iso,
-      String(day) + (done ? '<i>✓</i>' : started ? '<i>•</i>' : ''),
-      dayLabel(iso) + ' · ' + calendarDomains[dayDomain(iso)] + ' · ' + status,
-      [
-        done ? 'solved' : started ? 'started' : '',
-        iso === today ? 'today' : '',
-        iso === date ? 'picked' : '',
-      ].join(' '),
-    );
+    const done=status==='solved',started=status==='started';
+    grid+=btn('pickDay'+iso,String(day)+(done?'<i>✓</i>':started?'<i>•</i>':''),
+      dayLabel(iso)+' · '+calendarDomains[dayDomain(iso)]+' · '+(done?'Solved':started?'Started':'Available today'),
+      [done?'solved':started?'started':'',iso===today?'today':'',iso===date?'picked':''].join(' '));
   }
-  grid += '</div>';
-  const preview =
-    '<section class="date-card">' +
-    '<div class="row"><small>' +
-    dayLabel(date) +
-    ' · ' +
-    domainLabel(m) +
-    '</small><b>' +
-    ('Size ' + m.difficulty + '/5') +
-    '</b></div>' +
-    '<h3>' +
-    esc(m.name) +
-    '</h3><div class="date-goal">' +
-    (m.lanes?m.lanes.map((l,i)=>'<div class="daily-shipment"><b>D'+(i+1)+' · '+esc(l.name)+'</b><small>'+goalHTML(l)+'</small></div>').join(''):goalHTML(m)) +
-    '</div>' +
-    '<div class="date-record"><span>' +
-    thresholds(m) +
-    '</span><b>' +
-    (best!==undefined
-      ? dayStars(best, m.par) + (Number.isFinite(best) ? ' Best ' + best : ' Solved')
-      : saved
-        ? 'Started'
-        : '') +
-    '</b></div>' +
-    '<div class="date-actions">' +
-    btn(
-      'playDate',
-      solved ? 'Replay' : saved ? 'Resume' : date === today ? 'Play today' : 'Play challenge',
-      '',
-      'primary',
-    ) +
-    '</div></section>';
-  show(
-    'Daily calendar',
-    '<div class="calendar-body"><div class="calendar-month"><div class="date-nav">' +
-      nav('prevMonth', '‹', 'Previous month', prev >= firstDay) +
-      '<b>' +
-      dayLabel(date, 'month') +
-      '</b>' +
-      nav('nextMonth', '›', 'Next month', next <= today) +
-      btn('today', 'Today', '', 'dark') +
-      '</div>' +
-      grid +
-      '<div class="date-key"><b>✓ ' +
-      count +
-      ' solved</b><span>• Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>' +
-      calendarDomains.map((d, i) => '<option value="' + i + '">' + d + '</option>').join('') +
-      '</select></div></div><div>' +
-      preview +
-      '<p class="date-note">One hint credit every four distinct daily wins; one research point every ten. Replays keep your layout and best score.' +
-      '</p></div></div>',
-  );
-  const selector = $('highlightDomain') as HTMLSelectElement;
-  selector.onchange = () => {
-    highlight = Number(selector.value);
-    highlightDays();
-  };
+  grid+='</div>';
+  const preview='<section class="date-card"><div class="row"><small>'+dayLabel(date)+' · '+domainLabel(m)+'</small><b>'+
+    (solved?'Complete':status==='started'?'In progress':'Available today')+'</b></div><h3>'+esc(m.name)+'</h3><div class="date-goal">'+
+    (m.lanes?m.lanes.map((l,i)=>'<div class="daily-shipment"><b>D'+(i+1)+' · '+esc(l.name)+'</b><small>'+goalHTML(l)+'</small></div>').join(''):goalHTML(m))+
+    '</div><div class="date-record"><span>'+thresholds(m)+'</span><b>'+
+    (best!==undefined?dayStars(best,m.par)+(Number.isFinite(best)?' Best '+best:' Solved'):'')+
+    '</b></div><div class="date-actions">'+btn('playDate',solved?'Replay':status==='started'?'Resume':'Play today','','primary')+'</div></section>';
+  show('Daily calendar','<div class="calendar-body"><div class="calendar-month"><div class="date-nav">'+
+    nav('prevMonth','‹','Previous active month',monthIndex>0)+'<b>'+dayLabel(date,'month')+'</b>'+
+    nav('nextMonth','›','Next active month',monthIndex<months.length-1)+btn('today','Today','','dark')+'</div>'+grid+
+    '<div class="date-key"><b>✓ '+count+' solved</b><span>• Started</span><select id="highlightDomain" aria-label="Highlight dates by domain"><option value="-1">All domains</option>'+
+    calendarDomains.map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('')+'</select></div></div><div>'+preview+
+    '<p class="date-note">Start an order on its date by making a construction edit. Started orders remain available to finish or improve; missed dates are locked.</p>'+
+    '<p class="date-note">One hint credit every four distinct daily wins; one research point every ten. Replays keep your layout and best score.</p></div></div>');
+  const selector=$('highlightDomain') as HTMLSelectElement;
+  selector.onchange=()=>{highlight=Number(selector.value);highlightDays();};
   highlightDays();
-  const selected = modal.querySelector('.picked');
-  selected?.setAttribute('aria-pressed', 'true');
-  modal.querySelector('.today')?.setAttribute('aria-current', 'date');
+  modal.querySelector('.picked')?.setAttribute('aria-pressed','true');
+  modal.querySelector('.today')?.setAttribute('aria-current','date');
 }
-function navigateDaily(action: string) {
-  if (action === 'calendar') {
-    highlight = -1;
-    calendar();
+function navigateDaily(action:string){
+  if(action==='calendar'||action==='today'){highlight=-1;calendar(todayISO());return true;}
+  if(action==='prevMonth'||action==='nextMonth'){
+    const today=todayISO(),dates=availableDailyDates(today),months=playableMonths(today,dates);
+    const dest=months[months.indexOf(pickedDay.slice(0,7))+(action==='prevMonth'?-1:1)];
+    const date=dates.filter(d=>d.startsWith(dest??'!')).at(-1);
+    if(date)calendar(date);
     return true;
   }
-  if (action === 'today') {
-    highlight = -1;
-    calendar(todayISO());
+  if(action.startsWith('pickDay')){
+    const date=action.slice(7);
+    if(dailyPlayable(statusForDate(date)))calendar(date);
     return true;
   }
-  if (action === 'prevMonth' || action === 'nextMonth') {
-    const dest = shiftMonth(pickedDay, action === 'prevMonth' ? -1 : 1);
-    if (dest >= firstDay && dest <= todayISO()) {
-      const n = Math.min(monthGrid(dest).days, Number(pickedDay.slice(-2)));
-      calendar(dest.slice(0, 8) + String(n).padStart(2, '0'));
-    }
-    return true;
-  }
-  if (action.startsWith('pickDay')) {
-    const date = action.slice(7);
-    if (validDate(date) && date >= firstDay && date <= todayISO()) calendar(date);
-    return true;
-  }
-  if (action === 'playDate') {
-    const key = 'daily' + pickedDay;
-    if (savedDate(key)) start(-2, key, true);
+  if(action==='playDate'){
+    const key='daily'+pickedDay;
+    if(savedDate(key)&&dailyPlayable(statusForDate(pickedDay)))start(-2,key,true);
+    else{calendar(todayISO());toast('That daily order has expired');}
     return true;
   }
   return false;
+}
+// A factory opened but left untouched across local midnight cannot be started
+// retrospectively. Already attempted factories keep running normally.
+function expireDailyIfNeeded(){
+  if(home||id!==-2||state.dailyAttempted||slot==='daily'+todayISO()||gesture||pinching)return false;
+  const previous=read<number>('lastCampaign',0);
+  start(available(previous)?previous:0);
+  calendar(todayISO());toast('Missed daily order · Today is available');return true;
 }
 
 function industrialLiveCounts(){
@@ -2530,11 +2502,11 @@ function menu() {
     '<div class="map-resume">'+btn(current?'close':'load'+resume,'<span><small>'+(current?'Current contract':'Resume campaign')+' · '+domains[Math.floor(resume/32)]+' '+(resume%32+1)+'</small><strong>'+esc(orderName)+'</strong></span><span class="resume-arrow">→</span>','','primary')+
     (next!==undefined?btn('load'+next,nextWorld?'Next world →':jumpToSite?'Industrial checkpoint →':'Next order →','','outline'):'')+'</div>'+
     (siteFork?siteChoice(d,resume,'load'+(resume+1),'load'+((d+1)*32)):'')+
+    dailyMapLink()+
     '<div class="campaign-worlds">'+worlds.slice(0,5).join('')+'</div>'+
     '<div class="map-section-heading optional-heading"><h3>Advanced mathematics</h3><span>Optional</span></div>'+
     '<div class="campaign-worlds">'+worlds.slice(5).join('')+'</div></div>'+
     '<div class="map-section-heading"><h3>Challenges</h3></div><div class="map-challenges">'+
-    challenge('calendar','daily','Daily calendar',currentDailyWins()+' complete')+
     challenge('lab','campaign','Input Lab',completedLab()+' / '+labIds.length)+
     challenge('growthMenu','machine','Industrial Frontier',growthProgress().records.length+' / '+growthStages.length)+
     challenge('industry','machine','Industrial Contracts',completedIndustrial()+' / '+(industrialOrders.length+1))+
@@ -2548,7 +2520,6 @@ function menu() {
     challenge('load-1','box','Sandbox','All tools')+
     challenge('editor','edit','Order editor','Custom contracts')+
     challenge('reuse','duplicate','Reuse a line','Copy a verified layout')+
-    challenge('load-2','daily','Today’s challenge','Play today')+
     '</div><div class="map-section-heading"><h3>Saved game</h3><span>'+esc(profile!.name)+'</span></div>'+
     '<div class="map-challenges">'+btn('saves','Saved games','','outline')+btn('settings','Settings','','outline')+
     btn('title','Save & quit','','outline')+'</div>'+
@@ -3051,6 +3022,13 @@ function snapshot() {
 function updateMap(before: Cell[],cue?:Cue) {
   if(mission.logistics){const issue=floorProblem(mission.logistics,state.cells);if(issue){state.cells=before;sim.cells=before;floorIndexCells=undefined;soundscape.play('warning');toast(issue);return;}}
   if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
+  if(id===-2&&!home&&!state.dailyAttempted){
+    if(slot!=='daily'+todayISO()){
+      state.cells=before;sim.cells=before;floorIndexCells=undefined;
+      toast('This daily order has expired');return;
+    }
+    state.dailyAttempted=true;
+  }
   // One cue per committed edit (including a long conveyor stroke or block).
   soundscape.play(cue??(state.cells.length<before.length?'remove':'build'));
   undo.push(before);
@@ -4061,7 +4039,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Puzzle sources start at one item per three ticks. Eight completed orders increase their speed, and 24 unlock full speed. Industrial sites use fixed rates for comparable commissioning. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Factory report combines Production, Diagnostics and Records. Production prioritizes failing depots and separates measured conditions from live rates. Diagnostics traces actual measured faults and held branches to likely causes; Layout optimization locates disconnected equipment and repeated constant streams. Records preserves verified layouts, machine-count scores and independent engineering distinctions. No report changes your construction or solves the order. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Choose Diagnose beside a depot after a test to trace missing connections, errors, held outlets and potential capacity limits. Findings that are not established by measurement are explicitly marked Possible. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily uses a fixed roster independent of research, including Distributor for serial-routing challenges; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map → Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Every four distinct daily wins earn one hint credit; every ten earn one research point. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool, Shift-drag, or use the arrow keys to pan. Hold an arrow key for continuous movement; combine two directions to move diagonally. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C), Move block (T) and Delete block (D) let you drag a rectangle or tap two opposite corners. For copies and moves, tap the new top-left tile to place the block. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Delete block highlights the selected tiles in red; choose Remove to confirm the entire edit, or Reselect to choose a different rectangle. Depots and input stations are protected. Undo restores the whole block. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. On desktop, hover over a machine or belt (teal outline) and press R to rotate it or Delete / Backspace to remove it. With an empty tile under the mouse, R rotates the build preview. Ctrl-drag (or ⌘-drag) selects a rectangle without changing the build tool. Press Delete / Backspace to remove the selected equipment, C or Ctrl/⌘+C to copy, T or Ctrl/⌘+X to move, or Escape to cancel. Right-click removes a machine; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. Ordinary puzzles and Input Lab do not use industrial machining delays. Nominal pilot contracts use the fixed industrial source cadence without machining delays. The first three integer pilot phases offer an optional Capacity trial with timed machining; ordinary completion is unchanged. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot. Custom orders have no stars or preset machine target; they keep your personal best successful factory.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Puzzle sources start at one item per three ticks. Eight completed orders increase their speed, and 24 unlock full speed. Industrial sites use fixed rates for comparable commissioning. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Factory report combines Production, Diagnostics and Records. Production prioritizes failing depots and separates measured conditions from live rates. Diagnostics traces actual measured faults and held branches to likely causes; Layout optimization locates disconnected equipment and repeated constant streams. Records preserves verified layouts, machine-count scores and independent engineering distinctions. No report changes your construction or solves the order. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Choose Diagnose beside a depot after a test to trace missing connections, errors, held outlets and potential capacity limits. Findings that are not established by measurement are explicitly marked Possible. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily uses a fixed roster independent of research, including Distributor for serial-routing challenges; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map → Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar. An amber light marks today’s unfinished challenge; a green check marks completion. Start the daily order on its local calendar date by editing the factory or making a shipment. Started orders can be finished or improved later, but dates missed without an attempt are locked. Every four distinct daily wins earn one hint credit; every ten earn one research point. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool, Shift-drag, or use the arrow keys to pan. Hold an arrow key for continuous movement; combine two directions to move diagonally. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C), Move block (T) and Delete block (D) let you drag a rectangle or tap two opposite corners. For copies and moves, tap the new top-left tile to place the block. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Delete block highlights the selected tiles in red; choose Remove to confirm the entire edit, or Reselect to choose a different rectangle. Depots and input stations are protected. Undo restores the whole block. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. On desktop, hover over a machine or belt (teal outline) and press R to rotate it or Delete / Backspace to remove it. With an empty tile under the mouse, R rotates the build preview. Ctrl-drag (or ⌘-drag) selects a rectangle without changing the build tool. Press Delete / Backspace to remove the selected equipment, C or Ctrl/⌘+C to copy, T or Ctrl/⌘+X to move, or Escape to cancel. Right-click removes a machine; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. Ordinary puzzles and Input Lab do not use industrial machining delays. Nominal pilot contracts use the fixed industrial source cadence without machining delays. The first three integer pilot phases offer an optional Capacity trial with timed machining; ordinary completion is unchanged. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot. Custom orders have no stars or preset machine target; they keep your personal best successful factory.</p>',
   );
 }
 function rememberView(){previousView=cameraView(cam,innerWidth,innerHeight);}
@@ -4173,6 +4151,7 @@ function settings() {
   );
 }
 function dispatch(a: string) {
+  if(expireDailyIfNeeded())return;
   if(a==='audioSettings'){audioSettings();return;}
   if(a==='audioDownload'){void checkOfflineAudio(true);return;}
   if(a==='audioMute'){setAudio({muted:!soundscape.preferences.muted});audioSettings();return;}
@@ -5013,12 +4992,25 @@ document.onvisibilitychange = () => {
 let then = performance.now(),
   lastGap = false;
 let lastPaint=0,lastAudioUpdate=0,lastAudioFailure:Factory|undefined;
+let lastDayCheck=0,displayedDay=todayISO();
 void document.fonts.ready.then(clearArtCaches);
 function render(now: number) {
   if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();
   const elapsed = Math.min(250, now - then);
   then = now;
   updateKeyboardPan(now, elapsed);
+  if(now-lastDayCheck>=1000){
+    lastDayCheck=now;
+    const today=todayISO();
+    if(expireDailyIfNeeded()){displayedDay=today;requestAnimationFrame(render);return;}
+    if(today!==displayedDay){
+      displayedDay=today;
+      if(profile&&modal.open){
+        if(modal.querySelector('.calendar-body'))calendar(today);
+        else if(modal.querySelector('.map-campaign'))menu();
+      }
+    }
+  }
   if (home) {
     if (!modal.open) {
       phase += elapsed / 425;

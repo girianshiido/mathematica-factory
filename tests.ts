@@ -1,3 +1,5 @@
+import {runDailyAccessTests} from './daily-access-tests';
+runDailyAccessTests();
 import {runInputSymbolTests} from './input-symbol-tests';
 runInputSymbolTests();
 import {runEconomy638Tests} from "./economy638-tests";
