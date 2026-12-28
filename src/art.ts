@@ -308,24 +308,42 @@ function arrayChip(v: V, x: number, y: number, zoom: number) {
   });
   c.restore();
 }
+type CargoLabel =
+  | {kind:'line'|'badge';text:string;width:number;size:number}
+  | {kind:'fraction';numerator:string;denominator:string;width:number;size:number};
+/** Pallets stay narrower than a grid tile. Choose an exact, readable line or
+ * fraction based on the actual zoom instead of an arbitrary character limit.
+ * Mono's advance is ~0.6 em; fillText's maxWidth is a final guard. */
+export function cargoLabel(v:V,zoom:number):CargoLabel {
+  const text=str(v),length=text.length;
+  const ideal=length<4?24:19;
+  const width=length<=1?38:length===2?47:Math.min(86,Math.max(66,Math.ceil(length*ideal*.62+8)));
+  const size=Math.min(ideal,(width-8)/(Math.max(1,length)*.62));
+  if(length<=6 || (size>=7&&size*zoom>=8))return {kind:'line',text,width,size};
+  if(v.k==='n'&&v.v[0][1]!==1n){
+    const numerator=String(v.v[0][0]),denominator=String(v.v[0][1]);
+    const digits=Math.max(numerator.length,denominator.length);
+    const fractionSize=Math.min(17,76/(digits*.62));
+    if(fractionSize>=7&&fractionSize*zoom>=8){
+      return {kind:'fraction',numerator,denominator,width:Math.min(86,Math.max(47,Math.ceil(digits*fractionSize*.62+10))),size:fractionSize};
+    }
+  }
+  return {kind:'badge',text:{f:'ƒ',m:'M',p:'P',c:'z',n:'Q',row:'Row',angle:'θ',rad:'z',sqrt:'√'}[v.k],width:47,size:19};
+}
 function chip(v: V, x: number, y: number, zoom: number) {
-  if (v.k === 'm' || v.k === 'row') return arrayChip(v, x, y, zoom);
-  const t = str(v),
-    w = t.length <= 1 ? 38 : t.length === 2 ? 47 : 66;
-  rect(x - w / 2, y - 14, w, 36, 7, '#16222680');
-  rect(x - w / 2, y - 20, w, 37, 7, '#c2bb9d', 2.5);
-  rect(x - w / 2, y - 22, w, 34, 6, '#fff7de', 2.5);
-  label(
-    t.length > 6
-      ? { f: 'ƒ', m: 'M', p: 'P', c: 'z', n: 'Q', row: 'Row', angle: 'θ', rad: 'z', sqrt: '√' }[v.k]
-      : t,
-    x,
-    y - 4,
-    t.length < 4 ? 24 : 19,
-    ink,
-    w - 5,
-    'Mono',
-  );
+  if(v.k==='m'||v.k==='row')return arrayChip(v,x,y,zoom);
+  const layout=cargoLabel(v,zoom),w=layout.width,h=layout.kind==='fraction'?48:34;
+  const top=y-5-h/2;
+  rect(x-w/2,top+8,w,h+2,7,'#16222680');
+  rect(x-w/2,top+2,w,h+3,7,'#c2bb9d',2.5);
+  rect(x-w/2,top,w,h,6,'#fff7de',2.5);
+  if(layout.kind==='fraction'){
+    const {size,numerator,denominator}=layout;
+    const line=Math.min(w-8,Math.max(numerator.length,denominator.length)*size*.62+2);
+    label(numerator,x,y-5-10,size,ink,w-8,'Mono');
+    path([x-line/2,y-5,x+line/2,y-5],ink,1.8);
+    label(denominator,x,y-5+10,size,ink,w-8,'Mono');
+  }else label(layout.text,x,y-4,layout.size,ink,w-5,'Mono');
 }
 export type Graphics='auto'|'full'|'economy';
 const spatial=new WeakMap<Factory,SpatialIndex<Node>>();

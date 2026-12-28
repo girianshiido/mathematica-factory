@@ -1,0 +1,103 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const scope = 'https://factory.test/game/';
+const tracks = ['title', 'factory', 'ambience', 'effects'].map(n => scope+'audio/'+n+'.mp3');
+const source = fs.readFileSync(require('node:path').join(__dirname, 'sw.js'), 'utf8');
+function harness() {
+  const handlers = {}, stores = new Map(), requests = new Map(), bad = new Map();
+  let offline=false, quota=false, claimed=0;
+  const abs = key => new URL(typeof key==='string'?key:key.url,scope).href;
+  async function fetcher(key) {
+    const url=abs(key);
+    requests.set(url,(requests.get(url)??0)+1);
+    if(offline)throw Error('Network unavailable');
+    await Promise.resolve();
+    if(bad.has(url))return bad.get(url)();
+    return new Response('fixture', {headers:{'content-type':url.endsWith('.mp3')?'audio/mpeg':'text/plain'}});
+  }
+  const caches={
+    async open(name) {
+      if(!stores.has(name))stores.set(name,new Map());
+      const content=stores.get(name);
+      return {
+        async match(key,{ignoreSearch=false}={}) {
+          const url=abs(key), found=ignoreSearch?[...content.keys()].find(k=>k.split('?')[0]===url.split('?')[0]):url;
+          return content.get(found)?.clone();
+        },
+        async put(key,res) {
+          if(quota)throw Error('QuotaExceededError');
+          content.set(abs(key),res.clone());
+        },
+        async addAll(keys) {
+          const result=await Promise.all(keys.map(async key=>[abs(key),await fetcher(key)]));
+          if(result.some(([_,res])=>!res.ok))throw Error('Essential resource missing');
+          for(const [key,res] of result)content.set(key,res.clone());
+        },
+      };
+    },
+    keys:async()=>[...stores.keys()],
+    async delete(name){return stores.delete(name);},
+  };
+  class ScopedRequest extends Request {constructor(url,opts){super(abs(url),opts);}}
+  const self={registration:{scope},clients:{claim:async()=>{claimed++;}},skipWaiting(){},addEventListener:(name,fn)=>handlers[name]=fn};
+  vm.runInNewContext(source,{self,caches,fetch:fetcher,Request:ScopedRequest,Response,URL,AbortController,setTimeout,clearTimeout,Map,Set,Promise});
+  function lifecycle(name){let wait;handlers[name]({waitUntil:p=>{wait=p;}});return wait;}
+  async function message(type) {
+    let wait,reply;
+    handlers.message({data:{type},ports:[{postMessage:value=>{reply=value;}}],waitUntil:p=>wait=p});
+    await wait;
+    return JSON.parse(JSON.stringify(reply));
+  }
+  function get(url,opts){let promise;handlers.fetch({request:new ScopedRequest(url,opts),respondWith:p=>promise=p});return promise;}
+  return {caches,stores,requests,bad,lifecycle,message,get,setOffline:v=>offline=v,setQuota:v=>quota=v,get claimed(){return claimed;}};
+}
+test('an optional missing soundtrack does not block the core; retry stores only missing assets',async()=>{
+  const h=harness();
+  h.bad.set(tracks[1],()=>new Response(null,{status:404}));
+  h.bad.set(tracks[2],()=>new Response('<html>fallback</html>',{headers:{'content-type':'text/html'}}));
+  await h.caches.open('mathematica-factory-old');
+  await h.caches.open('other-site');
+  await h.lifecycle('install');
+  assert.equal(tracks.reduce((n,u)=>n+(h.requests.get(u)??0),0),0,'install must not wait on any audio');
+  await h.lifecycle('activate');
+  assert.equal(h.claimed,1);
+  assert(!h.stores.has('mathematica-factory-old'));
+  assert(h.stores.has('other-site'));
+  h.setOffline(true);
+  assert((await h.get(scope)).ok);
+  assert((await h.get(scope+'app.js?cachebust=42')).ok);
+  assert.equal((await h.message('audio-status')).stored,0);
+  h.setOffline(false);
+  assert.equal((await h.message('audio-download')).stored,2);
+  h.setOffline(true);
+  assert((await h.get(tracks[0])).ok);
+  assert.equal((await h.get(tracks[1])).status,503);
+  h.setOffline(false);
+  h.bad.clear();
+  assert.equal((await h.message('audio-download')).stored,4);
+  assert.equal(h.requests.get(tracks[0]),1,'cached healthy asset is not fetched again');
+  assert.equal(h.requests.get(tracks[3]),1);
+  h.setOffline(true);
+  for(const url of tracks)assert((await h.get(url)).ok);
+});
+test('essential files remain mandatory',async()=>{
+  const h=harness();
+  h.bad.set(scope+'app.js',()=>new Response(null,{status:404}));
+  await assert.rejects(h.lifecycle('install'));
+  assert.equal(h.claimed,0);
+});
+test('partial, empty and unsuccessful downloads never count as offline ready; quota failure still streams',async()=>{
+  const h=harness();await h.lifecycle('install');
+  h.bad.set(tracks[0],()=>new Response('partial',{status:206,headers:{'content-type':'audio/mpeg'}}));
+  h.bad.set(tracks[1],()=>new Response(null,{status:200,headers:{'content-type':'audio/mpeg'}}));
+  h.bad.set(tracks[2],()=>new Response(null,{status:500}));
+  assert.equal((await h.message('audio-download')).stored,1);
+  h.bad.clear();h.setQuota(true);
+  const [a,b]=await Promise.all([h.get(tracks[0]),h.get(tracks[0])]);
+  assert(a.ok&&b.ok);assert.equal(await a.text(),await b.text());
+  assert.equal(h.requests.get(tracks[0]),2,'one original failed download and one shared retry');
+  assert.equal((await h.message('audio-status')).stored,1);
+  assert.equal(h.get(tracks[0],{headers:{Range:'bytes=0-10'}}),undefined);
+});

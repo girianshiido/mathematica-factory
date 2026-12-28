@@ -726,3 +726,29 @@ Backspace** to delete, or **Escape** to cancel. Copy and move still use a click
 to place the block. Protected terminals cannot be deleted or copied; movable
 terminals can be included in a move. Undo reverses the complete edit.
 The touch controls and the existing explicit block tools remain available.
+
+### Version 6.3.7 — Reliable offline updates and audio recovery
+
+- The service worker installs only the essential playable shell. A missing,
+  slow or failed audio download can no longer prevent a new version from
+  installing. A missing essential file still prevents activation of an
+  incomplete release.
+- The four soundtrack/ambience/effect files are downloaded into the current
+  version's cache independently after the shell is active. **Audio settings →
+  Offline audio** displays actual cached-file availability and lets the player
+  retry missing files without re-downloading healthy ones. Reconnection
+  triggers another attempt. Offline gameplay and saves do not require sound.
+- Failed fetches, incomplete/partial responses and HTML error pages do not
+  count as cached audio. Concurrent requests share the same download; offline
+  storage quota errors still permit online playback. Failed audio loading or
+  decoding can recover without a reload; automatic retries have a cooldown,
+  and a successful download or reconnection retries missing sounds immediately.
+- Update checks are serialized and handle a worker that finished installing
+  before its state-change listener was attached. Saves are flushed before
+  switching to the new worker, as before. No rules, records, research balances
+  or factory layouts are changed.
+- Moving cargo labels now use a zoom-dependent legibility budget and up to
+  86% of tile width. For example, 729/125 is printed in full at normal or
+  close zoom; wider fractions may be stacked. Extremely long values still
+  use a type symbol when they cannot be read, with exact values in the
+  inspector. No mathematical operations or data values are changed.

@@ -2720,3 +2720,10 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 @media(min-width:640px) and (max-width:1110px) and (max-height:480px) and (orientation:landscape) {
   #copyHint.block-actions {bottom:calc(var(--edge) + var(--dock) + 4px);}
 }
+
+/* Optional sound download is independent of the playable offline shell. */
+.offline-audio {margin:12px 0;padding:12px;background:#eef0e9;border:1px solid #d6d9cd;border-radius:10px;}
+.offline-audio h3 {margin:0 0 5px;}
+.offline-audio p {margin:0 0 8px;overflow-wrap:anywhere;}
+.offline-audio button {max-width:100%;white-space:normal;}
+.offline-audio button[hidden] {display:none!important;}

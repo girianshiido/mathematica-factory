@@ -70,5 +70,30 @@ export async function runSoundTests(){
   mixer.setScene('title');mixer.update({...audioDefaults});await turn();
   assert(ctx.rows.some(r=>r.length===53&&r.loop),'title is decoded again after switching scenes');
   assert.equal(created,1);
-  console.log('Audio: preferences, silent startup, scene race, local bounded ambience, cue throttling, hidden state and mute passed.');
+  // A missing file must not poison its promise for the entire browser session.
+  // Normal input is rate-limited; reconnect and download completion may retry now.
+  let retryClock=0, online=false;
+  const recovery=new MockContext(), requests=new Map<string,number>();
+  const retryHost={context:()=>recovery as unknown as AudioContext,now:()=>retryClock,fetch:async(url:string)=>{
+    const asset=url.split('/').pop()!;
+    requests.set(asset,(requests.get(asset)??0)+1);
+    return online?response(asset==='factory.mp3'?110:asset==='ambience.mp3'?17:7):new Response(null,{status:503});
+  }};
+  const recovering=new FactoryAudio({...audioDefaults},retryHost);
+  recovering.setScene('factory');recovering.activate();await turn();await turn();
+  assert.equal(recovery.rows.length,0);
+  for(let i=0;i<30;i++){recovering.activate();recovering.play('click');}
+  await turn();
+  assert.deepEqual([...requests.values()],[1,1,1],'repeated input must not refetch failed audio before cooldown');
+  retryClock=15001;recovering.activate();await turn();await turn();
+  assert.deepEqual([...requests.values()],[2,2,2],'normal interaction retries after cooldown');
+  online=true;recovering.retryMissing();await turn();await turn();
+  assert.deepEqual([...requests.values()],[3,3,3]);
+  assert.equal(recovery.rows.filter(r=>r.loop&&!r.stopped).length,2,'both missing loops recover without navigating away');
+  recovering.play('success',true);await turn();assert.equal(recovery.rows.at(-1)?.offset,5);
+  const started=recovery.rows.length;
+  recovering.retryMissing();await turn();
+  assert.equal(recovery.rows.length,started,'already running music and ambience are not restarted');
+  assert.deepEqual([...requests.values()],[3,3,3]);
+  console.log('Audio: preferences, silent startup, scene race, local bounded ambience, cue throttling, hidden state, mute and bounded failure recovery passed.');
 }

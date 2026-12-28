@@ -60,6 +60,7 @@ export class FactoryAudio {
   private ambienceGain?:GainNode;
   private buffers=new Map<Asset,Promise<AudioBuffer|undefined>>();
   private decoded=new Map<Asset,AudioBuffer>();
+  private retryAfter=new Map<Asset,number>();
   private music?:Loop;
   private ambient?:Loop;
   private wantedMusic?:Scene;
@@ -143,16 +144,30 @@ export class FactoryAudio {
     this.ramp(this.buses.ambience.gain,p.ambience*.008);
     this.ramp(this.ambienceGain!.gain,this.activity,.2);
   }
+  /** Called after a successful offline download or when the connection returns.
+   * Keep running tracks and pending requests; only failed loads need another try. */
+  retryMissing(){
+    this.retryAfter.clear();
+    this.sync();
+  }
+  private canRetry(asset:Asset){return this.host.now()>=(this.retryAfter.get(asset)??0);}
   private load(asset:Asset){
     const existing=this.buffers.get(asset);if(existing)return existing;
+    if(!this.canRetry(asset))return Promise.resolve(undefined);
     const c=this.ctx!;
     const task=this.host.fetch('audio/'+asset+'.mp3').then(r=>{
       if(!r.ok)throw Error('Audio unavailable');
       return r.arrayBuffer();
     }).then(data=>c.decodeAudioData(data)).then(buffer=>{
-      if(this.buffers.get(asset)===task)this.decoded.set(asset,buffer);
+      if(this.buffers.get(asset)===task){this.decoded.set(asset,buffer);this.retryAfter.delete(asset);}
       return buffer;
-    }).catch(()=>undefined);
+    }).catch(()=>{
+      if(this.buffers.get(asset)===task){
+        this.buffers.delete(asset);
+        this.retryAfter.set(asset,this.host.now()+15000);
+      }
+      return undefined;
+    });
     this.buffers.set(asset,task);
     return task;
   }
@@ -177,7 +192,7 @@ export class FactoryAudio {
     if(!this.ctx||!this.buses)return;
     const canPlay=this.enabled()&&this.ctx.state==='running';
     const wanted=canPlay&&this.preferences.music>0?this.scene:undefined;
-    if(wanted!==this.wantedMusic){
+    if(wanted!==this.wantedMusic || (wanted&&!this.music&&!this.buffers.has(wanted)&&this.canRetry(wanted))){
       const previous=this.wantedMusic;
       this.wantedMusic=wanted;
       const token=++this.musicGeneration;
@@ -189,7 +204,7 @@ export class FactoryAudio {
       }).catch(()=>{});
     }
     const ambient=canPlay&&this.scene==='factory'&&this.preferences.ambience>0;
-    if(ambient!==this.wantedAmbient){
+    if(ambient!==this.wantedAmbient || (ambient&&!this.ambient&&!this.buffers.has('ambience')&&this.canRetry('ambience'))){
       this.wantedAmbient=ambient;
       const token=++this.ambientGeneration;
       this.stopLoop(this.ambient);this.ambient=undefined;

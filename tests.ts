@@ -1,3 +1,5 @@
+import {runCargoArtTests} from './cargo-art-tests';
+runCargoArtTests();
 import {runBlockDeleteTests} from './block-delete-tests';
 runBlockDeleteTests();
 import {runReference634Tests} from './reference634-tests';

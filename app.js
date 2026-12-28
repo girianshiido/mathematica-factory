@@ -64,6 +64,7 @@
     ambienceGain;
     buffers = /* @__PURE__ */ new Map();
     decoded = /* @__PURE__ */ new Map();
+    retryAfter = /* @__PURE__ */ new Map();
     music;
     ambient;
     wantedMusic;
@@ -181,17 +182,36 @@
       this.ramp(this.buses.ambience.gain, p4.ambience * 8e-3);
       this.ramp(this.ambienceGain.gain, this.activity, 0.2);
     }
+    /** Called after a successful offline download or when the connection returns.
+     * Keep running tracks and pending requests; only failed loads need another try. */
+    retryMissing() {
+      this.retryAfter.clear();
+      this.sync();
+    }
+    canRetry(asset) {
+      return this.host.now() >= (this.retryAfter.get(asset) ?? 0);
+    }
     load(asset) {
       const existing = this.buffers.get(asset);
       if (existing) return existing;
+      if (!this.canRetry(asset)) return Promise.resolve(void 0);
       const c6 = this.ctx;
       const task3 = this.host.fetch("audio/" + asset + ".mp3").then((r3) => {
         if (!r3.ok) throw Error("Audio unavailable");
         return r3.arrayBuffer();
       }).then((data) => c6.decodeAudioData(data)).then((buffer) => {
-        if (this.buffers.get(asset) === task3) this.decoded.set(asset, buffer);
+        if (this.buffers.get(asset) === task3) {
+          this.decoded.set(asset, buffer);
+          this.retryAfter.delete(asset);
+        }
         return buffer;
-      }).catch(() => void 0);
+      }).catch(() => {
+        if (this.buffers.get(asset) === task3) {
+          this.buffers.delete(asset);
+          this.retryAfter.set(asset, this.host.now() + 15e3);
+        }
+        return void 0;
+      });
       this.buffers.set(asset, task3);
       return task3;
     }
@@ -225,7 +245,7 @@
       if (!this.ctx || !this.buses) return;
       const canPlay = this.enabled() && this.ctx.state === "running";
       const wanted = canPlay && this.preferences.music > 0 ? this.scene : void 0;
-      if (wanted !== this.wantedMusic) {
+      if (wanted !== this.wantedMusic || wanted && !this.music && !this.buffers.has(wanted) && this.canRetry(wanted)) {
         const previous = this.wantedMusic;
         this.wantedMusic = wanted;
         const token = ++this.musicGeneration;
@@ -239,7 +259,7 @@
         });
       }
       const ambient = canPlay && this.scene === "factory" && this.preferences.ambience > 0;
-      if (ambient !== this.wantedAmbient) {
+      if (ambient !== this.wantedAmbient || ambient && !this.ambient && !this.buffers.has("ambience") && this.canRetry("ambience")) {
         this.wantedAmbient = ambient;
         const token = ++this.ambientGeneration;
         this.stopLoop(this.ambient);
@@ -10678,21 +10698,36 @@
     });
     c5.restore();
   }
+  function cargoLabel(v3, zoom2) {
+    const text = str(v3), length = text.length;
+    const ideal = length < 4 ? 24 : 19;
+    const width = length <= 1 ? 38 : length === 2 ? 47 : Math.min(86, Math.max(66, Math.ceil(length * ideal * 0.62 + 8)));
+    const size2 = Math.min(ideal, (width - 8) / (Math.max(1, length) * 0.62));
+    if (length <= 6 || size2 >= 7 && size2 * zoom2 >= 8) return { kind: "line", text, width, size: size2 };
+    if (v3.k === "n" && v3.v[0][1] !== 1n) {
+      const numerator = String(v3.v[0][0]), denominator = String(v3.v[0][1]);
+      const digits2 = Math.max(numerator.length, denominator.length);
+      const fractionSize = Math.min(17, 76 / (digits2 * 0.62));
+      if (fractionSize >= 7 && fractionSize * zoom2 >= 8) {
+        return { kind: "fraction", numerator, denominator, width: Math.min(86, Math.max(47, Math.ceil(digits2 * fractionSize * 0.62 + 10))), size: fractionSize };
+      }
+    }
+    return { kind: "badge", text: { f: "\u0192", m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v3.k], width: 47, size: 19 };
+  }
   function chip(v3, x3, y3, zoom2) {
     if (v3.k === "m" || v3.k === "row") return arrayChip(v3, x3, y3, zoom2);
-    const t4 = str(v3), w2 = t4.length <= 1 ? 38 : t4.length === 2 ? 47 : 66;
-    rect(x3 - w2 / 2, y3 - 14, w2, 36, 7, "#16222680");
-    rect(x3 - w2 / 2, y3 - 20, w2, 37, 7, "#c2bb9d", 2.5);
-    rect(x3 - w2 / 2, y3 - 22, w2, 34, 6, "#fff7de", 2.5);
-    label(
-      t4.length > 6 ? { f: "\u0192", m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v3.k] : t4,
-      x3,
-      y3 - 4,
-      t4.length < 4 ? 24 : 19,
-      ink,
-      w2 - 5,
-      "Mono"
-    );
+    const layout2 = cargoLabel(v3, zoom2), w2 = layout2.width, h2 = layout2.kind === "fraction" ? 48 : 34;
+    const top = y3 - 5 - h2 / 2;
+    rect(x3 - w2 / 2, top + 8, w2, h2 + 2, 7, "#16222680");
+    rect(x3 - w2 / 2, top + 2, w2, h2 + 3, 7, "#c2bb9d", 2.5);
+    rect(x3 - w2 / 2, top, w2, h2, 6, "#fff7de", 2.5);
+    if (layout2.kind === "fraction") {
+      const { size: size2, numerator, denominator } = layout2;
+      const line = Math.min(w2 - 8, Math.max(numerator.length, denominator.length) * size2 * 0.62 + 2);
+      label(numerator, x3, y3 - 5 - 10, size2, ink, w2 - 8, "Mono");
+      path([x3 - line / 2, y3 - 5, x3 + line / 2, y3 - 5], ink, 1.8);
+      label(denominator, x3, y3 - 5 + 10, size2, ink, w2 - 8, "Mono");
+    } else label(layout2.text, x3, y3 - 4, layout2.size, ink, w2 - 5, "Mono");
   }
   var spatial = /* @__PURE__ */ new WeakMap();
   var motionIndexes = /* @__PURE__ */ new WeakMap();
@@ -10997,7 +11032,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.6";
+  var version = "6.3.7";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -14547,8 +14582,10 @@
     const sliders = ["music", "effects", "ambience"].map((k) => '<label class="audio-control"><span><b>' + labels2[k] + '</b><output id="audio-value-' + k + '">' + p4[k] + '%</output></span><input aria-label="' + labels2[k] + '" type="range" min="0" max="100" step="1" value="' + p4[k] + '" data-audio="' + k + '"></label>').join("");
     show(
       "Audio settings",
-      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + '</div><div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>' + (!soundscape.available ? '<p role="status">Audio is unavailable in this browser.</p>' : "") + '<div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
+      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + '</div><div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>' + (!soundscape.available ? '<p role="status">Audio is unavailable in this browser.</p>' : "") + '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>' + btn("audioDownload", "Download missing audio", "", "outline") + '</section><div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
     );
+    renderOfflineAudio();
+    void checkOfflineAudio(false);
   }
   function setAudio(patch) {
     soundscape.update({ ...soundscape.preferences, ...patch });
@@ -14569,6 +14606,10 @@
   function dispatch(a2) {
     if (a2 === "audioSettings") {
       audioSettings();
+      return;
+    }
+    if (a2 === "audioDownload") {
+      void checkOfflineAudio(true);
       return;
     }
     if (a2 === "audioMute") {
@@ -15311,6 +15352,75 @@
   var installPrompt;
   var reg;
   var reloading = false;
+  var checkingUpdate = false;
+  var cachedAudio;
+  var checkingAudio = false;
+  var downloadingAudio = false;
+  var audioCheckFailed = false;
+  function renderOfflineAudio() {
+    const label2 = document.getElementById("offlineAudioStatus");
+    if (!label2) return;
+    const button = label2.parentElement?.querySelector('[data-a="audioDownload"]');
+    const complete = cachedAudio?.stored === cachedAudio?.total && !!cachedAudio;
+    label2.textContent = downloadingAudio ? "Downloading missing sound files\u2026 The game remains playable." : complete ? "All " + cachedAudio.total + " audio files are available offline." : cachedAudio ? cachedAudio.stored + " / " + cachedAudio.total + " audio files stored. Missing sound files do not affect offline gameplay." : checkingAudio ? "Checking offline audio\u2026" : audioCheckFailed ? "Offline audio status unavailable. The game can still be played without sound." : "Waiting for offline storage to become available.";
+    if (button) {
+      button.hidden = complete;
+      button.disabled = checkingAudio || downloadingAudio || !navigator.serviceWorker?.controller;
+    }
+  }
+  function workerAudio(worker, download) {
+    return new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      const finish = () => {
+        clearTimeout(timer);
+        channel.port1.close();
+      };
+      const timer = window.setTimeout(() => {
+        finish();
+        reject(Error("Audio cache did not respond"));
+      }, download ? 3e4 : 2500);
+      channel.port1.onmessage = (e) => {
+        finish();
+        const v3 = e.data;
+        if (v3?.type === "offline-audio" && v3.total === 4 && Number.isInteger(v3.stored) && v3.stored >= 0 && v3.stored <= v3.total) resolve(v3);
+        else reject(Error("Invalid audio status"));
+      };
+      try {
+        worker.postMessage({ type: download ? "audio-download" : "audio-status" }, [channel.port2]);
+      } catch (error) {
+        finish();
+        reject(error);
+      }
+    });
+  }
+  async function checkOfflineAudio(download) {
+    if (checkingAudio || downloadingAudio) return;
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) {
+      audioCheckFailed = true;
+      renderOfflineAudio();
+      return;
+    }
+    if (download) downloadingAudio = true;
+    else checkingAudio = true;
+    audioCheckFailed = false;
+    renderOfflineAudio();
+    try {
+      cachedAudio = await workerAudio(worker, download);
+      if (download && cachedAudio.stored > 0) soundscape.retryMissing();
+    } catch {
+      audioCheckFailed = true;
+    } finally {
+      checkingAudio = false;
+      downloadingAudio = false;
+      renderOfflineAudio();
+    }
+  }
+  async function prepareOfflineAudio() {
+    await checkOfflineAudio(false);
+    if (cachedAudio && cachedAudio.stored < cachedAudio.total && navigator.onLine)
+      await checkOfflineAudio(true);
+  }
   var installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
@@ -15343,22 +15453,32 @@
     });
   }
   async function updateApp() {
-    save();
-    if (!await dataStore.flush() && dataStore.dirty) {
-      toast("Export a backup before updating");
-      return;
-    }
+    if (checkingUpdate || reloading) return;
+    checkingUpdate = true;
     try {
+      save();
+      if (!await dataStore.flush() && dataStore.dirty) {
+        toast("Export a backup before updating");
+        return;
+      }
       if (!reg) throw Error();
       if (!reg.waiting) await reg.update();
       const w2 = reg.installing;
       if (w2)
-        await new Promise(
-          (ok, err) => w2.addEventListener("statechange", () => {
-            if (w2.state === "installed" || w2.state === "activated") ok();
-            if (w2.state === "redundant") err();
-          })
-        );
+        await new Promise((ok, err) => {
+          const finish = (failed) => {
+            clearTimeout(timer);
+            w2.removeEventListener("statechange", check2);
+            failed ? err(Error("Installation failed")) : ok();
+          };
+          const check2 = () => {
+            if (w2.state === "installed" || w2.state === "activated") finish(false);
+            else if (w2.state === "redundant") finish(true);
+          };
+          const timer = window.setTimeout(() => finish(true), 6e4);
+          w2.addEventListener("statechange", check2);
+          check2();
+        });
       if (reg.waiting) {
         save();
         if (!await dataStore.flush() && dataStore.dirty) {
@@ -15371,6 +15491,8 @@
       } else toast("Up to date \xB7 v" + version);
     } catch {
       toast("Could not check for updates. Check your connection.");
+    } finally {
+      checkingUpdate = false;
     }
   }
   if ("serviceWorker" in navigator) {
@@ -15378,6 +15500,7 @@
       reg = r3;
       watch();
       reg.addEventListener("updatefound", watch);
+      if (navigator.serviceWorker.controller) void prepareOfflineAudio();
     }).catch(() => toast("Offline mode unavailable"));
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (reloading) location.reload();
@@ -15387,9 +15510,16 @@
           if (ok || !dataStore.dirty) location.reload();
           else toast("Export a backup before updating");
         });
+      } else {
+        cachedAudio = void 0;
+        void prepareOfflineAudio();
       }
     });
   }
+  window.addEventListener("online", () => {
+    soundscape.retryMissing();
+    void prepareOfflineAudio();
+  });
   for (const a2 of ["install", "update", "settings", "help"])
     $(a2).innerHTML = svg(a2) + (["install", "update"].includes(a2) ? "<span>" + (a2 === "install" ? "Install" : "Update") + "</span>" : "");
   $("install").hidden = !!installed();

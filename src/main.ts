@@ -168,7 +168,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.6';
+const version = '6.3.7';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -4095,7 +4095,11 @@ function audioSettings(){
     btn('audioPreviewAmbience','Test ambience','','outline')+'</div>'+
     '<p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Audio settings apply to all saved games on this device.</p>'+
     (!soundscape.available?'<p role="status">Audio is unavailable in this browser.</p>':'')+
+    '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>'+
+    btn('audioDownload','Download missing audio','','outline')+'</section>'+
     '<div class="actions">'+btn('audioReset','Reset audio defaults','','outline')+btn(home?'close':'settings',home?'Done':'Back to settings','','primary')+'</div>');
+  renderOfflineAudio();
+  void checkOfflineAudio(false);
 }
 function setAudio(patch:Partial<typeof soundscape.preferences>){
   soundscape.update({...soundscape.preferences,...patch});
@@ -4137,6 +4141,7 @@ function settings() {
 }
 function dispatch(a: string) {
   if(a==='audioSettings'){audioSettings();return;}
+  if(a==='audioDownload'){void checkOfflineAudio(true);return;}
   if(a==='audioMute'){setAudio({muted:!soundscape.preferences.muted});audioSettings();return;}
   if(a==='audioReset'){setAudio({...audioDefaults});audioSettings();return;}
   if(a==='audioPreviewEffects'){soundscape.activate();soundscape.play('success',true);return;}
@@ -4769,7 +4774,58 @@ window.addEventListener('keydown', (e) => {
 
 let installPrompt: any,
   reg: ServiceWorkerRegistration | undefined,
-  reloading = false;
+  reloading = false,
+  checkingUpdate = false;
+type OfflineAudioStatus={type:'offline-audio';stored:number;total:number};
+let cachedAudio:OfflineAudioStatus|undefined,checkingAudio=false,downloadingAudio=false,audioCheckFailed=false;
+function renderOfflineAudio(){
+  const label=document.getElementById('offlineAudioStatus');
+  if(!label)return;
+  const button=label.parentElement?.querySelector<HTMLButtonElement>('[data-a="audioDownload"]');
+  const complete=cachedAudio?.stored===cachedAudio?.total&&!!cachedAudio;
+  label.textContent=downloadingAudio?'Downloading missing sound files… The game remains playable.':
+    complete?'All '+cachedAudio!.total+' audio files are available offline.':
+    cachedAudio?cachedAudio.stored+' / '+cachedAudio.total+' audio files stored. Missing sound files do not affect offline gameplay.':
+    checkingAudio?'Checking offline audio…':audioCheckFailed?'Offline audio status unavailable. The game can still be played without sound.':
+    'Waiting for offline storage to become available.';
+  if(button){
+    button.hidden=complete;
+    button.disabled=checkingAudio||downloadingAudio||!navigator.serviceWorker?.controller;
+  }
+}
+function workerAudio(worker:ServiceWorker,download:boolean):Promise<OfflineAudioStatus>{
+  return new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const finish=()=>{clearTimeout(timer);channel.port1.close();};
+    const timer=window.setTimeout(()=>{finish();reject(Error('Audio cache did not respond'));},download?30000:2500);
+    channel.port1.onmessage=e=>{
+      finish();
+      const v=e.data;
+      if(v?.type==='offline-audio'&&v.total===4&&Number.isInteger(v.stored)&&v.stored>=0&&v.stored<=v.total)resolve(v);
+      else reject(Error('Invalid audio status'));
+    };
+    try{worker.postMessage({type:download?'audio-download':'audio-status'},[channel.port2]);}
+    catch(error){finish();reject(error);}
+  });
+}
+async function checkOfflineAudio(download:boolean){
+  if(checkingAudio||downloadingAudio)return;
+  const worker=navigator.serviceWorker?.controller;
+  if(!worker){audioCheckFailed=true;renderOfflineAudio();return;}
+  if(download)downloadingAudio=true;else checkingAudio=true;
+  audioCheckFailed=false;renderOfflineAudio();
+  try{
+    cachedAudio=await workerAudio(worker,download);
+    if(download&&cachedAudio.stored>0)soundscape.retryMissing();
+  }catch{audioCheckFailed=true;}
+  finally{checkingAudio=false;downloadingAudio=false;renderOfflineAudio();}
+}
+async function prepareOfflineAudio(){
+  // Check without network first; avoid downloads when all assets are present.
+  await checkOfflineAudio(false);
+  if(cachedAudio&&cachedAudio.stored<cachedAudio.total&&navigator.onLine)
+    await checkOfflineAudio(true);
+}
 const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -4802,19 +4858,25 @@ function watch() {
   });
 }
 async function updateApp() {
-  save();
-  if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
+  if(checkingUpdate||reloading)return;
+  checkingUpdate=true;
   try {
+    save();
+    if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
     if (!reg) throw Error();
     if (!reg.waiting) await reg.update();
     const w = reg.installing;
     if (w)
-      await new Promise<void>((ok, err) =>
-        w.addEventListener('statechange', () => {
-          if (w.state === 'installed' || w.state === 'activated') ok();
-          if (w.state === 'redundant') err();
-        }),
-      );
+      await new Promise<void>((ok,err)=>{
+        const finish=(failed:boolean)=>{clearTimeout(timer);w.removeEventListener('statechange',check);failed?err(Error('Installation failed')):ok();};
+        const check=()=>{
+          if(w.state==='installed'||w.state==='activated')finish(false);
+          else if(w.state==='redundant')finish(true);
+        };
+        const timer=window.setTimeout(()=>finish(true),60000);
+        w.addEventListener('statechange',check);
+        check(); // The worker may already have settled while registration updated.
+      });
     if (reg.waiting) {
       save();
       if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
@@ -4824,7 +4886,7 @@ async function updateApp() {
     } else toast('Up to date · v' + version);
   } catch {
     toast('Could not check for updates. Check your connection.');
-  }
+  }finally{checkingUpdate=false;}
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker
@@ -4833,6 +4895,7 @@ if ('serviceWorker' in navigator) {
       reg = r;
       watch();
       reg.addEventListener('updatefound', watch);
+      if(navigator.serviceWorker.controller)void prepareOfflineAudio();
     })
     .catch(() => toast('Offline mode unavailable'));
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -4840,9 +4903,16 @@ if ('serviceWorker' in navigator) {
     else if (reg?.active && $('update').classList.contains('new')) {
       save();
       void dataStore.flush().then(ok=>{if(ok||!dataStore.dirty)location.reload();else toast('Export a backup before updating');});
+    }else{
+      cachedAudio=undefined;
+      void prepareOfflineAudio();
     }
   });
 }
+window.addEventListener('online',()=>{
+  soundscape.retryMissing();
+  void prepareOfflineAudio();
+});
 for (const a of ['install', 'update', 'settings', 'help'])
   $(a).innerHTML =
     svg(a) +
