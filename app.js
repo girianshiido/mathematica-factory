@@ -8890,6 +8890,11 @@
   function blockCells(cells, a2, b2, includeTerminals) {
     return cells.filter((c6) => (includeTerminals || c6.id !== "hub" && c6.id !== "feed") && c6.x >= Math.min(a2.x, b2.x) && c6.x <= Math.max(a2.x, b2.x) && c6.y >= Math.min(a2.y, b2.y) && c6.y <= Math.max(a2.y, b2.y));
   }
+  function deleteBlock(cells, a2, b2) {
+    const selected2 = blockCells(cells, a2, b2, false);
+    const removed = new Set(selected2);
+    return { cells: selected2.length ? cells.filter((c6) => !removed.has(c6)) : cells, removed: selected2 };
+  }
   function translateBlock(cells, selection, offset) {
     if (!selection.length || !Number.isSafeInteger(offset.x) || !Number.isSafeInteger(offset.y)) return;
     const keys = new Set(selection.map(tileKey));
@@ -10949,6 +10954,7 @@
     erase: "M3 6h18M9 6V3h6v3m-10 0 2 15h10l2-15M10 10v7m4-7v7",
     rotate: "M4 11a8 8 0 118 9q-5 0-7-4M4 4v7h7",
     duplicate: "M8 8h13v13H8zM15 5V3H3v12h2",
+    deleteBlock: "M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 9h10M9 9l1 8h4l1-8M10 7h4",
     moveBlock: "M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4",
     undo: "M9 5l-6 6 6 6M3 11h11q7 0 7 8",
     redo: "M15 5l6 6-6 6m6-6H10q-7 0-7 8",
@@ -10991,7 +10997,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.4";
+  var version = "6.3.5";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12022,10 +12028,10 @@
         tool === t4 ? "selected" : ""
       );
     }).join("");
-    $("edits").innerHTML = ib("undo", "Undo (Ctrl+Z)") + ib("redo", "Redo (Ctrl+Shift+Z)") + btn("duplicate", svg("duplicate"), "Copy block (C)", copyMode && !movingBlock ? "dark" : "") + btn("moveBlock", svg("moveBlock"), "Move block (T)", copyMode && movingBlock ? "dark" : "");
+    $("edits").innerHTML = ib("undo", "Undo (Ctrl+Z)") + ib("redo", "Redo (Ctrl+Shift+Z)") + btn("duplicate", svg("duplicate"), "Copy block (C)", copyMode && !movingBlock && !deletingBlock ? "dark" : "") + btn("moveBlock", svg("moveBlock"), "Move block (T)", copyMode && movingBlock ? "dark" : "") + btn("deleteBlock", svg("deleteBlock"), "Delete block (D)", copyMode && deletingBlock ? "delete-active" : "");
     $("edits").children[0].disabled = !undo.length;
     $("edits").children[1].disabled = !redo.length;
-    world.style.cursor = relocating || tool !== "pan" ? "crosshair" : "grab";
+    world.style.cursor = relocating || copyMode || tool !== "pan" ? "crosshair" : "grab";
   }
   function choose2(t4) {
     const cursor = !copyMode && !relocating && !gesture ? hover : void 0;
@@ -13670,6 +13676,8 @@
   }
   var copyMode = false;
   var movingBlock = false;
+  var deletingBlock = false;
+  var deletionArea;
   var corner;
   var blockOrigin;
   var blockSelection = [];
@@ -13677,12 +13685,15 @@
   function cancelCopy() {
     copyMode = false;
     movingBlock = false;
+    deletingBlock = false;
+    deletionArea = void 0;
     corner = void 0;
     blockOrigin = void 0;
     blockSelection = [];
     clipboard = [];
     $("copyHint").hidden = true;
-    for (const a2 of ["duplicate", "moveBlock"]) $("edits").querySelector("[data-a=" + a2 + "]")?.classList.remove("dark");
+    $("copyHint").classList.remove("delete-prompt");
+    for (const a2 of ["duplicate", "moveBlock", "deleteBlock"]) $("edits").querySelector("[data-a=" + a2 + "]")?.classList.remove("dark", "delete-active");
   }
   var pendingBlueprint;
   function blueprints() {
@@ -13758,7 +13769,7 @@
     };
   }
   function rotateClipboard() {
-    if (!copyMode || movingBlock || !clipboard.length) return;
+    if (!copyMode || movingBlock || deletingBlock || !clipboard.length) return;
     clipboard = rotateBlock(normalizeBlock(clipboard));
     copyPrompt("Tap to paste \xB7 " + clipboard.length + " tiles", true);
     tools();
@@ -13781,7 +13792,7 @@
       return true;
     }
     if (a2 === "saveBlueprint") {
-      if (!clipboard.length || movingBlock) return true;
+      if (!clipboard.length || movingBlock || deletingBlock) return true;
       if (blueprints().length >= blueprintLimit) {
         toast("Blueprint library is full");
         return true;
@@ -13880,10 +13891,35 @@
     return true;
   }
   function copyPrompt(message, ready2 = false) {
+    $("copyHint").classList.toggle("delete-prompt", deletingBlock);
+    if (deletingBlock) {
+      $("copyHint").innerHTML = "<span>" + esc(message) + '</span><div class="block-prompt-buttons">' + (ready2 ? btn("confirmDeleteBlock", "Remove " + blockSelection.length + " tile" + (blockSelection.length === 1 ? "" : "s"), "", "delete-confirm") + btn("reselectBlock", "Reselect", "", "outline") : "") + btn("cancelBlock", "Cancel", "", "outline") + "</div>";
+      $("copyHint").hidden = false;
+      return;
+    }
     $("copyHint").innerHTML = "<span>" + esc(message) + '</span><div class="block-prompt-buttons">' + (ready2 && !movingBlock ? btn("rotateBlock", "Rotate", "", "outline") + btn("saveBlueprint", "Save blueprint", "", "outline") : "") + (!ready2 && !movingBlock ? btn("blueprints", "Blueprints", "", "outline") : "") + btn("cancelBlock", "Cancel", "", "outline") + "</div>";
     $("copyHint").hidden = false;
   }
   function copyAction(p4) {
+    if (deletingBlock) {
+      if (deletionArea) return;
+      if (!corner) {
+        corner = p4;
+        copyPrompt("Tap the opposite corner");
+        return;
+      }
+      const a2 = corner, b2 = p4;
+      corner = void 0;
+      blockSelection = blockCells(state.cells, a2, b2, false);
+      if (!blockSelection.length) {
+        copyPrompt("No removable tiles \xB7 Choose a new corner");
+        return;
+      }
+      deletionArea = { a: a2, b: b2 };
+      const protectedCount = blockCells(state.cells, a2, b2, true).length - blockSelection.length;
+      copyPrompt(blockSelection.length + " selected tile" + (blockSelection.length === 1 ? "" : "s") + (protectedCount ? " \xB7 " + protectedCount + " protected terminal" + (protectedCount === 1 ? "" : "s") + " kept" : ""), true);
+      return;
+    }
     if (clipboard.length) {
       const before = snapshot();
       if (movingBlock) {
@@ -13940,14 +13976,26 @@
     if (!copyMode) return;
     const p4 = hover ?? corner;
     const s2 = cam.s;
-    const draw = (x3, y3, w2, h2, bad = false) => {
+    const draw = (x3, y3, w2, h2, bad = false, outline = false) => {
       const left = cam.x + (x3 - 0.5) * s2, top = cam.y + (y3 - 0.5) * s2;
+      if (left > innerWidth || top > innerHeight || left + w2 * s2 < 0 || top + h2 * s2 < 0) return;
       ctx.fillStyle = bad ? "#d64c4144" : "#13896545";
       ctx.strokeStyle = bad ? "#b3322b" : "#087b60";
       ctx.lineWidth = 2;
-      ctx.fillRect(left, top, w2 * s2, h2 * s2);
+      if (!outline) ctx.fillRect(left, top, w2 * s2, h2 * s2);
       ctx.strokeRect(left, top, w2 * s2, h2 * s2);
     };
+    if (deletingBlock) {
+      if (deletionArea) {
+        const { a: a2, b: b2 } = deletionArea;
+        for (const c6 of blockSelection) draw(c6.x, c6.y, 1, 1, true);
+        draw(Math.min(a2.x, b2.x), Math.min(a2.y, b2.y), 1 + Math.abs(a2.x - b2.x), 1 + Math.abs(a2.y - b2.y), true, true);
+      } else if (p4) {
+        if (corner) draw(Math.min(p4.x, corner.x), Math.min(p4.y, corner.y), 1 + Math.abs(p4.x - corner.x), 1 + Math.abs(p4.y - corner.y), true);
+        else draw(p4.x, p4.y, 1, 1, true);
+      }
+      return;
+    }
     if (movingBlock && blockSelection.length)
       for (const c6 of blockSelection) draw(c6.x, c6.y, 1, 1);
     if (!p4) return;
@@ -14074,7 +14122,7 @@
     }
     if (g2.drag) {
       closeInspect();
-      if (copyMode && !clipboard.length && !e.shiftKey) {
+      if (copyMode && !clipboard.length && !deletionArea && !e.shiftKey && !g2.del) {
         if (!corner) corner = grid3(g2.start);
         hover = { ...cell, id: "pan", dir: 0 };
       } else if (copyMode || g2.pan || !g2.del && tool !== "belt") {
@@ -14112,7 +14160,7 @@
         dispatch("cancelBlock");
         return;
       }
-      if (!g2.drag || !clipboard.length && !e.shiftKey) copyAction(grid3({ x: e.clientX, y: e.clientY }));
+      if (!g2.drag || !clipboard.length && !deletionArea && !e.shiftKey) copyAction(grid3({ x: e.clientX, y: e.clientY }));
       return;
     }
     if (g2.drag) {
@@ -14280,7 +14328,7 @@
   function help() {
     show(
       "How to play",
-      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Puzzle sources start at one item per three ticks. Eight completed orders increase their speed, and 24 unlock full speed. Industrial sites use fixed rates for comparable commissioning. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Factory report combines Production, Diagnostics and Records. Production prioritizes failing depots and separates measured conditions from live rates. Diagnostics traces actual measured faults and held branches to likely causes; Layout optimization locates disconnected equipment and repeated constant streams. Records preserves verified layouts, machine-count scores and independent engineering distinctions. No report changes your construction or solves the order. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Choose Diagnose beside a depot after a test to trace missing connections, errors, held outlets and potential capacity limits. Findings that are not established by measurement are explicitly marked Possible. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily uses a fixed roster independent of research, including Distributor for serial-routing challenges; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool, Shift-drag, or use the arrow keys to pan. Hold an arrow key for continuous movement; combine two directions to move diagonally. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C) and Move block (T) let you drag a rectangle or tap two corners. Tap the new top-left tile to place it. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction without hiding the placement preview; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. Ordinary puzzles and Input Lab do not use industrial machining delays. Nominal pilot contracts use the fixed industrial source cadence without machining delays. The first three integer pilot phases offer an optional Capacity trial with timed machining; ordinary completion is unchanged. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
+      "<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 \xB7 Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 \xB7 Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 \xB7 Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 \xB7 Optimize</h3><p>Puzzle sources start at one item per three ticks. Eight completed orders increase their speed, and 24 unlock full speed. Industrial sites use fixed rates for comparable commissioning. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Factory report combines Production, Diagnostics and Records. Production prioritizes failing depots and separates measured conditions from live rates. Diagnostics traces actual measured faults and held branches to likely causes; Layout optimization locates disconnected equipment and repeated constant streams. Records preserves verified layouts, machine-count scores and independent engineering distinctions. No report changes your construction or solves the order. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Choose Diagnose beside a depot after a test to trace missing connections, errors, held outlets and potential capacity limits. Findings that are not established by measurement are explicitly marked Possible. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily uses a fixed roster independent of research, including Distributor for serial-routing challenges; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map \u2192 Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from \u221232 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map \u2192 Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool, Shift-drag, or use the arrow keys to pan. Hold an arrow key for continuous movement; combine two directions to move diagonally. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings \u2192 Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C), Move block (T) and Delete block (D) let you drag a rectangle or tap two opposite corners. For copies and moves, tap the new top-left tile to place the block. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Delete block highlights the selected tiles in red; choose Remove to confirm the entire edit, or Reselect to choose a different rectangle. Depots and input stations are protected. Undo restores the whole block. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. Right-click removes a machine. R turns the build direction without hiding the placement preview; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or \u2318 + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. Ordinary puzzles and Input Lab do not use industrial machining delays. Nominal pilot contracts use the fixed industrial source cadence without machining delays. The first three integer pilot phases offer an optional Capacity trial with timed machining; ordinary completion is unchanged. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot.</p>"
     );
   }
   function rememberView() {
@@ -14603,18 +14651,49 @@
         cancelCopy();
         tools();
         break;
+      case "reselectBlock":
+        if (deletingBlock) {
+          deletionArea = void 0;
+          blockSelection = [];
+          corner = void 0;
+          hover = void 0;
+          copyPrompt("Delete block \xB7 Drag or tap corners");
+        }
+        break;
+      case "confirmDeleteBlock": {
+        if (!copyMode || !deletingBlock || !deletionArea) return;
+        const { a: a3, b: b2 } = deletionArea, result = deleteBlock(state.cells, a3, b2);
+        if (!result.removed.length) {
+          cancelCopy();
+          tools();
+          return;
+        }
+        if (mission.logistics && floorProblem(mission.logistics, result.cells)) {
+          toast(floorProblem(mission.logistics, result.cells));
+          return;
+        }
+        const before = snapshot();
+        state.cells = result.cells;
+        cancelCopy();
+        updateMap(before, "remove");
+        toast(result.removed.length + " tile" + (result.removed.length === 1 ? "" : "s") + " removed \xB7 Undo available");
+        scaleUI();
+        break;
+      }
+      case "deleteBlock":
       case "moveBlock":
       case "duplicate": {
         cancelRelocation();
-        const move = a2 === "moveBlock", active = copyMode && movingBlock === move;
+        const move = a2 === "moveBlock", del = a2 === "deleteBlock", active = copyMode && movingBlock === move && deletingBlock === del;
         cancelCopy();
         if (!active) {
           closeInspect();
           tool = "pan";
           copyMode = true;
           movingBlock = move;
+          deletingBlock = del;
           clearFlowOverlay();
-          copyPrompt((move ? "Move block" : "Copy block") + " \xB7 Drag or tap corners");
+          copyPrompt((del ? "Delete block" : move ? "Move block" : "Copy block") + " \xB7 Drag or tap corners");
         }
         tools();
         break;
@@ -14930,7 +15009,7 @@
         edit(c6, { dir: (c6.dir + 1) % 4 }, true);
         break;
       case "rotate":
-        if (copyMode && clipboard.length && !movingBlock) {
+        if (copyMode && clipboard.length && !movingBlock && !deletingBlock) {
           soundscape.play("rotate");
           rotateClipboard();
           return;
@@ -14991,7 +15070,7 @@
     }
     if (b2 && !b2.disabled) {
       const action = b2.dataset.a || b2.id;
-      if (!["rotate", "turn", "remove", "undo", "redo", "rotateBlock", "audioMute", "audioReset", "audioPreviewEffects", "audioPreviewAmbience"].includes(action)) soundscape.play("click");
+      if (!["rotate", "turn", "remove", "confirmDeleteBlock", "undo", "redo", "rotateBlock", "audioMute", "audioReset", "audioPreviewEffects", "audioPreviewAmbience"].includes(action)) soundscape.play("click");
       dispatch(action);
     }
     if (e.target === modal) {
@@ -15050,6 +15129,7 @@
       c: "duplicate",
       p: "blueprints",
       t: "moveBlock",
+      d: "deleteBlock",
       n: "toggleMinimap",
       g: "relocate",
       v: "pan",

@@ -1,3 +1,5 @@
+import {runBlockDeleteTests} from './block-delete-tests';
+runBlockDeleteTests();
 import {runReference634Tests} from './reference634-tests';
 runReference634Tests();
 import {runReference632Tests} from './reference632-tests';

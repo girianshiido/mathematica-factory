@@ -82,6 +82,13 @@ export function blockCells(cells: Cell[], a: Point, b: Point, includeTerminals: 
     c.x >= Math.min(a.x,b.x) && c.x <= Math.max(a.x,b.x) &&
     c.y >= Math.min(a.y,b.y) && c.y <= Math.max(a.y,b.y));
 }
+// Deletion shares the inclusive rectangle selection rules with copy/move.
+// Terminals are protected even when the rectangle covers the entire floor.
+export function deleteBlock(cells: Cell[], a: Point, b: Point) {
+  const selected = blockCells(cells,a,b,false);
+  const removed = new Set(selected);
+  return {cells: selected.length ? cells.filter(c=>!removed.has(c)) : cells, removed: selected};
+}
 export function translateBlock(cells: Cell[], selection: Cell[], offset: Point): Cell[] | undefined {
   if (!selection.length || !Number.isSafeInteger(offset.x) || !Number.isSafeInteger(offset.y)) return;
   const keys = new Set(selection.map(tileKey));
