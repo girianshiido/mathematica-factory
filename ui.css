@@ -2912,3 +2912,10 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
   padding-top:7px;
 }
 .inspect-waiting .reading { color:var(--muted,#53615d); }
+
+/* 6.3.20: the HUD note must not squeeze its neighbouring action buttons. */
+#order:not(.compact-hud) #extra { flex-wrap:wrap; align-items:center; min-width:0; }
+#order:not(.compact-hud) #extra > .lab-note { flex:1 0 100%; min-width:0; max-width:100%; }
+#order:not(.compact-hud) #extra > button { flex:0 0 auto; max-width:100%; min-width:0; white-space:normal; overflow-wrap:normal; }
+#order:not(.compact-hud) #extra > button[data-a="calendar"] { white-space:nowrap; }
+#order:not(.compact-hud) #extra > button[data-a="calendar"] svg { flex:none; }

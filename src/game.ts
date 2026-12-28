@@ -1,7 +1,7 @@
 import {signalExchange} from './signal-exchange';
 import {processingTicks,type ProcessingTier} from './timing';
 import {calculateConstant,calculateDual,calculatePipeline,pipelineArity,dualArity,processorProblem} from './processors';
-import {logistics6212List, logisticsRevisionOrders, logisticsOrders, workshopOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
+import {logistics6320List, logistics6212List, logisticsRevisionOrders, logisticsOrders, workshopOrders, logisticsFloor, FreightLedger, pulse, type LogisticsSpec} from './logistics';
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
@@ -328,6 +328,8 @@ export const lab6210Orders=new Map([...lab6210Tasks].map(([slot,t])=>[labSlotInd
 export const lab6210Key=(i:number)=>'v6210-order-'+i;
 export const logistics6212Orders=new Map(logistics6212List.map((m,i)=>[logisticsRevisionStart+i,m]));
 export const logistics6212Key=(i:number)=>'v6212-order-'+i;
+export const logistics6320Orders=new Map(logistics6320List.map(m=>[logisticsRevisionStart+m.logistics!.index,m]));
+export const logistics6320Key=(i:number)=>'v6320-order-'+i;
 
 export const sandbox: Mission = {
   name: 'Open workshop',

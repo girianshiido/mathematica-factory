@@ -5,7 +5,7 @@ import {timingCurrent} from './timing';
 import type {Mission} from './game';
 import {repriceWorkshop} from './plans';
 import { orderKey, rating } from './contracts';
-import { logistics6212Orders,levels,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,labSlotNumber,logisticsRevisionStart,logisticsStart } from './game';
+import { logistics6320Orders,logistics6212Key,logistics6212Orders,levels,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,labSlotNumber,logisticsRevisionStart,logisticsStart } from './game';
 import { labIds } from './laboratory';
 import { revised, revisionKey } from './revisions';
 import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campaign5';
@@ -74,6 +74,14 @@ export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
     try{best=currentRecordOf(JSON.parse(store.getItem(key+activeOrderKey(i))??'null'),activeMission(i,levels[i]));}catch{}
     if(best!==undefined) records[i]=records[i]??best;
     grades[i]=Math.max(grades[i],rating(best,gradeMission(i,activeOrderKey(i),m)));
+  }
+  // A replaced contract retains earned progression, but its old certification
+  // is never presented as a solution of the new rules.
+  for(const [i] of logistics6320Orders){
+    const m=logistics6212Orders.get(i)!;let best:number|undefined;
+    try{best=currentRecordOf(JSON.parse(store.getItem(key+logistics6212Key(i))??'null'),m);}catch{}
+    if(best!==undefined)records[i]=records[i]??best;
+    grades[i]=Math.max(grades[i],rating(best,m));
   }
   return {records,grades};
 }

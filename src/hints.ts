@@ -1,7 +1,7 @@
 import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
-import { logistics6212Orders,logistics6212Key,type Mission, baseOrders, catalog,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key } from './game';
+import { logistics6320Orders,logistics6320Key,logistics6212Orders,logistics6212Key,type Mission, baseOrders, catalog,lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key } from './game';
 import { inputOrders } from './inputs';
 import {optimizedHints} from './optimization-hints';
 import {campaign5, campaign5Key} from './campaign5';
@@ -38,9 +38,10 @@ export function buy(earned: number, owned: Purchases, slot: string, tier: Tier) 
   const o=/^v629-order-(\d+)$/.exec(slot),objectOrder=o&&lab629Orders.has(Number(o[1]))&&lab629Key(Number(o[1]))===slot;
   const r=/^v6210-order-(\d+)$/.exec(slot),routingOrder=r&&lab6210Orders.has(Number(r[1]))&&lab6210Key(Number(r[1]))===slot;
   const q=/^v6212-order-(\d+)$/.exec(slot),logisticsOrder=q&&logistics6212Orders.has(Number(q[1]))&&logistics6212Key(Number(q[1]))===slot;
+  const z=/^v6320-order-(\d+)$/.exec(slot),logisticsNew=z&&logistics6320Orders.has(Number(z[1]))&&logistics6320Key(Number(z[1]))===slot;
   const u=/^v6213-order-(\d+)$/.exec(slot),campaignOrder=u&&campaign6213.has(Number(u[1]))&&campaign6213Key(Number(u[1]))===slot;
   const p=/^v6214-order-(\d+)$/.exec(slot),pilotOrder=p&&pilot6214.has(Number(p[1]))&&pilot6214Key(Number(p[1]))===slot;
-  if (!pilotOrder && !campaignOrder && !logisticsOrder && !routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
+  if (!pilotOrder && !campaignOrder && !logisticsNew && !logisticsOrder && !routingOrder && !objectOrder && !labOrder && !currentOrder && !foundationOrder && !/^(map\d+|contract\d+|rev\d+|growth-phase-\d+|(?:day|daily)\d{4}-\d{2}-\d{2})$/.test(slot)) return;
   const mask = owned[slot] ?? 0;
   if (mask & tier || balance(earned, owned) < tier) return;
   return { ...owned, [slot]: mask | tier };

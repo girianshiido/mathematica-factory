@@ -1,7 +1,7 @@
 import {Certification} from './certification';
 import {timingCurrent} from './timing';
 import {masteryChallenge,masterySatisfied} from './mastery';
-import {logistics6212Orders,daily,levels,Factory,lab628Orders,lab629Orders,lab6210Orders,labSlotIndex,type Cell,type Mission} from './game';
+import {logistics6320Orders,logistics6212Key,logistics6212Orders,daily,levels,Factory,lab628Orders,lab629Orders,lab6210Orders,labSlotIndex,type Cell,type Mission} from './game';
 import {activeMission,activeOrderKey,retiredCampaignMission,retiredCampaignKey} from './campaign5';
 import {pilot6214} from './pilot6214';
 import {campaign6213} from './campaign6213';
@@ -35,12 +35,12 @@ export function achievementTotals(ledger:AchievementLedger){
 let currentCatalogue:Map<string,{mission:Mission;index:number}>|undefined;
 const currentKeys=()=>currentCatalogue??=(new Map(levels.flatMap((m,i)=>visibleOrder(i)?[[activeOrderKey(i),{mission:activeMission(i,m),index:i}] as const]:[])));
 // Prior Lab awards remain account distinctions, not clears of new objectives.
-const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),retiredCampaignMission(i,levels[i])] as const)));
+const previousLabKeys=()=>new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),levels[i]] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),retiredCampaignMission(i,levels[i])] as const),[...logistics6320Orders.keys()].map(i=>[logistics6212Key(i),logistics6212Orders.get(i)!] as const)));
 export const frontierKey=(stage:number)=>'growth-phase-'+stage;
 /** One golden star per distinct logical contract, even across replaced editions. */
 let previousIndices:Map<string,number>|undefined;
 export function goldenStarTotal(ledger:AchievementLedger){
-  const old=previousIndices??=new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),i] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),i] as const)));
+  const old=previousIndices??=new Map([...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)].map(i=>[orderKey(i),i] as const).concat([...campaign6213.keys(),...pilot6214.keys()].map(i=>[retiredCampaignKey(i),i] as const),[...logistics6320Orders.keys()].map(i=>[logistics6212Key(i),i] as const)));
   const distinct=new Set<string>(),current=currentKeys();
   for(const [key,mask] of Object.entries(ledger))if(mask&2){
     const i=current.get(key)?.index??old.get(key);

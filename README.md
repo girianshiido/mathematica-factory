@@ -1008,3 +1008,50 @@ its symmetric converging paths. The distinction does not rely on a thin
 coloured stroke, and is shared by the toolbar, library and all map graphics
 modes. No routing logic, scores, progression or saves change. Canvas
 regression tests check the badge at all four rotations.
+
+### 6.3.20 — Logistics engineering and daily HUD
+
+The active Logistics Lab still has twelve fixed contracts and three evolving
+Tooling Workshop phases. The review retains differentiated objectives rather than
+adding repetitions. Shared reserve finishing and Cooling allocation are replaced
+by versioned contracts 5 and 7:
+
+- **Signed material sorting:** grade numbered cargo by its original sign, not by
+  arrival position or transformed value. Use the inspection reference stream;
+  both products must retain S1 provenance. A second irregular material mix is
+  independently commissioned. The ordinary-machine reference uses five machines.
+- **Burst consolidation:** absorb simultaneous half-window supply bursts, then
+  operate through a staggered shift. Both origins need 30 deliveries, each within
+  35 ticks. The three-machine reference passes both shifts; a direct line, a
+  smaller buffer and a tested long conveyor reservoir do not. The latter can
+  meet the rate without the delivery deadline.
+
+Contract-by-contract reference decisions (not mathematical proofs of optimality):
+
+| # | Contract | Distinct industrial decision | Reference machines |
+|---|---|---|---:|
+| 1 | Three finishers | Allocate unique freight among three processes | 4 |
+| 2 | Compound machining fleet | Parallel multi-stage capacity | 8 |
+| 3 | Four-position production schedule | Preserve serial position through unequal branches | 6 |
+| 4 | Three-grade finishing plant | Prefer multiple origins through changing shifts | 4 |
+| 5 | Signed material sorting | Inspect actual incoming value and synchronise conditional dispatch | 5 |
+| 6 | Reserve-to-production fleet | Recover unused supply for parallel finishing | 8 |
+| 7 | Burst consolidation | Queue capacity versus delivery age in two supply schedules | 3 |
+| 8 | Flexible product cascade | Adapt to independent customer demand changes | 5 |
+| 9 | Adaptive reserve bottleneck | Reserve provenance under variable primary demand | 4 |
+| 10 | Crossed finishing galleries | Independent protected crossings with tight deadlines | 7 |
+| 11 | Express two-speed plant | Separate urgent compound production from regular transport | 6 |
+| 12 | Adaptive underground refinery | Combine priority, a protected trunk and variable processing capacity | 7 |
+| 13 | Tooling contracts | Build a shared reproducible-stock backbone | 7 |
+| 14 | Numbered production run | Extend the same site with conserved freight and parallel presses | 11 |
+| 15 | Priority tooling order | Expand the backbone and add priority sourcing without losing existing orders | 13 |
+
+All fifteen reference layouts pass every stated regime at warm-up offsets
+0, 1, 2, 7, 13 and 31 without paid processors. Historical slots for contracts 5
+and 7 remain readable for imports and earned progression, but only the new
+contracts are displayed. Historical hint purchases for replaced contracts are
+refunded and a golden distinction cannot be earned twice for the same slot.
+
+The paired daily-order note occupies its own flexible row; Calendar and other
+actions wrap instead of being compressed by long notes. Long supply schedules
+are displayed as exact ON/OFF runs for readability.

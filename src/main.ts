@@ -16,7 +16,7 @@ import {masteryChallenge} from './mastery';
 import {achievements,achievementTotals,goldenStarTotal,achievementLabel,awardCount,frontierKey,migrateAchievements,addAwards,completedAwards,type AchievementLedger,type MasteryEvidence} from './achievements';
 import {dualModes,dualArity,pipelineModes,constantModes,constantFormula,constantDefault,processorConstants,processorModes,processorProblem,isProcessor} from './processors';
 import {repriceWorkshop} from './plans';
-import {logisticsOrders, logisticsRevisionOrders, logistics6212List, logisticsFloor, workshopOrders, extendWorkshop, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
+import {logisticsOrders, logisticsRevisionOrders, currentLogisticsList, logisticsFloor, workshopOrders, extendWorkshop, logisticsFamilies, groupSize, regimeSpec, floorProblem, buildable, rate60, customerText} from './logistics';
 import {analyzeOptimization} from './optimization-report';
 import { technologies, logisticsLicences, licenceAllowed, researchRefund, researchWallet, researchBreakdown, researchEarned, researchSpent, researchBalance, researchProblem, buyResearch, researchComplete, technologyModeFor, technologyModeText, technologyAllowed, machineTechnology, arrayAllowed, type TechnologyMode, type Research } from './research';
 import { growthId, growthSlot, growthOrders, growthStages, validGrowthStage, growthFloor, growSite, recordMilestone, reviewMilestone, reviewSlot, type GrowthProgress } from './growth';
@@ -65,7 +65,7 @@ import {
   labSlotIndex,
   lab628Orders,
   lab629Orders,
-  lab6210Orders, logistics6212Orders,
+  lab6210Orders, logistics6212Orders, logistics6320Orders, logistics6212Key,
   labSlotNumber,
   sandbox,
   daily,
@@ -176,7 +176,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.19.2';
+const version = '6.3.20';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -540,6 +540,7 @@ function selectProfile(p: Profile) {
   for(const i of foundationCampaign.keys()){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   for(const i of [...lab628Orders.keys(),...lab629Orders.keys(),...lab6210Orders.keys(),...logistics6212Orders.keys(),labSlotIndex(107)]){const k=orderKey(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   for(const i of [...campaign6213.keys(),...pilot6214.keys()])for(const k of new Set([retiredCampaignKey(i),orderKey(i),revisionKey(i),campaign5Key(i),foundationKey(i)])){if(purchases[k]){delete purchases[k];refunded=true;}}
+  for(const i of logistics6320Orders.keys()){const k=logistics6212Key(i);if(purchases[k]){delete purchases[k];refunded=true;}}
   if(refunded)write('hints',purchases);
   const priorAchievements=read<unknown>('achievements',{});
   const migratedMastery:Entry[]=[];
@@ -1130,7 +1131,7 @@ function order() {
     $('extra').innerHTML =
       btn('depots', 'D' + (focusLane + 1) + ' of ' + mission.lanes.length + ' ▾', '', 'outline') +
       btn('reuse', 'Reuse', '', 'outline');
-  else if(mission.paired)$('extra').innerHTML='<small class="lab-note">Feed A and B into the same depot. Inspect it to see the input order.</small>';
+  else if(mission.paired)$('extra').innerHTML='<small class="lab-note">Send A and B to the same depot. Inspect its inputs.</small>';
   else if (current.stream) $('extra').innerHTML = btn('hint', 'View sequence', '', 'outline');
   else if (id >= 0 && id % 32 >= 3 && !state.done)
     $('extra').innerHTML = btn('reuse', 'Reuse a line', '', 'outline');
@@ -1540,7 +1541,7 @@ function completedLab() {
   return labIds.filter((i) => visibleRecords[labIndex(i)]!==undefined).length;
 }
 const completedIndustrial=()=>visibleRecords.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+Number(visibleRecords[signalStart]!==undefined);
-const logisticsCount=logistics6212List.length+workshopOrders.length;
+const logisticsCount=currentLogisticsList.length+workshopOrders.length;
 const completedLogistics=()=>visibleRecords.slice(logisticsRevisionStart,workshopStart+workshopOrders.length).filter(n=>n!==undefined).length;
 const completedClassicLogistics=()=>records.slice(logisticsStart,logisticsRevisionStart).filter(n=>n!==undefined).length;
 const completedAllLogistics=()=>records.slice(logisticsRevisionStart,logisticsRevisionStart+logisticsRevisionOrders.length).filter(n=>n!==undefined).length+completedClassicLogistics();
@@ -1564,7 +1565,7 @@ function logisticsMenu(tab?:number){
   const n=3,start=logisticsRevisionStart;
   logisticsTab=tab??(mission.logistics?(mission.logistics.workshop!==undefined?4:Math.floor(mission.logistics.index/n)):logisticsTab);
   const workshop=logisticsTab===4;
-  const items=workshop?workshopOrders:logistics6212List.slice(logisticsTab*n,logisticsTab*n+n);
+  const items=workshop?workshopOrders:currentLogisticsList.slice(logisticsTab*n,logisticsTab*n+n);
   const families=[...logisticsFamilies,'Tooling workshop'];
   show('Logistics Lab','<div class="row">'+btn('menu','Factory map','','outline')+'<b>'+completedLogistics()+' / '+logisticsCount+'</b></div>'+
     '<div class="lab-groups">'+families.map((f,i)=>btn('logisticsTab'+i,f+'<small>'+visibleRecords.slice(start+i*n,start+i*n+n).filter(n=>n!==undefined).length+' / '+n+'</small>','','outline '+(i===logisticsTab?'chosen':''))).join('')+'</div>'+
@@ -2530,12 +2531,15 @@ function handleFoundry(a:string){
   if(a==='foundryRestoreYes'){restoreFoundryCheckpoint();return true;}
   return false;
 }
+function supplySchedule(pattern:string){
+  return pattern.length<=12?pattern:(pattern.match(/(.)\1*/g)??[]).map(run=>(run[0]==='1'?'ON':'OFF')+' × '+run.length).join(' → ');
+}
 function freightRegimeRules(){
   const s=mission.logistics;if(!s?.revision)return '';
   const variants=[{name:'Normal operation',spec:s},...(s.regimes??[]).map(r=>({name:r.name,spec:regimeSpec(s,r)}))];
   return '<h3>Operating conditions</h3>'+variants.map(({name,spec})=>'<details class="benchmark-info" '+(variants.length===1?'open':'')+'><summary>'+esc(name)+'</summary>'+
     (spec.cycle?'<p>Every arithmetic processor can process one item per '+spec.cycle+' ticks.</p>':'')+
-    spec.sources.map((v,i)=>'<div class="reading"><span>S'+(i+1)+' · '+v.pattern+'</span><b>'+rate60(v.pattern)+'/60 ticks</b></div>'+(v.values?'<p>Repeating values: '+esc(v.values.join(', '))+'</p>':'')).join('')+
+    spec.sources.map((v,i)=>'<div class="reading"><span>S'+(i+1)+' · '+supplySchedule(v.pattern)+'</span><b>'+rate60(v.pattern)+'/60 ticks</b></div>'+(v.values?'<p>Repeating values: '+esc(v.values.join(', '))+'</p>':'')).join('')+
     spec.customers.map((v,i)=>'<p>D'+(i+1)+' · '+esc(customerText(v))+'</p>').join('')+'</details>').join('')+
     (variants.length>1?'<p>All regimes are tested independently using the same unchanged factory.</p>':'');
 }
@@ -2577,7 +2581,7 @@ function industrialReport(){
       ((r.priority<2||t)?'<div class="depot-actions">'+(r.priority===0?'<span class="bad">Measured issue</span>':r.priority===1?'<span class="bad">'+(r.liveRejection?'Live rejections':'Live below quota')+'</span>':'<span class="good">At target</span>')+btn('diagnoseLane'+i,'Diagnose D'+(i+1),'','outline')+'</div>':'')+(r.worst!==undefined?'<details class="depot-windows"><summary>All measured windows</summary><div>'+t!.allWindows.map((w,j)=>btn('diagnoseWindow'+i+'-'+j,(j+1)+': '+w[i],'Inspect D'+(i+1)+' · window '+(j+1),'window-chip '+(w[i]<r.quota?'bad':'good'))).join('')+'</div></details>':'')+'</section>';
   };
   const brief=(mission.logistics?'<p>'+esc(mission.logistics.brief)+'</p><div class="output">Total target: '+totalRate+' / 60 ticks. '+(mission.logistics.bounds?'Protected areas and site borders are fixed.':'')+'</div>'+
-    (mission.logistics.sources.length?'<details class="benchmark-info"><summary>Supply schedules</summary>'+mission.logistics.sources.map((s,i)=>'<div class="reading"><span>S'+(i+1)+' · '+s.pattern+'</span><b>'+rate60(s.pattern)+'/60 ticks</b></div>').join('')+'<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>':'')+freightRegimeRules():mission.foundry?'<p>'+esc(mission.foundry.brief)+'</p>':'')+
+    (mission.logistics.sources.length?'<details class="benchmark-info"><summary>Supply schedules</summary>'+mission.logistics.sources.map((s,i)=>'<div class="reading"><span>S'+(i+1)+' · '+supplySchedule(s.pattern)+'</span><b>'+rate60(s.pattern)+'/60 ticks</b></div>').join('')+'<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>':'')+freightRegimeRules():mission.foundry?'<p>'+esc(mission.foundry.brief)+'</p>':'')+
     (mission.signalExchange?'<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>':'')+
     (mission.lanes?.some(l=>l.cycle)?'<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. At least 12 consecutive windows are tested.</p>':'')+
     '<p>'+(mission.logistics?'Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. ':'Standard source speed: 1 item / 3 ticks. ')+(mission.processing?processingName(mission)+' · Machine cycles depend on the operation. See the machine library and inspector. ':'')+'Live rates reflect the last 60 ticks. Commissioning checks 12 consecutive 60-tick windows on non-freight factories, extended to 24 if a passing factory has no proven cycle (standard commissioning). Freight checks 3 windows in each operating regime. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>';
@@ -3104,7 +3108,7 @@ function inspect(c: Cell) {
       ? 'Feed from the ' +
         ['left', 'top', 'right', 'bottom'][c.dir] +
         '. Each connected output receives a copy.'
-      : k==='feed'&&mission.logistics?(mission.logistics.workshop!==undefined?'Freight station · ':'Fixed freight station · ')+rate60(mission.logistics.sources[c.lane!].pattern)+' crates / 60 ticks · availability '+mission.logistics.sources[c.lane!].pattern+' (1 = active).': k==='hub'&&mission.industrial?'Meet this depot’s continuous rate quota, then commission the whole factory.':k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
+      : k==='feed'&&mission.logistics?(mission.logistics.workshop!==undefined?'Freight station · ':'Fixed freight station · ')+rate60(mission.logistics.sources[c.lane!].pattern)+' crates / 60 ticks · availability '+supplySchedule(mission.logistics.sources[c.lane!].pattern)+' (1 = active).': k==='hub'&&mission.industrial?'Meet this depot’s continuous rate quota, then commission the whole factory.':k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
       : k==='selector'?'Select A if C=1, B if C=0. Each operation consumes A, B and C.'
       : catalog[k][4]) +
     '</p><div class="output" id="current"></div>'+ 

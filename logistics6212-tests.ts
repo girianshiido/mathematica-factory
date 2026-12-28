@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {logistics6212List,logisticsRevisionOrders,FreightLedger,floorProblem} from './src/logistics';
-import {logisticsRevisionStart,logistics6212Key,levels,type Cell} from './src/game';
+import {logisticsRevisionStart,logistics6212Key,logistics6320Orders,levels,type Cell} from './src/game';
 import {activeMission,activeOrderKey} from './src/campaign5';
 import {currentScores,campaignScores} from './src/scoring';
 import {orderKey} from './src/contracts';
@@ -20,8 +20,8 @@ export function runLogistics6212Tests(debug=false){
   console.log(i+1,m.name,costOf(cells),t.windows[0],t.regimeTests.map(t=>t.windows[0]),t.qualified?'PASS':t.logisticsIssue??'RATE FAIL');
   if(!debug){
    assert(t.qualified,m.name+': '+t.logisticsIssue);assert.equal(costOf(cells),m.par);assert(m.par>=3);
-   assert(!floorProblem(m.logistics!,cells));assert.equal(activeMission(logisticsRevisionStart+i,levels[logisticsRevisionStart+i]),m);
-   assert.equal(activeOrderKey(logisticsRevisionStart+i),logistics6212Key(logisticsRevisionStart+i));
+   assert(!floorProblem(m.logistics!,cells));if(!logistics6320Orders.has(logisticsRevisionStart+i))assert.equal(activeMission(logisticsRevisionStart+i,levels[logisticsRevisionStart+i]),m);
+   if(!logistics6320Orders.has(logisticsRevisionStart+i))assert.equal(activeOrderKey(logisticsRevisionStart+i),logistics6212Key(logisticsRevisionStart+i));
    assert(hintsFor(m).every(Boolean));assert.deepEqual(buy(3,{},logistics6212Key(logisticsRevisionStart+i),2),{[logistics6212Key(logisticsRevisionStart+i)]:2});
    assert(!run(i,logisticsRevisionWitnesses[i]).qualified,'Previous factory must not certify different objective');
    for(const offset of [1,2,7,13,31])assert(run(i,cells,offset).qualified,m.name+' offset '+offset);

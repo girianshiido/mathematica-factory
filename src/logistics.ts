@@ -3,17 +3,18 @@ import {num,op,eq,type V} from './math';
 import {logisticsData} from './logistics-data';
 import {logisticsRevisionData} from './logistics-revision-data';
 import {logistics6212Data} from './logistics6212-data';
+import {logistics6320Data} from './logistics6320-data';
 
 export type Rect=[number,number,number,number]; // inclusive x1,y1,x2,y2
 export type Supply={pattern:string;value:number;values?:number[]};
-export type Customer={product?:number;pattern:string;quota:number;allowed:number[];minimum?:Record<number,number>;rule?:'sq'|'cube'|'inv'|'sixth'|'invSq';position?:[number,number];deadline?:number};
-export type Regime={name:string;sources?:string[];customers?:Partial<Customer>[];minTotal?:number;cycle?:number};
+export type Customer={product?:number;pattern:string;quota:number;allowed:number[];minimum?:Record<number,number>;rule?:'sq'|'cube'|'inv'|'sixth'|'invSq';position?:[number,number];deadline?:number;grade?:'positive'|'negative'};
+export type Regime={name:string;sources?:string[];sourceValues?:number[][];customers?:Partial<Customer>[];minTotal?:number;cycle?:number};
 export type LogisticsSpec={workshop?:number;revision?:2|3;cycle?:number;regimes?:Regime[];index:number;name:string;brief:string;hint:string;par:number;terminals:Cell[];sources:Supply[];customers:Customer[];bounds?:Rect;walls?:Rect[];footprint:number;minTotal:number};
-export const logisticsFamilies=['Flow distribution','Priority supply','Overflow management','Underground works'];
+export const logisticsFamilies=['Flow & timing','Supply & sorting','Storage & demand','Underground works'];
 export const logisticsSpecs:LogisticsSpec[]=logisticsData;
 export const logisticsRevisionSpecs:LogisticsSpec[]=logisticsRevisionData;
 export const groupSize=(s:LogisticsSpec)=>s.revision?3:8;
-export function regimeSpec(s:LogisticsSpec,r:Regime):LogisticsSpec{return {...s,regimes:undefined,cycle:r.cycle??s.cycle,minTotal:r.minTotal??s.minTotal,sources:s.sources.map((v,i)=>({...v,pattern:r.sources?.[i]??v.pattern})),customers:s.customers.map((v,i)=>({...v,...r.customers?.[i]}))};}
+export function regimeSpec(s:LogisticsSpec,r:Regime):LogisticsSpec{return {...s,regimes:undefined,cycle:r.cycle??s.cycle,minTotal:r.minTotal??s.minTotal,sources:s.sources.map((v,i)=>({...v,pattern:r.sources?.[i]??v.pattern,values:r.sourceValues?.[i]??v.values})),customers:s.customers.map((v,i)=>({...v,...r.customers?.[i]}))};}
 const asOrder=(s:LogisticsSpec):Mission=>({
   name:s.name,d:s.revision?1:0,processing:s.workshop!==undefined?1:undefined,goal:s.brief,lead:s.brief,hint:s.hint,par:s.par,twoStar:s.par+Math.max(1,Math.ceil(s.par/3)),count:20,
   logistics:s,industrial:{index:s.index,quotas:s.customers.map(c=>c.quota)},
@@ -22,6 +23,8 @@ const asOrder=(s:LogisticsSpec):Mission=>({
 export const logisticsOrders=logisticsSpecs.map(asOrder);
 export const logisticsRevisionOrders=logisticsRevisionSpecs.map(asOrder);
 export const logistics6212List=logistics6212Data.map(asOrder);
+export const logistics6320List=logistics6320Data.map(asOrder);
+export const currentLogisticsList=logistics6212List.map((m,i)=>logistics6320List.find(n=>n.logistics!.index===i)??m);
 
 // One evolving integer workshop. Value orders and uniquely identified
 // physical shipments coexist. Only the latter obey conservation of cargo.
@@ -72,7 +75,7 @@ export function customerText(c:Customer){
   if(c.product!==undefined)return c.product+' · '+c.quota+' / 60 ticks · reproducible stock';
   return c.quota+' / 60 ticks · '+c.allowed.map(i=>'S'+(i+1)).join(' or ')+
     (c.minimum?' · '+Object.entries(c.minimum).map(([i,n])=>'≥ '+n+' from S'+(+i+1)).join(', '):'')+
-    (rate60(c.pattern)<60?' · service capacity '+rate60(c.pattern):'')+(c.rule?' · '+({sq:'x²',cube:'x³',inv:'1/x',sixth:'x⁶',invSq:'1/x²'}[c.rule]):' · unchanged')+(c.position?' · item index ≡ '+c.position[1]+' mod '+c.position[0]+' (first = 0)':'')+(c.deadline?' · ≤ '+c.deadline+' ticks from emission':'');
+    (rate60(c.pattern)<60?' · service capacity '+rate60(c.pattern):'')+(c.rule?' · '+({sq:'x²',cube:'x³',inv:'1/x',sixth:'x⁶',invSq:'1/x²'}[c.rule]):' · unchanged')+(c.position?' · item index ≡ '+c.position[1]+' mod '+c.position[0]+' (first = 0)':'')+(c.grade?' · '+c.grade+' original value':'')+(c.deadline?' · ≤ '+c.deadline+' ticks from emission':'');
 }
 // A shipment is an exact object with a unique identity, not merely a number.
 // Routers pass its wrapper unchanged. Copies or fabricated / transformed cargo
@@ -108,6 +111,7 @@ export class FreightLedger {
     }
     this.lastIssue=!tag?'Not original freight':this.delivered.has(tag)?'Duplicate shipment':!c?.allowed.includes(tag.origin)?'Wrong supply station':
       c.position&&tag.serial%c.position[0]!==c.position[1]?'Wrong shipment position':
+      c.grade&&(c.grade==='positive'?tag.original.v[0][0]<=0n:tag.original.v[0][0]>=0n)?'Wrong original value grade':
       c.deadline!==undefined&&tick-tag.tick>c.deadline?'Delivery deadline exceeded':
       !eq(v,c.rule==='sixth'?op('cube',op('sq',tag.original)):c.rule==='invSq'?op('inv',op('sq',tag.original)):c.rule?op(c.rule,tag.original):tag.original)?'Wrong processing result':'';
     if(this.lastIssue)return false;
