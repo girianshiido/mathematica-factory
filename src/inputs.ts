@@ -6,8 +6,10 @@ import { congruenceTasks } from './congruence-lab';
 import { objectTasks } from './object-lab';
 import { type V, num, str, eq } from './math';
 import type { Cell, Mission } from './game';
+import {inputSymbols,type InputSymbols} from './input-symbols';
 
 export type Task = {
+  symbols?: InputSymbols;
   object?: { d: number; banks: [V[],V[]?]; expected: (x:V,y:V)=>V[] };
   box?: number[][];
   lead?: string;
@@ -342,7 +344,7 @@ export class Batch {
       : (this.task.routing?JSON.stringify(tag.origins)!==JSON.stringify(this.task.routing.origins(row,lane)):tag.row!==row)
         ? this.task.routing?'Wrong input positions or block.':'Input rows out of order.'
         : tag.mask !== (this.task.pair ? 3 : 1)
-          ? 'Use both X and Y.'
+          ? 'Use both '+inputSymbols(this.task).join(' and ')+'.'
           : !eq(v, asValue(entry.expected[lane]))
             ? 'Wrong value.'
             : '';

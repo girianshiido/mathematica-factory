@@ -646,9 +646,9 @@ export const sections = [
 export const integerSectionCount=sections.length;
 sections.push(
   {name:'Rationals',ids:seq(73,80),intro:'Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps.'},
-  {name:'Complex numbers',ids:seq(81,88),intro:'Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results.'},
-  {name:'Polynomials',ids:seq(89,96),intro:'Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object.'},
-  {name:'Matrices',ids:seq(97,104),intro:'Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases.'},
+  {name:'Complex numbers',ids:seq(81,88),intro:'Gaussian inputs z and w, exact radicals and complex geometry. In equation tasks, coefficients may be a and b.'},
+  {name:'Polynomials',ids:seq(89,96),intro:'Blue P and Q supply whole polynomials; blue a supplies an evaluation point. Green X is the formal indeterminate. Process the entire object.'},
+  {name:'Matrices',ids:seq(97,104),intro:'Matrix inputs A and B vary across rows. Mixed inputs use their own symbols, such as P or λ. Preserve multiplication order and handle singular cases.'},
 );
 export const routingSection=sections.length;
 sections.push({name:'Stream routing',ids:routingSlots.filter(s=>s!==107),intro:'Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research.'});

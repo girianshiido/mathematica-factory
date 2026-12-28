@@ -1,5 +1,20 @@
 "use strict";
 (() => {
+  // src/input-symbols.ts
+  function inputSymbol(task3, lane2) {
+    return task3?.symbols?.[lane2] ?? (lane2 === 0 ? "X" : "Y");
+  }
+  function inputSymbols(task3) {
+    return Array.from({ length: task3.pair ? 2 : 1 }, (_, i3) => inputSymbol(task3, i3));
+  }
+  function stationSymbol(task3, station) {
+    return task3 ? inputSymbol(task3, station.lane ?? 0) : station.res ?? "X";
+  }
+  function objectSymbols(domain3, paired, second2) {
+    const [a2, b2] = domain3 === 2 ? ["z", "w"] : domain3 === 3 ? ["P", "Q"] : domain3 === 4 ? ["A", "B"] : ["X", "Y"];
+    return paired ? [a2, second2 ?? b2] : [a2];
+  }
+
   // src/sound.ts
   var AUDIO_KEY = "mathematica-factory:audio:v1";
   var audioDefaults = Object.freeze({ muted: false, music: 42, effects: 58, ambience: 35 });
@@ -2706,12 +2721,13 @@
     order({
       slot: 85,
       d: 2,
+      symbols: ["a", "b"],
       name: "Conjugate equation",
-      goal: "Solve z + X\xB7z\u0304 = Y",
-      brief: "For each pair of complex inputs, deliver the unique complex solution z of z+X\xB7conj(z)=Y. The coefficient is not necessarily real.",
-      range: "X,Y are Gaussian integers; |X| \u2260 1.",
+      goal: "Solve z + a\xB7z\u0304 = b",
+      brief: "For each pair of complex coefficients a and b, deliver the unique complex solution z of z+a\xB7conj(z)=b. The coefficient is not necessarily real.",
+      range: "a,b are Gaussian integers; |a| \u2260 1.",
       lead: "Conjugate the equation and eliminate the conjugated unknown.",
-      hint: "Subtract X\xB7conj(Y) from Y, then divide by 1\u2212X\xB7conj(X). Extract the real part of the denominator if needed.",
+      hint: "Subtract a\xB7conj(b) from b, then divide by 1\u2212a\xB7conj(a). Extract the real part of the denominator if needed.",
       xs: gaussian2,
       ys: gaussian2,
       admit: (a2) => !eq(rationalNorm(a2), O),
@@ -2730,11 +2746,11 @@
       slot: 86,
       d: 2,
       name: "Circumcentre works",
-      goal: "Circumcentre of triangle (0,X,Y) \xB7 radius\xB2",
+      goal: "Circumcentre of triangle (0,z,w) \xB7 radius\xB2",
       brief: "The origin and the two complex inputs form a nondegenerate triangle. Deliver the centre of its circumcircle to D1 and the squared radius to D2. Exact fractions are required.",
-      range: "Gaussian integers X,Y; the two vectors are linearly independent over \u211D.",
+      range: "Gaussian integers z,w; the two vectors are linearly independent over \u211D.",
       lead: "The circumcentre has equal distance from all three vertices. Subtract the squared-distance equations to obtain two linear equations.",
-      hint: "Let d=Im(conj(X)Y). C=i(|Y|\xB2X\u2212|X|\xB2Y)/(2d). Share C between the centre output and C\xB7conj(C) for radius\xB2.",
+      hint: "Let d=Im(conj(z)w). C=i(|w|\xB2z\u2212|z|\xB2w)/(2d). Share C between the centre output and C\xB7conj(C) for radius\xB2.",
       xs: nonzero,
       ys: nonzero,
       admit: (a2, b2) => cross(a2, b2) !== 0,
@@ -2753,11 +2769,11 @@
       slot: 87,
       d: 2,
       name: "Gaussian Euclid",
-      goal: "X = YQ + R \xB7 nearest Gaussian Q",
-      brief: "Divide X by nonzero Y in the Gaussian integers. Round the real and imaginary parts of X/Y separately to their nearest integers, resolving exact half-integer ties toward +\u221E. Deliver Q and R=X\u2212YQ.",
-      range: "X,Y are Gaussian integers; Y\u22600. R must have smaller modulus than Y.",
-      lead: "Multiply by the conjugate of Y to obtain integer numerators and the positive integer denominator |Y|\xB2.",
-      hint: "For numerator n and denominator d use (2n+d) div (2d). Apply it to both Cartesian components, assemble Q, and share it with X\u2212YQ.",
+      goal: "z = wQ + R \xB7 nearest Gaussian Q",
+      brief: "Divide z by nonzero w in the Gaussian integers. Round the real and imaginary parts of z/w separately to their nearest integers, resolving exact half-integer ties toward +\u221E. Deliver Q and R=z\u2212wQ.",
+      range: "z,w are Gaussian integers; w\u22600. R must have smaller modulus than w.",
+      lead: "Multiply by the conjugate of w to obtain integer numerators and the positive integer denominator |w|\xB2.",
+      hint: "For numerator n and denominator d use (2n+d) div (2d). Apply it to both Cartesian components, assemble Q, and share it with z\u2212wQ.",
       xs: gaussian2,
       ys: nonzero,
       outputs: ["Gaussian quotient", "Gaussian remainder"],
@@ -2777,7 +2793,7 @@
       slot: 90,
       d: 3,
       name: "Formal inverse",
-      goal: "P(t)Q(t) \u2261 1 mod t\u2074 \xB7 deg Q \u2264 3",
+      goal: "P(X)Q(X) \u2261 1 mod X\u2074 \xB7 deg Q \u2264 3",
       brief: "Produce the unique polynomial Q of degree at most three such that all four lowest coefficients of P\xB7Q equal those of 1. This is a truncated formal reciprocal, not an ordinary numerical inverse.",
       range: "deg P\u22643 and P(0)\u22600; rational coefficients allowed.",
       lead: "Compare coefficients of equal powers. The nonzero constant coefficient determines each new reciprocal coefficient from the ones before it.",
@@ -2807,11 +2823,11 @@
       slot: 92,
       d: 3,
       name: "Discrete primitive",
-      goal: "Q(t+1) \u2212 Q(t) = P(t) \xB7 Q(0)=0",
+      goal: "Q(X+1) \u2212 Q(X) = P(X) \xB7 Q(0)=0",
       brief: "Construct the unique polynomial Q that has forward difference P and vanishes at zero. The result is a whole polynomial; for positive integers n it equals the sum of P(k) for 0\u2264k<n.",
       range: "deg P\u22643, including constants, zero and rational coefficients.",
       lead: "Use the falling-factorial basis. Taking a forward difference lowers the binomial-polynomial index by one.",
-      hint: "Extract coefficients c\u2080\u2026c\u2083 using derivatives at zero and factorials. Set h=t(t\u22121)/2. Sum powers using Q=c\u2080t+h[c\u2081+c\u2082(2t\u22121)/3+c\u2083h]. Alternatively use the falling-factorial Newton basis.",
+      hint: "Extract coefficients c\u2080\u2026c\u2083 using derivatives at zero and factorials. Set h=X(X\u22121)/2. Sum powers using Q=c\u2080X+h[c\u2081+c\u2082(2X\u22121)/3+c\u2083h]. Alternatively use the falling-factorial Newton basis.",
       xs: polys,
       outputs: ["Discrete primitive"],
       reference: [add2(add2(mul2(p03, t), mul2(d0, div2(b2, two))), add2(mul2(dd0, div2(b3, six2)), mul2(ddd, div2(b4, twentyFour))))],
@@ -2830,9 +2846,9 @@
       name: "Resultant forge",
       goal: "Resultant of P,Q \xB7 degree of gcd(P,Q)",
       brief: "Both inputs are monic quadratics. Deliver their resultant to D1 and the degree of their monic greatest common divisor to D2. Include identical polynomials, a shared root and completely coprime pairs.",
-      range: "Monic quadratics t\xB2+bt+c with b,c integers between \u22122 and 2.",
+      range: "Monic quadratics X\xB2+bX+c with b,c integers between \u22122 and 2.",
       lead: "Subtract the two quadratics. The difference is at most linear. Evaluate that difference at the two roots of P without explicitly solving for them.",
-      hint: "Write Q\u2212P=ut+v and P=t\xB2+bt+c. The resultant is u\xB2c\u2212uvb+v\xB2. The gcd degree is Tester(resultant,0)+Tester(P,Q).",
+      hint: "Write Q\u2212P=uX+v and P=X\xB2+bX+c. The resultant is u\xB2c\u2212uvb+v\xB2. The gcd degree is Tester(resultant,0)+Tester(P,Q).",
       xs: monic,
       ys: monic,
       outputs: ["Resultant", "GCD degree"],
@@ -2852,10 +2868,11 @@
     order({
       slot: 100,
       d: 4,
+      symbols: ["A", "\u03BB"],
       name: "Spectral separators",
       goal: "Complementary spectral projectors for \u03BB and \u03BC",
-      brief: "X supplies a matrix A and Y one of its two distinct real rational eigenvalues \u03BB. Construct the projector onto its \u03BB-eigenspace along the other eigenspace; D2 receives the complementary projector. A need not be symmetric.",
-      range: "Exact 2\xD72 matrices with two distinct eigenvalues, both rational; Y is an eigenvalue.",
+      brief: "Blue A supplies a matrix and blue \u03BB one of its two distinct real rational eigenvalues. Construct the projector onto its \u03BB-eigenspace along the other eigenspace; D2 receives the complementary projector. A need not be symmetric.",
+      range: "Exact 2\xD72 matrices with two distinct eigenvalues, both rational; \u03BB is an eigenvalue of A.",
       lead: "A linear polynomial in A can take the values 1 and 0 on the two eigenspaces.",
       hint: "The other eigenvalue is \u03BC=tr(A)\u2212\u03BB. D1 receives (A\u2212\u03BCI)/(\u03BB\u2212\u03BC); D2 receives I minus that projector.",
       xs: mats,
@@ -2901,12 +2918,13 @@
     order({
       slot: 103,
       d: 4,
+      symbols: ["A", "P"],
       name: "Cayley\u2013Hamilton relay",
       goal: "P(A) and remainder of P modulo \u03C7_A",
-      brief: "Blue X supplies a matrix A and blue Y a polynomial P with degree at most 3. Deliver P(A) to D1 and the scalar polynomial remainder when P is divided by the characteristic polynomial of A to D2.",
+      brief: "Blue A supplies a matrix and blue P a polynomial of degree at most 3. Deliver P(A) to D1 and the scalar polynomial remainder when P is divided by the characteristic polynomial of A to D2.",
       range: "All supplied matrices, including singular matrices, paired with constant, linear, quadratic or cubic polynomials.",
       lead: "Cayley\u2013Hamilton reduces every polynomial of a 2\xD72 matrix to an affine expression in that matrix. Compute the affine coefficients once.",
-      hint: "Extract c\u2080\u2026c\u2083 from P by derivatives at zero (divide by factorials). If T=tr A, D=det A, set U=c\u2083T+c\u2082, V=c\u2081\u2212c\u2083D. Then a=UT+V, b=c\u2080\u2212UD. D1=aA+bI; D2=at+b.",
+      hint: "Extract c\u2080\u2026c\u2083 from P by derivatives at zero (divide by factorials). If T=tr A, D=det A, set U=c\u2083T+c\u2082, V=c\u2081\u2212c\u2083D. Then a=UT+V, b=c\u2080\u2212UD. D1=aA+bI; D2=aX+b.",
       xs: mixedMatrices,
       ys: polys,
       outputs: ["Matrix P(A)", "Polynomial remainder"],
@@ -2992,7 +3010,7 @@
       const p4 = domain3.find(([u2, v3]) => !cases.some((c6) => c6[0] === u2 && c6[1] === v3) && test2(s2.xs[u2], s2.ys?.[v3] ?? Z2));
       if (p4) cases.push(p4);
     }
-    return [s2.slot, { name: s2.name, goal: s2.goal, brief: s2.brief, range: s2.range + " \xB7 " + domain3.length + " admissible " + (s2.ys ? "pairs" : "values") + ".", lead: s2.lead, hint: s2.hint, outputs: s2.outputs, par: object629Pars[s2.slot] ?? 1, pair: !!s2.ys, domain: domain3, cases, object: { d: s2.d, banks: s2.ys ? [s2.xs, s2.ys] : [s2.xs], expected: s2.expected }, evaluate: () => {
+    return [s2.slot, { name: s2.name, goal: s2.goal, brief: s2.brief, range: s2.range + " \xB7 " + domain3.length + " admissible " + (s2.ys ? "pairs" : "values") + ".", lead: s2.lead, hint: s2.hint, outputs: s2.outputs, par: object629Pars[s2.slot] ?? 1, pair: !!s2.ys, symbols: s2.symbols ?? objectSymbols(s2.d, !!s2.ys), domain: domain3, cases, object: { d: s2.d, banks: s2.ys ? [s2.xs, s2.ys] : [s2.xs], expected: s2.expected }, evaluate: () => {
       throw Error("Object task requires object evaluation");
     } }];
   }));
@@ -4057,9 +4075,9 @@
   var integerSectionCount = sections.length;
   sections.push(
     { name: "Rationals", ids: seq5(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
-    { name: "Complex numbers", ids: seq5(81, 88), intro: "Gaussian inputs, exact radicals and complex geometry. Different input rows can require different results." },
-    { name: "Polynomials", ids: seq5(89, 96), intro: "Blue X/Y supply whole polynomials or evaluation points. Raw X is the formal variable. Process the entire object." },
-    { name: "Matrices", ids: seq5(97, 104), intro: "Matrix inputs vary across rows. Use identities, preserve multiplication order and handle singular cases." }
+    { name: "Complex numbers", ids: seq5(81, 88), intro: "Gaussian inputs z and w, exact radicals and complex geometry. In equation tasks, coefficients may be a and b." },
+    { name: "Polynomials", ids: seq5(89, 96), intro: "Blue P and Q supply whole polynomials; blue a supplies an evaluation point. Green X is the formal indeterminate. Process the entire object." },
+    { name: "Matrices", ids: seq5(97, 104), intro: "Matrix inputs A and B vary across rows. Mixed inputs use their own symbols, such as P or \u03BB. Preserve multiplication order and handle singular cases." }
   );
   var routingSection = sections.length;
   sections.push({ name: "Stream routing", ids: routingSlots.filter((s2) => s2 !== 107), intro: "Demultiplex interleaved streams, combine consecutive inputs into blocks and deliver only the required outputs. Distributor is available without research." });
@@ -4616,42 +4634,42 @@
   addOrder(R, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive2, positive2, [div3(mul3(gap, sign2), add3(x2, y2))]);
   addOrder(R, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive2, positive2, [div3(add3(x2, y2), sub3(x2, y2))], void 0, void 0, (a2, b2) => !eq(a2, b2));
   addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive2, positive2, [div3(sub3(inv3(y2), inv3(x2)), sub3(y2, x2))], void 0, [mul3(minusOne, inv3(mul3(x2, y2)))], (a2, b2) => !eq(a2, b2));
-  addOrder(C, "Unit direction", "X / |X|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers X \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split X. Feed one branch into Modulus, then Divide X by |X|.", nonzero2, void 0, [div3(x2, f2("abs", x2))]);
+  addOrder(C, "Unit direction", "z / |z|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers z \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split z. Feed one branch into Modulus, then Divide z by |z|.", nonzero2, void 0, [div3(x2, f2("abs", x2))]);
   var herm = mul3(conj2(x2), y2);
-  addOrder(C, "Oriented frame", "D1: Re(X\u0304Y) \xB7 D2: Im(X\u0304Y)", "Send the scalar product and signed oriented area of two planar vectors.", "Both X and Y are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate X, multiply by Y, split and extract Real part and Imaginary.", gaussian3, gaussian3, [re2(herm), im2(herm)], ["Dot product", "Signed area"]);
-  addOrder(C, "Line mirror", "Y X\u0304 / Y\u0304", "Reflect the point X across the line through 0 with direction Y.", "X arbitrary Gaussian integer; Y \u2260 0.", "Rotate to the real axis, conjugate, rotate back.", "Multiply Y by Conjugate(X), divide by Conjugate(Y).", gaussian3, nonzero2, [div3(mul3(y2, conj2(x2)), conj2(y2))]);
+  addOrder(C, "Oriented frame", "D1: Re(z\u0304w) \xB7 D2: Im(z\u0304w)", "Send the scalar product and signed oriented area of two planar vectors.", "Both z and w are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate z, multiply by w, split and extract Real part and Imaginary.", gaussian3, gaussian3, [re2(herm), im2(herm)], ["Dot product", "Signed area"]);
+  addOrder(C, "Line mirror", "w z\u0304 / w\u0304", "Reflect the point z across the line through 0 with direction w.", "z arbitrary Gaussian integer; w \u2260 0.", "Rotate to the real axis, conjugate, rotate back.", "Multiply w by Conjugate(z), divide by Conjugate(w).", gaussian3, nonzero2, [div3(mul3(y2, conj2(x2)), conj2(y2))]);
   var projection = div3(mul3(y2, re2(mul3(x2, conj2(y2)))), re2(mul3(y2, conj2(y2))));
-  addOrder(C, "Orthogonal decomposition", "D1: proj_Y(X) \xB7 D2: X \u2212 proj_Y(X)", "Resolve X into the component parallel to Y and the perpendicular remainder.", "X arbitrary; Y is nonzero.", "The scalar projection coefficient is Re(XY\u0304)/|Y|\xB2.", "Build Y\u0304; compute Re(XY\u0304) and Re(YY\u0304). Multiply their ratio by Y; split and subtract from X.", gaussian3, nonzero2, [projection, sub3(x2, projection)], ["Parallel", "Perpendicular"]);
-  addOrder(C, "Cayley gate", "(X \u2212 i) / (X + i)", "Transform the complex plane by a M\xF6bius map; every real input lands on the unit circle.", "Gaussian integer X, excluding \u2212i.", "Build the two translations in parallel.", "Split X and i; subtract in one branch, add in the other. Divide.", gaussian3, void 0, [div3(sub3(x2, i2), add3(x2, i2))], void 0, void 0, (a2) => !eq(a2, vec("c", 0, -1)));
-  addOrder(C, "Cubic trace", "X\xB3 + X\u0304\xB3", "Produce the real cubic trace of each complex input.", "All Gaussian integers in the bank.", "Conjugation commutes with powers.", "Cube X, extract the real part, multiply it by 2.", gaussian3, void 0, [add3(f2("cube", x2), f2("cube", conj2(x2)))], void 0, [mul3(two2, re2(f2("cube", x2)))]);
-  addOrder(C, "Gram area", "Squared parallelogram area", "Return the squared area of the parallelogram spanned by X and Y.", "Both inputs are Gaussian integers; collinear and zero cases occur.", "The two components of XY\u0304 satisfy a Pythagorean identity.", "Conjugate one input, multiply, extract the imaginary part, square it.", gaussian3, gaussian3, [sub3(mul3(re2(mul3(x2, conj2(x2))), re2(mul3(y2, conj2(y2)))), sq3(re2(mul3(x2, conj2(y2)))))], void 0, [sq3(im2(herm))]);
-  addOrder(C, "Circle inversion", "4X / |X|\xB2", "Invert X in the circle of radius 2.", "X is a nonzero Gaussian integer.", "Use X\xB7X\u0304 = |X|\xB2.", "Conjugate X, invert, multiply by 4.", nonzero2, void 0, [div3(mul3(c4, x2), re2(mul3(x2, conj2(x2))))], void 0, [mul3(c4, inv3(conj2(x2)))]);
-  addOrder(P, "Wronskian", "P Q\u2032 \u2212 P\u2032 Q", "Compute the Wronskian of the polynomial inputs P and Q.", "Blue X supplies P, blue Y supplies Q. Both are of degree at most 3.", "Differentiate each input only once.", "Split P and Q. Build P\xB7Q\u2032 and P\u2032\xB7Q using Derivative and Multiply; subtract.", polys2, polys2, [sub3(mul3(x2, diff2(y2)), mul3(diff2(x2), y2))]);
-  addOrder(P, "Taylor remainder", "P(t) \u2212 P(0) \u2212 tP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue X supplies P; the raw X source is the formal variable t.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the raw variable and subtract both terms.", polys2, void 0, [sub3(sub3(x2, comp2(x2, c0)), mul3(t2, comp2(diff2(x2), c0)))]);
+  addOrder(C, "Orthogonal decomposition", "D1: proj_w(z) \xB7 D2: z \u2212 proj_w(z)", "Resolve z into the component parallel to w and the perpendicular remainder.", "z arbitrary; w is nonzero.", "The scalar projection coefficient is Re(zw\u0304)/|w|\xB2.", "Build w\u0304; compute Re(zw\u0304) and Re(ww\u0304). Multiply their ratio by w; split and subtract from z.", gaussian3, nonzero2, [projection, sub3(x2, projection)], ["Parallel", "Perpendicular"]);
+  addOrder(C, "Cayley gate", "(z \u2212 i) / (z + i)", "Transform the complex plane by a M\xF6bius map; every real input lands on the unit circle.", "Gaussian integer z, excluding \u2212i.", "Build the two translations in parallel.", "Split z and i; subtract in one branch, add in the other. Divide.", gaussian3, void 0, [div3(sub3(x2, i2), add3(x2, i2))], void 0, void 0, (a2) => !eq(a2, vec("c", 0, -1)));
+  addOrder(C, "Cubic trace", "z\xB3 + z\u0304\xB3", "Produce the real cubic trace of each complex input.", "All Gaussian integers in the bank.", "Conjugation commutes with powers.", "Cube z, extract the real part, multiply it by 2.", gaussian3, void 0, [add3(f2("cube", x2), f2("cube", conj2(x2)))], void 0, [mul3(two2, re2(f2("cube", x2)))]);
+  addOrder(C, "Gram area", "Squared parallelogram area", "Return the squared area of the parallelogram spanned by z and w.", "Both inputs are Gaussian integers; collinear and zero cases occur.", "The two components of zw\u0304 satisfy a Pythagorean identity.", "Conjugate one input, multiply, extract the imaginary part, square it.", gaussian3, gaussian3, [sub3(mul3(re2(mul3(x2, conj2(x2))), re2(mul3(y2, conj2(y2)))), sq3(re2(mul3(x2, conj2(y2)))))], void 0, [sq3(im2(herm))]);
+  addOrder(C, "Circle inversion", "4z / |z|\xB2", "Invert z in the circle of radius 2.", "z is a nonzero Gaussian integer.", "Use z\xB7z\u0304 = |z|\xB2.", "Conjugate z, invert, multiply by 4.", nonzero2, void 0, [div3(mul3(c4, x2), re2(mul3(x2, conj2(x2))))], void 0, [mul3(c4, inv3(conj2(x2)))]);
+  addOrder(P, "Wronskian", "P Q\u2032 \u2212 P\u2032 Q", "Compute the Wronskian of the polynomial inputs P and Q.", "Blue P and Q supply the two polynomials. Both are of degree at most 3.", "Differentiate each input only once.", "Split P and Q. Build P\xB7Q\u2032 and P\u2032\xB7Q using Derivative and Multiply; subtract.", polys2, polys2, [sub3(mul3(x2, diff2(y2)), mul3(diff2(x2), y2))]);
+  addOrder(P, "Taylor remainder", "P(X) \u2212 P(0) \u2212 XP\u2032(0)", "Remove the constant and linear terms from P. The result vanishes to order two at zero.", "Blue P supplies the polynomial; green X supplies the formal indeterminate.", "Evaluate P and its derivative at zero.", "Build zero as 1\u22121. Use Compose to evaluate P and P\u2032 at zero; multiply P\u2032(0) by the green indeterminate X and subtract both terms.", polys2, void 0, [sub3(sub3(x2, comp2(x2, c0)), mul3(t2, comp2(diff2(x2), c0)))]);
   var reflected = comp2(x2, mul3(minusOne, t2));
-  addOrder(P, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue X supplies P; the raw X source is the indeterminate t.", "Reflect the argument.", "Compose P with \u2212t. Send (P(t)+P(\u2212t))/2 to D1, (P(t)\u2212P(\u2212t))/2 to D2.", polys2, void 0, [div3(add3(x2, reflected), two2), div3(sub3(x2, reflected), two2)], ["Even part", "Odd part"]);
-  addOrder(P, "Centred difference", "[P(t+1) \u2212 P(t\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with t+1 and t\u22121. Subtract, divide by 2.", polys2, void 0, [div3(sub3(comp2(x2, add3(t2, one5)), comp2(x2, sub3(t2, one5))), two2)]);
+  addOrder(P, "Parity decomposition", "D1: even part \xB7 D2: odd part", "Split P into its even and odd polynomials.", "Blue P supplies the polynomial; green X supplies the formal indeterminate.", "Reflect the argument.", "Compose P with \u2212X. Send (P(X)+P(\u2212X))/2 to D1, (P(X)\u2212P(\u2212X))/2 to D2.", polys2, void 0, [div3(add3(x2, reflected), two2), div3(sub3(x2, reflected), two2)], ["Even part", "Odd part"]);
+  addOrder(P, "Centred difference", "[P(X+1) \u2212 P(X\u22121)] / 2", "Calculate the centred finite difference as a polynomial, not a sampled number.", "P has degree at most 3.", "Build two shifted copies using Compose.", "Compose P with X+1 and X\u22121. Subtract, divide by 2.", polys2, void 0, [div3(sub3(comp2(x2, add3(t2, one5)), comp2(x2, sub3(t2, one5))), two2)]);
   var derivative = diff2(x2);
-  addOrder(P, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(t)=at\xB2+bt+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The t-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub3(sq3(derivative), mul3(two2, mul3(x2, diff2(derivative))))], void 0, void 0, void 0, (a2) => {
+  addOrder(P, "Discriminant identity", "P\u2032\xB2 \u2212 2PP\u2033", "For a quadratic polynomial P(X)=aX\xB2+bX+c, return b\xB2\u22124ac as a constant.", "All supplied P have degree exactly 2.", "The X-dependent terms cancel identically.", "Split P and P\u2032; square P\u2032; differentiate P\u2032 and multiply by 2P. Subtract.", quadratic, void 0, [sub3(sq3(derivative), mul3(two2, mul3(x2, diff2(derivative))))], void 0, void 0, void 0, (a2) => {
     const [c6, b2, k] = a2.v;
     return [op("sub", op("sq", { k: "n", v: [b2] }), op("mul", num(4), op("mul", { k: "n", v: [k] }, { k: "n", v: [c6] })))];
   });
   addOrder(P, "Composition commutator", "P \u2218 Q \u2212 Q \u2218 P", "Compose the two input polynomials in both possible orders and send their difference.", "P and Q both have degree at most 3.", "Composition need not be commutative.", "Split both inputs into two Compose machines with reversed A/B ports; subtract.", polys2, polys2, [sub3(comp2(x2, y2), comp2(y2, x2))]);
-  addOrder(P, "Double-root detector", "P(a)=0 and P\u2032(a)=0", "Send 1 if a is a root of multiplicity at least two (the zero polynomial qualifies); otherwise 0.", "Blue X supplies P; blue Y supplies the point a\u2208{\u22122,\u22121,0,1,2}.", "Test the value and derivative at a.", "Compose P and P\u2032 with a. Test each against zero, multiply the two Boolean results.", polys2, points2, [mul3(f2("test", comp2(x2, y2), c0), f2("test", comp2(diff2(x2), y2), c0))]);
-  addOrder(P, "Tangent forge", "P(a) + P\u2032(a)(t\u2212a)", "Produce the full affine tangent polynomial at a.", "Blue X supplies P, blue Y a rational point; raw X is t.", "The tangent has slope P\u2032(a) and passes through (a,P(a)).", "Evaluate P and P\u2032 at a using Compose. Multiply the slope by t\u2212a and add P(a).", polys2, points2, [add3(comp2(x2, y2), mul3(comp2(diff2(x2), y2), sub3(t2, y2)))]);
-  addOrder(M4, "Adjugate press", "adj(A)", "Produce the adjugate even for singular matrices.", "Blue X supplies a 2\xD72 matrix A, including singular matrices.", "For a 2\xD72 matrix, use its trace rather than its inverse.", "Split A; compute Trace and subtract the original matrix from the scalar multiple of I. In this game scalar addition/subtraction with matrices uses I.", mats2, void 0, [sub3(tr2(x2), x2)], void 0, void 0, void 0, (a2) => [vecAdj(a2)]);
+  addOrder(P, "Multiple-root detector", "P(a)=P\u2032(a)=0 \u2192 1; otherwise 0", "For each supplied polynomial P and point a, send 1 if P(a)=P\u2032(a)=0, otherwise 0. For nonzero P, this is equivalent to a root of multiplicity at least two. The zero polynomial satisfies both identities.", "Blue P supplies the polynomial; blue a supplies the point a\u2208{\u22122,\u22121,0,1,2}.", "Test the value and derivative at a.", "Compose P and P\u2032 with a. Test each against zero, multiply the two Boolean results.", polys2, points2, [mul3(f2("test", comp2(x2, y2), c0), f2("test", comp2(diff2(x2), y2), c0))], ["Multiple-root flag"]);
+  addOrder(P, "Tangent forge", "P(a) + P\u2032(a)(X\u2212a)", "Produce the full affine tangent polynomial at a.", "Blue P supplies the polynomial, blue a the point; green X is the formal indeterminate.", "The tangent has slope P\u2032(a) and passes through (a,P(a)).", "Evaluate P and P\u2032 at a using Compose. Multiply the slope by X\u2212a and add P(a).", polys2, points2, [add3(comp2(x2, y2), mul3(comp2(diff2(x2), y2), sub3(t2, y2)))]);
+  addOrder(M4, "Adjugate press", "adj(A)", "Produce the adjugate even for singular matrices.", "Blue A supplies a 2\xD72 matrix, including singular matrices.", "For a 2\xD72 matrix, use its trace rather than its inverse.", "Split A; compute Trace and subtract the original matrix from the scalar multiple of I. In this game scalar addition/subtraction with matrices uses I.", mats2, void 0, [sub3(tr2(x2), x2)], void 0, void 0, void 0, (a2) => [vecAdj(a2)]);
   function vecAdj(a2) {
     const [w2, b2, c6, d] = a2.v;
     return { k: "m", v: [d, [-b2[0], b2[1]], [-c6[0], c6[1]], w2] };
   }
-  addOrder(M4, "Commutator press", "AB \u2212 BA", "Produce the matrix commutator. Commuting and noncommuting input pairs both occur.", "Blue X,Y supply 2\xD72 matrices A,B.", "Matrix multiplication is not commutative.", "Split A and B. Build AB and BA using two Multiply machines with opposite input order; subtract.", smallMatrices, smallMatrices, [sub3(mul3(x2, y2), mul3(y2, x2))]);
+  addOrder(M4, "Commutator press", "AB \u2212 BA", "Produce the matrix commutator. Commuting and noncommuting input pairs both occur.", "Blue A and B supply 2\xD72 matrices.", "Matrix multiplication is not commutative.", "Split A and B. Build AB and BA using two Multiply machines with opposite input order; subtract.", smallMatrices, smallMatrices, [sub3(mul3(x2, y2), mul3(y2, x2))]);
   var xt = trans2(x2);
   addOrder(M4, "Symmetry separator", "D1: (A+A\u1D40)/2 \xB7 D2: (A\u2212A\u1D40)/2", "Split every matrix into symmetric and skew-symmetric parts.", "A is an arbitrary matrix in the bank.", "Transpose once, share both A and A\u1D40.", "Use Add and Subtract with A,A\u1D40. Divide both outputs by 2.", mats2, void 0, [div3(add3(x2, xt), two2), div3(sub3(x2, xt), two2)], ["Symmetric", "Skew-symmetric"]);
   addOrder(M4, "Spectral discriminant", "Discriminant of \u03C7_A", "Determine the discriminant of the characteristic polynomial exactly.", "A includes matrices with real, repeated and complex eigenvalues.", "Use the coefficients of the characteristic polynomial.", "Square Trace; multiply Determinant by 4; subtract.", mats2, void 0, [sub3(sq3(tr2(x2)), mul3(c4, det2(x2)))]);
   addOrder(M4, "Change of basis", "B\u207B\xB9AB", "Express A in the basis encoded by B.", "A arbitrary; B invertible.", "Respect the order of the three factors.", "Split B, invert one branch. Multiply B\u207B\xB9 by A, then multiply on the right by B.", smallMatrices, smallInvertible, [mul3(mul3(inv3(y2), x2), y2)]);
   var gram = mul3(x2, xt);
   addOrder(M4, "Projector forge", "Orthogonal projector onto im(A)", "Produce the orthogonal projector onto the image of a nonzero rank-one matrix.", "Every A has rank exactly 1.", "AA\u1D40 has one nonzero eigenvalue; its trace normalizes it.", "Multiply A by its transpose, split the result, compute Trace, divide the matrix by that scalar.", rankOne, void 0, [div3(gram, tr2(gram))]);
-  addOrder(M4, "Frobenius gauge", "Frobenius inner product", "Return the exact Frobenius inner product of two matrices, including negative values.", "Blue X,Y supply 2\xD72 matrices.", "Apply the trace to an ordered product.", "Transpose A, multiply by B, take Trace.", smallMatrices, smallMatrices, [tr2(mul3(xt, y2))]);
+  addOrder(M4, "Frobenius gauge", "Frobenius inner product", "Return the exact Frobenius inner product of two matrices, including negative values.", "Blue A and B supply 2\xD72 matrices.", "Apply the trace to an ordered product.", "Transpose A, multiply by B, take Trace.", smallMatrices, smallMatrices, [tr2(mul3(xt, y2))]);
   addOrder(M4, "Matrix Cayley map", "(A\u2212I)(A+I)\u207B\xB9", "Apply the rational Cayley transform to every admissible matrix.", "A+I is invertible, though A itself need not be.", "The two shifted matrices share A and I.", "Split A and I. Build A\u2212I and A+I; invert the sum and multiply in the displayed order.", cayley, void 0, [mul3(sub3(x2, identity), inv3(add3(x2, identity)))]);
   var objectReferences = specs2.map((s2) => s2.reference ?? s2.target);
   var objectTasks = specs2.map((s2, index) => {
@@ -4668,6 +4686,7 @@
       outputs: s2.outputs ?? ["Result"],
       par: objectPars[index] ?? 99,
       pair: !!s2.ys,
+      symbols: objectSymbols(s2.d, !!s2.ys, s2.d === P && s2.ys === points2 ? "a" : void 0),
       domain: domain3,
       object: { d: s2.d, banks, expected: s2.expected ?? ((a2, b2) => s2.target.map((w2) => ev(w2, a2, b2))) },
       evaluate: () => {
@@ -4986,7 +5005,7 @@
       const row = this.next[lane2], entry4 = this.rows[row];
       entry4.actual[lane2] = str(v3);
       if (this.task.object) (entry4.received ??= [])[lane2] = v3;
-      const reason = !tag ? "Connect the blue input." : (this.task.routing ? JSON.stringify(tag.origins) !== JSON.stringify(this.task.routing.origins(row, lane2)) : tag.row !== row) ? this.task.routing ? "Wrong input positions or block." : "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both X and Y." : !eq(v3, asValue(entry4.expected[lane2])) ? "Wrong value." : "";
+      const reason = !tag ? "Connect the blue input." : (this.task.routing ? JSON.stringify(tag.origins) !== JSON.stringify(this.task.routing.origins(row, lane2)) : tag.row !== row) ? this.task.routing ? "Wrong input positions or block." : "Input rows out of order." : tag.mask !== (this.task.pair ? 3 : 1) ? "Use both " + inputSymbols(this.task).join(" and ") + "." : !eq(v3, asValue(entry4.expected[lane2])) ? "Wrong value." : "";
       if (reason) this.failure = { lane: lane2, row, reason };
       else {
         this.next[lane2]++;
@@ -10613,7 +10632,7 @@
       label(String(i3 + 1), x3, y3 + 0.5, 14, "#405b9f", 14, "Mono");
     });
   }
-  function block(n5, hot = false, error = false) {
+  function block(n5, hot = false, error = false, displayResource = n5.res) {
     const { id: id3, dir: dir2 } = n5;
     if (id3 === "cross") {
       c5.save();
@@ -10662,7 +10681,7 @@
       if (src) {
         rect(-25, -26, 50, 5, 2, "#172e34");
         label(
-          n5.res?.replace("E11", "E\u2081\u2081").replace("E12", "E\u2081\u2082").replace("E21", "E\u2082\u2081").replace("E22", "E\u2082\u2082") || "2",
+          displayResource?.replace("E11", "E\u2081\u2081").replace("E12", "E\u2081\u2082").replace("E21", "E\u2082\u2081").replace("E22", "E\u2082\u2082") || "2",
           0,
           -5,
           36,
@@ -11038,10 +11057,11 @@
       if (n5.id !== "belt")
         here(n5, () => {
           const hot = n5.tick !== void 0 && f3.time - n5.tick < 1;
-          if (raster) sprite(JSON.stringify([n5.id, n5.dir, n5.res, n5.lane, n5.mode, n5.flip, hot, !!n5.err, n5.id === "distributor" ? n5.activeExits : void 0]), () => block(n5, hot, !!n5.err));
-          else block(n5, hot, !!n5.err);
+          const displayResource = n5.id === "feed" ? stationSymbol(f3.mission.task, n5) : n5.res;
+          if (raster) sprite(JSON.stringify([n5.id, n5.dir, displayResource, n5.lane, n5.mode, n5.flip, hot, !!n5.err, n5.id === "distributor" ? n5.activeExits : void 0]), () => block(n5, hot, !!n5.err, displayResource));
+          else block(n5, hot, !!n5.err, displayResource);
           if (s2 > 35 && showLabels && !f3.at(n5.x, n5.y + 1) && n5.dir !== 1) {
-            const name2 = n5.id === "feed" ? "INPUT " + n5.res : catalog[n5.id][0].toUpperCase();
+            const name2 = n5.id === "feed" ? "INPUT " + displayResource : catalog[n5.id][0].toUpperCase();
             label(name2, 0, n5.id === "hub" ? 75 : 69, Math.min(21, 1350 / s2), "#52605f", 116, "Mono");
           }
           if (n5.err || hot && n5.id === "hub") {
@@ -11073,7 +11093,7 @@
         if (catalog[n5.id] && !f3.at(n5.x, n5.y)) {
           c5.globalAlpha = 0.6;
           if (n5.id === "belt") belt(n5, [], 0);
-          else block(n5);
+          else block(n5, false, false, n5.id === "feed" ? stationSymbol(f3.mission.task, n5) : n5.res);
         }
       });
     }
@@ -11158,7 +11178,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.9";
+  var version = "6.3.10";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12332,7 +12352,7 @@
     if (c6?.issue) {
       const e = c6.issue, period = task3.routing?.period ?? 1;
       const position2 = task3.routing ? " \xB7 block " + (Math.floor((e.row - 1) / period) + 1) + " \xB7 item " + ((e.row - 1) % period + 1) : " \xB7 row " + e.row;
-      const input = task3.routing && e.prefix ? e.prefix.slice(Math.floor((e.row - 1) / period) * period).map((r3) => r3.join(", ")).join(" \xB7 ") : e.objects?.join(" \xB7 ") ?? e.input.join(", ");
+      const input = task3.routing && e.prefix ? e.prefix.slice(Math.floor((e.row - 1) / period) * period).map((r3) => r3.join(", ")).join(" \xB7 ") : e.objects?.map((v3, i3) => inputSymbol(task3, i3) + " = " + v3).join(" \xB7 ") ?? e.input.join(", ");
       return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test + position2 + " \xB7 D" + e.lane + "<br>" + esc(e.reason) + "<br>" + (task3.routing ? "Block input: " : "Input: ") + esc(input) + (e.actual !== void 0 ? " \xB7 Got: " + esc(e.actual) : "") + (task3.box ? "" : " \xB7 Need: " + esc(String(e.expected))) + (e.prefix ? "<br>History: " + esc(e.prefix.map((r3) => r3.join(",")).join(" / ")) : "") + "</div><p>Edit the factory or retry. This attempt earns no new stars.</p>";
     }
     if (c6) return '<div class="output">' + (c6.checkingTail ? "Checking for surplus shipments \xB7 " : "Validating \xB7 ") + c6.processed + " / " + c6.suite.total + "<br>" + esc(c6.suite.description) + "</div><p>Close this panel to continue testing.</p>" + (task3.box ? "" : btn("runBatch", "Continue validation", "", "primary"));
@@ -12374,14 +12394,14 @@
     const b2 = sim.batch, task3 = b2.task, spec2 = task3.object, fail2 = b2.failure;
     const value = (v3) => notation(v3, true);
     const outputs = b2.rows.map((r3, j) => {
-      const incoming = r3.objects.map((v3, i3) => '<div class="object-cell"><small>' + "XY"[i3] + " input</small><span>" + value(v3) + "</span></div>").join("");
+      const incoming = r3.objects.map((v3, i3) => '<div class="object-cell"><small>' + esc(inputSymbol(task3, i3)) + " input</small><span>" + value(v3) + "</span></div>").join("");
       const outgoing = r3.expected.map((v3, i3) => {
         const got = r3.received?.[i3], accepted = r3.actual[i3] !== void 0 && !(fail2?.row === j && fail2.lane === i3);
         return '<div class="object-depot"><small>D' + (i3 + 1) + " \xB7 " + esc(task3.outputs[i3]) + '</small><div class="object-cell"><small>Need</small><span>' + value(asValue(v3)) + '</span></div><div class="object-cell ' + (accepted ? "valid" : got ? "error" : "") + '"><small>Got</small><span>' + (got ? value(got) : "\u2014") + (accepted ? " \u2713" : "") + "</span></div></div>";
       }).join("");
       return '<div class="object-row"><div class="row"><b>Row ' + (j + 1) + "</b>" + (fail2?.row === j ? '<span class="error">Rejected</span>' : r3.actual.filter((v3) => v3 !== void 0).length === task3.outputs.length ? '<span class="valid">\u2713 Delivered</span>' : "") + '</div><div class="object-inputs">' + incoming + '</div><div class="object-outputs">' + outgoing + "</div></div>";
     }).join("");
-    show(mission.name, '<div class="tag">' + domains[spec2.d] + " \xB7 " + b2.rows.length + " rows</div><p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" + (fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + esc(fail2.reason) + "<br>Need: " + esc(batchValue(b2.rows[fail2.row].expected[fail2.lane])) + "</div>" : "") + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<div class="actions">' + btn("rerun", "Retry", "", "outline") + btn("reroll", "New batch", "", "outline") + btn("close", "Back to work", "", "primary") + '</div><details class="object-domain"><summary>Input banks \xB7 ' + task3.domain.length + ' admissible cases</summary><p class="lab-note">The domain is finite. Paired orders may restrict allowed combinations as described above.</p>' + spec2.banks.map((bank, i3) => "<h4>" + "XY"[i3] + " \xB7 " + bank.length + ' values</h4><div class="object-bank">' + bank.map((v3) => "<span>" + value(v3) + "</span>").join("") + "</div>").join("") + '</details><div class="object-log">' + outputs + "</div>");
+    show(mission.name, '<div class="tag">' + domains[spec2.d] + " \xB7 " + b2.rows.length + " rows</div><p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" + (fail2 ? '<div class="error output">Row ' + (fail2.row + 1) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + esc(fail2.reason) + "<br>Need: " + esc(batchValue(b2.rows[fail2.row].expected[fail2.lane])) + "</div>" : "") + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<div class="actions">' + btn("rerun", "Retry", "", "outline") + btn("reroll", "New batch", "", "outline") + btn("close", "Back to work", "", "primary") + '</div><details class="object-domain"><summary>Input banks \xB7 ' + task3.domain.length + ' admissible cases</summary><p class="lab-note">The domain is finite. Paired orders may restrict allowed combinations as described above.</p>' + spec2.banks.map((bank, i3) => "<h4>" + esc(inputSymbol(task3, i3)) + " \xB7 " + bank.length + ' values</h4><div class="object-bank">' + bank.map((v3) => "<span>" + value(v3) + "</span>").join("") + "</div>").join("") + '</details><div class="object-log">' + outputs + "</div>");
   }
   function showBatch() {
     const b2 = sim.batch;
@@ -12389,7 +12409,7 @@
     if (b2.task.object) return objectBatchPanel();
     if (b2.task.box) return mysteryPanel();
     const task3 = b2.task, fail2 = b2.failure, pair2 = task3.pair;
-    const inputs = pair2 ? "X and Y" : "X";
+    const inputs = inputSymbols(task3).join(" and ");
     const period = task3.routing?.period ?? 1;
     const blocks = Array.from({ length: Math.ceil(b2.rows.length / period) }, (_, k) => b2.rows.slice(k * period, (k + 1) * period).map((r3, j) => ({ r: r3, j: k * period + j })));
     const blockLabel = period === 2 ? "Pair" : period === 3 ? "Triple" : period === 4 ? "Packet" : "Block";
@@ -12397,7 +12417,7 @@
     const explain = fail2 ? '<div class="error output">' + label2(fail2.row) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + esc(fail2.reason.startsWith("Extra shipment") || !b2.active(fail2.row, fail2.lane) ? "no shipment" : batchValue(b2.rows[fail2.row].expected[fail2.lane])) + ", got " + esc(fail2.actual ?? b2.rows[fail2.row].actual[fail2.lane] ?? "\u2014") + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + (task3.routing ? blocks.length + " " + blockLabel.toLowerCase() + "s \xB7 " + b2.rows.length + " items" : b2.rows.length + " rows") + "</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">Each line shows ' + period + " consecutive items from X, in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch' + (task3.routing ? " grouped-batch" : "") + '"><thead><tr><th>#</th><th>' + (task3.routing ? "X \xB7 " + blockLabel : "X") + "</th>" + (pair2 ? "<th>Y</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + blocks.map((block2, k) => {
+      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + (task3.routing ? blocks.length + " " + blockLabel.toLowerCase() + "s \xB7 " + b2.rows.length + " items" : b2.rows.length + " rows") + "</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">Each line shows ' + period + " consecutive items from " + esc(inputSymbol(task3, 0)) + ", in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch' + (task3.routing ? " grouped-batch" : "") + '"><thead><tr><th>#</th><th>' + (esc(inputSymbol(task3, 0)) + (task3.routing ? " \xB7 " + blockLabel : "")) + "</th>" + (pair2 ? "<th>" + esc(inputSymbol(task3, 1)) + "</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + blocks.map((block2, k) => {
         const incoming = task3.routing ? '<td class="inlet tuple"><span class="tuple-values">' + block2.map(({ r: r3 }, i3) => '<span title="Item ' + (i3 + 1) + '">' + esc(String(r3.input[0])) + "</span>").join("") + "</span></td>" : block2[0].r.input.map((x3) => '<td class="inlet">' + esc(String(x3)) + "</td>").join("");
         const outputs = task3.outputs.map((_, i3) => {
           const due = block2.filter(({ j }) => b2.active(j, i3));
@@ -13502,7 +13522,7 @@
     selected = c6;
     const n5 = sim.at(c6.x, c6.y), k = c6.id;
     const act = (a2, t4) => btn(a2, t4, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + c6.res : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "belt" ? "Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side." : k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? (mission.logistics.workshop !== void 0 ? "Freight station \xB7 " : "Fixed freight station \xB7 ") + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "belt" ? beltControls(c6) : "") + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : k === "pipeline" ? pipelineModes[c6.mode ?? 0].name : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t4) => catalog[t4][1]).join(" \u203A ")) : k !== "belt" && modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n5) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
+    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + esc(stationSymbol(mission.task, c6)) : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "belt" ? "Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side." : k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? (mission.logistics.workshop !== void 0 ? "Freight station \xB7 " : "Fixed freight station \xB7 ") + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + mission.logistics.sources[c6.lane].pattern + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "belt" ? beltControls(c6) : "") + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : k === "pipeline" ? pipelineModes[c6.mode ?? 0].name : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t4) => catalog[t4][1]).join(" \u203A ")) : k !== "belt" && modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n5) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
     $("inspect").hidden = false;
     live();
   }
@@ -13646,7 +13666,7 @@
       background.setTransform(r3, 0, 0, r3, 0, 0);
       const cells = [...sim.nodes.values()], b2 = mission.logistics?.bounds, projection2 = mapProjection(b2 ? [...cells, { id: "belt", dir: 0, x: b2[0], y: b2[1] }, { id: "belt", dir: 0, x: b2[2], y: b2[3] }] : cells, width, height);
       drawMinimapBase(background, projection2, cells, mission.logistics);
-      miniCache = { factory: sim, w: width, h: height, r: r3, base: base3, projection: projection2, terminals: cells.filter((c6) => c6.id === "hub" || c6.id === "feed"), errors: [], time: -1 };
+      miniCache = { factory: sim, w: width, h: height, r: r3, base: base3, projection: projection2, terminals: cells.filter((c6) => c6.id === "hub" || c6.id === "feed").map((c6) => c6.id === "feed" ? { ...c6, res: stationSymbol(mission.task, c6) } : c6), errors: [], time: -1 };
     }
     miniProjection = miniCache.projection;
     if (miniCache.time !== sim.time) {
@@ -13861,7 +13881,7 @@
     tool = "pan";
     relocating = { x: c6.x, y: c6.y };
     hover = void 0;
-    const title2 = c6.id === "hub" && c6.lane !== void 0 ? "D" + (c6.lane + 1) : c6.id === "feed" ? "Input " + c6.res : name(c6.id);
+    const title2 = c6.id === "hub" && c6.lane !== void 0 ? "D" + (c6.lane + 1) : c6.id === "feed" ? "Input " + stationSymbol(mission.task, c6) : name(c6.id);
     $("moveHint").textContent = "Move " + title2 + (held ? " \xB7 Drag and release" : " \xB7 Tap a free tile") + " \xB7 Cancel";
     $("moveHint").hidden = false;
     tools();
@@ -14693,7 +14713,7 @@
   function factoryNavigator() {
     const view = cameraView(cam, innerWidth, innerHeight), marks = state.viewpoints ?? [];
     const terminals2 = state.cells.filter((c6) => c6.id === "hub" || c6.id === "feed").sort((a2, b2) => a2.id.localeCompare(b2.id) || (a2.lane ?? 0) - (b2.lane ?? 0));
-    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i3) => '<div class="nav-entry">' + btn("navView" + i3, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base2 * 100) + "%</small>", "", "outline") + btn("navDelete" + i3, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c6) => btn("navAt" + c6.x + "," + c6.y, "<span>" + (c6.id === "hub" ? "D" + ((c6.lane ?? 0) + 1) : "Input " + esc(c6.res ?? "X")) + "</span><small>" + c6.x + ", " + c6.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="X coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Y coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
+    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i3) => '<div class="nav-entry">' + btn("navView" + i3, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base2 * 100) + "%</small>", "", "outline") + btn("navDelete" + i3, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c6) => btn("navAt" + c6.x + "," + c6.y, "<span>" + (c6.id === "hub" ? "D" + ((c6.lane ?? 0) + 1) : "Input " + esc(stationSymbol(mission.task, c6))) + "</span><small>" + c6.x + ", " + c6.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="X coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Y coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
   }
   function handleNavigator(a2) {
     if (a2 === "navigator") {

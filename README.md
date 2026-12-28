@@ -71,7 +71,7 @@ Open **Factory map → Input Lab** or use the shortcut in Integers. Choose **Int
 | 81–88 | Polynomials | Wronskian, Taylor remainder, parity, finite difference, discriminant, composition commutator, double roots and tangent |
 | 89–96 | Matrices | Adjugate, commutator, symmetric/skew parts, spectral discriminant, change of basis, rank-one projector, Frobenius inner product and Cayley transform |
 
-**Object Lab (4.1).** The blue terminals send full mathematical values, not integer encodings. Each domain grants its conventional machines and all the engineering control machines. The white raw X source remains the formal indeterminate on polynomial levels, distinct from the blue input X carrying a polynomial. Batch log displays every exact input, requested result and received result in separate cards; matrices have proper brackets and magnification. Expand **Input banks** to inspect the finite domain. The ten practice rows sample admissible cases; independent certification tests every allowed value or pair, with no approximations. The 32 new orders cover 5,784 admissible cases and all have a physically wired, independently certified reference factory, which sets the three-star budget. These budgets are constructive upper bounds, not proofs of optimality. The original 64 order numbers, archived exercises, saved results, hint credits and the deterministic daily-calendar schedule are unchanged. Object Lab orders are also reachable directly from their campaign branch.
+**Object Lab (4.1).** The blue terminals send full mathematical values, not integer encodings. Each domain grants its conventional machines and all the engineering control machines. The green raw X source remains the formal indeterminate on polynomial levels, distinct from the blue inputs P, Q carrying polynomials. Batch log displays every exact input, requested result and received result in separate cards; matrices have proper brackets and magnification. Expand **Input banks** to inspect the finite domain. The ten practice rows sample admissible cases; independent certification tests every allowed value or pair, with no approximations. The 32 new orders cover 5,784 admissible cases and all have a physically wired, independently certified reference factory, which sets the three-star budget. These budgets are constructive upper bounds, not proofs of optimality. The original 64 order numbers, archived exercises, saved results, hint credits and the deterministic daily-calendar schedule are unchanged. Object Lab orders are also reachable directly from their campaign branch.
 
 **Practice batches.** Blue input stations are mandatory, movable and free, and send ten numbers or mathematical objects each. Paired orders require matching rows from both inputs. Parallel outputs can arrive at different times. Each depot checks its own rows in order. A bad delivery stops the batch. Tap a station and choose **Batch log** to see expected and actual results. **Retry** replays the same batch. **New batch** resamples the random cases, keeping the layout and best score. Editing the layout restarts the batch. **Fast-forward batch** advances the simulation until an error, completion of practice or a time limit. Press pause to stop early.
 
@@ -794,3 +794,19 @@ Existing saves keep owned technologies, original purchase prices, existing hint 
   VIII (healthy initial windows followed by a deficit), intermittent
   back-pressure through a Dual Processor, and equality of accelerated and
   fully simulated per-window counters.
+
+
+### 6.3.10 — Mathematical input notation
+
+Object Lab input stations now use mathematical symbols consistently on the
+factory floor, in the inspector, minimap, navigator, batch input cards,
+input banks and certification feedback. Complex inputs use z and w (a
+and b in the conjugate equation); polynomials use P and Q, with a for a
+scalar evaluation point; matrices use A and B, with λ for an eigenvalue
+or P for a polynomial in mixed-input contracts. Integer and rational
+streams retain X and Y; delivery depots retain D1, D2, etc.
+The green raw X still denotes the formal polynomial indeterminate.
+The multiple-root detector tests P(a)=P′(a)=0; for nonzero P this is
+equivalent to multiplicity at least two, and the zero polynomial also
+satisfies the identities. Input lane identifiers, serialized resources,
+object domains, production goals, scores and saved factories do not change.

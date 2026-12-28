@@ -1,3 +1,4 @@
+import {inputSymbol,inputSymbols,stationSymbol} from './input-symbols';
 import {FactoryAudio,audioDefaults,readAudioPreferences,writeAudioPreferences,localActivity,type AudioChannel,type Cue} from './sound';
 import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
@@ -169,7 +170,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.9';
+const version = '6.3.10';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -1566,7 +1567,7 @@ function validationPanel() {
   if(c?.issue) {
     const e=c.issue,period=task.routing?.period??1;
     const position=task.routing?' · block '+(Math.floor((e.row-1)/period)+1)+' · item '+((e.row-1)%period+1):' · row '+e.row;
-    const input=task.routing&&e.prefix?e.prefix.slice(Math.floor((e.row-1)/period)*period).map(r=>r.join(', ')).join(' · '):e.objects?.join(' · ')??e.input.join(', ');
+    const input=task.routing&&e.prefix?e.prefix.slice(Math.floor((e.row-1)/period)*period).map(r=>r.join(', ')).join(' · '):e.objects?.map((v,i)=>inputSymbol(task,i)+' = '+v).join(' · ')??e.input.join(', ');
     return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test +
       position + ' · D' + e.lane + '<br>' + esc(e.reason) +
       '<br>'+(task.routing?'Block input: ':'Input: ') + esc(input) +
@@ -1684,7 +1685,7 @@ function objectBatchPanel(){
   const b=sim.batch!,task=b.task,spec=task.object!,fail=b.failure;
   const value=(v:V)=>notation(v,true);
   const outputs=b.rows.map((r,j)=>{
-    const incoming=r.objects!.map((v,i)=>'<div class="object-cell"><small>'+('XY'[i])+' input</small><span>'+value(v)+'</span></div>').join('');
+    const incoming=r.objects!.map((v,i)=>'<div class="object-cell"><small>'+esc(inputSymbol(task,i))+' input</small><span>'+value(v)+'</span></div>').join('');
     const outgoing=r.expected.map((v,i)=>{
       const got=r.received?.[i],accepted=r.actual[i]!==undefined&&!(fail?.row===j&&fail.lane===i);
       return '<div class="object-depot"><small>D'+(i+1)+' · '+esc(task.outputs[i])+'</small><div class="object-cell"><small>Need</small><span>'+value(asValue(v))+'</span></div>'+
@@ -1700,7 +1701,7 @@ function objectBatchPanel(){
     btn('hint','★★★ ≤ '+mission.par+' · Hints '+svg('bulb')+credits(),'','batch-hints')+
     '<div class="actions">'+btn('rerun','Retry','','outline')+btn('reroll','New batch','','outline')+btn('close','Back to work','','primary')+'</div>'+
     '<details class="object-domain"><summary>Input banks · '+task.domain!.length+' admissible cases</summary><p class="lab-note">The domain is finite. Paired orders may restrict allowed combinations as described above.</p>'+
-      spec.banks.map((bank,i)=>'<h4>'+('XY'[i])+' · '+bank!.length+' values</h4><div class="object-bank">'+bank!.map(v=>'<span>'+value(v)+'</span>').join('')+'</div>').join('')+'</details>'+
+      spec.banks.map((bank,i)=>'<h4>'+esc(inputSymbol(task,i))+' · '+bank!.length+' values</h4><div class="object-bank">'+bank!.map(v=>'<span>'+value(v)+'</span>').join('')+'</div>').join('')+'</details>'+
     '<div class="object-log">'+outputs+'</div>');
 }
 function showBatch() {
@@ -1711,7 +1712,7 @@ function showBatch() {
   const task = b.task,
     fail = b.failure,
     pair = task.pair;
-  const inputs = pair ? 'X and Y' : 'X';
+  const inputs = inputSymbols(task).join(' and ');
   const period=task.routing?.period??1;
   const blocks=Array.from({length:Math.ceil(b.rows.length/period)},(_,k)=>b.rows.slice(k*period,(k+1)*period).map((r,j)=>({r,j:k*period+j})));
   const blockLabel=period===2?'Pair':period===3?'Triple':period===4?'Packet':'Block';
@@ -1745,15 +1746,15 @@ function showBatch() {
           (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
           '</p>') +
       (task.dispatch?'<p class="lab-note">'+(task.outputs.length===1?'Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions.':'Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.')+'</p>':'')+
-      (task.routing?'<p class="lab-note">Each line shows '+period+' consecutive items from X, in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>':'')+
+      (task.routing?'<p class="lab-note">Each line shows '+period+' consecutive items from '+esc(inputSymbol(task,0))+', in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>':'')+
       explain +
       validationPanel() +
       (!fail && !b.complete
         ? btn('runBatch', 'Fast-forward batch', '', 'dark fast-forward')
         : '') +
       btn('hint', '★★★ ≤ ' + mission.par + ' · Hints ' + svg('bulb') + credits(), '', 'batch-hints') +
-      '<table class="batch'+(task.routing?' grouped-batch':'')+'"><thead><tr><th>#</th><th>'+(task.routing?'X · '+blockLabel:'X')+'</th>' +
-      (pair ? '<th>Y</th>' : '') +
+      '<table class="batch'+(task.routing?' grouped-batch':'')+'"><thead><tr><th>#</th><th>'+(esc(inputSymbol(task,0))+(task.routing?' · '+blockLabel:''))+'</th>' +
+      (pair ? '<th>'+esc(inputSymbol(task,1))+'</th>' : '') +
       task.outputs.map((_, i) => '<th colspan="2">D' + (i + 1) + '</th>').join('') +
       '</tr><tr><td colspan="' +
       (pair ? 3 : 2) +
@@ -2946,7 +2947,7 @@ function inspect(c: Cell) {
     (k === 'hub' && c.lane !== undefined
       ? 'Depot D' + (c.lane + 1)
       : k === 'feed'
-        ? 'Input ' + c.res
+        ? 'Input ' + esc(stationSymbol(mission.task,c))
         : name(k)) +
     '</h2>' +
     btn('dismiss', svg('close'), 'Close') +
@@ -3138,7 +3139,7 @@ function refreshMinimap(){
     const cells=[...sim.nodes.values()],b=mission.logistics?.bounds,
       projection=mapProjection(b?[...cells,{id:'belt',dir:0,x:b[0],y:b[1]},{id:'belt',dir:0,x:b[2],y:b[3]}]:cells,width,height);
     drawMinimapBase(background,projection,cells,mission.logistics);
-    miniCache={factory:sim,w:width,h:height,r,base,projection,terminals:cells.filter(c=>c.id==='hub'||c.id==='feed'),errors:[],time:-1};
+    miniCache={factory:sim,w:width,h:height,r,base,projection,terminals:cells.filter(c=>c.id==='hub'||c.id==='feed').map(c=>c.id==='feed'?{...c,res:stationSymbol(mission.task,c)}:c),errors:[],time:-1};
   }
   miniProjection=miniCache.projection;
   if(miniCache.time!==sim.time){miniCache.time=sim.time;miniCache.errors=[...sim.nodes.values()].filter(n=>!!n.err);}
@@ -3334,7 +3335,7 @@ function beginRelocation(c: Cell, held = false) {
     c.id === 'hub' && c.lane !== undefined
       ? 'D' + (c.lane + 1)
       : c.id === 'feed'
-        ? 'Input ' + c.res
+        ? 'Input ' + stationSymbol(mission.task,c)
         : name(c.id);
   $('moveHint').textContent =
     'Move ' + title + (held ? ' · Drag and release' : ' · Tap a free tile') + ' · Cancel';
@@ -4083,7 +4084,7 @@ function factoryNavigator(){
     (previousView?btn('navBack','Previous view','','outline'):'')+'</div><h3>Saved views</h3>'+
     '<div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View '+(marks.length+1)+'">'+btn('navSave','Save view','','primary')+'</div>'+
     (marks.length?marks.map((m,i)=>'<div class="nav-entry">'+btn('navView'+i,'<span>'+esc(m.name)+'</span><small>'+Math.round(m.view.x)+', '+Math.round(m.view.y)+' · '+Math.round(m.view.s/base*100)+'%</small>','','outline')+btn('navDelete'+i,svg('erase'),'Remove saved view','outline')+'</div>').join(''):'<p>No saved views yet.</p>')+
-    '<h3>Depots &amp; inputs</h3><div class="nav-terminals">'+terminals.map(c=>btn('navAt'+c.x+','+c.y,'<span>'+(c.id==='hub'?'D'+((c.lane??0)+1):'Input '+esc(c.res??'X'))+'</span><small>'+c.x+', '+c.y+'</small>','','outline')).join('')+'</div>'+
+    '<h3>Depots &amp; inputs</h3><div class="nav-terminals">'+terminals.map(c=>btn('navAt'+c.x+','+c.y,'<span>'+(c.id==='hub'?'D'+((c.lane??0)+1):'Input '+esc(stationSymbol(mission.task,c)))+'</span><small>'+c.x+', '+c.y+'</small>','','outline')).join('')+'</div>'+
     '<h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="'+Math.round(view.x)+'" aria-label="X coordinate"><input id="navY" type="number" step="1" value="'+Math.round(view.y)+'" aria-label="Y coordinate">'+btn('navGo','Go','','primary')+'</div>');
 }
 function handleNavigator(a:string){

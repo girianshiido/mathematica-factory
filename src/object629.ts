@@ -1,5 +1,6 @@
 import {type V,type Q,make,q,num,vec,op,eq,zero,I,str} from './math';
 import type {Task} from './inputs';
+import {objectSymbols,type InputSymbols} from './input-symbols';
 import type {Formula} from './object-lab';
 import {object629Pars} from './object629-pars';
 
@@ -36,7 +37,7 @@ const complex=(r:V,s:V)=>make('c',r.v[0],s.v[0]);
 const rationalNorm=(a:V)=>a.v.reduce((s,v)=>A(s,M(scalar(v),scalar(v))),Z);
 const poly=(c:V[])=>make('p',...c.map(v=>v.v[0]));
 const rawT=vec('p',0,1);
-type Spec={slot:number;d:number;name:string;goal:string;brief:string;range:string;lead:string;hint:string;xs:V[];ys?:V[];outputs:string[];expected:(a:V,b:V)=>V[];reference:Formula[];admit?:(a:V,b:V)=>boolean};
+type Spec={slot:number;d:number;symbols?:InputSymbols;name:string;goal:string;brief:string;range:string;lead:string;hint:string;xs:V[];ys?:V[];outputs:string[];expected:(a:V,b:V)=>V[];reference:Formula[];admit?:(a:V,b:V)=>boolean};
 const specs:Spec[]=[];
 export const object629Alternatives=new Map<number,Formula[][]>();
 function order(s:Spec){specs.push(s);}
@@ -67,19 +68,19 @@ function order(s:Spec){specs.push(s);}
 }
 // Complex real-linear inverse: solve rather than prescribe the expression.
 {
- order({slot:85,d:2,name:'Conjugate equation',goal:'Solve z + X·z̄ = Y',brief:'For each pair of complex inputs, deliver the unique complex solution z of z+X·conj(z)=Y. The coefficient is not necessarily real.',range:'X,Y are Gaussian integers; |X| ≠ 1.',lead:'Conjugate the equation and eliminate the conjugated unknown.',hint:'Subtract X·conj(Y) from Y, then divide by 1−X·conj(X). Extract the real part of the denominator if needed.',xs:gaussian,ys:gaussian,admit:a=>!eq(rationalNorm(a),O),outputs:['Solution z'],reference:[div(sub(y,mul(x,conj(y))),sub(one,norm(x)))],
+ order({slot:85,d:2,symbols:['a','b'],name:'Conjugate equation',goal:'Solve z + a·z̄ = b',brief:'For each pair of complex coefficients a and b, deliver the unique complex solution z of z+a·conj(z)=b. The coefficient is not necessarily real.',range:'a,b are Gaussian integers; |a| ≠ 1.',lead:'Conjugate the equation and eliminate the conjugated unknown.',hint:'Subtract a·conj(b) from b, then divide by 1−a·conj(a). Extract the real part of the denominator if needed.',xs:gaussian,ys:gaussian,admit:a=>!eq(rationalNorm(a),O),outputs:['Solution z'],reference:[div(sub(y,mul(x,conj(y))),sub(one,norm(x)))],
  expected:(a,b)=>{const [u,v]=coords(a),[r,s]=coords(b),d=1-u*u-v*v;return [complex(num((1-u)*r-v*s,d),num((1+u)*s-v*r,d))];}});
 }
 {
  const area=im(mul(conj(x),y));
  const center=div(mul(i,sub(mul(norm(y),x),mul(norm(x),y))),mul(two,area));
- order({slot:86,d:2,name:'Circumcentre works',goal:'Circumcentre of triangle (0,X,Y) · radius²',brief:'The origin and the two complex inputs form a nondegenerate triangle. Deliver the centre of its circumcircle to D1 and the squared radius to D2. Exact fractions are required.',range:'Gaussian integers X,Y; the two vectors are linearly independent over ℝ.',lead:'The circumcentre has equal distance from all three vertices. Subtract the squared-distance equations to obtain two linear equations.',hint:'Let d=Im(conj(X)Y). C=i(|Y|²X−|X|²Y)/(2d). Share C between the centre output and C·conj(C) for radius².',xs:nonzero,ys:nonzero,admit:(a,b)=>cross(a,b)!==0,outputs:['Circumcentre','Squared radius'],reference:[center,norm(center)],
+ order({slot:86,d:2,name:'Circumcentre works',goal:'Circumcentre of triangle (0,z,w) · radius²',brief:'The origin and the two complex inputs form a nondegenerate triangle. Deliver the centre of its circumcircle to D1 and the squared radius to D2. Exact fractions are required.',range:'Gaussian integers z,w; the two vectors are linearly independent over ℝ.',lead:'The circumcentre has equal distance from all three vertices. Subtract the squared-distance equations to obtain two linear equations.',hint:'Let d=Im(conj(z)w). C=i(|w|²z−|z|²w)/(2d). Share C between the centre output and C·conj(C) for radius².',xs:nonzero,ys:nonzero,admit:(a,b)=>cross(a,b)!==0,outputs:['Circumcentre','Squared radius'],reference:[center,norm(center)],
  expected:(a,b)=>{const [u,v]=coords(a),[r,s]=coords(b),d=2*(u*s-v*r),a2=u*u+v*v,b2=r*r+s*s,cx=num(a2*s-b2*v,d),cy=num(u*b2-r*a2,d);return [complex(cx,cy),A(M(cx,cx),M(cy,cy))];}});
 }
 {
  const prod=mul(x,conj(y)),den=norm(y),den2=mul(two,den),round=(a:Formula)=>quo(add(mul(two,a),den),den2);
  const quotient=add(round(re(prod)),mul(i,round(im(prod))));
- order({slot:87,d:2,name:'Gaussian Euclid',goal:'X = YQ + R · nearest Gaussian Q',brief:'Divide X by nonzero Y in the Gaussian integers. Round the real and imaginary parts of X/Y separately to their nearest integers, resolving exact half-integer ties toward +∞. Deliver Q and R=X−YQ.',range:'X,Y are Gaussian integers; Y≠0. R must have smaller modulus than Y.',lead:'Multiply by the conjugate of Y to obtain integer numerators and the positive integer denominator |Y|².',hint:'For numerator n and denominator d use (2n+d) div (2d). Apply it to both Cartesian components, assemble Q, and share it with X−YQ.',xs:gaussian,ys:nonzero,outputs:['Gaussian quotient','Gaussian remainder'],reference:[quotient,sub(x,mul(y,quotient))],
+ order({slot:87,d:2,name:'Gaussian Euclid',goal:'z = wQ + R · nearest Gaussian Q',brief:'Divide z by nonzero w in the Gaussian integers. Round the real and imaginary parts of z/w separately to their nearest integers, resolving exact half-integer ties toward +∞. Deliver Q and R=z−wQ.',range:'z,w are Gaussian integers; w≠0. R must have smaller modulus than w.',lead:'Multiply by the conjugate of w to obtain integer numerators and the positive integer denominator |w|².',hint:'For numerator n and denominator d use (2n+d) div (2d). Apply it to both Cartesian components, assemble Q, and share it with z−wQ.',xs:gaussian,ys:nonzero,outputs:['Gaussian quotient','Gaussian remainder'],reference:[quotient,sub(x,mul(y,quotient))],
  expected:(a,b)=>{const [u,v]=coords(a),[r,s]=coords(b),d=r*r+s*s,qr=Math.floor((u*r+v*s)/d+0.5),qi=Math.floor((v*r-u*s)/d+0.5);return [vec('c',qr,qi),vec('c',u-(r*qr-s*qi),v-(r*qi+s*qr))];}});
 }
 // Formal power-series inversion with coefficients extracted by derivatives.
@@ -88,7 +89,7 @@ function order(s:Spec){specs.push(s);}
  const v1=neg(b1),v2=neg(add(b2,mul(b1,v1))),v3=neg(add(add(b3,mul(b1,v2)),mul(b2,v1)));
  const [,n1,n2,n3]=coefficients(mul(u,x)),w1=neg(n1),w2=neg(add(n2,mul(n1,w1))),w3=neg(add(add(n3,mul(n1,w2)),mul(n2,w1)));
  object629Alternatives.set(90,[[mul(u,horner([one,w1,w2,w3],t))]]);
- order({slot:90,d:3,name:'Formal inverse',goal:'P(t)Q(t) ≡ 1 mod t⁴ · deg Q ≤ 3',brief:'Produce the unique polynomial Q of degree at most three such that all four lowest coefficients of P·Q equal those of 1. This is a truncated formal reciprocal, not an ordinary numerical inverse.',range:'deg P≤3 and P(0)≠0; rational coefficients allowed.',lead:'Compare coefficients of equal powers. The nonzero constant coefficient determines each new reciprocal coefficient from the ones before it.',hint:'Extract a₀=P(0), a₁=P′(0), a₂=P″(0)/2, a₃=P‴(0)/6. Starting q₀=1/a₀, use qₖ=−(Σ aⱼqₖ₋ⱼ)/a₀ for k=1,2,3. Assemble with Horner’s rule.',xs:polys.filter(a=>a.v[0][0]!==0n),outputs:['Truncated reciprocal'],reference:[mul(u,horner([one,v1,v2,v3],t))],
+ order({slot:90,d:3,name:'Formal inverse',goal:'P(X)Q(X) ≡ 1 mod X⁴ · deg Q ≤ 3',brief:'Produce the unique polynomial Q of degree at most three such that all four lowest coefficients of P·Q equal those of 1. This is a truncated formal reciprocal, not an ordinary numerical inverse.',range:'deg P≤3 and P(0)≠0; rational coefficients allowed.',lead:'Compare coefficients of equal powers. The nonzero constant coefficient determines each new reciprocal coefficient from the ones before it.',hint:'Extract a₀=P(0), a₁=P′(0), a₂=P″(0)/2, a₃=P‴(0)/6. Starting q₀=1/a₀, use qₖ=−(Σ aⱼqₖ₋ⱼ)/a₀ for k=1,2,3. Assemble with Horner’s rule.',xs:polys.filter(a=>a.v[0][0]!==0n),outputs:['Truncated reciprocal'],reference:[mul(u,horner([one,v1,v2,v3],t))],
  expected:a=>{const cs=[D(O,entry(a,0))];for(let k=1;k<=3;k++){let s=Z;for(let j=1;j<=k;j++)s=A(s,M(entry(a,j),cs[k-j]));cs.push(D(S(Z,s),entry(a,0)));}return [poly(cs)];}});
 }
 // Newton's forward-difference basis gives a polynomial antidifference.
@@ -99,13 +100,13 @@ function order(s:Spec){specs.push(s);}
  const [c0,c1,c2,c3]=coefficients(x),h=div(b2,two);
  const factored=add(mul(c0,t),mul(h,add(add(c1,mul(c2,div(sub(mul(two,t),one),three))),mul(c3,h))));
  object629Alternatives.set(92,[[factored]]);
- order({slot:92,d:3,name:'Discrete primitive',goal:'Q(t+1) − Q(t) = P(t) · Q(0)=0',brief:'Construct the unique polynomial Q that has forward difference P and vanishes at zero. The result is a whole polynomial; for positive integers n it equals the sum of P(k) for 0≤k<n.',range:'deg P≤3, including constants, zero and rational coefficients.',lead:'Use the falling-factorial basis. Taking a forward difference lowers the binomial-polynomial index by one.',hint:'Extract coefficients c₀…c₃ using derivatives at zero and factorials. Set h=t(t−1)/2. Sum powers using Q=c₀t+h[c₁+c₂(2t−1)/3+c₃h]. Alternatively use the falling-factorial Newton basis.',xs:polys,outputs:['Discrete primitive'],reference:[add(add(mul(p0,t),mul(d0,div(b2,two))),add(mul(dd0,div(b3,six)),mul(ddd,div(b4,twentyFour))))],
+ order({slot:92,d:3,name:'Discrete primitive',goal:'Q(X+1) − Q(X) = P(X) · Q(0)=0',brief:'Construct the unique polynomial Q that has forward difference P and vanishes at zero. The result is a whole polynomial; for positive integers n it equals the sum of P(k) for 0≤k<n.',range:'deg P≤3, including constants, zero and rational coefficients.',lead:'Use the falling-factorial basis. Taking a forward difference lowers the binomial-polynomial index by one.',hint:'Extract coefficients c₀…c₃ using derivatives at zero and factorials. Set h=X(X−1)/2. Sum powers using Q=c₀X+h[c₁+c₂(2X−1)/3+c₃h]. Alternatively use the falling-factorial Newton basis.',xs:polys,outputs:['Discrete primitive'],reference:[add(add(mul(p0,t),mul(d0,div(b2,two))),add(mul(dd0,div(b3,six)),mul(ddd,div(b4,twentyFour))))],
  expected:a=>{const u=rawT,v=S(u,O),uv=M(u,v),basis=[u,D(uv,N(2)),D(M(uv,S(M(N(2),u),O)),N(6)),D(M(uv,uv),N(4))];return [basis.reduce((s,b,j)=>A(s,M(b,entry(a,j))),Z)];}});
 }
 {
  const r=sub(y,x),u=at0(diff(r)),v=at0(r),b=at0(diff(x)),c=at0(x);
  const result=add(sub(mul(sq(u),c),mul(mul(u,v),b)),sq(v));
- order({slot:94,d:3,name:'Resultant forge',goal:'Resultant of P,Q · degree of gcd(P,Q)',brief:'Both inputs are monic quadratics. Deliver their resultant to D1 and the degree of their monic greatest common divisor to D2. Include identical polynomials, a shared root and completely coprime pairs.',range:'Monic quadratics t²+bt+c with b,c integers between −2 and 2.',lead:'Subtract the two quadratics. The difference is at most linear. Evaluate that difference at the two roots of P without explicitly solving for them.',hint:'Write Q−P=ut+v and P=t²+bt+c. The resultant is u²c−uvb+v². The gcd degree is Tester(resultant,0)+Tester(P,Q).',xs:monic,ys:monic,outputs:['Resultant','GCD degree'],reference:[result,add(test(result,z),test(x,y))],
+ order({slot:94,d:3,name:'Resultant forge',goal:'Resultant of P,Q · degree of gcd(P,Q)',brief:'Both inputs are monic quadratics. Deliver their resultant to D1 and the degree of their monic greatest common divisor to D2. Include identical polynomials, a shared root and completely coprime pairs.',range:'Monic quadratics X²+bX+c with b,c integers between −2 and 2.',lead:'Subtract the two quadratics. The difference is at most linear. Evaluate that difference at the two roots of P without explicitly solving for them.',hint:'Write Q−P=uX+v and P=X²+bX+c. The resultant is u²c−uvb+v². The gcd degree is Tester(resultant,0)+Tester(P,Q).',xs:monic,ys:monic,outputs:['Resultant','GCD degree'],reference:[result,add(test(result,z),test(x,y))],
  expected:(a,b)=>{const [c,h]=[int(a,0),int(a,1)],[e,j]=[int(b,0),int(b,1)],mat=[[1,h,c,0],[0,1,h,c],[1,j,e,0],[0,1,j,e]];
  const determinant=(m:number[][]):number=>m.length===1?m[0][0]:m[0].reduce((s,n,k)=>s+(-1)**k*n*determinant(m.slice(1).map(r=>r.filter((_,l)=>l!==k))),0);
  const d=determinant(mat);return [N(d),N(d===0?(eq(a,b)?2:1):0)];}});
@@ -114,7 +115,7 @@ function order(s:Spec){specs.push(s);}
  const mu=sub(tr(x),y),p=div(sub(x,mu),sub(y,mu));
  const eigenvalues=unique([...seq(-3,4).map(n=>num(n)),num(1,2),num(3,2)]);
  const other=(a:V,l:V)=>S(op('tr',a),l);
- order({slot:100,d:4,name:'Spectral separators',goal:'Complementary spectral projectors for λ and μ',brief:'X supplies a matrix A and Y one of its two distinct real rational eigenvalues λ. Construct the projector onto its λ-eigenspace along the other eigenspace; D2 receives the complementary projector. A need not be symmetric.',range:'Exact 2×2 matrices with two distinct eigenvalues, both rational; Y is an eigenvalue.',lead:'A linear polynomial in A can take the values 1 and 0 on the two eigenspaces.',hint:'The other eigenvalue is μ=tr(A)−λ. D1 receives (A−μI)/(λ−μ); D2 receives I minus that projector.',xs:mats,ys:eigenvalues,admit:(a,b)=>zero(op('det',S(a,b)))&&!eq(b,other(a,b)),outputs:['λ-projector','Complementary projector'],reference:[p,sub(id,p)],
+ order({slot:100,d:4,symbols:['A','λ'],name:'Spectral separators',goal:'Complementary spectral projectors for λ and μ',brief:'Blue A supplies a matrix and blue λ one of its two distinct real rational eigenvalues. Construct the projector onto its λ-eigenspace along the other eigenspace; D2 receives the complementary projector. A need not be symmetric.',range:'Exact 2×2 matrices with two distinct eigenvalues, both rational; λ is an eigenvalue of A.',lead:'A linear polynomial in A can take the values 1 and 0 on the two eigenspaces.',hint:'The other eigenvalue is μ=tr(A)−λ. D1 receives (A−μI)/(λ−μ); D2 receives I minus that projector.',xs:mats,ys:eigenvalues,admit:(a,b)=>zero(op('det',S(a,b)))&&!eq(b,other(a,b)),outputs:['λ-projector','Complementary projector'],reference:[p,sub(id,p)],
  expected:(a,l)=>{const m=other(a,l),col=(n:V)=>{const a0=entry(n,0),a1=entry(n,1),a2=entry(n,2),a3=entry(n,3);return !zero(a0)||!zero(a2)?[a0,a2]:[a1,a3];};const [u,v]=col(S(a,m)),[r,s]=col(S(a,l)),basis=make('m',u.v[0],r.v[0],v.v[0],s.v[0]);const p=M(M(basis,vec('m',1,0,0,0)),op('inv',basis));return [p,S(I,p)];}});
 }
 {
@@ -129,7 +130,7 @@ function order(s:Spec){specs.push(s);}
 {
  const [c0,c1,c2,c3]=coefficients(y),trace=tr(x),determinant=det(x),u=add(mul(c3,trace),c2),v=sub(c1,mul(c3,determinant));
  const a=add(mul(u,trace),v),b=sub(c0,mul(u,determinant));
- order({slot:103,d:4,name:'Cayley–Hamilton relay',goal:'P(A) and remainder of P modulo χ_A',brief:'Blue X supplies a matrix A and blue Y a polynomial P with degree at most 3. Deliver P(A) to D1 and the scalar polynomial remainder when P is divided by the characteristic polynomial of A to D2.',range:'All supplied matrices, including singular matrices, paired with constant, linear, quadratic or cubic polynomials.',lead:'Cayley–Hamilton reduces every polynomial of a 2×2 matrix to an affine expression in that matrix. Compute the affine coefficients once.',hint:'Extract c₀…c₃ from P by derivatives at zero (divide by factorials). If T=tr A, D=det A, set U=c₃T+c₂, V=c₁−c₃D. Then a=UT+V, b=c₀−UD. D1=aA+bI; D2=at+b.',xs:mixedMatrices,ys:polys,outputs:['Matrix P(A)','Polynomial remainder'],reference:[add(mul(a,x),b),add(mul(a,t),b)],
+ order({slot:103,d:4,symbols:['A','P'],name:'Cayley–Hamilton relay',goal:'P(A) and remainder of P modulo χ_A',brief:'Blue A supplies a matrix and blue P a polynomial of degree at most 3. Deliver P(A) to D1 and the scalar polynomial remainder when P is divided by the characteristic polynomial of A to D2.',range:'All supplied matrices, including singular matrices, paired with constant, linear, quadratic or cubic polynomials.',lead:'Cayley–Hamilton reduces every polynomial of a 2×2 matrix to an affine expression in that matrix. Compute the affine coefficients once.',hint:'Extract c₀…c₃ from P by derivatives at zero (divide by factorials). If T=tr A, D=det A, set U=c₃T+c₂, V=c₁−c₃D. Then a=UT+V, b=c₀−UD. D1=aA+bI; D2=aX+b.',xs:mixedMatrices,ys:polys,outputs:['Matrix P(A)','Polynomial remainder'],reference:[add(mul(a,x),b),add(mul(a,t),b)],
  expected:(matrix,p)=>{let value=M(Z,I);for(const v of p.v.slice().reverse())value=A(M(value,matrix),scalar(v));const cs=p.v.map(scalar),T=op('tr',matrix),determinant=op('det',matrix);for(let k=cs.length-1;k>=2;k--){cs[k-1]=A(cs[k-1],M(cs[k],T));cs[k-2]=S(cs[k-2],M(cs[k],determinant));}return [value,poly(cs.slice(0,2))];}});
 }
 {
@@ -169,5 +170,5 @@ export const object629Tasks=new Map<number,Task>(specs.map(s=>{
  if(domain.length<10)throw Error('Insufficient object cases: '+s.name);
  const cases:[number,number][]=[];
  for(const test of preview(s.slot)){const p=domain.find(([u,v])=>!cases.some(c=>c[0]===u&&c[1]===v)&&test(s.xs[u],s.ys?.[v]??Z));if(p)cases.push(p);}
- return [s.slot,{name:s.name,goal:s.goal,brief:s.brief,range:s.range+' · '+domain.length+' admissible '+(s.ys?'pairs':'values')+'.',lead:s.lead,hint:s.hint,outputs:s.outputs,par:object629Pars[s.slot]??1,pair:!!s.ys,domain,cases,object:{d:s.d,banks:s.ys?[s.xs,s.ys]:[s.xs],expected:s.expected},evaluate:()=>{throw Error('Object task requires object evaluation');}}];
+ return [s.slot,{name:s.name,goal:s.goal,brief:s.brief,range:s.range+' · '+domain.length+' admissible '+(s.ys?'pairs':'values')+'.',lead:s.lead,hint:s.hint,outputs:s.outputs,par:object629Pars[s.slot]??1,pair:!!s.ys,symbols:s.symbols??objectSymbols(s.d,!!s.ys),domain,cases,object:{d:s.d,banks:s.ys?[s.xs,s.ys]:[s.xs],expected:s.expected},evaluate:()=>{throw Error('Object task requires object evaluation');}}];
 }));

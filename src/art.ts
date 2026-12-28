@@ -1,3 +1,4 @@
+import {stationSymbol} from './input-symbols';
 import {dualModes,constantModes,constantDefault,pipelineModes} from './processors';
 import { SpatialIndex } from './spatial';
 import { type Cell, type Node, Factory, beltInlet, catalog, dx, dy } from './game';
@@ -85,7 +86,7 @@ function distributorGlyph(dir:number,exits?:readonly number[]){
     label(String(i+1),x,y+0.5,14,'#405b9f',14,'Mono');
   });
 }
-function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = false) {
+function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = false, displayResource = n.res) {
   const { id, dir } = n;
   if (id === 'cross') {
     c.save();
@@ -147,7 +148,7 @@ function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = 
     if (src) {
       rect(-25, -26, 50, 5, 2, '#172e34');
       label(
-        n.res?.replace('E11', 'E₁₁').replace('E12', 'E₁₂').replace('E21', 'E₂₁').replace('E22', 'E₂₂') || '2',
+        displayResource?.replace('E11', 'E₁₁').replace('E12', 'E₁₂').replace('E21', 'E₂₁').replace('E22', 'E₂₂') || '2',
         0,
         -5,
         36,
@@ -519,10 +520,11 @@ export function paint(
     if (n.id !== 'belt')
       here(n, () => {
         const hot = n.tick !== undefined && f.time - n.tick < 1;
-        if(raster)sprite(JSON.stringify([n.id,n.dir,n.res,n.lane,n.mode,n.flip,hot,!!n.err,n.id==='distributor'?n.activeExits:undefined]),()=>block(n,hot,!!n.err));
-        else block(n,hot,!!n.err);
+        const displayResource=n.id==='feed'?stationSymbol(f.mission.task,n):n.res;
+        if(raster)sprite(JSON.stringify([n.id,n.dir,displayResource,n.lane,n.mode,n.flip,hot,!!n.err,n.id==='distributor'?n.activeExits:undefined]),()=>block(n,hot,!!n.err,displayResource));
+        else block(n,hot,!!n.err,displayResource);
         if (s > 35 && showLabels && !f.at(n.x, n.y + 1) && n.dir !== 1) {
-          const name = n.id === 'feed' ? 'INPUT ' + n.res : catalog[n.id][0].toUpperCase();
+          const name = n.id === 'feed' ? 'INPUT ' + displayResource : catalog[n.id][0].toUpperCase();
           label(name, 0, n.id === 'hub' ? 75 : 69, Math.min(21, 1350 / s), '#52605f', 116, 'Mono');
         }
         if (n.err || (hot && n.id === 'hub')) {
@@ -553,7 +555,7 @@ export function paint(
       if (catalog[n.id] && !f.at(n.x, n.y)) {
         c.globalAlpha = 0.6;
         if (n.id === 'belt') belt(n, [], 0);
-        else block(n);
+        else block(n,false,false,n.id==='feed'?stationSymbol(f.mission.task,n):n.res);
       }
     });
   }

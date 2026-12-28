@@ -1,3 +1,5 @@
+import {runInputSymbolTests} from './input-symbol-tests';
+runInputSymbolTests();
 import {runEconomy638Tests} from "./economy638-tests";
 runEconomy638Tests();
 import {runCargoArtTests} from './cargo-art-tests';
