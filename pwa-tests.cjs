@@ -101,3 +101,24 @@ test('partial, empty and unsuccessful downloads never count as offline ready; qu
   assert.equal((await h.message('audio-status')).stored,tracks.length-3);
   assert.equal(h.get(tracks[0],{headers:{Range:'bytes=0-10'}}),undefined);
 });
+test('upgrading preserves valid downloaded sound files without network or blocking the new shell',async()=>{
+  const h=harness();
+  const old=await h.caches.open('mathematica-factory-6.3.15');
+  const audio=new Response('sound',{headers:{'content-type':'audio/mpeg'}});
+  await old.put(tracks[0],audio);await old.put(tracks[6],audio);
+  await old.put(tracks[1],new Response('<html>bad</html>',{headers:{'content-type':'text/html'}}));
+  await old.put(tracks[2],new Response(null,{headers:{'content-type':'audio/mpeg'}}));
+  await h.lifecycle('install');
+  h.setOffline(true);
+  await h.lifecycle('activate');
+  assert.equal(h.claimed,1);
+  assert(!h.stores.has('mathematica-factory-6.3.15'));
+  assert.equal((await h.message('audio-status')).stored,2);
+  assert.equal(await (await h.get(tracks[0])).text(),'sound');
+  assert.equal(await (await h.get(tracks[6])).text(),'sound');
+  assert.equal(h.requests.get(tracks[0]),undefined);
+  assert.equal(h.requests.get(tracks[6]),undefined);
+  assert((await h.get(scope)).ok);
+  // A later game-shell activation leaves the independent audio cache intact.
+  await h.lifecycle('activate');assert.equal((await h.message('audio-status')).stored,2);
+});

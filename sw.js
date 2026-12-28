@@ -1,5 +1,7 @@
 const prefix = 'mathematica-factory-',
-  cacheName = prefix + '6.3.15';
+  cacheName = prefix + '6.3.16',
+  // Bump only when audio assets themselves change, not on gameplay patches.
+  audioCacheName = prefix + 'audio-v1';
 const core = [
   './',
   './index.html',
@@ -26,8 +28,26 @@ self.addEventListener('install', event =>
 );
 self.addEventListener('activate', event =>
   event.waitUntil((async () => {
-    for (const key of await caches.keys())
-      if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
+    const audioCache=await caches.open(audioCacheName).catch(()=>undefined);
+    for (const key of await caches.keys()) {
+      if (!key.startsWith(prefix) || key === cacheName || key === audioCacheName) continue;
+      // Preserve the unchanged soundtrack downloads from the last two releases.
+      // No network access is required and optional audio cannot block activation.
+      if(audioCache && ['6.3.14','6.3.15'].some(v=>key===prefix+v)){
+        try {
+          const old=await caches.open(key);
+          for(const url of audioURLs){
+            try{
+              const cached=await audioCache.match(url);if(cached&&validAudio(cached))continue;
+              const response=await old.match(url);
+              if(response&&validAudio(response)&&(await response.clone().arrayBuffer()).byteLength)
+                await audioCache.put(url,response);
+            }catch{}
+          }
+        }catch{}
+      }
+      await caches.delete(key);
+    }
     await self.clients.claim();
   })()),
 );
@@ -41,7 +61,7 @@ function validAudio(response) {
 // Never cache an error response, a partial range response, or a fallback HTML page.
 // Cache failures (e.g. quota) do not prevent online playback.
 async function audioResponse(url) {
-  const cache = await caches.open(cacheName).catch(() => undefined);
+  const cache = await caches.open(audioCacheName).catch(() => undefined);
   const existing = await cache?.match(url).catch(() => undefined);
   if (existing && validAudio(existing)) return existing;
   let job = downloads.get(url);
@@ -72,7 +92,7 @@ async function audioResponse(url) {
   return (await job).clone();
 }
 async function audioStatus() {
-  const cache = await caches.open(cacheName).catch(() => undefined);
+  const cache = await caches.open(audioCacheName).catch(() => undefined);
   const present = await Promise.all(audioURLs.map(async url => {
     try {const response = await cache?.match(url); return !!response && validAudio(response);}
     catch {return false;}

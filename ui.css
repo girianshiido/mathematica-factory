@@ -2816,3 +2816,10 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .song-unlock>small {font-weight:600;}
 .song-unlock>strong {font-size:1.2rem;color:#27343a;}
 .song-unlock>span {font-size:.8rem;color:#745b38;}
+
+
+/* Audio recovery status remains readable on small phones. */
+.audio-diagnostics {margin:12px 0;padding:12px;background:#eef0e9;border:1px solid #d6d9cd;border-radius:10px;min-width:0;}
+.audio-diagnostics h3 {margin:0 0 5px;}
+.audio-diagnostics p {margin:0 0 8px;overflow-wrap:anywhere;line-height:1.35;font-size:.86rem;}
+.audio-diagnostics button {max-width:100%;white-space:normal;}

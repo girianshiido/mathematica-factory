@@ -2,7 +2,7 @@ import {factoryTracks,reconcileMusic,selectSong,audioAssetCount,type Song,type M
 import {labEntry,labEntries,labGroups,labGroupOf,labGroupEntries,labHasWork,labResume,labGroupSection,nextUnfinishedLab} from './lab-navigation';
 import {dailyFloor,dailyWasAttempted,dailyStatus,dailyPlayable,playableMonths,type DailyStatus} from './daily-access';
 import {inputSymbol,inputSymbols,stationSymbol} from './input-symbols';
-import {FactoryAudio,audioDefaults,readAudioPreferences,writeAudioPreferences,localActivity,type AudioChannel,type Cue} from './sound';
+import {FactoryAudio,audioGesture,audioDefaults,readAudioPreferences,writeAudioPreferences,localActivity,type AudioChannel,type Cue} from './sound';
 import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
@@ -173,7 +173,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.15';
+const version = '6.3.16';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -4158,6 +4158,19 @@ function factoryMusicPanel(){
       return '<button type="button" class="music-track '+(selected?'chosen':'')+'" data-a="musicTrack-'+t.id+'" aria-pressed="'+selected+'"'+(locked?' disabled':'')+'><span class="music-track-name"><b>'+esc(t.title)+'</b><small>'+esc(t.description)+'</small></span><span class="music-track-status">'+(locked?svg('star')+' '+t.threshold:selected?'✓ Selected':'Select')+'</span></button>';
     }).join('')+'</div></section>';
 }
+function renderAudioDiagnostics(){
+  const output=document.getElementById('audioEngineStatus');
+  if(!output)return;
+  const status=soundscape.status;
+  const engine:Record<string,string>={muted:'Sound disabled',hidden:'Paused in background',unavailable:'Audio engine unavailable',
+    waiting:'Waiting for a tap',suspended:'Suspended · Tap Test or Restart audio',interrupted:'Interrupted · Tap Restart audio',
+    closed:'Closed · Tap Restart audio',running:'Running'};
+  const names:Record<string,string>={off:'Off',scheduled:'Playback scheduled',ready:'Ready',loading:'Loading…',unavailable:'Unavailable',waiting:'Waiting'};
+  const text='Engine: '+(engine[status.engine]??status.engine)+' · Music: '+names[status.soundtrack]+' · Effects: '+names[status.effects];
+  if(output.textContent!==text)output.textContent=text;
+  const test=document.getElementById('audioTestStatus');
+  if(test&&test.textContent!==status.test){test.textContent=status.test;test.hidden=!status.test;}
+}
 function audioSettings(){
   const p=soundscape.preferences;
   const labels:Record<AudioChannel,string>={music:'Music',effects:'Sound effects',ambience:'Factory ambience'};
@@ -4171,18 +4184,19 @@ function audioSettings(){
     '<div class="actions audio-preview">'+btn('audioPreviewEffects','Test effects','','outline')+
     btn('audioPreviewAmbience','Test ambience','','outline')+'</div>'+
     '<p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Volume and mute settings apply to all saved games on this device. Song selection and unlocks belong to each saved game.</p>'+
-    (!soundscape.available?'<p role="status">Audio is unavailable in this browser.</p>':'')+
+    '<section class="audio-diagnostics"><h3>Audio status</h3><p id="audioEngineStatus" role="status"></p><p id="audioTestStatus" role="status" hidden></p>'+
+    btn('audioRestart','Restart audio','','outline')+'</section>'+
     '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>'+
     btn('audioDownload','Download missing audio','','outline')+'</section>'+
     '<div class="actions">'+btn('audioReset','Reset audio defaults','','outline')+btn(home?'close':'settings',home?'Done':'Back to settings','','primary')+'</div>');
-  renderOfflineAudio();
+  renderAudioDiagnostics();renderOfflineAudio();
   void checkOfflineAudio(false);
 }
 function setAudio(patch:Partial<typeof soundscape.preferences>){
   soundscape.update({...soundscape.preferences,...patch});
   writeAudioPreferences(audioStorage,soundscape.preferences);
   soundscape.activate();
-  audioHeader();
+  audioHeader();renderAudioDiagnostics();
 }
 function settings() {
   if(home){audioSettings();return;}
@@ -4226,8 +4240,9 @@ function dispatch(a: string) {
   if(a==='audioDownload'){void checkOfflineAudio(true);return;}
   if(a==='audioMute'){setAudio({muted:!soundscape.preferences.muted});audioSettings();return;}
   if(a==='audioReset'){setAudio({...audioDefaults});audioSettings();return;}
-  if(a==='audioPreviewEffects'){soundscape.activate();soundscape.play('success',true);return;}
-  if(a==='audioPreviewAmbience'){soundscape.activate();soundscape.previewAmbience();return;}
+  if(a==='audioRestart'){soundscape.restart();renderAudioDiagnostics();return;}
+  if(a==='audioPreviewEffects'){soundscape.test('effects');renderAudioDiagnostics();return;}
+  if(a==='audioPreviewAmbience'){soundscape.test('ambience');renderAudioDiagnostics();return;}
   if(a==='achievements'){achievementMenu();return;}
   const awardPage=/^achievementDetail(\d+)-(\d+)$/.exec(a);
   if(awardPage){achievementDetail(Number(awardPage[1]),Number(awardPage[2]));return;}
@@ -4696,10 +4711,10 @@ function dispatch(a: string) {
 // Mobile browsers can retarget the synthetic click to an inspector opened
 // beneath the finger by pointerup. Only dispatch UI clicks begun on the UI.
 let clickFromFloor = false;
-// A saved mute setting is respected before any context is constructed. Do not
-// depend on autoplay: pointerup/click also cover mobile Safari activation.
-for(const type of ['pointerdown','pointerup','click','keydown'] as const)
-  document.addEventListener(type,e=>{if(e.isTrusted&&!document.hidden)soundscape.activate();},true);
+// Do not create a pending Web Audio context on a non-activating touch-down.
+// A trusted release/click can retry an earlier unresolved resume.
+for(const type of ['pointerdown','pointerup','touchend','click','keydown'] as const)
+  document.addEventListener(type,e=>{const kind=audioGesture(e);if(kind&&!document.hidden)soundscape.activate(kind);},true);
 document.addEventListener('input',e=>{
   const el=e.target as HTMLInputElement|null;
   const channel=el?.dataset.audio as AudioChannel|undefined;
@@ -4731,7 +4746,7 @@ document.addEventListener('click', (e) => {
   }
   if (b&&!b.disabled) {
     const action=b.dataset.a||b.id;
-    if(!['rotate','turn','remove','confirmDeleteBlock','undo','redo','rotateBlock','audioMute','audioReset','audioPreviewEffects','audioPreviewAmbience'].includes(action))soundscape.play('click');
+    if(!['rotate','turn','remove','confirmDeleteBlock','undo','redo','rotateBlock','audioMute','audioReset','audioPreviewEffects','audioPreviewAmbience','audioRestart'].includes(action))soundscape.play('click');
     dispatch(action);
   }
   if (e.target === modal) {
@@ -5055,6 +5070,7 @@ window.onhashchange = ()=>{if(storageReady)init();};
 ($('backupInput') as HTMLInputElement).onchange=e=>{const el=e.currentTarget as HTMLInputElement,file=el.files?.[0];el.value='';if(file)void chooseBackup(file);};
 window.onpagehide = () => {soundscape.setVisible(false);save();};
 window.addEventListener('pageshow',()=>soundscape.setVisible(!document.hidden));
+window.addEventListener('focus',()=>soundscape.setVisible(!document.hidden));
 document.onvisibilitychange = () => {
   soundscape.setVisible(!document.hidden);
   if (document.hidden) { heldPanKeys.clear(); save(); }
@@ -5072,6 +5088,7 @@ function render(now: number) {
   updateKeyboardPan(now, elapsed);
   if(now-lastDayCheck>=1000){
     lastDayCheck=now;
+    renderAudioDiagnostics();
     const today=todayISO();
     if(expireDailyIfNeeded()){displayedDay=today;requestAnimationFrame(render);return;}
     if(today!==displayedDay){

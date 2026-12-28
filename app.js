@@ -7711,6 +7711,13 @@
     fetch: (path2) => fetch(path2),
     now: () => performance.now()
   };
+  function audioGesture(event) {
+    if (!event.isTrusted) return;
+    if (event.type === "pointerdown") return event.pointerType === "mouse" ? "gesture" : void 0;
+    if (event.type === "pointerup" || event.type === "touchend") return "release";
+    if (event.type === "click") return "click";
+    if (event.type === "keydown") return "gesture";
+  }
   var FactoryAudio = class {
     constructor(prefs, host = defaultHost) {
       this.host = host;
@@ -7730,6 +7737,8 @@
     wantedAmbient = false;
     musicGeneration = 0;
     ambientGeneration = 0;
+    musicPending;
+    ambientPending;
     musicPosition = {};
     scene = "title";
     factoryTrack = "factory";
@@ -7747,7 +7756,11 @@
     visible = true;
     activity = 0;
     resumed = false;
-    resuming = false;
+    resumePending;
+    resumeGeneration = 0;
+    testGeneration = 0;
+    queuedTest;
+    testStatus = "";
     unsupported = false;
     lastCue = /* @__PURE__ */ new Map();
     voices = /* @__PURE__ */ new Set();
@@ -7763,10 +7776,33 @@
     enabled() {
       return this.visible && !this.preferences.muted && channels.some((k) => this.preferences[k] > 0);
     }
-    /** Call only from trusted user input, or after a previously unlocked tab becomes visible. */
-    activate() {
+    /** Report browser/decoder state, not audibility at the physical speaker. */
+    get status() {
+      const engine = this.preferences.muted || !channels.some((k) => this.preferences[k] > 0) ? "muted" : !this.visible ? "hidden" : this.unsupported ? "unavailable" : this.ctx?.state ?? "waiting";
+      const asset = this.musicAsset();
+      const soundtrack = this.preferences.music === 0 ? "off" : this.music && this.ctx?.state === "running" ? "scheduled" : this.retryAfter.has(asset) ? "unavailable" : this.decoded.has(asset) ? "ready" : this.buffers.has(asset) ? "loading" : "waiting";
+      const effects = this.preferences.effects === 0 ? "off" : this.retryAfter.has("effects") ? "unavailable" : this.decoded.has("effects") ? "ready" : this.buffers.has("effects") ? "loading" : "waiting";
+      const test2 = this.queuedTest && this.host.now() > this.queuedTest.expires ? "Test did not start. Tap Restart audio and try again." : this.testStatus;
+      return { engine: String(engine), soundtrack, effects, test: test2 };
+    }
+    contextChanged(c6) {
+      if (c6 !== this.ctx) return;
+      if (c6.state === "running") {
+        this.resumed = true;
+        this.resumePending = void 0;
+      } else this.stopVoices();
+      this.sync();
+      this.flushTest();
+    }
+    /** Call from trusted input, or after a previously unlocked tab returns. */
+    activate(kind = "gesture") {
       if (!this.enabled() || this.unsupported) return;
+      if (kind === "automatic" && !this.resumed) return;
       try {
+        if (this.ctx?.state === "closed") {
+          if (kind === "automatic") return;
+          this.releaseContext();
+        }
         if (!this.ctx) {
           const c7 = this.host.context();
           if (!c7) {
@@ -7782,32 +7818,137 @@
           this.ambienceGain = c7.createGain();
           this.ambienceGain.gain.value = 0;
           this.ambienceGain.connect(this.buses.ambience);
+          c7.onstatechange = () => this.contextChanged(c7);
           this.applyGains();
         }
         const c6 = this.ctx;
         if (c6.state === "running") {
           this.resumed = true;
+          this.resumePending = void 0;
           this.sync();
+          this.flushTest();
           return;
         }
-        if (this.resuming) return;
-        this.resuming = true;
+        const pending = this.resumePending, now = this.host.now();
+        if (pending && (kind === "automatic" || pending.kind === kind && now - pending.at < 250)) return;
+        const token = ++this.resumeGeneration;
+        this.resumePending = { at: now, kind, token };
         void c6.resume().then(() => {
-          this.resumed = c6.state === "running";
-          this.sync();
+          this.contextChanged(c6);
         }, () => {
         }).catch(() => {
         }).finally(() => {
-          this.resuming = false;
+          if (this.resumePending?.token === token) this.resumePending = void 0;
         });
       } catch {
         this.unsupported = true;
       }
     }
+    /** Recreate an interrupted/stalled graph on a direct user request. */
+    restart() {
+      this.releaseContext();
+      this.unsupported = false;
+      this.activate("click");
+    }
+    releaseContext() {
+      const c6 = this.ctx;
+      if (c6) {
+        if (this.music && this.wantedMusic) this.musicPosition[this.wantedMusic] = (this.music.offset + c6.currentTime - this.music.started) % this.music.duration;
+        c6.onstatechange = null;
+        this.stopLoop(this.music, 0.04);
+        this.stopLoop(this.ambient, 0.04);
+        this.stopVoices();
+        try {
+          this.master?.disconnect();
+        } catch {
+        }
+        try {
+          if (c6.state !== "closed") void c6.close().catch(() => {
+          });
+        } catch {
+        }
+      }
+      this.ctx = void 0;
+      this.master = void 0;
+      this.buses = void 0;
+      this.ambienceGain = void 0;
+      this.music = void 0;
+      this.ambient = void 0;
+      this.wantedMusic = void 0;
+      this.wantedAmbient = false;
+      this.musicGeneration++;
+      this.ambientGeneration++;
+      this.musicPending = void 0;
+      this.ambientPending = void 0;
+      this.resumeGeneration++;
+      this.resumePending = void 0;
+      this.resumed = false;
+      this.buffers.clear();
+      this.decoded.clear();
+      this.retryAfter.clear();
+      this.queuedTest = void 0;
+      this.testGeneration++;
+      this.testStatus = "";
+    }
+    /** Keep an explicit test request until the engine is running and audio decoded. */
+    test(kind) {
+      if (this.ctx?.state === "closed") this.releaseContext();
+      this.queuedTest = void 0;
+      const token = ++this.testGeneration;
+      if (!this.enabled() || this.preferences[kind] === 0) {
+        this.testStatus = "Enable sound and raise the " + (kind === "effects" ? "effects" : "ambience") + " volume before testing.";
+        return;
+      }
+      this.retryAfter.delete(kind);
+      this.queuedTest = { kind, expires: this.host.now() + 15e3, token };
+      this.testStatus = "Waiting for audio engine\u2026";
+      this.activate("click");
+      this.flushTest();
+    }
+    flushTest() {
+      const request = this.queuedTest;
+      if (!request || !this.enabled() || !this.ctx || this.ctx.state !== "running") return;
+      if (this.host.now() > request.expires) {
+        this.queuedTest = void 0;
+        this.testStatus = "Test timed out. Tap Test again.";
+        return;
+      }
+      this.queuedTest = void 0;
+      this.testStatus = "Preparing sound test\u2026";
+      const c6 = this.ctx;
+      void this.load(request.kind).then((buffer) => {
+        if (request.token !== this.testGeneration || c6 !== this.ctx || !this.enabled() || this.preferences[request.kind] === 0) return;
+        if (this.host.now() > request.expires) {
+          this.testStatus = "Test timed out. Tap Test again.";
+          return;
+        }
+        if (!buffer) {
+          this.testStatus = "Sound file unavailable. Check Offline audio or reconnect.";
+          return;
+        }
+        if (c6.state !== "running") {
+          if (this.host.now() <= request.expires) {
+            this.queuedTest = request;
+            this.testStatus = "Audio interrupted. Tap Test again to resume.";
+          } else this.testStatus = "Test timed out. Tap Test again.";
+          return;
+        }
+        if (request.kind === "effects") this.play("success", true);
+        else this.previewAmbience();
+        this.testStatus = "Test sent to the audio output. If silent, check media volume, Silent mode and Bluetooth.";
+      }).catch(() => {
+        if (request.token === this.testGeneration) this.testStatus = "Sound test unavailable. Tap Restart audio.";
+      });
+    }
     update(prefs) {
       this.preferences = audioPreferences(prefs);
       this.applyGains();
-      if (!this.enabled()) this.stopVoices();
+      if (!this.enabled()) {
+        this.stopVoices();
+        this.queuedTest = void 0;
+        this.testGeneration++;
+        this.testStatus = "";
+      }
       this.sync();
     }
     setScene(scene) {
@@ -7822,15 +7963,21 @@
       this.sync();
     }
     setVisible(visible) {
-      if (this.visible === visible) return;
+      if (this.visible === visible) {
+        if (visible && this.resumed) this.activate("automatic");
+        return;
+      }
       this.visible = visible;
       if (!visible) {
         this.activity = 0;
         this.stopVoices();
+        this.queuedTest = void 0;
+        this.testGeneration++;
+        this.testStatus = "";
       }
       this.applyGains();
       this.sync();
-      if (visible && this.resumed) this.activate();
+      if (visible && this.resumed) this.activate("automatic");
     }
     setActivity(value) {
       const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -7916,29 +8063,41 @@
       if (!this.ctx || !this.buses) return;
       const canPlay = this.enabled() && this.ctx.state === "running";
       const wanted = canPlay && this.preferences.music > 0 ? this.musicAsset() : void 0;
-      if (wanted !== this.wantedMusic || wanted && !this.music && !this.buffers.has(wanted) && this.canRetry(wanted)) {
+      if (wanted !== this.wantedMusic || wanted && !this.music && this.musicPending === void 0 && this.canRetry(wanted)) {
         const previous = this.wantedMusic;
         this.wantedMusic = wanted;
         const token = ++this.musicGeneration;
         if (previous && this.music) this.musicPosition[previous] = (this.music.offset + this.ctx.currentTime - this.music.started) % this.music.duration;
         this.stopLoop(this.music);
         this.music = void 0;
-        if (wanted) void this.load(wanted).then((buffer) => {
-          if (buffer && token === this.musicGeneration && this.wantedMusic === wanted && this.enabled() && this.ctx?.state === "running")
-            this.music = this.loop(buffer, this.buses.music, this.musicPosition[wanted] ?? 0);
-        }).catch(() => {
-        });
+        this.musicPending = void 0;
+        if (wanted) {
+          this.musicPending = token;
+          void this.load(wanted).then((buffer) => {
+            if (buffer && token === this.musicGeneration && this.wantedMusic === wanted && this.enabled() && this.ctx?.state === "running")
+              this.music = this.loop(buffer, this.buses.music, this.musicPosition[wanted] ?? 0);
+          }).catch(() => {
+          }).finally(() => {
+            if (this.musicPending === token) this.musicPending = void 0;
+          });
+        }
       }
       const ambient = canPlay && this.scene === "factory" && this.preferences.ambience > 0;
-      if (ambient !== this.wantedAmbient || ambient && !this.ambient && !this.buffers.has("ambience") && this.canRetry("ambience")) {
+      if (ambient !== this.wantedAmbient || ambient && !this.ambient && this.ambientPending === void 0 && this.canRetry("ambience")) {
         this.wantedAmbient = ambient;
         const token = ++this.ambientGeneration;
         this.stopLoop(this.ambient);
         this.ambient = void 0;
-        if (ambient) void this.load("ambience").then((buffer) => {
-          if (buffer && token === this.ambientGeneration && this.wantedAmbient && this.enabled() && this.ctx?.state === "running") this.ambient = this.loop(buffer, this.ambienceGain);
-        }).catch(() => {
-        });
+        this.ambientPending = void 0;
+        if (ambient) {
+          this.ambientPending = token;
+          void this.load("ambience").then((buffer) => {
+            if (buffer && token === this.ambientGeneration && this.wantedAmbient && this.enabled() && this.ctx?.state === "running") this.ambient = this.loop(buffer, this.ambienceGain);
+          }).catch(() => {
+          }).finally(() => {
+            if (this.ambientPending === token) this.ambientPending = void 0;
+          });
+        }
       }
       if (canPlay && this.preferences.effects > 0) void this.load("effects");
     }
@@ -11306,7 +11465,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.15";
+  var version = "6.3.16";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -15002,14 +15161,38 @@
       return '<button type="button" class="music-track ' + (selected2 ? "chosen" : "") + '" data-a="musicTrack-' + t4.id + '" aria-pressed="' + selected2 + '"' + (locked ? " disabled" : "") + '><span class="music-track-name"><b>' + esc(t4.title) + "</b><small>" + esc(t4.description) + '</small></span><span class="music-track-status">' + (locked ? svg("star") + " " + t4.threshold : selected2 ? "\u2713 Selected" : "Select") + "</span></button>";
     }).join("") + "</div></section>";
   }
+  function renderAudioDiagnostics() {
+    const output = document.getElementById("audioEngineStatus");
+    if (!output) return;
+    const status = soundscape.status;
+    const engine = {
+      muted: "Sound disabled",
+      hidden: "Paused in background",
+      unavailable: "Audio engine unavailable",
+      waiting: "Waiting for a tap",
+      suspended: "Suspended \xB7 Tap Test or Restart audio",
+      interrupted: "Interrupted \xB7 Tap Restart audio",
+      closed: "Closed \xB7 Tap Restart audio",
+      running: "Running"
+    };
+    const names3 = { off: "Off", scheduled: "Playback scheduled", ready: "Ready", loading: "Loading\u2026", unavailable: "Unavailable", waiting: "Waiting" };
+    const text = "Engine: " + (engine[status.engine] ?? status.engine) + " \xB7 Music: " + names3[status.soundtrack] + " \xB7 Effects: " + names3[status.effects];
+    if (output.textContent !== text) output.textContent = text;
+    const test2 = document.getElementById("audioTestStatus");
+    if (test2 && test2.textContent !== status.test) {
+      test2.textContent = status.test;
+      test2.hidden = !status.test;
+    }
+  }
   function audioSettings() {
     const p4 = soundscape.preferences;
     const labels2 = { music: "Music", effects: "Sound effects", ambience: "Factory ambience" };
     const sliders = ["music", "effects", "ambience"].map((k) => '<label class="audio-control"><span><b>' + labels2[k] + '</b><output id="audio-value-' + k + '">' + p4[k] + '%</output></span><input aria-label="' + labels2[k] + '" type="range" min="0" max="100" step="1" value="' + p4[k] + '" data-audio="' + k + '"></label>').join("");
     show(
       "Audio settings",
-      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + "</div>" + factoryMusicPanel() + '<div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Volume and mute settings apply to all saved games on this device. Song selection and unlocks belong to each saved game.</p>' + (!soundscape.available ? '<p role="status">Audio is unavailable in this browser.</p>' : "") + '<section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>' + btn("audioDownload", "Download missing audio", "", "outline") + '</section><div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
+      '<div class="audio-master">' + btn("audioMute", svg(p4.muted ? "muted" : "volume") + "<span>Sound \xB7 " + (p4.muted ? "Off" : "On") + "</span>", "", "outline " + (p4.muted ? "" : "chosen")) + "</div>" + factoryMusicPanel() + '<div class="audio-mixer">' + sliders + '</div><div class="actions audio-preview">' + btn("audioPreviewEffects", "Test effects", "", "outline") + btn("audioPreviewAmbience", "Test ambience", "", "outline") + '</div><p class="lab-note">Sound starts after your first interaction. Ambience follows visible production and quiets when paused. Volume and mute settings apply to all saved games on this device. Song selection and unlocks belong to each saved game.</p><section class="audio-diagnostics"><h3>Audio status</h3><p id="audioEngineStatus" role="status"></p><p id="audioTestStatus" role="status" hidden></p>' + btn("audioRestart", "Restart audio", "", "outline") + '</section><section class="offline-audio"><h3>Offline audio</h3><p id="offlineAudioStatus" role="status"></p>' + btn("audioDownload", "Download missing audio", "", "outline") + '</section><div class="actions">' + btn("audioReset", "Reset audio defaults", "", "outline") + btn(home ? "close" : "settings", home ? "Done" : "Back to settings", "", "primary") + "</div>"
     );
+    renderAudioDiagnostics();
     renderOfflineAudio();
     void checkOfflineAudio(false);
   }
@@ -15018,6 +15201,7 @@
     writeAudioPreferences(audioStorage, soundscape.preferences);
     soundscape.activate();
     audioHeader();
+    renderAudioDiagnostics();
   }
   function settings() {
     if (home) {
@@ -15062,14 +15246,19 @@
       audioSettings();
       return;
     }
+    if (a2 === "audioRestart") {
+      soundscape.restart();
+      renderAudioDiagnostics();
+      return;
+    }
     if (a2 === "audioPreviewEffects") {
-      soundscape.activate();
-      soundscape.play("success", true);
+      soundscape.test("effects");
+      renderAudioDiagnostics();
       return;
     }
     if (a2 === "audioPreviewAmbience") {
-      soundscape.activate();
-      soundscape.previewAmbience();
+      soundscape.test("ambience");
+      renderAudioDiagnostics();
       return;
     }
     if (a2 === "achievements") {
@@ -15635,9 +15824,10 @@
     scaleUI();
   }
   var clickFromFloor = false;
-  for (const type of ["pointerdown", "pointerup", "click", "keydown"])
+  for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
     document.addEventListener(type, (e) => {
-      if (e.isTrusted && !document.hidden) soundscape.activate();
+      const kind = audioGesture(e);
+      if (kind && !document.hidden) soundscape.activate(kind);
     }, true);
   document.addEventListener("input", (e) => {
     const el = e.target;
@@ -15664,7 +15854,7 @@
     }
     if (b2 && !b2.disabled) {
       const action = b2.dataset.a || b2.id;
-      if (!["rotate", "turn", "remove", "confirmDeleteBlock", "undo", "redo", "rotateBlock", "audioMute", "audioReset", "audioPreviewEffects", "audioPreviewAmbience"].includes(action)) soundscape.play("click");
+      if (!["rotate", "turn", "remove", "confirmDeleteBlock", "undo", "redo", "rotateBlock", "audioMute", "audioReset", "audioPreviewEffects", "audioPreviewAmbience", "audioRestart"].includes(action)) soundscape.play("click");
       dispatch(action);
     }
     if (e.target === modal) {
@@ -16033,6 +16223,7 @@
     save();
   };
   window.addEventListener("pageshow", () => soundscape.setVisible(!document.hidden));
+  window.addEventListener("focus", () => soundscape.setVisible(!document.hidden));
   document.onvisibilitychange = () => {
     soundscape.setVisible(!document.hidden);
     if (document.hidden) {
@@ -16056,6 +16247,7 @@
     updateKeyboardPan(now, elapsed);
     if (now - lastDayCheck >= 1e3) {
       lastDayCheck = now;
+      renderAudioDiagnostics();
       const today = todayISO();
       if (expireDailyIfNeeded()) {
         displayedDay = today;

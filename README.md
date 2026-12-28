@@ -871,3 +871,7 @@ The original title and factory tracks remain available. Earn golden stars on dis
 ### 6.3.15 — Responsive order card
 
 Expanding or collapsing the order card and resizing or rotating the viewport use a stable, block-flow card with a flex title/counter row. The expanded title uses the full card width instead of sharing grid cells with its metadata or goal. Layout-only transitions preserve live progress, batch controls and the independent portrait/short-landscape preferences.
+
+### 6.3.16 — Audio recovery
+
+Touch-down no longer starts a pending Web Audio resume on mobile. Trusted releases and clicks can retry unresolved resume requests; context state changes reconcile paused or interrupted loops, including when a previously decoded track has not started. Explicit sound tests wait for the engine and report loading failures instead of being silently dropped. Settings → Audio shows engine/asset status and offers Restart audio to recreate the graph without resetting the mixer, selected track, rewards or game. The device's system volume, Silent mode and audio routing remain under user control. An independent audio cache preserves unchanged downloaded sound files across game updates; the playable shell stays independent of audio.
