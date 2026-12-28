@@ -982,3 +982,20 @@ in `capacity637-tests.ts`.
   `distinction639-tests.ts` at two phase offsets. The actual Intersection
   circuit from the reported issue is covered by `batch639-tests.ts`,
   including certification of the corrected circuit at two source cadences.
+
+### 6.3.19.1 — Coherent machine inspector
+
+- The operand rows display the inputs consumed by the same recorded
+  calculation as the result, never a mixture with the newer inlet queue.
+  Waiting inputs appear separately; an identical complete waiting set is
+  summarized to keep the inspector compact. A failed operation or a filter
+  discard displays **No output**, rather than a stale result.
+- Dual and pipeline processors preserve coherent per-calculation snapshots;
+  pipeline results are labelled calculated, since their release may still
+  be pending. Buffered transport explicitly distinguishes acceptance from
+  release. Simulation, certification, quotas, save format and scoring are
+  unchanged. The new inspector metadata is held only by live factories.
+- Regression tests reproduce a Tester that has just compared 1 with 1,
+  while 1 and 0 are already waiting. They also cover zero divisors after a
+  successful operation, filter rejection, dual outputs, overlapping pipeline
+  jobs and identical headless certification results.

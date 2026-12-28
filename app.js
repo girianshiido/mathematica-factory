@@ -1,5 +1,20 @@
 "use strict";
 (() => {
+  // src/machine-reading.ts
+  function machineReading(n5, ports) {
+    const calculation = n5.calculation;
+    const previous = calculation?.inputs ?? n5.receivedPorts;
+    return {
+      inputs: ports.map((d) => previous?.get(d)),
+      waiting: ports.map((d) => n5.input.get(d)),
+      result: calculation ? calculation.result : n5.last,
+      outputs: calculation ? calculation.outputs : n5.lastOutputs,
+      error: calculation?.error,
+      note: calculation?.note,
+      attempted: !!calculation || !!previous?.size || !!n5.last
+    };
+  }
+
   // src/pilot-capacity637-pars.ts
   var capacityPars637 = { "16": { "q": [30, 20], "reserve": [45, 20], "machines": 30, "compact": 85, "sources": 9 }, "17": { "q": [30, 20, 20], "reserve": [40, 20, 20], "machines": 48, "compact": 582, "sources": 9 }, "18": { "q": [30, 30, 20], "reserve": [30, 30, 30], "machines": 49, "compact": 594, "sources": 17 }, "19": { "q": [30, 30, 20, 20], "reserve": [30, 30, 20, 30], "machines": 51, "compact": 777, "sources": 6 }, "20": { "q": [30, 30, 30, 20, 20], "reserve": [30, 30, 30, 30, 20], "machines": 85, "compact": 1055, "sources": 10 }, "21": { "q": [45, 30, 30, 30, 30], "reserve": [45, 30, 30, 40, 30], "machines": 107, "compact": 1509, "sources": 13 }, "22": { "q": [45, 30, 30, 30, 30, 20, 20], "reserve": [45, 30, 30, 30, 40, 20, 20], "machines": 147, "compact": 2224, "sources": 39 }, "23": { "q": [45, 45, 30, 30, 30, 30, 30, 20], "reserve": [45, 45, 30, 30, 40, 30, 30, 20], "machines": 173, "compact": 2507, "sources": 27 }, "48": { "q": [15, 30], "reserve": [15, 40], "machines": 19, "compact": 231, "sources": 4 }, "49": { "q": [30, 30, 15], "reserve": [30, 40, 15], "machines": 28, "compact": 336, "sources": 6 }, "50": { "q": [30, 30, 15, 15], "reserve": [30, 30, 15, 25], "machines": 31, "compact": 410, "sources": 5 }, "51": { "q": [30, 30, 30, 30], "reserve": [30, 30, 30, 40], "machines": 34, "compact": 410, "sources": 14 }, "52": { "q": [30, 30, 30, 30, 15], "reserve": [30, 30, 30, 40, 15], "machines": 41, "compact": 479, "sources": 16 }, "53": { "q": [30, 30, 30, 30, 15, 15], "reserve": [30, 30, 30, 30, 15, 25], "machines": 48, "compact": 618, "sources": 16 }, "54": { "q": [45, 30, 30, 30, 30, 30], "reserve": [45, 30, 30, 30, 30, 40], "machines": 76, "compact": 1095, "sources": 10 }, "55": { "q": [45, 45, 30, 30, 30, 30, 15, 15], "reserve": [45, 45, 30, 30, 30, 30, 15, 25], "machines": 90, "compact": 1557, "sources": 12 }, "80": { "q": [15, 30], "reserve": [15, 40], "machines": 20, "compact": 273, "sources": 6 }, "81": { "q": [40, 30], "reserve": [50, 30], "machines": 30, "compact": 462, "sources": 6 }, "82": { "q": [40, 30, 15], "reserve": [50, 30, 15], "machines": 33, "compact": 517, "sources": 6 }, "83": { "q": [40, 30, 30, 15], "reserve": [40, 30, 30, 25], "machines": 46, "compact": 751, "sources": 8 }, "84": { "q": [45, 30, 30, 30], "reserve": [45, 30, 30, 45], "machines": 49, "compact": 751, "sources": 8 }, "85": { "q": [45, 30, 30, 30, 15, 15], "reserve": [45, 30, 30, 30, 15, 25], "machines": 67, "compact": 1002, "sources": 11 }, "86": { "q": [45, 30, 30, 45, 15, 15, 15], "reserve": [45, 30, 30, 45, 15, 15, 25], "machines": 86, "compact": 1884, "sources": 12 }, "87": { "q": [45, 30, 30, 45, 30, 30, 15, 15], "reserve": [45, 30, 30, 45, 30, 40, 15, 15], "machines": 107, "compact": 2177, "sources": 26 }, "112": { "q": [30, 15], "reserve": [40, 15], "machines": 14, "compact": 156, "sources": 5 }, "113": { "q": [30, 30, 15], "reserve": [30, 30, 25], "machines": 23, "compact": 261, "sources": 6 }, "114": { "q": [30, 30, 30], "reserve": [30, 30, 40], "machines": 25, "compact": 292, "sources": 8 }, "115": { "q": [30, 30, 30, 15], "reserve": [30, 30, 30, 25], "machines": 33, "compact": 485, "sources": 7 }, "116": { "q": [30, 30, 30, 30, 15], "reserve": [30, 30, 30, 40, 15], "machines": 57, "compact": 808, "sources": 16 }, "117": { "q": [30, 30, 30, 30, 15, 15], "reserve": [30, 30, 30, 40, 15, 15], "machines": 61, "compact": 955, "sources": 20 }, "118": { "q": [30, 30, 30, 30, 30, 30], "reserve": [30, 30, 30, 30, 30, 40], "machines": 76, "compact": 1056, "sources": 28 }, "119": { "q": [30, 30, 30, 30, 30, 30, 15, 15], "reserve": [30, 30, 30, 30, 30, 40, 15, 15], "machines": 106, "compact": 1740, "sources": 38 }, "144": { "q": [15, 30], "reserve": [25, 30], "machines": 23, "compact": 275, "sources": 5 }, "145": { "q": [30, 30, 15], "reserve": [30, 40, 15], "machines": 25, "compact": 422, "sources": 6 }, "146": { "q": [30, 30, 15, 15], "reserve": [30, 40, 15, 15], "machines": 27, "compact": 492, "sources": 6 }, "147": { "q": [30, 30, 15, 15, 15], "reserve": [30, 40, 15, 15, 15], "machines": 36, "compact": 622, "sources": 8 }, "148": { "q": [45, 30, 15, 30, 30], "reserve": [45, 30, 15, 30, 40], "machines": 65, "compact": 1030, "sources": 13 }, "149": { "q": [45, 30, 30, 30, 30, 15], "reserve": [45, 30, 30, 30, 30, 25], "machines": 85, "compact": 1381, "sources": 14 }, "150": { "q": [45, 45, 30, 30, 30, 15, 15], "reserve": [45, 45, 30, 30, 30, 15, 25], "machines": 110, "compact": 1615, "sources": 19 }, "151": { "q": [45, 45, 30, 30, 30, 30, 30, 15], "reserve": [45, 45, 30, 30, 30, 30, 40, 15], "machines": 115, "compact": 2078, "sources": 15 } };
 
@@ -5935,6 +5950,7 @@
           if (ports2.length === l2 && ports2.every((d) => n5.input.has(d)) && queue.length + n5.out.size < 2 && (!siteCycle || n5.tick === void 0 || this.time - n5.tick >= siteCycle)) {
             const args2 = ports2.map((d) => n5.input.get(d));
             if (!this.headless) n5.receivedPorts = new Map(n5.input);
+            const calculation2 = this.headless ? void 0 : n5.calculation = { inputs: n5.receivedPorts };
             n5.input.clear();
             n5.tick = this.time;
             n5.err = void 0;
@@ -5943,8 +5959,10 @@
               if (batch) v3 = batch.trace(v3, args2);
               if (this.freight?.spec.revision) v3 = this.freight.trace(v3, args2);
               queue.push({ v: v3, ready: this.time + processingTicks(n5, this.mission, args2) - 1 });
+              if (calculation2) calculation2.result = v3;
             } catch (e) {
               n5.err = e.message;
+              if (calculation2) calculation2.error = n5.err;
               batch?.recordFault(n5, args2, n5.err, this.time);
             }
             release();
@@ -6058,8 +6076,11 @@
             selected2 = flag(command) ? a3 : b3;
           } catch (e) {
             n5.input.delete(c6);
-            if (!this.headless) n5.receivedPorts = /* @__PURE__ */ new Map([[c6, command]]);
             n5.err = e.message;
+            if (!this.headless) {
+              n5.receivedPorts = /* @__PURE__ */ new Map([[c6, command]]);
+              n5.calculation = { inputs: n5.receivedPorts, error: n5.err };
+            }
             n5.tick = this.time;
             batch?.recordFault(n5, [command], n5.err, this.time);
             continue;
@@ -6078,6 +6099,7 @@
           n5.out.set(n5.dir, v3);
           n5.last = v3;
           n5.tick = this.time;
+          if (!this.headless) n5.calculation = { inputs: n5.receivedPorts, result: v3 };
           continue;
         }
         const ports = n5.inlets, l = n5.arityCount;
@@ -6107,6 +6129,7 @@
           n5.readyAt = duration > 1 ? this.time + duration - 1 : void 0;
         }
         if (!this.headless && ports.length) n5.receivedPorts = new Map(n5.input);
+        const calculation = !this.headless && ports.length && n5.id !== "hub" ? n5.calculation = { inputs: n5.receivedPorts } : void 0;
         n5.input.clear();
         n5.err = void 0;
         n5.tick = this.time;
@@ -6143,6 +6166,10 @@
             n5.last = pair2[0];
             n5.lastOutputs = /* @__PURE__ */ new Map([[n5.dir, pair2[0]], [(n5.dir + 1) % 4, pair2[1]]]);
             for (const [d, v4] of n5.lastOutputs) n5.out.set(d, v4);
+            if (calculation) {
+              calculation.result = pair2[0];
+              calculation.outputs = n5.lastOutputs;
+            }
             continue;
           }
           let v3 = a2;
@@ -6161,7 +6188,10 @@
           } else if (n5.id === "delta") {
             const prev = n5.previous;
             n5.previous = a2;
-            if (!prev) continue;
+            if (!prev) {
+              if (calculation) calculation.note = "First input stored";
+              continue;
+            }
             v3 = op("sub", a2, prev);
           } else if (n5.id === "rec") {
             const seq7 = n5.seq ??= [];
@@ -6176,6 +6206,7 @@
             v3 = batch ? batch.trace(a2, args) : a2;
             n5.last = v3;
             n5.out.set(side, v3);
+            if (calculation) calculation.result = v3;
             continue;
           } else if (n5.id === "constant") v3 = calculateConstant(n5, a2);
           else if (n5.id === "counter") v3 = counterValue(n5.sent = (n5.sent ?? 0) + 1);
@@ -6189,7 +6220,10 @@
               }
             }
           } else if (n5.id === "filter") {
-            if (!accept(a2, n5.mode || 0)) continue;
+            if (!accept(a2, n5.mode || 0)) {
+              if (calculation) calculation.note = "Discarded by filter";
+              continue;
+            }
           } else if (n5.id === "sum") v3 = n5.acc = n5.acc ? (n5.mode ? mul : add)(n5.acc, a2) : a2;
           else if (n5.id !== "split" && n5.id !== "register") {
             if (!batch && n5.memoA === a2 && n5.memoB === b2 && n5.memoValue) v3 = n5.memoValue;
@@ -6205,9 +6239,11 @@
           if (batch && args.length && !["belt", "split", "tunnelIn", "tunnelOut"].includes(n5.id)) v3 = batch.trace(v3, args);
           if (this.freight?.spec.revision && args.length && !["split", "filter", "register"].includes(n5.id)) v3 = this.freight.trace(v3, args);
           n5.last = v3;
+          if (calculation) calculation.result = v3;
           for (const d of n5.activeExits) n5.out.set(d, v3);
         } catch (e) {
           n5.err = e.message;
+          if (calculation) calculation.error = n5.err;
           batch?.recordFault(n5, args, n5.err, this.time);
         }
       }
@@ -11647,7 +11683,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.19";
+  var version = "6.3.19.1";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -14147,28 +14183,32 @@
     const dualPorts = dualArity(n5) === 1 ? [(n5.dir + 2) % 4] : [(n5.dir + 3) % 4, (n5.dir + 2) % 4];
     if (n5.flip) dualPorts.reverse();
     const displayPorts = dual ? dualPorts : onSwitch ? [(n5.dir + 2) % 4, (n5.dir + 3) % 4] : onSelector ? [(n5.dir + 3) % 4, (n5.dir + 2) % 4, (n5.dir + 1) % 4] : a2;
-    const inputs = displayPorts.map((d) => n5.input.get(d) ?? n5.receivedPorts?.get(d));
-    const arrayMode = [...inputs, n5.last, ...n5.received ?? [], ...n5.lastOutputs?.values() ?? []].some((v3) => v3?.k === "m" || v3?.k === "row");
-    const line = (caption, value, result = false) => '<div class="reading' + (result ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
-    const ports = inputs.map(
-      (v3, i3) => line(
-        (onSwitch ? i3 === 0 ? "Data" : "C" : String.fromCharCode(65 + i3)) + " \xB7 " + sides2[displayPorts[i3]],
-        v3 ? notation(v3, true) : "\u2026"
-      )
-    ).join("");
+    const reading = machineReading(n5, displayPorts), { inputs, waiting, result, outputs } = reading;
+    const queued = n5.id === "buffer" || n5.id === "delay";
+    const pipeline = n5.id === "pipeline";
+    const arrayMode = [...inputs, ...waiting, result, ...n5.received ?? [], ...outputs?.values() ?? []].some((v3) => v3?.k === "m" || v3?.k === "row");
+    const line = (caption, value, result2 = false) => '<div class="reading' + (result2 ? " result" : "") + '"><span>' + caption + '</span><span class="reading-value">' + value + "</span></div>";
+    const portLabel = (i3) => (onSwitch ? i3 === 0 ? "Data" : "C" : String.fromCharCode(65 + i3)) + " \xB7 " + sides2[displayPorts[i3]];
+    const rows2 = (values) => values.map((v3, i3) => line(portLabel(i3), v3 ? notation(v3, true) : "\u2014")).join("");
+    const heading = (label2) => '<div class="inspect-reading-heading">' + label2 + "</div>";
+    const ports = rows2(inputs);
+    const allSame = waiting.length > 0 && waiting.every((v3, i3) => !!v3 && !!inputs[i3] && eq(v3, inputs[i3]));
+    const nextInputs = waiting.some((v3) => !!v3) ? '<div class="inspect-waiting">' + heading(allSame ? "Waiting inputs \xB7 same values" : "Waiting inputs \xB7 next operation") + (allSame ? "" : rows2(waiting)) + "</div>" : "";
+    const noResult = reading.error || reading.note ? "No output" : "\u2014";
+    const outputValue = result ? notation(result, true) : noResult;
     const summary = mux && !a2.includes((n5.dir + 1) % 4) ? "Connect condition C" : mux && !a2.some((d) => d === (n5.dir + 3) % 4 || d === (n5.dir + 2) % 4) ? "Connect input A or B" : !mux && l > a2.length ? "Connect " + (l - a2.length) + " more input(s)" : n5.id === "hub" ? n5.received?.map(
       (v3, i3) => line("Received" + (l > 1 ? " " + String.fromCharCode(65 + i3) : ""), notation(v3, true), true)
     ).join("") || "Waiting for delivery" : dual ? dualModes[n5.mode ?? 0].marks.map((mark, i3) => {
-      const d = (n5.dir + i3) % 4, v3 = n5.lastOutputs?.get(d);
-      return line(mark + " \u2192 " + sides2[d], v3 ? notation(v3, true) : "\u2014", true);
-    }).join("") : line("Output", n5.last ? notation(n5.last, true) : "\u2014", true);
+      const d = (n5.dir + i3) % 4, v3 = outputs?.get(d);
+      return line(mark + " \u2192 " + sides2[d], v3 ? notation(v3, true) : noResult, true);
+    }).join("") : line(pipeline ? "Calculated result" : queued ? "Last released" : "Output", outputValue, true);
     const extra = mux ? line("Selection", "C=1 \u2192 A \xB7 C=0 \u2192 B") : n5.id === "constant" ? line("Formula", esc(constantFormula(n5))) : onSwitch ? line("C=1 \u2192 " + sides2[n5.dir] + " \xB7 C=0 \u2192 " + sides2[(n5.dir + 1) % 4], "") : n5.id === "pipeline" ? line("Machining slots", (n5.queue?.length ?? 0) + n5.out.size + " / 2") + line("Operation", pipelineModes[n5.mode ?? 0].name) + (n5.queue?.length ? line("Next result", Math.max(0, n5.queue[0].ready - sim.time) + " tick(s)") : "") : n5.id === "buffer" || n5.id === "delay" ? line("Queued", String(n5.queue?.length ?? 0)) : n5.id === "counter" ? line("Items counted", String(n5.sent ?? 0)) : ["tunnelIn", "tunnelOut"].includes(n5.id) ? line("Partner", sim.tunnelPartner(n5) ? "(" + sim.tunnelPartner(n5).x + ", " + sim.tunnelPartner(n5).y + ")" : "Not connected") : n5.id === "distributor" ? line("Routing", "Strict round-robin") + (n5.activeExits?.length ?? 0 ? n5.activeExits.map((d, i3) => line("Outlet " + (i3 + 1), sides2[d])).join("") : line("Outlets", "Not connected")) : n5.id === "overflow" ? line("Routing", "Forward first") : n5.id === "priorityMerger" ? line("Routing", "Rear input first") : "";
     const ordered2 = n5.id === "hub" ? mission.lanes?.[n5.lane ?? 0]?.cycle : void 0;
     const next = ordered2 ? line("Next term \xB7 n = " + ((n5.sent ?? 0) + 1), notation(ordered2[(n5.sent ?? 0) % ordered2.length], true)) : "";
     const busy = n5.readyAt !== void 0 && sim.time < n5.readyAt;
-    const cycle = processingTicks(n5, mission, inputs.filter((v3) => !!v3));
-    const status = n5.err || (busy ? "Processing \xB7 " + (n5.readyAt - sim.time) + " tick(s) remaining" : n5.out.size ? "Output blocked" : "");
-    const html = (n5.id === "hub" && arrayMode && n5.received && l === a2.length ? "" : ports) + summary + extra + next + (mission.processing && !["src", "hub", "feed", "belt", "cross", "tunnelIn", "tunnelOut"].includes(n5.id) ? line("Cycle", cycle + " tick" + (cycle === 1 ? "" : "s")) : "") + (n5.id === "hub" && mission.lanes?.[n5.lane ?? 0] && !mission.task ? line("D" + ((n5.lane ?? 0) + 1) + " needs", goalHTML(mission.lanes[n5.lane ?? 0], true)) : "") + plot(n5.last) + (status ? '<div class="reading-status' + (n5.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
+    const cycle = processingTicks(n5, mission, (reading.attempted ? inputs : waiting).filter((v3) => !!v3));
+    const status = (n5.err === reading.error ? void 0 : n5.err) || (!n5.err && busy ? "Processing \xB7 " + (n5.readyAt - sim.time) + " tick(s) remaining" : !n5.err && n5.out.size ? "Output blocked" : "");
+    const html = (displayPorts.length ? heading(queued ? "Last accepted input" : pipeline ? "Last calculation" : n5.id === "hub" ? "Last delivery" : "Last operation") : "") + (n5.id === "hub" && arrayMode && n5.received && l === a2.length ? "" : ports) + summary + (reading.note ? '<div class="reading-status">' + esc(reading.note) + "</div>" : "") + (reading.error ? '<div class="reading-status error">' + esc(reading.error) + "</div>" : "") + nextInputs + extra + next + (mission.processing && !["src", "hub", "feed", "belt", "cross", "tunnelIn", "tunnelOut"].includes(n5.id) ? line("Cycle", cycle + " tick" + (cycle === 1 ? "" : "s")) : "") + (n5.id === "hub" && mission.lanes?.[n5.lane ?? 0] && !mission.task ? line("D" + ((n5.lane ?? 0) + 1) + " needs", goalHTML(mission.lanes[n5.lane ?? 0], true)) : "") + plot(result) + (status ? '<div class="reading-status' + (n5.err ? " error" : "") + '">' + esc(status) + "</div>" : "");
     if (current.dataset.last !== html) {
       current.innerHTML = html;
       current.dataset.last = html;

@@ -374,6 +374,9 @@ export type Cell = {
 export function beltInlet(n: Pick<Cell,'dir'|'mode'>) {
   return n.mode===1 ? (n.dir+2)%4 : n.mode===2 ? (n.dir+3)%4 : n.mode===3 ? (n.dir+1)%4 : undefined;
 }
+// UI-only record of one atomic attempt. Do not mix the next queued
+// operands or an older successful output into a failed calculation.
+export type CalculationReading={inputs:Map<number,V>;result?:V;outputs?:Map<number,V>;note?:string;error?:string};
 export type Node = Cell & {
   inlets: number[];
   exits: number[];
@@ -385,6 +388,7 @@ export type Node = Cell & {
   acc?: V;
   received?: V[];
   receivedPorts?: Map<number, V>;
+  calculation?: CalculationReading;
   tick?: number;
   readyAt?:number;
   previous?: V;
@@ -577,13 +581,16 @@ export class Factory {
         const siteCycle=this.freight?.spec.cycle;
         if(ports.length===l&&ports.every(d=>n.input.has(d))&&queue.length+n.out.size<2&&(!siteCycle||n.tick===undefined||this.time-n.tick>=siteCycle)){
           const args=ports.map(d=>n.input.get(d)!);
-          if(!this.headless)n.receivedPorts=new Map(n.input);n.input.clear();n.tick=this.time;n.err=undefined;
+          if(!this.headless)n.receivedPorts=new Map(n.input);
+          const calculation:CalculationReading|undefined=this.headless?undefined:(n.calculation={inputs:n.receivedPorts!});
+          n.input.clear();n.tick=this.time;n.err=undefined;
           try{
             let v=calculatePipeline(n,args[0],args[1]);
             if(batch)v=batch.trace(v,args);
             if(this.freight?.spec.revision)v=this.freight.trace(v,args);
             queue.push({v,ready:this.time+processingTicks(n,this.mission,args)-1});
-          }catch(e){n.err=(e as Error).message;batch?.recordFault(n,args,n.err,this.time);}
+            if(calculation)calculation.result=v;
+          }catch(e){n.err=(e as Error).message;if(calculation)calculation.error=n.err;batch?.recordFault(n,args,n.err,this.time);}
           release();
         }
         continue;
@@ -663,7 +670,9 @@ export class Factory {
         if(this.freight?.spec.cycle&&n.tick!==undefined&&this.time-n.tick<this.freight.spec.cycle)continue;
         let selected:number;
         try{selected=flag(command)?a:b;}
-        catch(e){n.input.delete(c);if(!this.headless)n.receivedPorts=new Map([[c,command]]);n.err=(e as Error).message;n.tick=this.time;batch?.recordFault(n,[command],n.err,this.time);continue;}
+        catch(e){n.input.delete(c);n.err=(e as Error).message;
+          if(!this.headless){n.receivedPorts=new Map([[c,command]]);n.calculation={inputs:n.receivedPorts,error:n.err};}
+          n.tick=this.time;batch?.recordFault(n,[command],n.err,this.time);continue;}
         if(!n.inlets.includes(selected)){n.err='Connect selected input '+(selected===a?'A':'B');continue;}
         n.err=undefined;
         const item=n.input.get(selected);if(!item)continue;
@@ -675,6 +684,7 @@ export class Factory {
         // selected shipment's identity, because the command is not cargo.
         const v=batch?batch.trace(item,[item,command]):item;
         n.out.set(n.dir,v);n.last=v;n.tick=this.time;
+        if(!this.headless)n.calculation={inputs:n.receivedPorts!,result:v};
         continue;
       }
       const ports = n.inlets,
@@ -694,6 +704,7 @@ export class Factory {
       const args = ports.map((d) => n.input.get(d)!);
       if(this.mission.processing){const duration=processingTicks(n,this.mission,args);n.readyAt=duration>1?this.time+duration-1:undefined;}
       if (!this.headless&&ports.length) n.receivedPorts = new Map(n.input);
+      const calculation:CalculationReading|undefined=!this.headless&&ports.length&&n.id!=='hub'?(n.calculation={inputs:n.receivedPorts!}):undefined;
       n.input.clear();
       n.err = undefined;
       n.tick = this.time;
@@ -731,6 +742,7 @@ export class Factory {
           const pair=calculateDual(n,a,b).map(v=>batch?batch.trace(v,args):this.freight?.spec.revision?this.freight.trace(v,args):v);
           n.last=pair[0];n.lastOutputs=new Map([[n.dir,pair[0]],[(n.dir+1)%4,pair[1]]]);
           for(const [d,v] of n.lastOutputs)n.out.set(d,v);
+          if(calculation){calculation.result=pair[0];calculation.outputs=n.lastOutputs;}
           continue;
         }
         let v = a;
@@ -746,7 +758,7 @@ export class Factory {
         } else if (n.id === 'delta') {
           const prev = n.previous;
           n.previous = a;
-          if (!prev) continue;
+          if (!prev) {if(calculation)calculation.note='First input stored';continue;}
           v = op('sub', a, prev);
         } else if (n.id === 'rec') {
           const seq = (n.seq ??= []);
@@ -760,6 +772,7 @@ export class Factory {
           const side=flag(b)?n.dir:(n.dir+1)%4;
           v=batch?batch.trace(a,args):a;
           n.last=v;n.out.set(side,v);
+          if(calculation)calculation.result=v;
           continue;
         }
         else if(n.id==='constant')v=calculateConstant(n,a);
@@ -769,7 +782,7 @@ export class Factory {
           else {for (const k of n.program || ['sq']) v = op(k, v);
             if(!batch){n.memoA=a;n.memoValue=v;}}
         } else if (n.id === 'filter') {
-          if (!accept(a, n.mode || 0)) continue;
+          if (!accept(a, n.mode || 0)) {if(calculation)calculation.note='Discarded by filter';continue;}
         } else if (n.id === 'sum') v = n.acc = n.acc ? (n.mode ? mul : add)(n.acc, a) : a;
         else if (n.id!=='split'&&n.id!=='register') {
           if(!batch&&n.memoA===a&&n.memoB===b&&n.memoValue)v=n.memoValue;
@@ -778,9 +791,11 @@ export class Factory {
         if (batch && args.length && !['belt','split','tunnelIn','tunnelOut'].includes(n.id)) v = batch.trace(v, args);
         if(this.freight?.spec.revision&&args.length&&!['split','filter','register'].includes(n.id))v=this.freight.trace(v,args);
         n.last = v;
+        if(calculation)calculation.result=v;
         for (const d of n.activeExits!) n.out.set(d,v);
       } catch (e) {
         n.err = (e as Error).message;
+        if(calculation)calculation.error=n.err;
         batch?.recordFault(n,args,n.err,this.time);
       }
     }

@@ -1,3 +1,4 @@
+import {machineReading} from './machine-reading';
 import {isCapacityPilot,preCapacityRegime} from './pilot-capacity637';
 import {factoryTracks,reconcileMusic,selectSong,audioAssetCount,type Song,type MusicRewardSave} from './music-rewards';
 import {labEntry,labEntries,labGroups,labGroupOf,labGroupEntries,labHasWork,labResume,labGroupSection,nextUnfinishedLab} from './lab-navigation';
@@ -51,7 +52,7 @@ import { campaign5, campaign5Key, campaign5Floor, activeOrderKey, activeMission,
 import {goldenStar, recordOf, currentRecordOf, campaignScores, currentScores, visibleOrder, regrade, scoreVersion, type ScoreSummary, type Result } from './scoring';
 import { progressOf, grade, rating, twoStar, orderKey } from './contracts';
 import { notation, arrayFrame, plot } from './notation';
-import { type V, type Kind, make, q, str, source as simSource } from './math';
+import { type V, type Kind, make, q, str, eq, source as simSource } from './math';
 import {
   type Cell,
   type Mission,
@@ -175,7 +176,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.19';
+const version = '6.3.19.1';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -3015,8 +3016,10 @@ function live() {
   const dual=n.id==='dual';
   const dualPorts=dualArity(n)===1?[(n.dir+2)%4]:[(n.dir+3)%4,(n.dir+2)%4];if(n.flip)dualPorts.reverse();
   const displayPorts=dual?dualPorts:onSwitch?[(n.dir+2)%4,(n.dir+3)%4]:onSelector?[(n.dir+3)%4,(n.dir+2)%4,(n.dir+1)%4]:a;
-  const inputs = displayPorts.map((d) => n.input.get(d) ?? n.receivedPorts?.get(d));
-  const arrayMode = [...inputs, n.last, ...(n.received ?? []),...(n.lastOutputs?.values()??[])].some((v) => v?.k === 'm' || v?.k === 'row');
+  const reading=machineReading(n,displayPorts),{inputs,waiting,result,outputs}=reading;
+  const queued=n.id==='buffer'||n.id==='delay';
+  const pipeline=n.id==='pipeline';
+  const arrayMode = [...inputs,...waiting,result,...(n.received??[]),...(outputs?.values()??[])].some(v=>v?.k==='m'||v?.k==='row');
   const line = (caption: string, value: string, result = false) =>
     '<div class="reading' +
     (result ? ' result' : '') +
@@ -3025,14 +3028,14 @@ function live() {
     '</span><span class="reading-value">' +
     value +
     '</span></div>';
-  const ports = inputs
-    .map((v, i) =>
-      line(
-        (onSwitch?(i===0?'Data':'C'):String.fromCharCode(65+i))+' · '+sides[displayPorts[i]],
-        v ? notation(v, true) : '…',
-      ),
-    )
-    .join('');
+  const portLabel=(i:number)=>(onSwitch?(i===0?'Data':'C'):String.fromCharCode(65+i))+' · '+sides[displayPorts[i]];
+  const rows=(values:(V|undefined)[])=>values.map((v,i)=>line(portLabel(i),v?notation(v,true):'—')).join('');
+  const heading=(label:string)=>'<div class="inspect-reading-heading">'+label+'</div>';
+  const ports=rows(inputs);
+  const allSame=waiting.length>0&&waiting.every((v,i)=>!!v&&!!inputs[i]&&eq(v,inputs[i]!));
+  const nextInputs=waiting.some(v=>!!v)?'<div class="inspect-waiting">'+heading(allSame?'Waiting inputs · same values':'Waiting inputs · next operation')+(allSame?'':rows(waiting))+'</div>':'';
+  const noResult=reading.error||reading.note?'No output':'—';
+  const outputValue=result?notation(result,true):noResult;
   const summary =
     mux&&!a.includes((n.dir+1)%4)?'Connect condition C':mux&&!a.some(d=>d===(n.dir+3)%4||d===(n.dir+2)%4)?'Connect input A or B':!mux&&l > a.length
       ? 'Connect ' + (l - a.length) + ' more input(s)'
@@ -3043,9 +3046,9 @@ function live() {
             )
             .join('') || 'Waiting for delivery'
         : dual?dualModes[n.mode??0].marks.map((mark,i)=>{
-          const d=(n.dir+i)%4,v=n.lastOutputs?.get(d);
-          return line(mark+' → '+sides[d],v?notation(v,true):'—',true);
-        }).join(''):line('Output', n.last ? notation(n.last, true) : '—', true);
+          const d=(n.dir+i)%4,v=outputs?.get(d);
+          return line(mark+' → '+sides[d],v?notation(v,true):noResult,true);
+        }).join(''):line(pipeline?'Calculated result':queued?'Last released':'Output',outputValue,true);
   const extra = mux?line('Selection','C=1 → A · C=0 → B'):n.id==='constant'?line('Formula',esc(constantFormula(n))):onSwitch ? line('C=1 → '+sides[n.dir]+' · C=0 → '+sides[(n.dir+1)%4], '') :
     n.id==='pipeline'?line('Machining slots',((n.queue?.length??0)+n.out.size)+' / 2')+line('Operation',pipelineModes[n.mode??0].name)+(n.queue?.length?line('Next result',Math.max(0,n.queue[0].ready-sim.time)+' tick(s)'):''):n.id==='buffer'||n.id==='delay'?line('Queued',String(n.queue?.length??0)):
     n.id==='counter'?line('Items counted',String(n.sent??0)):
@@ -3056,13 +3059,17 @@ function live() {
   const ordered=n.id==='hub'?mission.lanes?.[n.lane??0]?.cycle:undefined;
   const next=ordered?line('Next term · n = '+((n.sent??0)+1),notation(ordered[(n.sent??0)%ordered.length],true)):'';
   const busy=n.readyAt!==undefined&&sim.time<n.readyAt;
-  const cycle=processingTicks(n,mission,inputs.filter((v):v is V=>!!v));
-  const status = n.err || (busy?'Processing · '+(n.readyAt!-sim.time)+' tick(s) remaining':n.out.size ? 'Output blocked' : '');
+  const cycle=processingTicks(n,mission,(reading.attempted?inputs:waiting).filter((v):v is V=>!!v));
+  const status = (n.err===reading.error?undefined:n.err) || (!n.err&&busy?'Processing · '+(n.readyAt!-sim.time)+' tick(s) remaining':!n.err&&n.out.size ? 'Output blocked' : '');
   const html =
+    (displayPorts.length?heading(queued?'Last accepted input':pipeline?'Last calculation':n.id==='hub'?'Last delivery':'Last operation'):'')+
     (n.id === 'hub' && arrayMode && n.received && l === a.length ? '' : ports) +
-    summary + extra + next + (mission.processing&&!['src','hub','feed','belt','cross','tunnelIn','tunnelOut'].includes(n.id)?line('Cycle',cycle+' tick'+(cycle===1?'':'s')):'') +
+    summary+
+    (reading.note?'<div class="reading-status">'+esc(reading.note)+'</div>':'')+
+    (reading.error?'<div class="reading-status error">'+esc(reading.error)+'</div>':'')+
+    nextInputs+extra + next + (mission.processing&&!['src','hub','feed','belt','cross','tunnelIn','tunnelOut'].includes(n.id)?line('Cycle',cycle+' tick'+(cycle===1?'':'s')):'') +
     (n.id==='hub'&&mission.lanes?.[n.lane??0]&&!mission.task?line('D'+((n.lane??0)+1)+' needs',goalHTML(mission.lanes[n.lane??0],true)): '')+
-    plot(n.last) +
+    plot(result) +
     (status ? '<div class="reading-status' + (n.err ? ' error' : '') + '">' + esc(status) + '</div>' : '');
   // Do not replace a button under a finger as the next delivery comes in.
   if (current.dataset.last !== html) {

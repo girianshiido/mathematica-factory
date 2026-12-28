@@ -2896,3 +2896,19 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .batch-fault .lab-note { color: #693e1c; margin: 6px 0 }
 .batch-fault button { width: 100%; white-space: normal; }
 .batch-warning { background: #fff3e1; color:#693e1c; overflow-wrap:anywhere; }
+
+/* Each result is paired with the operands of that exact calculation. */
+.inspect-reading-heading {
+  font-size:.78rem;
+  font-weight:700;
+  letter-spacing:.025em;
+  color:var(--muted,#53615d);
+  margin:0 0 5px;
+  overflow-wrap:anywhere;
+}
+.inspect-waiting {
+  border-top:1px solid rgba(84,101,93,.25);
+  margin-top:8px;
+  padding-top:7px;
+}
+.inspect-waiting .reading { color:var(--muted,#53615d); }
