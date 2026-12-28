@@ -999,3 +999,12 @@ in `capacity637-tests.ts`.
   while 1 and 0 are already waiting. They also cover zero divisors after a
   successful operation, filter rejection, dual outputs, overlapping pipeline
   jobs and identical headless certification results.
+
+### 6.3.19.2 — Distinct priority merger
+
+The Priority merger now has a bold, upright **P** badge and a separate arrow
+that follows the output direction. The ordinary round-robin Merger retains
+its symmetric converging paths. The distinction does not rely on a thin
+coloured stroke, and is shared by the toolbar, library and all map graphics
+modes. No routing logic, scores, progression or saves change. Canvas
+regression tests check the badge at all four rotations.

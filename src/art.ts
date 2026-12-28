@@ -86,6 +86,20 @@ function distributorGlyph(dir:number,exits?:readonly number[]){
     label(String(i+1),x,y+0.5,14,'#405b9f',14,'Mono');
   });
 }
+// Keep the P upright at every rotation. A bold badge + directional arrow
+// distinguishes priority arbitration from the symmetric round-robin merger
+// even in monochrome and on a distant floor, without relying on casing colour.
+function priorityMergerGlyph(dir:number){
+  c.save();
+  c.translate(0,-7);
+  c.rotate(dir*Math.PI/2);
+  path([2,0,20,0],ink,4.5);
+  path([13,-7,21,0,13,7],ink,4.5);
+  c.restore();
+  const x=-dx[dir]*7,y=-7-dy[dir]*7;
+  rect(x-13,y-13,26,26,5,'#405b9f',2,ink);
+  label('P',x,y+0.5,24,white,22,'Mono');
+}
 function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = false, displayResource = n.res) {
   const { id, dir } = n;
   if (id === 'cross') {
@@ -159,16 +173,17 @@ function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = 
     } else {
       const t = id === 'sum' && n.mode ? 'Π' : id === 'compare' ? comparisons[n.mode??0] : catalog[id][1];
       if(id==='distributor') distributorGlyph(dir,n.activeExits);
-      else if (['split','merger','switch','priorityMerger','overflow'].includes(id)) {
+      else if(id==='priorityMerger') priorityMergerGlyph(dir);
+      else if (['split','merger','switch','overflow'].includes(id)) {
         c.save();
         c.translate(0, -7);
         c.rotate((dir * Math.PI) / 2);
-        if(id==='merger'||id==='priorityMerger')c.rotate(Math.PI);
+        if(id==='merger')c.rotate(Math.PI);
         path([-16, 0, 16, 0], ink, 4);
         if(id!=='switch'&&id!=='overflow')path([-6, 0, 5, -11, 14, -11], ink, 4);
         path([-6, 0, 5, 11, 14, 11], ink, 4);
         if(id==='switch')path([-6, -13, -6, -5], '#208675', 4);
-        if(id==='priorityMerger'||id==='overflow')path([-10,0,13,0],'#4168a1',5);
+        if(id==='overflow')path([-10,0,13,0],'#4168a1',5);
 
         c.restore();
       } else if(id==='multiplexer'){

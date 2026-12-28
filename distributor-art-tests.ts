@@ -3,7 +3,7 @@ import {clearArtCaches,icon,paint} from './src/art';
 import {Factory,sandbox,dx,dy,type Cell} from './src/game';
 
 type Matrix=[number,number,number,number,number,number];
-type Mark={text:string,x:number,y:number};
+type Mark={text:string,x:number,y:number,rotation:number};
 const digits='#405b9f';
 type RecordingCanvas={width:number;height:number;marks:Mark[];getContext:()=> CanvasRenderingContext2D;toDataURL:()=>string};
 // A recording 2D context checks actual fillText positions in both the
@@ -19,7 +19,7 @@ function recordingCanvas():RecordingCanvas{
  };
  const mark=(text:string,x:number,y:number)=>{
   const [a,b,c,d,e,f]=matrix;
-  canvas.marks.push({text,x:a*x+c*y+e,y:b*x+d*y+f});
+  canvas.marks.push({text,x:a*x+c*y+e,y:b*x+d*y+f,rotation:Math.atan2(b,a)});
  };
  const context={
   save(){stack.push({matrix:[...matrix],fill});},
@@ -29,7 +29,7 @@ function recordingCanvas():RecordingCanvas{
   rotate(t:number){apply([Math.cos(t),Math.sin(t),-Math.sin(t),Math.cos(t),0,0]);},
   get fillStyle(){return fill;},
   set fillStyle(v){fill=v;},
-  fillText(t:string,x:number,y:number){if(fill===digits&&/^\d+$/.test(t))mark(t,x,y);},
+  fillText(t:string,x:number,y:number){if(fill===digits&&/^\d+$/.test(t)||fill==='#fffcf0'&&t==='P')mark(t,x,y);},
   drawImage(src:RecordingCanvas,x:number,y:number,w:number,h:number){
    src.marks.forEach(m=>mark(m.text,x+m.x*w/src.width,y+m.y*h/src.height));
   },
@@ -76,6 +76,25 @@ export function runDistributorArtTests(){
     assert.deepEqual(canvas.marks.map(m=>m.text),['1']);
    }
   }
+  for(let dir=0;dir<4;dir++){
+   icon('merger','2',dir);assert.deepEqual(created.at(-1)!.marks,[]);
+   icon('priorityMerger','2',dir);
+   const p=created.at(-1)!.marks;
+   assert.equal(p.length,1);assert.equal(p[0].text,'P');
+   assert(Math.abs(p[0].rotation)<0.001,'P must be upright in toolbar');
+   assert(Math.abs(p[0].x-(60-7*dx[dir]))<0.01);
+   assert(Math.abs(p[0].y-(53.5-7*dy[dir]))<0.01);
+   for(const quality of ['full','auto','economy'] as const){
+    const c=recordingCanvas();
+    const f=new Factory([tile('merger',-1,0,dir),tile('priorityMerger',1,0,dir)],sandbox,()=>{});
+    paint(c.getContext(),400,400,{x:200,y:200,s:100},f,0,undefined,false,false,quality);
+    assert.deepEqual(c.marks.map(m=>m.text),['P'],'Only the Priority merger has the badge');
+    assert(Math.abs(c.marks[0].rotation)<0.001);
+    assert(Math.abs(c.marks[0].x-(300-7*dx[dir]))<0.01);
+    assert(Math.abs(c.marks[0].y-(193.5-7*dy[dir]))<0.01);
+   }
+  }
+  console.log('Priority merger: distinct P badge, rotations, toolbar and all map graphics modes passed.');
   console.log('Distributor pictograms: all rotations and connected outlet subsets, removal/reconnection, invalid neighbours and cached/vector rendering passed.');
  }finally{clearArtCaches();if(original)Object.defineProperty(globalThis,'document',original);else delete (globalThis as any).document;}
 }

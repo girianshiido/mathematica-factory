@@ -11137,6 +11137,17 @@
       label(String(i3 + 1), x3, y3 + 0.5, 14, "#405b9f", 14, "Mono");
     });
   }
+  function priorityMergerGlyph(dir2) {
+    c5.save();
+    c5.translate(0, -7);
+    c5.rotate(dir2 * Math.PI / 2);
+    path([2, 0, 20, 0], ink, 4.5);
+    path([13, -7, 21, 0, 13, 7], ink, 4.5);
+    c5.restore();
+    const x3 = -dx[dir2] * 7, y3 = -7 - dy[dir2] * 7;
+    rect(x3 - 13, y3 - 13, 26, 26, 5, "#405b9f", 2, ink);
+    label("P", x3, y3 + 0.5, 24, white, 22, "Mono");
+  }
   function block(n5, hot = false, error = false, displayResource = n5.res) {
     const { id: id3, dir: dir2 } = n5;
     if (id3 === "cross") {
@@ -11197,16 +11208,17 @@
       } else {
         const t4 = id3 === "sum" && n5.mode ? "\u03A0" : id3 === "compare" ? comparisons[n5.mode ?? 0] : catalog[id3][1];
         if (id3 === "distributor") distributorGlyph(dir2, n5.activeExits);
-        else if (["split", "merger", "switch", "priorityMerger", "overflow"].includes(id3)) {
+        else if (id3 === "priorityMerger") priorityMergerGlyph(dir2);
+        else if (["split", "merger", "switch", "overflow"].includes(id3)) {
           c5.save();
           c5.translate(0, -7);
           c5.rotate(dir2 * Math.PI / 2);
-          if (id3 === "merger" || id3 === "priorityMerger") c5.rotate(Math.PI);
+          if (id3 === "merger") c5.rotate(Math.PI);
           path([-16, 0, 16, 0], ink, 4);
           if (id3 !== "switch" && id3 !== "overflow") path([-6, 0, 5, -11, 14, -11], ink, 4);
           path([-6, 0, 5, 11, 14, 11], ink, 4);
           if (id3 === "switch") path([-6, -13, -6, -5], "#208675", 4);
-          if (id3 === "priorityMerger" || id3 === "overflow") path([-10, 0, 13, 0], "#4168a1", 5);
+          if (id3 === "overflow") path([-10, 0, 13, 0], "#4168a1", 5);
           c5.restore();
         } else if (id3 === "multiplexer") {
           c5.save();
@@ -11683,7 +11695,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.19.1";
+  var version = "6.3.19.2";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
