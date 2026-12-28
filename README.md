@@ -710,3 +710,19 @@ Open **Audio** from the title header or **Settings → Audio** in the factory. M
 - Choose **Delete block (D)**, the outlined selection/trash icon beside Copy block and Move block. Drag between two opposite corners or tap each corner. The selected rectangle is highlighted in red; only removable tiles are marked after selection. Confirm **Remove N tiles**, choose **Reselect**, or Cancel. Right-click or Escape cancels the mode.
 - Machines, placed sources, conveyors, crossings and tunnel endpoints inside the rectangle can be removed. Required depots and input stations retain their locations and identities, in every mode. Empty and terminal-only selections do not change the floor. The entire deletion is one Undo/Redo transaction and resets the current production test or batch exactly like an ordinary edit; archived best factories and scores remain intact.
 - Copy block (C) and Move block (T) use the same corner selection, followed by a tap on the new top-left tile; copy excludes terminals and move can include movable terminals. The edit dock and selection prompts fit small portrait and landscape screens.
+
+### Version 6.3.6 — Personal custom records and direct desktop editing
+
+Custom orders no longer have an arbitrary three-star target or award stars. Their
+personal best is the lowest successful machine count; restore the archived
+factory from the completion screen, order details or Records. Existing share
+links, save keys and archived factories are preserved.
+
+Hover over equipment and press **R** to rotate or **Delete / Backspace** to
+remove it; R over an empty tile still rotates the build preview. **Ctrl-drag**
+(or **⌘-drag**) selects a rectangle without laying belts or changing tools.
+Use **C** (or Ctrl/⌘+C) to copy, **T** (or Ctrl/⌘+X) to move, **Delete /
+Backspace** to delete, or **Escape** to cancel. Copy and move still use a click
+to place the block. Protected terminals cannot be deleted or copied; movable
+terminals can be included in a move. Undo reverses the complete edit.
+The touch controls and the existing explicit block tools remain available.
