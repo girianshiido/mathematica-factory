@@ -290,7 +290,8 @@ export function op(id: string, a: V, b: V = num(0)): V {
     case 'quo': {
       const [m, n] = scalar(a),
         [r, s] = scalar(b);
-      if (n !== 1n || s !== 1n || !r) fail('Needs integers and a nonzero divisor');
+      if (n !== 1n || s !== 1n) fail('Needs integer operands');
+      if (!r) fail('Division by zero: divisor B is zero');
       const d = r < 0n ? -r : r,
         h = ((m % d) + d) % d;
       return rat(q(id === 'mod' ? h : (m - h) / r));

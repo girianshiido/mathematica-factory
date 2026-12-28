@@ -948,3 +948,37 @@ in `capacity637-tests.ts`.
   replay-tested at source cadences 1 and 3. Tests also cover unequal sequence
   lengths, the distinction between input and output divergence, bounded
   probe history, and failing isolated tests.
+
+### 6.3.19 — Input provenance and foundry engineering
+
+- Batch logs distinguish wrong numerical results from correct values produced
+  from the wrong input rows. In the latter case the log shows the required
+  row, the source rows that actually contributed, and the received value.
+  Arithmetic exceptions record the consumed operands, machine, tick and
+  associated input rows. A zero divisor explicitly identifies operand B.
+  Locate machine opens the relevant machine on the floor. If a batch has
+  stopped making progress, the log can show observed arithmetic errors even
+  before any wrong delivery occurs. An observed error on unrelated inputs is
+  labelled as such, rather than asserted to be the cause. Intentional cargo
+  discards are not automatically failures; acceptance and certification rules
+  remain unchanged.
+- Replay-tested ordinary-machine layouts cover all 56 large foundry phases.
+  Tighten 52 occupied-tile references (54,431 to 48,689 tiles in aggregate),
+  two raw-source references and two reserve targets. At least twelve phases
+  have independently demonstrated compact-versus-supply trade-offs.
+  Targets are achieved references, not proved global optima; unchanged
+  targets are not newly certified by these tests. No paid research is required,
+  no base customer quotas or machine star targets change, and earned
+  achievements and existing save data are retained.
+- Records shows each independent engineering layout's machines, sources,
+  occupied tiles and unscored enclosing rectangle area. Reserve comparisons
+  and restoration also consider the independently archived compact and supply
+  records, so a valid reserve layout is not hidden by another throughput record.
+  Previously awarded achievements remain permanent; current engineering
+  indicators use the revised targets.
+- Reproduce the optional distinction references using the offline
+  `build-distinction639.ts` (bundle with esbuild and run for worlds 0–6)
+  and `pack-distinction639.py`. The proof bank is replayed by
+  `distinction639-tests.ts` at two phase offsets. The actual Intersection
+  circuit from the reported issue is covered by `batch639-tests.ts`,
+  including certification of the corrected circuit at two source cadences.

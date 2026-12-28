@@ -21,7 +21,7 @@ import { technologies, logisticsLicences, licenceAllowed, researchRefund, resear
 import { growthId, growthSlot, growthOrders, growthStages, validGrowthStage, growthFloor, growSite, recordMilestone, reviewMilestone, reviewSlot, type GrowthProgress } from './growth';
 import { type Blueprint, blueprintArray, blueprintCells, blueprintLimit, blueprintRestriction, createBlueprint, dimensions, normalizeBlock, pasteBlock, rotateBlock, validBlueprints } from './blueprints';
 import { type FlowMetric, type FlowCause, flowRank, rankDepots, weakestDiagnosticWindow } from './diagnostics';
-import { type EngineeringArchive, archiveEngineering, betterIndustrialRate, distinctions, engineeringGoals, reserveScore, reserveQuotas, sourceCount } from './engineering';
+import { type EngineeringArchive, archiveEngineering, betterIndustrialRate, bestReserveRecord, distinctions, engineeringGoals, reserveScore, reserveQuotas, sourceCount } from './engineering';
 import { controlGroups, controlIds, controlUnlocked, controlSetting, modeCount, statefulIds } from './control';
 import { industrialProjects, industrialOrders, industrialUnlocked } from './industrial';
 import { ProductionTest, quotaRate, windowTicks, windowCount, type ProductionRecord, supportsBenchmark, speedRate, minCount, speedTier, compactTarget, isBetterProduction, sampleTicks, benchmarkCadence, testedWindows, commissionVersion } from './production';
@@ -33,7 +33,7 @@ import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf,
 import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock, deleteBlock } from './floor';
 import { balance, buy, dailyWins, hintsFor, type Purchases, type Tier } from './hints';
 import {freshEconomy,migrateEconomy,advanceEconomy,hintGrants,hintRates,earnedSince,type RewardProgress,type RewardEconomy} from './economy';
-import { isFixed, terminals, asValue, batchValue } from './inputs';
+import { isFixed, terminals, asValue, batchValue, type BatchDiagnostic, type BatchFault } from './inputs';
 import {
   firstDay,
   todayISO,
@@ -175,7 +175,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.18';
+const version = '6.3.19';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -1155,18 +1155,19 @@ function progress() {
     const c = certification;
     const testing = c && !c.issue && !state.done;
     const invalid = !!failure || !!c?.issue;
+    const warning=!!sim.batch.firstFault&&!invalid&&!testing&&!state.done&&!sim.batch.complete;
     const label = c?.issue
       ? 'Validation failed'
       : testing
         ? c.checkingTail?'Checking final shipments…':'Validating…'
         : mission.task?.box
-          ? failure ? 'Test failed' : 'Ask the box'
-          : failure ? 'Error #' + (sim.batch!.task.routing?Math.floor(failure.row/sim.batch!.task.routing.period)+1:failure.row+1) + ' · D' + (failure.lane + 1) : 'Batch log';
+          ? failure ? 'Test failed' : warning?'Check input error':'Ask the box'
+          : failure ? 'Error #' + (sim.batch!.task.routing?Math.floor(failure.row/sim.batch!.task.routing.period)+1:failure.row+1) + ' · D' + (failure.lane + 1) : warning?'Input warning':'Batch log';
     const extra = $('extra');
     if (extra.dataset.label !== label) {
       extra.dataset.label = label;
       extra.innerHTML =
-        btn('batch', label, '', invalid ? 'wrong' : 'outline') +
+        btn('batch', label, '', invalid||warning ? 'wrong' : 'outline') +
         (invalid ? btn('rerun', 'Retry', '', 'outline') : testing ? '' : id === -2 ? dailyButton() : btn('lab', 'Input Lab', '', 'outline'));
     }
     const showTest=c && !state.done;
@@ -1626,6 +1627,34 @@ function labMenu(tab?: number) {
   };
 }
 
+// Show the actual failure category rather than an equality that can be true
+// while the cargo belongs to the wrong input row. Machine errors are observed
+// evidence, not a claim that the first error was the unique cause.
+function faultMarkup(f:BatchFault,related=false){
+  return '<div class="batch-fault"><b>'+(related?'Operation error on related input':'Observed operation error')+'</b><br>'+
+    esc(catalog[f.machine]?.[0]??f.machine)+' · '+esc(f.reason)+
+    (f.rows.length?'<br>Input '+(f.rows.length===1?'row ':'rows ')+f.rows.map(r=>r+1).join(', '):'')+
+    (f.args.length?'<br>Operands: '+esc(f.args.join(' · ')):'')+
+    '<p class="lab-note">This operation consumed its inputs without a result. A missing item can shift subsequent rows out of alignment.</p>'+
+    btn('batchFaultAt'+f.x+','+f.y,'Locate machine','','outline')+'</div>';
+}
+function provenanceMarkup(reason:string,row:number,d?:BatchDiagnostic){
+  if(!d)return '';
+  const mismatch=reason==='Input rows out of order.'||reason==='Wrong input positions or block.';
+  const source=mismatch&&d.rows.length?'<br>Expected '+(reason==='Wrong input positions or block.'?'the prescribed input positions':'input row '+(row+1))+'. Received cargo from '+(d.rows.length===1?'row ':'rows ')+d.rows.map(r=>r+1).join(', ')+'.'+
+    (d.rows.length>1&&reason==='Input rows out of order.'?' Different input rows were combined.':''):'';
+  return source+(d.fault?faultMarkup(d.fault,d.related):'');
+}
+function shipmentValues(reason:string,actual:string|undefined,expected:string|undefined,secret=false){
+  if(reason==='Wrong value.'||reason.startsWith('Extra shipment'))
+    return (secret||expected===undefined?'':'<br>Need: '+esc(expected))+(actual!==undefined?' · Got: '+esc(actual):'');
+  return actual!==undefined?'<br>Received value: '+esc(actual):'';
+}
+function pendingBatchFault(){
+  const b=sim.batch;
+  return b?.firstFault&&!b.failure&&!b.complete&&!state.done&&!certification?
+    '<div class="output batch-warning"><b>Some cargo was not produced</b>'+faultMarkup(b.firstFault)+'</div>':'';
+}
 function validationPanel() {
   const c=certification, task=mission.task;
   if(!task) return '';
@@ -1639,8 +1668,8 @@ function validationPanel() {
     return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test +
       position + ' · D' + e.lane + '<br>' + esc(e.reason) +
       '<br>'+(task.routing?'Block input: ':'Input: ') + esc(input) +
-      (e.actual!==undefined ? ' · Got: ' + esc(e.actual) : '') +
-      (task.box ? '' : ' · Need: ' + esc(String(e.expected))) +
+      shipmentValues(e.reason,e.actual,String(e.expected),!!task.box) +
+      provenanceMarkup(e.reason,e.row-1,e.diagnostic) +
       (e.prefix ? '<br>History: ' + esc(e.prefix.map(r=>r.join(',')).join(' / ')) : '') +
       '</div><p>Edit the factory or retry. This attempt earns no new stars.</p>';
   }
@@ -1678,15 +1707,15 @@ function mysteryPanel() {
     '<p class="lab-note">Test a copy of your factory on the examples and your probes. No probe, hint credit or star is spent.</p>'+
     '<div id="probeCheckResult" role="status" aria-live="polite"></div></div>';
   const result = error
-    ? '<p class="error output">Test ' +
+    ? '<div class="error output">Test ' +
       (error.row + 1) +
       ' · ' +
       esc(error.reason) +
       ' Input ' +
       b.rows[error.row].input.join(', ') +
-      ' gave ' +
-      esc(error.actual ?? b.rows[error.row].actual[error.lane]) +
-      '.</p>'
+      shipmentValues(error.reason,error.actual ?? b.rows[error.row].actual[error.lane],undefined,true) +
+      provenanceMarkup(error.reason,error.row,error.diagnostic) +
+      '</div>'
     : '';
   const field = (k: string, lane:number) =>
     '<label>' +
@@ -1730,7 +1759,7 @@ function mysteryPanel() {
       '<p class="lab-intro">' +
       esc(t.brief!) +
       '</p>' +
-      result +
+      result + pendingBatchFault() +
       validationPanel() +
       '<div class="actions">' +
       btn('hint', 'Hints', '', 'outline') +
@@ -1803,7 +1832,7 @@ function mysteryPanel() {
         const issue=test.issue,o=observations[issue.test-1];
         resultBox.innerHTML='<div class="output error"><b>Observed test did not pass</b><br>'+esc(o.id)+' · '+(t.history?'step '+issue.row+' · ':'')+esc(issue.reason)+
           '<br>Input: '+esc(o.input.join(t.history?' ':', '))+'<br>Observed output: '+esc(o.output.join(' '))+
-          (issue.actual!==undefined?'<br>Factory delivered: '+esc(issue.actual):'')+'</div><p class="lab-note">Check your construction against the known observation. This is not a hidden validation result.</p>';
+          (issue.actual!==undefined?'<br>Factory delivered: '+esc(issue.actual):'')+provenanceMarkup(issue.reason,issue.row-1,issue.diagnostic)+'</div><p class="lab-note">Check your construction against the known observation. This is not a hidden validation result.</p>';
       }else resultBox.innerHTML='<div class="output valid">✓ All '+observations.length+' observed experiments passed.</div><p class="lab-note">These are known cases, not a certificate. Your hypothesis must still pass the independent hidden tests.</p>';
     };
     requestAnimationFrame(frame);
@@ -1825,7 +1854,7 @@ function objectBatchPanel(){
       '<div class="object-inputs">'+incoming+'</div><div class="object-outputs">'+outgoing+'</div></div>';
   }).join('');
   show(mission.name,'<div class="tag">'+domains[spec.d]+' · '+b.rows.length+' rows</div><p>'+esc(task.brief!)+'</p><p class="lab-note">'+esc(task.range!)+'</p>'+
-    (fail?'<div class="error output">Row '+(fail.row+1)+' · D'+(fail.lane+1)+' · '+esc(fail.reason)+'<br>Need: '+esc(batchValue(b.rows[fail.row].expected[fail.lane]))+'</div>':'')+
+    (fail?'<div class="error output">Row '+(fail.row+1)+' · D'+(fail.lane+1)+' · '+esc(fail.reason)+shipmentValues(fail.reason,fail.actual,batchValue(b.rows[fail.row].expected[fail.lane]))+provenanceMarkup(fail.reason,fail.row,fail.diagnostic)+'</div>':'')+pendingBatchFault()+
     validationPanel()+
     (!fail&&!b.complete?btn('runBatch','Fast-forward batch','','dark fast-forward'):'')+
     btn('hint','★★★ ≤ '+mission.par+' · Hints '+svg('bulb')+credits(),'','batch-hints')+
@@ -1854,12 +1883,10 @@ function showBatch() {
       ' · D' +
       (fail.lane + 1) +
       ' · ' +
-      fail.reason +
-      ' Expected ' +
-      esc((fail.reason.startsWith('Extra shipment')||!b.active(fail.row,fail.lane))?'no shipment':batchValue(b.rows[fail.row].expected[fail.lane])) +
-      ', got ' +
-      esc(fail.actual ?? b.rows[fail.row].actual[fail.lane] ?? '—') +
-      '.</div>'
+      esc(fail.reason) +
+      shipmentValues(fail.reason,fail.actual??b.rows[fail.row].actual[fail.lane],
+        (fail.reason.startsWith('Extra shipment')||!b.active(fail.row,fail.lane))?'no shipment':batchValue(b.rows[fail.row].expected[fail.lane])) +
+      provenanceMarkup(fail.reason,fail.row,fail.diagnostic)+'</div>'
     : '';
   show(
     mission.name,
@@ -1877,7 +1904,7 @@ function showBatch() {
           '</p>') +
       (task.dispatch?'<p class="lab-note">'+(task.outputs.length===1?'Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions.':'Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.')+'</p>':'')+
       (task.routing?'<p class="lab-note">Each line shows '+period+' consecutive items from '+esc(inputSymbol(task,0))+', in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>':'')+
-      explain +
+      explain + pendingBatchFault() +
       validationPanel() +
       (!fail && !b.complete
         ? btn('runBatch', 'Fast-forward batch', '', 'dark fast-forward')
@@ -2233,21 +2260,35 @@ function handleLoadTrial(a:string){
   }
   return false;
 }
+function engineeringRecord(kind:'Compact'|'Supply'|'Reserve'){
+  const valid=(r:ProductionRecord|undefined)=>r&&timingCurrent(r,mission)?r:undefined;
+  const record=valid(state.production),archive={compact:valid(state.engineering?.compact),supply:valid(state.engineering?.supply)};
+  if(kind==='Reserve')return bestReserveRecord(archive,record,mission);
+  const candidates=[record,archive.compact,archive.supply].filter((r):r is ProductionRecord=>!!r);
+  return candidates.sort((a,b)=>(kind==='Compact'?a.footprint-b.footprint:sourceCount(a)-sourceCount(b))||a.plan.cost-b.plan.cost)[0];
+}
 function engineeringMarkup(){
   if(!mission.industrial||mission.logistics)return '';
-  const goals=engineeringGoals(mission),current=timingCurrent(state.production,mission),record=current?state.production:undefined,archive=current?state.engineering:undefined;
+  const goals=engineeringGoals(mission),record=state.production,archive=state.engineering;
   const awards=distinctions(archive,record,mission);
   const reserve=reserveQuotas(mission),hasReserveTarget=reserve.some((n,i)=>n>mission.industrial!.quotas[i]);
-  const c=archive?.compact??record,s=archive?.supply??record;
-  const card=(title:string,value:string,target:string,earned:boolean,restore:string,description:string)=>'<section class="engineering-card">'+
+  const c=engineeringRecord('Compact'),s=engineeringRecord('Supply'),r=engineeringRecord('Reserve');
+  const metrics=(p:ProductionRecord)=>{
+    const tiles=p.plan.tiles??[];
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const [x,y] of tiles){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+    const envelope=tiles.length?(maxX-minX+1)*(maxY-minY+1):undefined;
+    return '<small>'+p.plan.cost+' machines · '+sourceCount(p)+' sources · '+p.footprint+' occupied tiles'+(envelope?' · '+envelope+' tile envelope':'')+'</small>';
+  };
+  const card=(title:string,value:string,target:string,earned:boolean,plan:ProductionRecord|undefined,restore:string,description:string)=>'<section class="engineering-card">'+
     '<div class="row"><b>'+title+'</b><span class="engineering-medal '+(earned?'earned':'')+'">'+(earned?'✓ Earned':'Not earned')+'</span></div>'+
     '<strong>'+value+'</strong><small>'+target+'</small><p>'+description+'</p>'+
-    (restore?btn(restore,'Restore this factory','','outline'):'')+'</section>';
+    (plan?metrics(plan)+btn(restore,'Restore this factory','','outline'):'')+'</section>';
   return '<h3>Engineering distinctions · '+Object.values(awards).filter(Boolean).length+' / '+(hasReserveTarget?3:2)+'</h3>'+
-    '<p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>'+
-    card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c?'restoreEngineeringCompact':'','Reduce the footprint, including belts, crossings and depots.')+
-    card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s?'restoreEngineeringSupply':'','Share intermediate streams instead of duplicating raw supply.')+
-    (hasReserveTarget?card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Selected depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in every measured window. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
+    '<p>Optional achievements, independent of stars. Every record must pass commissioning. Compare the trade-offs between independently archived layouts. The tile envelope is informational, not scored.</p>'+
+    card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c,'restoreEngineeringCompact','Reduce occupied tiles, including belts, crossings, tunnel endpoints and depots.')+
+    card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s,'restoreEngineeringSupply','Meet every quota with fewer physical raw generators.')+
+    (hasReserveTarget?card('Reserve capacity',r?Math.round(100*reserveScore(r,mission))+'% of reserve':'—','Target · additional output at selected depots',awards.reserve,r,'restoreEngineeringReserve','Reach reserve quotas in every window without sacrificing any other customer.')+
     '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>'+reserve.map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+quotaRate(mission.industrial!.quotas[i])+' → '+quotaRate(n)+'/min</b></div>').join('')+'</details>':'');
 }
 function recordsReport(){
@@ -2280,10 +2321,10 @@ function recordsReport(){
 function engineeringPanel(){recordsReport();}
 function handleEngineering(a:string){
   if(a==='engineering'){engineeringPanel();return true;}
-  const match=/^(restoreEngineering|confirmEngineering)(Compact|Supply)$/.exec(a);
+  const match=/^(restoreEngineering|confirmEngineering)(Compact|Supply|Reserve)$/.exec(a);
   if(!match)return false;
   if(!mission.industrial)return true;
-  const record=state.engineering?.[match[2]==='Compact'?'compact':'supply']??state.production;
+  const record=engineeringRecord(match[2] as 'Compact'|'Supply'|'Reserve');
   if(!record?.plan.tiles)return true;
   if(match[1]==='restoreEngineering'){
     show('Restore archived factory?','<p>Restore the independently commissioned '+match[2].toLowerCase()+' record. The current floor is replaced; Undo restores it. All stars and engineering records stay intact.</p><div class="actions">'+btn('engineering','Cancel','','outline')+btn('confirmEngineering'+match[2],'Restore','','primary')+'</div>');
@@ -4328,8 +4369,8 @@ function dispatch(a: string) {
   }
   fastTicks = 0;
   const c = selected!;
-  if(a.startsWith('optAt')){
-    const [x,y]=a.slice(5).split(',').map(Number),cell=find({x,y});if(!cell)return;
+  if(a.startsWith('optAt')||a.startsWith('batchFaultAt')){
+    const [x,y]=a.slice(a.startsWith('optAt')?5:12).split(',').map(Number),cell=find({x,y});if(!cell)return;
     hide();closeInspect();cam.s=Math.min(75,Math.max(45,innerWidth/10));
     const top=$('order').getBoundingClientRect().bottom+10,bottom=$('zoom').getBoundingClientRect().top-10;
     cam.x=innerWidth*.58-x*cam.s;cam.y=(bottom>top?(top+bottom)/2:innerHeight*.53)-y*cam.s;
@@ -5216,7 +5257,7 @@ function render(now: number) {
           fastTicks = 0;
           break;
         }
-        if (!fastTicks) toast('Batch still incomplete · Check the belts and inputs');
+        if (!fastTicks) toast(sim.batch?.firstFault?'Batch still incomplete · See Input warning':'Batch still incomplete · Check the belts and inputs');
       } while (--budget && fastTicks && performance.now() < stop);
       phase = 0;
       stats();

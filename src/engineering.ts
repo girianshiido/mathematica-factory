@@ -1,3 +1,4 @@
+import {calibration639,preDistinctionRegime} from './foundry-distinction639';
 import {capacityPars637} from './pilot-capacity637-pars';
 import {isCapacityPilot} from './pilot-capacity637';
 import {calibration634} from './reference634';
@@ -17,7 +18,7 @@ import { campaign5Pars } from './campaign5-pars';
 
 export type EngineeringArchive={compact?:ProductionRecord;supply?:ProductionRecord};
 export const sourceCount=(r:ProductionRecord)=>r.plan.tiles?.filter(t=>t[2]==='src').length??Infinity;
-export const reserveQuotas=(m:Mission)=>m.industrial!.reserve??(m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(quotaCeiling(m),n+quotaUnit(m))));
+export const reserveQuotas=(m:Mission)=>calibration639(m)?.reserve??m.industrial!.reserve??(m.logistics?m.industrial!.quotas:m.industrial!.quotas.map((n,i)=>((m.growthStage!==undefined&&i<m.industrial!.quotas.length-2)||(m.foundry&&i<m.foundry.previous&&!(m.foundry.pilot&&m.foundry.previous===m.industrial!.quotas.length&&m.foundry.raised?.includes(i))))?n:Math.min(quotaCeiling(m),n+quotaUnit(m))));
 export function reserveScore(record:ProductionRecord|undefined,m:Mission){
   if(!timingCurrent(record,m)||!record?.windows||record.cadence!==benchmarkCadence)return 0;
   const quota=m.industrial!.quotas,targets=reserveQuotas(m);
@@ -47,7 +48,9 @@ export function archiveEngineering(archive:EngineeringArchive|undefined,record:P
     (record.plan.cost<s.plan.cost||(record.plan.cost===s.plan.cost&&record.footprint<s.footprint))))result.supply=record;
   return result;
 }
-export function engineeringGoals(m:Mission){
+export function engineeringGoals(m:Mission):{machines?:number;compact:number;sources:number}{
+  const revised=calibration639(m);
+  if(revised){const old=engineeringGoals(preDistinctionRegime(m));return {...old,compact:revised.compact??old.compact,sources:revised.sources??old.sources};}
   if(m.logistics)return {machines:m.par,compact:m.logistics.footprint,sources:0};
   if(m.signalExchange)return signalExchangePars;
   if(isCapacityPilot(m)){const c=capacityPars637[pilotIndex(m.d,m.foundry!.stage)];return {machines:c.machines,compact:c.compact,sources:c.sources};}
@@ -61,12 +64,21 @@ export function engineeringGoals(m:Mission){
   }
   return m.foundry?.pilot?campaign5Pars[pilotIndex(m.d,m.foundry.stage)]:m.growthStage!==undefined?growthPars[m.growthStage]:engineeringPars[m.industrial!.index];
 }
+export function bestReserveRecord(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
+  let best:ProductionRecord|undefined;
+  for(const candidate of [record,archive?.compact,archive?.supply]){
+    if(!candidate||!timingCurrent(candidate,m)||!candidate.windows||candidate.cadence!==benchmarkCadence)continue;
+    if(!best||reserveScore(candidate,m)>reserveScore(best,m)||
+      (reserveScore(candidate,m)===reserveScore(best,m)&&betterIndustrialRate(candidate,best,m)))best=candidate;
+  }
+  return best;
+}
 export function distinctions(archive:EngineeringArchive|undefined,record:ProductionRecord|undefined,m:Mission){
   const goals=engineeringGoals(m);
   // 4.2 records are valid evidence and may also seed the new archives.
   const valid=(r:ProductionRecord|undefined)=>timingCurrent(r,m)?r:undefined;
   archive={compact:valid(archive?.compact),supply:valid(archive?.supply)};record=valid(record);
-  const compact=Math.min(archive?.compact?.footprint??Infinity,record?.footprint??Infinity);
-  const sources=Math.min(archive?.supply?sourceCount(archive.supply):Infinity,record?sourceCount(record):Infinity);
-  return {compact:!!goals&&compact<=goals.compact,supply:!!goals&&sources<=goals.sources,reserve:hasReserve(record,m)};
+  const compact=Math.min(archive?.compact?.footprint??Infinity,archive?.supply?.footprint??Infinity,record?.footprint??Infinity);
+  const sources=Math.min(archive?.supply?sourceCount(archive.supply):Infinity,archive?.compact?sourceCount(archive.compact):Infinity,record?sourceCount(record):Infinity);
+  return {compact:!!goals&&compact<=goals.compact,supply:!!goals&&sources<=goals.sources,reserve:hasReserve(bestReserveRecord(archive,record,m),m)};
 }

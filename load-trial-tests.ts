@@ -8,7 +8,7 @@ import {foundries,foundryIndex} from './src/foundries';
 import {coreLoadWitnesses} from './load-trial-witnesses';
 import {industrialTechWitnesses} from './industrial-tech-witnesses';
 import {type Cell,type Mission,levels,dx,dy} from './src/game';
-import {activeMission,activeOrderKey} from './src/campaign5';
+import {preDistinctionMission as activeMission,activeOrderKey} from './src/campaign5';
 import {unpack,costOf,pack} from './src/plans';
 import {parseBackup,makeBackup} from './src/backups';
 import {technologyAllowed} from './src/research';

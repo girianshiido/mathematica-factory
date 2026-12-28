@@ -885,3 +885,8 @@ runCapacity637Tests();
 
 import {runMysteryJournalTests} from './mystery-journal-tests';
 runMysteryJournalTests();
+
+import {runBatch639Tests} from './batch639-tests';
+runBatch639Tests();
+import {runDistinction639Tests} from './distinction639-tests';
+runDistinction639Tests();

@@ -1,5 +1,5 @@
 import { Factory, type Cell, type Mission } from './game';
-import { batchValue, batchLength, type Task } from './inputs';
+import { batchValue, batchLength, type Task, type BatchDiagnostic } from './inputs';
 import { str } from './math';
 import { cloneCells } from './plans';
 import { Periodicity, customerScope } from './periodicity';
@@ -103,7 +103,7 @@ export function validationSuite(t: Task, seed: number): Suite {
 }
 export type ValidationIssue = {
   test: number; row: number; lane: number; reason: string;
-  input: number[]; objects?: string[]; prefix?: number[][]; expected: number|string; actual?: string;
+  input: number[]; objects?: string[]; prefix?: number[][]; expected: number|string; actual?: string; diagnostic?:BatchDiagnostic;
 };
 export class Certification {
   readonly suite: Suite;
@@ -142,7 +142,7 @@ export class Certification {
     this.issue={test:this.index+1,row:row+1,lane:lane+1,reason,input:r.input,
       ...(b.task.history?{prefix:b.rows.slice(0,row+1).map(r=>r.input)}:{}),
       expected:(reason.startsWith('Extra shipment')||reason.startsWith('Unable to verify')||!b.active(Math.min(row,b.rows.length-1),lane))?'No shipment':typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
-      ...(r.objects?{objects:r.objects.map(str)}:{}),actual:reason.startsWith('Unable to verify')?undefined:b.failure?.actual??r.actual[lane]};
+      ...(r.objects?{objects:r.objects.map(str)}:{}),actual:reason.startsWith('Unable to verify')?undefined:b.failure?.actual??r.actual[lane],diagnostic:b.failure?.diagnostic??b.diagnose(Math.min(row,b.rows.length-1))};
   }
   step() {
     if(this.complete||this.issue)return;

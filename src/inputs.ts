@@ -194,14 +194,43 @@ export function terminals(task: Task): Cell[] {
     })),
   ];
 }
-type Tag = { row: number; mask: number; origins?: number[] };
+// The diagnostic origin list does not participate in acceptance or in the
+// cycle signature. Cap mixed provenance to avoid unbounded history.
+type Tag = { row: number; mask: number; origins?: number[]; mixed?: number[] };
+export type BatchFault={x:number;y:number;machine:string;tick:number;reason:string;args:string[];rows:number[]};
+export type BatchDiagnostic={rows:number[];fault?:BatchFault;related?:boolean};
+export type BatchFailure={lane:number;row:number;reason:string;actual?:string;diagnostic?:BatchDiagnostic};
+const provenanceRows=(tag:Tag):number[]=>tag.origins??tag.mixed??(tag.row>=0?[tag.row]:[]);
+const boundedRows=(rows:number[])=>[...new Set(rows)].sort((a,b)=>a-b).slice(0,8);
 export type BatchRow = {input:number[];expected:(number|V)[];actual:string[];objects?:V[];received?:V[]};
 export const asValue=(v:number|V):V=>typeof v==='number'?num(v):v;
 export const batchValue=(v:number|V):string=>str(asValue(v));
 export class Batch {
   rows: BatchRow[];
   private tags = new WeakMap<V, Tag>();
-  failure?: { lane: number; row: number; reason: string; actual?: string };
+  failure?: BatchFailure;
+  // Session-only: errors consume the machine's actual arguments. Do not
+  // immediately fail the batch, since discarding may be intentional.
+  private faults:BatchFault[]=[];
+  get firstFault(){return this.faults[0];}
+  recordFault(machine:{x:number;y:number;id:string},args:V[],reason:string,tick:number){
+    const rows=boundedRows(args.flatMap(v=>{const t=this.tags.get(v);return t?provenanceRows(t):[];}));
+    const fault:BatchFault={x:machine.x,y:machine.y,machine:machine.id,tick,reason,
+      args:args.map(v=>{const label=str(v);return label.length>160?label.slice(0,157)+'…':label;}),rows};
+    // Keep the first evidence and the most recent distinct faults, even if an
+    // unrelated machine is repeatedly rejecting inputs.
+    const last=this.faults.at(-1);
+    if(last&&last.x===fault.x&&last.y===fault.y&&last.reason===fault.reason&&last.rows.join()===rows.join())return;
+    if(this.faults.length>=32)this.faults.splice(1,1);
+    this.faults.push(fault);
+  }
+  diagnose(row:number,tag?:Tag):BatchDiagnostic{
+    const rows=tag?provenanceRows(tag):[];
+    const same=this.faults.find(f=>f.rows.includes(row));
+    const nearby=this.faults.find(f=>f.rows.some(r=>rows.includes(r)));
+    const fault=same??nearby??this.firstFault;
+    return {rows,...(fault?{fault,related:!!(same||nearby)}:{})};
+  }
   next: number[];
   private emitted:number[];
   private delivered=0;
@@ -322,18 +351,19 @@ export class Batch {
     const row = tags.every((t) => t.row === tags[0].row) ? tags[0].row : -1;
     const result = { ...v };
     const origins=this.task.routing?[...new Set(tags.flatMap(t=>t.origins??[t.row]))].sort((a,b)=>a-b):undefined;
-    this.tags.set(result, { row, mask: tags.reduce((m, t) => m | t.mask, 0),...(origins?{origins}:{}) });
+    const mixed=!this.task.routing&&row<0?boundedRows(tags.flatMap(provenanceRows)):undefined;
+    this.tags.set(result, { row, mask: tags.reduce((m, t) => m | t.mask, 0),...(origins?{origins}:{}),...(mixed?{mixed}:{}) });
     return result;
   }
   receive(lane: number, v: V) {
     const tag = this.tags.get(v);
     if(this.task.dispatch&&tag&&tag.row>=0&&tag.row<this.rows.length&&!this.active(tag.row,lane)){
       const [x,y=0]=this.rows[tag.row].input,correct=this.task.dispatch(x,y);
-      this.failure={lane,row:tag.row,reason:correct<0?'This input must be discarded.':'Wrong destination. Send this input to D'+(correct+1)+'.',actual:str(v)};
+      this.failure={lane,row:tag.row,reason:correct<0?'This input must be discarded.':'Wrong destination. Send this input to D'+(correct+1)+'.',actual:str(v),diagnostic:this.diagnose(tag.row,tag)};
       return false;
     }
     if(this.next[lane] >= this.rows.length) {
-      this.failure={lane,row:this.rows.length-1,reason:'Extra shipment after the final row.',actual:str(v)};
+      this.failure={lane,row:this.rows.length-1,reason:'Extra shipment after the final row.',actual:str(v),diagnostic:this.diagnose(this.rows.length-1,tag)};
       return false;
     }
     const row = this.next[lane],
@@ -349,7 +379,7 @@ export class Batch {
           : !eq(v, asValue(entry.expected[lane]))
             ? 'Wrong value.'
             : '';
-    if (reason) this.failure = { lane, row, reason };
+    if (reason) this.failure = { lane, row, reason,actual:str(v),diagnostic:this.diagnose(row,tag) };
     else {this.next[lane]++;this.delivered++;this.skipInactive();}
     return !reason;
   }

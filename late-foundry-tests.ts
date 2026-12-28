@@ -10,7 +10,7 @@ import {type Cell,type Mission,levels} from './src/game';
 import {extendPlant,constructionLimit} from './src/floor';
 import {engineeringGoals,hasReserve} from './src/engineering';
 import {pack,unpack,costOf} from './src/plans';
-import {activeMission,activeOrderKey} from './src/campaign5';
+import {preDistinctionMission as activeMission,activeOrderKey} from './src/campaign5';
 import {orderKey,reference} from './src/contracts';
 import {eq} from './src/math';
 import {campaignScores,currentScores} from './src/scoring';

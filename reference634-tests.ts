@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {foundries,foundryIndex,foundryFloor} from './src/foundries';
 import {lateFoundries} from './src/late-foundries';
-import {activeMission,activeOrderKey,retiredCampaignMission,retiredCampaignKey} from './src/campaign5';
+import {preDistinctionMission as activeMission,activeOrderKey,retiredCampaignMission,retiredCampaignKey} from './src/campaign5';
 import {levels,catalog,resources,type Cell,type Mission} from './src/game';
 import {reference634,calibrated634} from './src/reference634';
 import {shared634Witnesses,ordinary634,audit634} from './reference634-witnesses';

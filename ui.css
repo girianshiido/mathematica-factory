@@ -2881,3 +2881,18 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 #probeCheckResult { overflow-wrap: anywhere; }
 #probeForm { flex-wrap: wrap }
 #probeForm label { flex-basis: 60px }
+
+/* Session-only input provenance and actual discarded cargo diagnostics. */
+.batch-fault {
+  margin-top: 9px;
+  padding: 9px;
+  border: 1px solid #d6ba99;
+  background: #fff3e1;
+  color: #693e1c;
+  border-radius: 7px;
+  font: 500 .9rem/1.45 Arial,sans-serif;
+  overflow-wrap: anywhere;
+}
+.batch-fault .lab-note { color: #693e1c; margin: 6px 0 }
+.batch-fault button { width: 100%; white-space: normal; }
+.batch-warning { background: #fff3e1; color:#693e1c; overflow-wrap:anywhere; }

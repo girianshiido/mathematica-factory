@@ -583,7 +583,7 @@ export class Factory {
             if(batch)v=batch.trace(v,args);
             if(this.freight?.spec.revision)v=this.freight.trace(v,args);
             queue.push({v,ready:this.time+processingTicks(n,this.mission,args)-1});
-          }catch(e){n.err=(e as Error).message;}
+          }catch(e){n.err=(e as Error).message;batch?.recordFault(n,args,n.err,this.time);}
           release();
         }
         continue;
@@ -663,7 +663,7 @@ export class Factory {
         if(this.freight?.spec.cycle&&n.tick!==undefined&&this.time-n.tick<this.freight.spec.cycle)continue;
         let selected:number;
         try{selected=flag(command)?a:b;}
-        catch(e){n.input.delete(c);if(!this.headless)n.receivedPorts=new Map([[c,command]]);n.err=(e as Error).message;n.tick=this.time;continue;}
+        catch(e){n.input.delete(c);if(!this.headless)n.receivedPorts=new Map([[c,command]]);n.err=(e as Error).message;n.tick=this.time;batch?.recordFault(n,[command],n.err,this.time);continue;}
         if(!n.inlets.includes(selected)){n.err='Connect selected input '+(selected===a?'A':'B');continue;}
         n.err=undefined;
         const item=n.input.get(selected);if(!item)continue;
@@ -781,6 +781,7 @@ export class Factory {
         for (const d of n.activeExits!) n.out.set(d,v);
       } catch (e) {
         n.err = (e as Error).message;
+        batch?.recordFault(n,args,n.err,this.time);
       }
     }
     for (const n of this.nodeList)
