@@ -306,6 +306,12 @@ export class Batch {
     this.tags.set(v, { row, mask: 1 << lane,...(this.task.routing?{origins:[row]}:{}) });
     return v;
   }
+  // Part of the exact simulation state: equal mathematical values can carry
+  // different row identities and must not be conflated by a cycle detector.
+  provenanceKey(v:V):string {
+    const tag=this.tags.get(v);
+    return tag?tag.row+':'+tag.mask+':'+(tag.origins??[]).join(','):'';
+  }
   // An untagged constant may join any row. Preserve provenance across belts and splitters.
   trace(v: V, args: V[]) {
     const tags = args.map((x) => this.tags.get(x)).filter((t): t is Tag => !!t);

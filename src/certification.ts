@@ -2,7 +2,9 @@ import { Factory, type Cell, type Mission } from './game';
 import { batchValue, batchLength, type Task } from './inputs';
 import { str } from './math';
 import { cloneCells } from './plans';
+import { Periodicity, customerScope } from './periodicity';
 type Pair = [number,number];
+export const validationVersion=2;
 
 function rng(seed: number) {
   return (max:number) => {
@@ -52,12 +54,13 @@ export function validationSuite(t: Task, seed: number): Suite {
     ];
     if(t.routing){
       const size=t.routing.period, combinations=domain.length**size;
-      // Every pair, small triple or binary quartet appears in an independent
-      // block. Larger four-tuples use a ternary boundary grid plus random histories.
-      const alphabet=combinations<=1500?domain:[min,zero,max];
+      // Cover every admissible packet for finite domains up to 14,641
+      // combinations. Keep batches bounded so independent histories retain
+      // meaningful resets; very large domains still use boundary sampling.
+      const alphabet=combinations<=14641?domain:[min,zero,max];
       const count=alphabet.length**size;
       const allBlocks:Pair[][]=Array.from({length:count},(_,code)=>Array.from({length:size},(_,j)=>alphabet[Math.floor(code/alphabet.length**j)%alphabet.length]));
-      const perm=shuffle(allBlocks,roll),blocksPerHistory=n/size;
+      const perm=shuffle(allBlocks,roll),blocksPerHistory=combinations>1500&&combinations<=14641?64:n/size;
       for(let i=0;i<perm.length;i+=blocksPerHistory)scenarios.push(Array.from({length:blocksPerHistory},(_,j)=>perm[(i+j)%perm.length]).flat());
     }
     // Exercise every possible six-bit prefix in the binary history task.
@@ -113,11 +116,16 @@ export class Certification {
   private lastProgress = 0;
   private lastDelivered = 0;
   private drainTicks = 0;
+  private drainState?:Periodicity;
+  private checkpoint='';
+  private checkpointAge=0;
+  private checkpointSpan=1;
   constructor(cells:Cell[],readonly mission:Mission,readonly cadence:number,seed:number) {
     this.cells=cloneCells(cells);
     this.suite=validationSuite(mission.task!,seed);
     this.restart();
   }
+  get checkingTail(){return !!this.drainState&&!this.complete&&!this.issue;}
   get processed() {
     return this.accepted + (this.complete ? 0 : this.factory.batch!.processed);
   }
@@ -126,14 +134,15 @@ export class Certification {
     this.lastProgress=0;
     this.lastDelivered=0;
     this.drainTicks=0;
+    this.drainState=undefined;this.checkpoint='';this.checkpointAge=0;this.checkpointSpan=1;
   }
   private fail(reason:string,lane:number,row:number) {
     const b=this.factory.batch!;
     const r=b.rows[Math.min(row,b.rows.length-1)];
     this.issue={test:this.index+1,row:row+1,lane:lane+1,reason,input:r.input,
       ...(b.task.history?{prefix:b.rows.slice(0,row+1).map(r=>r.input)}:{}),
-      expected:(reason.startsWith('Extra shipment')||!b.active(Math.min(row,b.rows.length-1),lane))?'No shipment':typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
-      ...(r.objects?{objects:r.objects.map(str)}:{}),actual:b.failure?.actual??r.actual[lane]};
+      expected:(reason.startsWith('Extra shipment')||reason.startsWith('Unable to verify')||!b.active(Math.min(row,b.rows.length-1),lane))?'No shipment':typeof r.expected[lane]==='number'?r.expected[lane] as number:batchValue(r.expected[lane]),
+      ...(r.objects?{objects:r.objects.map(str)}:{}),actual:reason.startsWith('Unable to verify')?undefined:b.failure?.actual??r.actual[lane]};
   }
   step() {
     if(this.complete||this.issue)return;
@@ -144,10 +153,34 @@ export class Certification {
       return;
     }
     if(b.complete) {
-      // Check for surplus deliveries after the final row; other lines may
-      // still contain items. Keep the check bounded for large factories.
-      const drain=b.task.dispatch?Math.min(4000,Math.max(96,this.cells.length*4)):Math.min(96,Math.max(12,this.cells.length));
-      if(++this.drainTicks < drain) return;
+      // No fixed grace period is evidence of quiescence. After the last
+      // required shipment, keep the same factory running until its relevant
+      // exact deterministic state repeats without any further shipment.
+      // Brent-style checkpoints use bounded snapshot storage, including on
+      // long conveyors, feedback loops and blocked residual cargo.
+      this.drainTicks++;
+      if(!this.drainState){
+        const {nodes,channels}=customerScope(f);
+        this.drainState=new Periodicity(f,nodes,channels);
+        this.checkpoint=this.drainState.signature();
+        return;
+      }
+      const limit=Math.min(30000,Math.max(480,this.drainState.nodes.length*8+240));
+      if(this.drainTicks>limit){
+        this.fail('Unable to verify that shipments have stopped. Check delayed or repeating outputs.',0,b.rows.length-1);
+        return;
+      }
+      // A 12-tick sampling interval preserves all source cadences. Checking
+      // actual state equality (not output equality) makes this safe even if
+      // intermediate states differ.
+      if((this.drainTicks-1)%12!==0)return;
+      const signature=this.drainState.signature();
+      if(signature!==this.checkpoint){
+        if(++this.checkpointAge>=this.checkpointSpan){
+          this.checkpoint=signature;this.checkpointAge=0;this.checkpointSpan*=2;
+        }
+        return;
+      }
       this.accepted+=b.rows.length;
       this.index++;
       if(this.index===this.suite.scenarios.length)this.complete=true;

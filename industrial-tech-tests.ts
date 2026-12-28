@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {type Cell,type Mission,Factory,dx,dy,exact,levels,signalStart} from './src/game';
 import {num,str,op,source,eq} from './src/math';
 import {pipelineModes,dualModes,processorProblem,pipelineArity} from './src/processors';
-import {ProductionTest,windowCount,stabilityWindowCount} from './src/production';
+import {ProductionTest,windowCount,stabilityWindowCount,extendedWindowCount} from './src/production';
 import {activeMission,activeOrderKey} from './src/campaign5';
 import {costOf,unpack,pack} from './src/plans';
 import {industrialTechWitnesses} from './industrial-tech-witnesses';
@@ -109,7 +109,7 @@ export function runIndustrialTechTests(){
     if(id==='ordinary')assert(!cells.some(c=>['dual','constant','pipeline','multiplexer'].includes(c.id)));
     const t=qualify(cells,signalExchange,180);
     assert(t.qualified&&hasReserve(t.record(),signalExchange));
-    assert.equal(t.allWindows.length,windowCount+stabilityWindowCount);
+    assert([windowCount+stabilityWindowCount,windowCount+stabilityWindowCount+extendedWindowCount].includes(t.allWindows.length));
     if(id==='ordinary'){assert.equal(cells.length,signalExchangePars.compact);assert.equal(cells.filter(c=>c.id==='src').length,signalExchangePars.sources);}
     else assert(cells.some(c=>c.id==='multiplexer')&&!qualify(cells.map(c=>c.id==='multiplexer'?{...c,id:'selector'}:c),signalExchange).qualified);
     console.log('Signal exchange',id,w.cost,cells.length,'tiles');

@@ -63,7 +63,7 @@ export function runCommissionTests(){
   // guarantee, even though its finite-window test still qualifies.
   const late=gated.filter(c=>!(c.x===23&&c.y===10&&c.id==='src'));
   late.push(src(23,8,1),tile('mul',23,9,1),src(24,9,2),tile('mul',23,10,1),src(24,10,2));
-  const delayed=run(late,foundry);assert(delayed.qualified);assert.equal(delayed.periodicWindows,0);
+  const delayed=run(late,foundry);assert(delayed.qualified);assert.equal(delayed.periodicWindows,0);assert.equal(delayed.allWindows.length,24);
   let lateDeliveries=0;const actual=new Factory(late,foundry,(ok,_,lane)=>{if(ok&&lane===0&&actual.time>9000)lateDeliveries++;},3,1,undefined,true);
   for(let i=0;i<9180;i++)actual.step();assert.equal(lateDeliveries,0);
   // Preserve all later records and the active stage when updating an earlier one.

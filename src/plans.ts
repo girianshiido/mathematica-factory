@@ -3,7 +3,7 @@ import type { Cell } from './game';
 // Compact, version-stable tuple encoding; optional data is present only when
 // needed. Never alias the work-in-progress layout or a mutable Program array.
 type Tile = [number, number, string, number, (string | null)?, (number | null)?, (boolean | null)?, (number | null)?, string[]?];
-export type SavedPlan = { cost: number; tiles?: Tile[]; certified?: boolean };
+export type SavedPlan = { cost: number; tiles?: Tile[]; certified?: boolean; validationVersion?: number };
 type Workshop = { cells: Cell[]; plan?: SavedPlan; best?: number };
 export const cloneCells = (cells: Cell[]) => cells.map(c => ({...c, ...(c.program ? {program:[...c.program]} : {})}));
 export const legacyCostOf = (cells: Cell[]) => cells.filter(c => !['belt','cross','hub','feed'].includes(c.id)).length;

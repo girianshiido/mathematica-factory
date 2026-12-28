@@ -4,7 +4,7 @@ import {foundryReserves6214Witnesses} from './foundry-reserves6214-witnesses';
 import {lateFoundryWitnesses} from './late-foundry-witnesses';
 import {lateFoundryPars} from './src/late-foundry-pars';
 import {foundrySizes,foundryIndex,foundryFloor} from './src/foundries';
-import {ProductionTest,windowCount,stabilityWindowCount} from './src/production';
+import {ProductionTest,windowCount,stabilityWindowCount,extendedWindowCount} from './src/production';
 import {type Cell,type Mission,levels} from './src/game';
 import {extendPlant,constructionLimit} from './src/floor';
 import {engineeringGoals,hasReserve} from './src/engineering';
@@ -45,7 +45,7 @@ export function runLateFoundryTests(){
     for(const offset of [0,180]){
       const t=simulate(cells,demand,offset);
       assert(t.qualified,m.name+' / '+quotas+' offset '+offset+' / '+JSON.stringify(t.allWindows)+' rejected '+t.rejected);
-      if(world===0)assert.equal(t.allWindows.length,windowCount+stabilityWindowCount);
+      if(world===0)assert([windowCount+stabilityWindowCount,windowCount+stabilityWindowCount+extendedWindowCount].includes(t.allWindows.length));
       if(cells===reserve)assert.equal(hasReserve(t.record(),m),i!==185);
     }
   }

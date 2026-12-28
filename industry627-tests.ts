@@ -13,7 +13,7 @@ import {rating,twoStar,orderKey} from './src/contracts';
 import {currentRecordOf,regrade,scoreVersion} from './src/scoring';
 import {makeBackup,parseBackup} from './src/backups';
 
-const run=(c:Cell[],m:Mission,offset=0)=>{const t=new ProductionTest(c,m,false,offset);while(!t.done)t.step();return t;};
+const run=(c:Cell[],m:Mission,offset=0,revision=2)=>{const t=new ProductionTest(c,m,false,offset,false,true,revision);while(!t.done)t.step();return t;};
 const key=(c:Cell)=>c.x+','+c.y;
 const mathematical=(c:Cell)=>!['hub','belt','cross','src','split','merger'].includes(c.id);
 function legal(c:Cell[],m:Mission){
@@ -44,7 +44,10 @@ export function runIndustry627Tests(){
         assert.equal(costOf(floor),w.cost);assert.equal(floor.length,w.tiles);assert.equal(floor.filter(t=>t.id==='src').length,w.sources);
         const t=run(floor,m),r=t.record();
         assert(r,category+' '+m.name+' reference failed '+JSON.stringify(t.allWindows));
-        assert.deepEqual(t.counts.map((_,j)=>Math.min(...t.allWindows.map(w=>w[j]))),w.min);
+        // The bank stores measurements from revision 1. Replay that
+        // evidence independently; the current test must ALSO qualify.
+        const historical=run(floor,m,0,1);
+        assert.deepEqual(historical.counts.map((_,j)=>Math.min(...historical.allWindows.map(w=>w[j]))),w.min);
         assert.equal(t.rejected,0);
         // Every newly chosen target is tested at a different sampling phase.
         assert(run(floor,m,37).qualified,category+' '+m.name+' offset 37');

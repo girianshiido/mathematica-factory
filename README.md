@@ -674,3 +674,11 @@ All 56 large foundry phases were audited against their certified references: fou
 An original electronic title theme and a different factory soundtrack accompany the game. Both are edited into loops; the soft industrial ambience responds to visible cargo transfers, not the total number of machines on the map. Pausing, opening a dialog, or leaving the page quiets the factory ambience. Music stops when the app is hidden and resumes on return. Six short cues distinguish interface interactions, committed construction, rotation, removal, warnings and genuine order completion; long conveyor edits and block operations trigger one cue, not one per tile. The number of simultaneous effects and the repetition of warnings are bounded.
 
 Open **Audio** from the title header or **Settings → Audio** in the factory. Music, sound effects and factory ambience have separate volume sliders, a global mute, previews and a reset. Preferences are stored on this device independently of save profiles; browsers that block local storage still allow adjustment for the current session. Audio begins after a user gesture, as required by mobile autoplay policies. The four compressed MP3 assets are included in the offline PWA cache (approximately 1.7 MB). Audio has no effect on simulation, certification, machine limits, progression or save compatibility.
+
+
+### Version 6.3.1 — Certification & factory stability
+
+- Finite input batches now verify exact deterministic cessation of shipments (including input provenance), rather than accepting after a short grace period. A late duplicate or unverifiable tail fails validation.
+- Full finite packet coverage up to 14,641 combinations, with bounded independent batches and seeded history tests.
+- All non-freight industrial orders require twelve consecutive quota windows; passing floors without an exact repeating state are observed for up to twenty-four. Optional batch-collection tests retain their twelve-window schedule. Freight retains its independent operating regimes.
+- Prior commissioning and input validation records retain earned access and can be restored; current tests use revision 2. The final Frontier reserve reference was rebuilt under the same quotas and construction limit. Finite observations are explicitly distinguished from deterministic cycle proofs.

@@ -20,7 +20,7 @@ import { constructionLimit } from './floor';
 import { costOf, unpack, repriceWorkshop } from './plans';
 import { validView } from './minimap';
 import { controlIds, modeCount } from './control';
-import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest, commissionVersion, stabilityWindowCount, commissioningTopology } from './production';
+import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest, commissionVersion, knownCommissionVersion, stabilityWindowCount, extendedWindowCount, commissioningTopology } from './production';
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
@@ -83,7 +83,7 @@ function topology(cells:Cell[],expected?:{hubs:number;feeds:number}){
   return !expected||(cells.filter(c=>c.id==='hub').length===expected.hubs&&cells.filter(c=>c.id==='feed').length===expected.feeds);
 }
 function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:number},mission?:Mission){
-    if(!object(r)||(r.commissionVersion!==undefined&&r.commissionVersion!==commissionVersion)||(r.timingVersion!==undefined&&r.timingVersion!==timingVersion)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
+    if(!object(r)||!knownCommissionVersion(r.commissionVersion)||(r.timingVersion!==undefined&&r.timingVersion!==timingVersion)||(r.cadence!==undefined&&r.cadence!==benchmarkCadence)||!Array.isArray(r.counts)||r.counts.length!==(expected?.hubs??1)||r.counts.some((n:unknown)=>!int(n,1,sampleTicks))||
       !object(r.plan)||!int(r.plan.cost,0,constructionLimit)||!Array.isArray(r.plan.tiles)||!int(r.footprint,1,constructionLimit)||
       r.plan.tiles.length!==r.footprint||r.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9))return false;
     const industry=(mission??ordersBySlot.get(slot))?.industrial;
@@ -94,8 +94,8 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
         r.windows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,validQuotas![i],windowTicks)))||
         r.counts.some((n:number,i:number)=>n!==r.windows.reduce((sum:number,w:number[])=>sum+w[i],0)))return false;
     }
-    if(r.stabilityWindows!==undefined&&(!industry||r.commissionVersion!==commissionVersion||!Array.isArray(r.stabilityWindows)||
-      r.stabilityWindows.length!==stabilityWindowCount||r.stabilityWindows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,validQuotas![i],windowTicks)))))return false;
+    if(r.stabilityWindows!==undefined&&(!industry||r.commissionVersion===undefined||!Array.isArray(r.stabilityWindows)||
+      !(r.stabilityWindows.length===stabilityWindowCount||r.commissionVersion===commissionVersion&&r.stabilityWindows.length===stabilityWindowCount+extendedWindowCount)||r.stabilityWindows.some((w:unknown)=>!Array.isArray(w)||w.length!==industry.quotas.length||w.some((n,i)=>!int(n,validQuotas![i],windowTicks)))))return false;
     const logistics=(mission??ordersBySlot.get(slot))?.logistics;
     if(logistics&&r.stabilityWindows!==undefined)return false;
     if(logistics){
@@ -108,7 +108,8 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
     try{
       const c=unpack(r.plan.tiles);if(!validCells(c)||!topology(c,expected)||!processorFloor(c,slot,mission)||costOf(c)!==r.plan.cost||(logistics&&floorProblem(logistics,c)))return false;
       const m=mission??ordersBySlot.get(slot);
-      if(industry&&!logistics&&r.commissionVersion===commissionVersion&&m){
+      if(industry&&!logistics&&r.commissionVersion===commissionVersion&&!r.stabilityWindows)return false;
+      if(industry&&!logistics&&r.commissionVersion===1&&m){
         const requires=commissioningTopology(new Factory(c,m,()=>{})).longTest;
         if(requires!==!!r.stabilityWindows)return false;
       }
@@ -116,13 +117,13 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
       // and independently commissioned regimes. Re-run the archived plan, rather
       // than trusting numeric counts which cannot establish those constraints.
       if(m?.lanes?.some(l=>l.cycle)){
-        const test=new ProductionTest(c,m);while(!test.done)test.step();
+        const test=new ProductionTest(c,m,false,0,r.commissionVersion===undefined,true,r.commissionVersion??1);while(!test.done)test.step();
         const actual=test.record();
         if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows)||JSON.stringify(actual.stabilityWindows)!==JSON.stringify(r.stabilityWindows))return false;
       }
       if(logistics?.revision){
         const m=mission??ordersBySlot.get(slot)!;
-        const test=new ProductionTest(c,m,false,0,r.commissionVersion===undefined);while(!test.done)test.step();
+        const test=new ProductionTest(c,m,false,0,r.commissionVersion===undefined,true,r.commissionVersion??1);while(!test.done)test.step();
         const actual=test.record();
         if(!actual||JSON.stringify(actual.windows)!==JSON.stringify(r.windows)||JSON.stringify(actual.freightOrigins)!==JSON.stringify(r.freightOrigins)||
           JSON.stringify(actual.freightRegimes)!==JSON.stringify(r.freightRegimes))return false;
@@ -131,7 +132,7 @@ function validProduction(r:unknown,slot:string,expected?:{hubs:number;feeds:numb
   return true;
 }
 function validWorkshop(v:unknown,slot:string){
-  if(!object(v)||(v.commissionVersion!==undefined&&v.commissionVersion!==commissionVersion)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
+  if(!object(v)||!knownCommissionVersion(v.commissionVersion)||!validCells(v.cells)||!int(v.count??0,0,1e9)||
     (v.done!==undefined&&typeof v.done!=='boolean')||(v.cleared!==undefined&&typeof v.cleared!=='boolean')||
     !numberField(v,'best',0,constructionLimit)||!numberField(v,'finishedCost',0,constructionLimit)||!numberField(v,'seed',0,4294967295)||!numberField(v,'compactBest',1,constructionLimit)||
     (v.view!==undefined&&!validView(v.view))||
@@ -158,7 +159,7 @@ function validWorkshop(v:unknown,slot:string){
   if(v.probes!==undefined&&(!Array.isArray(v.probes)||v.probes.length>5||v.probes.some((a:unknown)=>
     !Array.isArray(a)||a.length<1||a.length>6||a.some(n=>!int(n,-1e9,1e9)))))return false;
   if(v.plan!==undefined){
-    if(!object(v.plan)||!int(v.plan.cost,0,constructionLimit)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean'))return false;
+    if(!object(v.plan)||!int(v.plan.cost,0,constructionLimit)||(v.plan.certified!==undefined&&typeof v.plan.certified!=='boolean')||(v.plan.validationVersion!==undefined&&(v.plan.validationVersion!==2||v.plan.certified!==true)))return false;
     if(v.plan.tiles!==undefined&&(!Array.isArray(v.plan.tiles)||v.plan.tiles.length>constructionLimit||v.plan.tiles.some((a:unknown)=>!Array.isArray(a)||a.length<4||a.length>9)))return false;
     try{const cells=v.plan.tiles?unpack(v.plan.tiles):v.cells;if(!validCells(cells)||!topology(cells,expected)||!processorFloor(cells,slot,m)||costOf(cells)!==v.plan.cost||(m?.logistics&&floorProblem(m.logistics,cells)))return false;}catch{return false;}
   }

@@ -25,7 +25,7 @@ import {witnesses as w0} from './campaign5-witnesses-0';
 
 const key=(c:Cell)=>c.x+','+c.y;
 const mathematical=(c:Cell)=>!['hub','belt','cross','src','split','merger','tunnelIn','tunnelOut'].includes(c.id);
-const run=(cells:Cell[],m:Mission,off=0)=>{const t=new ProductionTest(cells,m,false,off);while(!t.done)t.step();return t;};
+const run=(cells:Cell[],m:Mission,off=0,revision=2)=>{const t=new ProductionTest(cells,m,false,off,false,true,revision);while(!t.done)t.step();return t;};
 const minima=(t:ProductionTest)=>t.counts.map((_,i)=>Math.min(...t.allWindows.map(w=>w[i])));
 const sources=(cells:Cell[])=>cells.filter(c=>c.id==='src').length;
 function legal(c:Cell[],m:Mission){
@@ -62,7 +62,7 @@ export function runPilot6214Tests(){
   legal(b,m);legal(r,m);
   const a=run(b,m),extra=run(r,m);
   assert(a.qualified&&extra.qualified&&a.rejected===0&&extra.rejected===0,m.name);
-  assert.deepEqual(minima(a),w.min);assert.deepEqual(minima(extra),w.reserveMin);
+  assert.deepEqual(minima(run(b,m,0,1)),w.min);assert.deepEqual(minima(run(r,m,0,1)),w.reserveMin);
   assert(!hasReserve(a.record(),m),'Trivial reserve '+m.name);
   assert(hasReserve(extra.record(),m),'Unproven reserve '+m.name);
   const ao=run(b,m,37),ro=run(r,m,37);

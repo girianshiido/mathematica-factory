@@ -35,7 +35,11 @@ function department(i:number,rate:number,stage:number){
   const key=i+':'+rate+':'+growthOrders[stage].processing,cached=cache.get(key);if(cached)return cached;
   const base=growthOrders[i],factor=rate/quotaUnit(base),m:Mission={...base,processing:growthOrders[stage].processing,lanes:base.lanes!.slice(i*2,i*2+2),industrial:{index:-1,quotas:[rate,rate]}};
   let best:Cell[]|undefined;
-  for(let variant=factor===2&&i===8?5:0;variant<(factor===2&&i===8?8:factor>1?5:3);variant++){
+  // The old two-line matrix reserve passed the initial three windows but
+  // missed its quota in later windows. Use three parallel copies within the
+  // unchanged construction limit; the normal player reference is unchanged.
+  const robust=(factor===2&&i===8)||(stage===9&&i===9&&factor>=2);
+  for(let variant=robust?5:0;variant<(robust?8:factor>1?5:3);variant++){
     const copies=Array.from({length:variant>=3&&variant<5?1:variant>=5?Math.min(3,factor+1):factor},()=>{
       const expr=growthRecipes[i].map(expression);
       const v=variant>=5?variant-5:variant;
@@ -52,7 +56,7 @@ function department(i:number,rate:number,stage:number){
     const output=growthRecipes[i].map((_,k)=>copies.length===1?copies[0][k]:node('merger',...copies.map(c=>c[k])));
     const hubs=Array.from({length:2},(_,lane)=>({id:'hub',dir:0,x:5,y:lane*9,lane}));
     const cells=compact(output,hubs);if(!cells)continue;
-    if(best&&(machineCount(cells)>machineCount(best)||machineCount(cells)===machineCount(best)&&cells.length>=best.length))continue;
+    if(best&&(stage===9&&i===9&&factor>=2?cells.length>=best.length:machineCount(cells)>machineCount(best)||machineCount(cells)===machineCount(best)&&cells.length>=best.length))continue;
     const test=new ProductionTest(cells,m);while(!test.done)test.step();
     if(test.qualified){
       if(i===8&&rate===30){
@@ -87,7 +91,7 @@ export function growthPlant(stage:number,reserve=false,independent=false){
   }
   assert(cells.length<=constructionLimit,'Phase '+(stage+1)+' exceeds tile limit: '+cells.length);
   const test=new ProductionTest(cells,m);while(!test.done)test.step();
-  if(!test.qualified)console.log('FAIL',stage,reserve,test.windows,m.industrial!.quotas,test.rejected);assert(test.qualified,'Phase '+(stage+1)+' does not commission');
+  if(!test.qualified)console.log('FAIL',stage,reserve,test.allWindows,m.industrial!.quotas,test.rejected);assert(test.qualified,'Phase '+(stage+1)+' does not commission');
   return {cells,test,cost:machineCount(cells)};
 }
 if(process.argv.includes('--generate')){

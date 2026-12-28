@@ -4843,6 +4843,12 @@
       this.tags.set(v3, { row, mask: 1 << lane2, ...this.task.routing ? { origins: [row] } : {} });
       return v3;
     }
+    // Part of the exact simulation state: equal mathematical values can carry
+    // different row identities and must not be conflated by a cycle detector.
+    provenanceKey(v3) {
+      const tag = this.tags.get(v3);
+      return tag ? tag.row + ":" + tag.mask + ":" + (tag.origins ?? []).join(",") : "";
+    }
     // An untagged constant may join any row. Preserve provenance across belts and splitters.
     trace(v3, args) {
       const tags = args.map((x3) => this.tags.get(x3)).filter((t4) => !!t4);
@@ -7567,8 +7573,10 @@
 
   // src/periodicity.ts
   var Periodicity = class {
-    constructor(factory) {
+    constructor(factory, nodes = factory.nodeList, channels2) {
       this.factory = factory;
+      this.nodes = nodes;
+      this.channels = channels2;
     }
     objects = /* @__PURE__ */ new WeakMap();
     values = /* @__PURE__ */ new Map();
@@ -7577,7 +7585,7 @@
       if (!v3) return 0;
       let id3 = this.objects.get(v3);
       if (id3 === void 0) {
-        const repr = v3.k + ":" + v3.v.map(([a2, b2]) => a2 + "/" + b2).join(",");
+        const repr = v3.k + ":" + v3.v.map(([a2, b2]) => a2 + "/" + b2).join(",") + "|" + (this.factory.batch?.provenanceKey(v3) ?? "");
         id3 = this.values.get(repr);
         if (id3 === void 0) {
           id3 = this.values.size + 1;
@@ -7587,13 +7595,17 @@
       }
       return id3;
     }
-    observe(window2) {
+    signature() {
       const f3 = this.factory, time = f3.time;
       const entries = (m3) => Array.from(m3, ([d, v3]) => [d, this.value(v3)]);
-      const state2 = JSON.stringify([
+      return JSON.stringify([
         time % f3.cadence,
         f3.mission.depotService?.map((p4) => time % p4.length) ?? [],
-        f3.nodeList.map((n5) => {
+        this.nodes.map((n5) => {
+          if (n5.id === "cross" && this.channels) {
+            const selected2 = this.channels.get(n5);
+            return [entries(new Map([...n5.input].filter(([d]) => selected2.has((d + 2) % 4)))), entries(new Map([...n5.out].filter(([d]) => selected2.has(d))))];
+          }
           const cycle = n5.id === "hub" ? (f3.mission.lanes?.[n5.lane ?? 0] ?? f3.mission).cycle : void 0;
           const cursor = n5.id === "hub" ? cycle ? (n5.sent ?? 0) % cycle.length : 0 : n5.sent ?? 0;
           return [
@@ -7611,11 +7623,41 @@
           ];
         })
       ]);
+    }
+    observe(window2) {
+      const state2 = this.signature();
       const prior = this.seen.get(state2);
       this.seen.set(state2, window2);
       return prior;
     }
   };
+  function customerScope(f3) {
+    const graph = /* @__PURE__ */ new Map();
+    for (const n5 of f3.nodeList) {
+      graph.set(n5, new Map((n5.id === "cross" ? n5.exits : [n5.dir]).map((dir2) => [dir2, { node: n5, dir: dir2, neighbors: [] }])));
+    }
+    const vertex = (n5, d) => graph.get(n5).get(n5.id === "cross" ? d : n5.dir);
+    for (const n5 of f3.nodeList) for (const d of n5.activeExits ?? n5.exits) {
+      const t4 = n5.targets?.[d];
+      if (!t4) continue;
+      const a2 = vertex(n5, d), b2 = vertex(t4, d);
+      if (a2 && b2) {
+        a2.neighbors.push(b2);
+        b2.neighbors.push(a2);
+      }
+    }
+    const queue = f3.nodeList.filter((n5) => n5.id === "hub").map((n5) => vertex(n5, n5.dir)), seen = new Set(queue);
+    for (let i3 = 0; i3 < queue.length; i3++) for (const v3 of queue[i3].neighbors) if (!seen.has(v3)) {
+      seen.add(v3);
+      queue.push(v3);
+    }
+    const channels2 = /* @__PURE__ */ new Map();
+    for (const v3 of queue) {
+      if (!channels2.has(v3.node)) channels2.set(v3.node, /* @__PURE__ */ new Set());
+      channels2.get(v3.node).add(v3.dir);
+    }
+    return { nodes: f3.nodeList.filter((n5) => channels2.has(n5)), channels: channels2 };
+  }
 
   // src/diagnostics.ts
   var counts = () => [0, 0, 0, 0];
@@ -7909,8 +7951,10 @@
   var windowTicks = 60;
   var windowCount = 3;
   var sampleTicks = windowTicks * windowCount;
-  var commissionVersion = 1;
+  var commissionVersion = 2;
+  var knownCommissionVersion = (v3) => v3 === void 0 || v3 === 1 || v3 === commissionVersion;
   var stabilityWindowCount = 9;
+  var extendedWindowCount = 12;
   var testedWindows = (r3) => [...r3.windows ?? [], ...r3.stabilityWindows ?? []];
   var quotaRate = (n5) => Math.round(n5 * 6e4 / (350 * windowTicks));
   var benchmarkCadence = 3;
@@ -8011,11 +8055,12 @@
     return { warmup, longTest };
   }
   var ProductionTest = class _ProductionTest {
-    constructor(cells, mission2, measureFlow = false, warmupOffset = 0, legacyProtocol = false, accelerate = true) {
+    constructor(cells, mission2, measureFlow = false, warmupOffset = 0, legacyProtocol = false, accelerate = true, protocolVersion = commissionVersion) {
       this.cells = cells;
       this.mission = mission2;
       this.legacyProtocol = legacyProtocol;
       this.accelerate = accelerate;
+      this.protocolVersion = protocolVersion;
       if (!supportsBenchmark(mission2)) throw Error("This order has no continuous production benchmark");
       this.counts = Array.from({ length: mission2.lanes?.length ?? 1 }, () => 0);
       this.rejectedByLane = this.counts.map(() => 0);
@@ -8043,12 +8088,12 @@
       if (measureFlow) this.diagnostics = new FlowDiagnostics(this.factory);
       const topology2 = commissioningTopology(this.factory);
       this.warmup = (legacyProtocol ? mission2.industrial ? legacyWarmupFor(this.factory) : Math.max(60, cells.length * 2 + 30) : topology2.warmup) + warmupOffset + (mission2.depotService ? 180 : 0);
-      this.stabilityWindows = Array.from({ length: !legacyProtocol && mission2.industrial && !mission2.logistics && (topology2.longTest || mission2.depotService) ? stabilityWindowCount : 0 }, () => this.counts.map(() => 0));
+      this.stabilityWindows = Array.from({ length: !legacyProtocol && mission2.industrial && !mission2.logistics && (protocolVersion >= 2 || topology2.longTest || mission2.depotService) ? stabilityWindowCount : 0 }, () => this.counts.map(() => 0));
       if (!legacyProtocol && mission2.industrial && !mission2.logistics)
         this.periodicity = new Periodicity(this.factory);
       this.regimeTests = (mission2.logistics?.regimes ?? []).map((r3) => {
         const s2 = regimeSpec(mission2.logistics, r3);
-        return new _ProductionTest(cells, { ...mission2, logistics: s2, industrial: { ...mission2.industrial, quotas: s2.customers.map((c6) => c6.quota) } }, measureFlow, 0, legacyProtocol, accelerate);
+        return new _ProductionTest(cells, { ...mission2, logistics: s2, industrial: { ...mission2.industrial, quotas: s2.customers.map((c6) => c6.quota) } }, measureFlow, 0, legacyProtocol, accelerate, protocolVersion);
       });
     }
     factory;
@@ -8085,8 +8130,12 @@
     get currentTest() {
       return this.phase === 0 ? this : this.regimeTests[this.phase - 1] ?? this;
     }
+    get mayExtend() {
+      return !this.legacyProtocol && this.protocolVersion >= 2 && !!this.mission.industrial && !this.mission.logistics && !this.mission.depotService && this.stabilityWindows.length === stabilityWindowCount && !this.period && !this.rejected;
+    }
     get progress() {
-      return this.done ? 1 : (this.phase + this.currentTest.factory.time / (this.currentTest.warmup + this.currentTest.measurementTicks)) / (1 + this.regimeTests.length);
+      const t4 = this.currentTest;
+      return this.done ? 1 : (this.phase + t4.factory.time / (t4.warmup + t4.measurementTicks + (t4.mayExtend ? extendedWindowCount * windowTicks : 0))) / (1 + this.regimeTests.length);
     }
     step() {
       if (this.done) return;
@@ -8107,6 +8156,10 @@
       if (this.factory.time > this.warmup) this.diagnostics?.sample();
       if (this.periodicity && this.factory.time >= this.warmup && (this.factory.time - this.warmup) % windowTicks === 0) this.checkPeriod();
       if (this.factory.time >= this.warmup + this.measurementTicks) {
+        if (this.mayExtend && this.allWindows.every((w2) => w2.every((n5, i3) => n5 >= this.mission.industrial.quotas[i3]))) {
+          for (let i3 = 0; i3 < extendedWindowCount; i3++) this.stabilityWindows.push(this.counts.map(() => 0));
+          return;
+        }
         if (this.regimeTests.length) this.phase = 1;
         else this.done = true;
       }
@@ -8173,7 +8226,7 @@
     }
     record() {
       if (!this.qualified) return;
-      return { cadence: benchmarkCadence, ...this.mission.industrial && !this.legacyProtocol ? { commissionVersion } : {}, ...this.stabilityWindows.length ? { stabilityWindows: this.stabilityWindows.map((w2) => [...w2]) } : {}, ...this.mission.processing ? { timingVersion } : {}, ...this.mission.industrial?.balanceVersion ? { balanceVersion: this.mission.industrial.balanceVersion } : {}, counts: [...this.counts], ...this.mission.logistics ? { freightOrigins: this.origins } : {}, ...this.regimeTests.length ? { freightRegimes: this.regimeTests.map((t4, i3) => ({ name: this.mission.logistics.regimes[i3].name, windows: t4.windows, origins: t4.origins })) } : {}, ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
+      return { cadence: benchmarkCadence, ...this.mission.industrial && !this.legacyProtocol ? { commissionVersion: this.protocolVersion } : {}, ...this.stabilityWindows.length ? { stabilityWindows: this.stabilityWindows.map((w2) => [...w2]) } : {}, ...this.mission.processing ? { timingVersion } : {}, ...this.mission.industrial?.balanceVersion ? { balanceVersion: this.mission.industrial.balanceVersion } : {}, counts: [...this.counts], ...this.mission.logistics ? { freightOrigins: this.origins } : {}, ...this.regimeTests.length ? { freightRegimes: this.regimeTests.map((t4, i3) => ({ name: this.mission.logistics.regimes[i3].name, windows: t4.windows, origins: t4.origins })) } : {}, ...this.mission.industrial ? { windows: this.windows.map((w2) => [...w2]) } : {}, footprint: this.cells.length, plan: { cost: costOf(this.cells), tiles: pack(this.cells) } };
     }
   };
 
@@ -8270,7 +8323,7 @@
   var largeFoundryIndex = (domain3) => domain3 * 32 + 24;
   function commissioned(s2, m3) {
     const r3 = s2?.production, q5 = m3.industrial?.quotas;
-    return !!(q5 && s2?.plan && r3?.plan?.tiles?.length && recordOf(s2) !== void 0 && timingCurrent(r3, m3) && (r3.commissionVersion === void 0 || r3.commissionVersion === commissionVersion) && r3.cadence === benchmarkCadence && r3.windows?.length === windowCount && testedWindows(r3).every((w2) => w2.length === q5.length && w2.every((n5, i3) => Number.isInteger(n5) && n5 >= q5[i3] && n5 <= windowTicks)));
+    return !!(q5 && s2?.plan && r3?.plan?.tiles?.length && recordOf(s2) !== void 0 && timingCurrent(r3, m3) && knownCommissionVersion(r3.commissionVersion) && r3.cadence === benchmarkCadence && r3.windows?.length === windowCount && testedWindows(r3).every((w2) => w2.length === q5.length && w2.every((n5, i3) => Number.isInteger(n5) && n5 >= q5[i3] && n5 <= windowTicks)));
   }
   function priorPilotCommissioned(store, prefix2, i3) {
     if (!pilot6214.has(i3)) return false;
@@ -8406,6 +8459,7 @@
   }
 
   // src/certification.ts
+  var validationVersion = 2;
   function rng(seed) {
     return (max) => {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -8452,10 +8506,10 @@
       ];
       if (t4.routing) {
         const size2 = t4.routing.period, combinations = domain3.length ** size2;
-        const alphabet = combinations <= 1500 ? domain3 : [min, zero2, max];
+        const alphabet = combinations <= 14641 ? domain3 : [min, zero2, max];
         const count = alphabet.length ** size2;
         const allBlocks = Array.from({ length: count }, (_, code) => Array.from({ length: size2 }, (_2, j) => alphabet[Math.floor(code / alphabet.length ** j) % alphabet.length]));
-        const perm = shuffle(allBlocks, roll), blocksPerHistory = n5 / size2;
+        const perm = shuffle(allBlocks, roll), blocksPerHistory = combinations > 1500 && combinations <= 14641 ? 64 : n5 / size2;
         for (let i3 = 0; i3 < perm.length; i3 += blocksPerHistory) scenarios.push(Array.from({ length: blocksPerHistory }, (_, j) => perm[(i3 + j) % perm.length]).flat());
       }
       if (domain3.length === 2 && !t4.routing) for (let k = 0; k < 64; k++)
@@ -8514,6 +8568,13 @@
     lastProgress = 0;
     lastDelivered = 0;
     drainTicks = 0;
+    drainState;
+    checkpoint = "";
+    checkpointAge = 0;
+    checkpointSpan = 1;
+    get checkingTail() {
+      return !!this.drainState && !this.complete && !this.issue;
+    }
     get processed() {
       return this.accepted + (this.complete ? 0 : this.factory.batch.processed);
     }
@@ -8523,6 +8584,10 @@
       this.lastProgress = 0;
       this.lastDelivered = 0;
       this.drainTicks = 0;
+      this.drainState = void 0;
+      this.checkpoint = "";
+      this.checkpointAge = 0;
+      this.checkpointSpan = 1;
     }
     fail(reason, lane2, row) {
       const b2 = this.factory.batch;
@@ -8534,9 +8599,9 @@
         reason,
         input: r3.input,
         ...b2.task.history ? { prefix: b2.rows.slice(0, row + 1).map((r4) => r4.input) } : {},
-        expected: reason.startsWith("Extra shipment") || !b2.active(Math.min(row, b2.rows.length - 1), lane2) ? "No shipment" : typeof r3.expected[lane2] === "number" ? r3.expected[lane2] : batchValue(r3.expected[lane2]),
+        expected: reason.startsWith("Extra shipment") || reason.startsWith("Unable to verify") || !b2.active(Math.min(row, b2.rows.length - 1), lane2) ? "No shipment" : typeof r3.expected[lane2] === "number" ? r3.expected[lane2] : batchValue(r3.expected[lane2]),
         ...r3.objects ? { objects: r3.objects.map(str) } : {},
-        actual: b2.failure?.actual ?? r3.actual[lane2]
+        actual: reason.startsWith("Unable to verify") ? void 0 : b2.failure?.actual ?? r3.actual[lane2]
       };
     }
     step() {
@@ -8548,8 +8613,28 @@
         return;
       }
       if (b2.complete) {
-        const drain = b2.task.dispatch ? Math.min(4e3, Math.max(96, this.cells.length * 4)) : Math.min(96, Math.max(12, this.cells.length));
-        if (++this.drainTicks < drain) return;
+        this.drainTicks++;
+        if (!this.drainState) {
+          const { nodes, channels: channels2 } = customerScope(f3);
+          this.drainState = new Periodicity(f3, nodes, channels2);
+          this.checkpoint = this.drainState.signature();
+          return;
+        }
+        const limit = Math.min(3e4, Math.max(480, this.drainState.nodes.length * 8 + 240));
+        if (this.drainTicks > limit) {
+          this.fail("Unable to verify that shipments have stopped. Check delayed or repeating outputs.", 0, b2.rows.length - 1);
+          return;
+        }
+        if ((this.drainTicks - 1) % 12 !== 0) return;
+        const signature = this.drainState.signature();
+        if (signature !== this.checkpoint) {
+          if (++this.checkpointAge >= this.checkpointSpan) {
+            this.checkpoint = signature;
+            this.checkpointAge = 0;
+            this.checkpointSpan *= 2;
+          }
+          return;
+        }
         this.accepted += b2.rows.length;
         this.index++;
         if (this.index === this.suite.scenarios.length) this.complete = true;
@@ -9536,14 +9621,14 @@
     return !expected || cells.filter((c6) => c6.id === "hub").length === expected.hubs && cells.filter((c6) => c6.id === "feed").length === expected.feeds;
   }
   function validProduction(r3, slot2, expected, mission2) {
-    if (!object(r3) || r3.commissionVersion !== void 0 && r3.commissionVersion !== commissionVersion || r3.timingVersion !== void 0 && r3.timingVersion !== timingVersion || r3.cadence !== void 0 && r3.cadence !== benchmarkCadence || !Array.isArray(r3.counts) || r3.counts.length !== (expected?.hubs ?? 1) || r3.counts.some((n5) => !int5(n5, 1, sampleTicks)) || !object(r3.plan) || !int5(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || !int5(r3.footprint, 1, constructionLimit) || r3.plan.tiles.length !== r3.footprint || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
+    if (!object(r3) || !knownCommissionVersion(r3.commissionVersion) || r3.timingVersion !== void 0 && r3.timingVersion !== timingVersion || r3.cadence !== void 0 && r3.cadence !== benchmarkCadence || !Array.isArray(r3.counts) || r3.counts.length !== (expected?.hubs ?? 1) || r3.counts.some((n5) => !int5(n5, 1, sampleTicks)) || !object(r3.plan) || !int5(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || !int5(r3.footprint, 1, constructionLimit) || r3.plan.tiles.length !== r3.footprint || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
     const industry = (mission2 ?? ordersBySlot.get(slot2))?.industrial;
     if (r3.balanceVersion !== void 0 && r3.balanceVersion !== industry?.balanceVersion) return false;
     const validQuotas = industry && (r3.balanceVersion === void 0 ? industry.previousQuotas ?? industry.quotas : industry.quotas);
     if (industry) {
       if (r3.cadence !== benchmarkCadence || !Array.isArray(r3.windows) || r3.windows.length !== windowCount || r3.windows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n5, i3) => !int5(n5, validQuotas[i3], windowTicks))) || r3.counts.some((n5, i3) => n5 !== r3.windows.reduce((sum2, w2) => sum2 + w2[i3], 0))) return false;
     }
-    if (r3.stabilityWindows !== void 0 && (!industry || r3.commissionVersion !== commissionVersion || !Array.isArray(r3.stabilityWindows) || r3.stabilityWindows.length !== stabilityWindowCount || r3.stabilityWindows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n5, i3) => !int5(n5, validQuotas[i3], windowTicks))))) return false;
+    if (r3.stabilityWindows !== void 0 && (!industry || r3.commissionVersion === void 0 || !Array.isArray(r3.stabilityWindows) || !(r3.stabilityWindows.length === stabilityWindowCount || r3.commissionVersion === commissionVersion && r3.stabilityWindows.length === stabilityWindowCount + extendedWindowCount) || r3.stabilityWindows.some((w2) => !Array.isArray(w2) || w2.length !== industry.quotas.length || w2.some((n5, i3) => !int5(n5, validQuotas[i3], windowTicks))))) return false;
     const logistics = (mission2 ?? ordersBySlot.get(slot2))?.logistics;
     if (logistics && r3.stabilityWindows !== void 0) return false;
     if (logistics) {
@@ -9554,20 +9639,21 @@
       const c6 = unpack2(r3.plan.tiles);
       if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, mission2) || costOf(c6) !== r3.plan.cost || logistics && floorProblem(logistics, c6)) return false;
       const m3 = mission2 ?? ordersBySlot.get(slot2);
-      if (industry && !logistics && r3.commissionVersion === commissionVersion && m3) {
+      if (industry && !logistics && r3.commissionVersion === commissionVersion && !r3.stabilityWindows) return false;
+      if (industry && !logistics && r3.commissionVersion === 1 && m3) {
         const requires = commissioningTopology(new Factory(c6, m3, () => {
         })).longTest;
         if (requires !== !!r3.stabilityWindows) return false;
       }
       if (m3?.lanes?.some((l) => l.cycle)) {
-        const test2 = new ProductionTest(c6, m3);
+        const test2 = new ProductionTest(c6, m3, false, 0, r3.commissionVersion === void 0, true, r3.commissionVersion ?? 1);
         while (!test2.done) test2.step();
         const actual = test2.record();
         if (!actual || JSON.stringify(actual.windows) !== JSON.stringify(r3.windows) || JSON.stringify(actual.stabilityWindows) !== JSON.stringify(r3.stabilityWindows)) return false;
       }
       if (logistics?.revision) {
         const m4 = mission2 ?? ordersBySlot.get(slot2);
-        const test2 = new ProductionTest(c6, m4, false, 0, r3.commissionVersion === void 0);
+        const test2 = new ProductionTest(c6, m4, false, 0, r3.commissionVersion === void 0, true, r3.commissionVersion ?? 1);
         while (!test2.done) test2.step();
         const actual = test2.record();
         if (!actual || JSON.stringify(actual.windows) !== JSON.stringify(r3.windows) || JSON.stringify(actual.freightOrigins) !== JSON.stringify(r3.freightOrigins) || JSON.stringify(actual.freightRegimes) !== JSON.stringify(r3.freightRegimes)) return false;
@@ -9578,7 +9664,7 @@
     return true;
   }
   function validWorkshop(v3, slot2) {
-    if (!object(v3) || v3.commissionVersion !== void 0 && v3.commissionVersion !== commissionVersion || !validCells(v3.cells) || !int5(v3.count ?? 0, 0, 1e9) || v3.done !== void 0 && typeof v3.done !== "boolean" || v3.cleared !== void 0 && typeof v3.cleared !== "boolean" || !numberField(v3, "best", 0, constructionLimit) || !numberField(v3, "finishedCost", 0, constructionLimit) || !numberField(v3, "seed", 0, 4294967295) || !numberField(v3, "compactBest", 1, constructionLimit) || v3.view !== void 0 && !validView(v3.view) || v3.viewpoints !== void 0 && (!Array.isArray(v3.viewpoints) || v3.viewpoints.length > 12 || v3.viewpoints.some((m4) => !object(m4) || typeof m4.name !== "string" || !m4.name.trim() || m4.name.length > 24 || !validView(m4.view)))) return false;
+    if (!object(v3) || !knownCommissionVersion(v3.commissionVersion) || !validCells(v3.cells) || !int5(v3.count ?? 0, 0, 1e9) || v3.done !== void 0 && typeof v3.done !== "boolean" || v3.cleared !== void 0 && typeof v3.cleared !== "boolean" || !numberField(v3, "best", 0, constructionLimit) || !numberField(v3, "finishedCost", 0, constructionLimit) || !numberField(v3, "seed", 0, 4294967295) || !numberField(v3, "compactBest", 1, constructionLimit) || v3.view !== void 0 && !validView(v3.view) || v3.viewpoints !== void 0 && (!Array.isArray(v3.viewpoints) || v3.viewpoints.length > 12 || v3.viewpoints.some((m4) => !object(m4) || typeof m4.name !== "string" || !m4.name.trim() || m4.name.length > 24 || !validView(m4.view)))) return false;
     const growth2 = slot2 === growthSlot ? v3.growth : void 0;
     if (slot2 === growthSlot) {
       if (!object(growth2) || !validGrowthStage(growth2.stage) || !Array.isArray(growth2.records) || !Array.isArray(growth2.archives) || growth2.records.length < growth2.stage || growth2.records.length > growth2.stage + 1 || growth2.archives.length !== growth2.records.length) return false;
@@ -9596,7 +9682,7 @@
     if (!topology(v3.cells, expected) || !processorFloor(v3.cells, slot2, m3) || m3?.logistics && floorProblem(m3.logistics, v3.cells)) return false;
     if (v3.probes !== void 0 && (!Array.isArray(v3.probes) || v3.probes.length > 5 || v3.probes.some((a2) => !Array.isArray(a2) || a2.length < 1 || a2.length > 6 || a2.some((n5) => !int5(n5, -1e9, 1e9))))) return false;
     if (v3.plan !== void 0) {
-      if (!object(v3.plan) || !int5(v3.plan.cost, 0, constructionLimit) || v3.plan.certified !== void 0 && typeof v3.plan.certified !== "boolean") return false;
+      if (!object(v3.plan) || !int5(v3.plan.cost, 0, constructionLimit) || v3.plan.certified !== void 0 && typeof v3.plan.certified !== "boolean" || v3.plan.validationVersion !== void 0 && (v3.plan.validationVersion !== 2 || v3.plan.certified !== true)) return false;
       if (v3.plan.tiles !== void 0 && (!Array.isArray(v3.plan.tiles) || v3.plan.tiles.length > constructionLimit || v3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9))) return false;
       try {
         const cells = v3.plan.tiles ? unpack2(v3.plan.tiles) : v3.cells;
@@ -10772,7 +10858,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.0";
+  var version = "6.3.1";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -11385,7 +11471,7 @@
     state.finishedCost = machineCount();
     state.best = Math.min(state.best ?? Infinity, state.finishedCost);
     state.compactBest = Math.min(state.compactBest ?? (savedLayout(state)?.length ?? Infinity), state.cells.length);
-    archivePlan(state, certified);
+    if (archivePlan(state, certified) && certified) state.plan.validationVersion = validationVersion;
     let earned = 0;
     if (id2 >= 0 && visibleOrder(id2) || id2 === -2 || id2 === growthId) {
       const key2 = id2 === growthId ? frontierKey(mission.growthStage) : slot;
@@ -11509,7 +11595,7 @@
       delete state.finishedCost;
       delete state.compactBest;
     }
-    const needsUpdatedTest = !!mission.industrial && state.done && state.commissionVersion !== commissionVersion;
+    const needsUpdatedTest = !!mission.industrial && !mission.logistics && state.done && state.commissionVersion !== commissionVersion;
     if (needsUpdatedTest) {
       state.cleared = true;
       state.done = false;
@@ -11617,7 +11703,7 @@
       const c6 = certification;
       const testing = c6 && !c6.issue && !state.done;
       const invalid = !!failure || !!c6?.issue;
-      const label2 = c6?.issue ? "Validation failed" : testing ? "Validating\u2026" : mission.task?.box ? failure ? "Test failed" : "Ask the box" : failure ? "Error #" + (sim.batch.task.routing ? Math.floor(failure.row / sim.batch.task.routing.period) + 1 : failure.row + 1) + " \xB7 D" + (failure.lane + 1) : "Batch log";
+      const label2 = c6?.issue ? "Validation failed" : testing ? c6.checkingTail ? "Checking final shipments\u2026" : "Validating\u2026" : mission.task?.box ? failure ? "Test failed" : "Ask the box" : failure ? "Error #" + (sim.batch.task.routing ? Math.floor(failure.row / sim.batch.task.routing.period) + 1 : failure.row + 1) + " \xB7 D" + (failure.lane + 1) : "Batch log";
       const extra = $("extra");
       if (extra.dataset.label !== label2) {
         extra.dataset.label = label2;
@@ -11725,7 +11811,7 @@
     if (!supportsBenchmark(mission)) return;
     clearFlowOverlay();
     const serial = ++benchmarkRun, test2 = new ProductionTest(cloneCells(state.cells), mission, true), key2 = slot;
-    show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy. " + (mission.industrial ? "Every depot must meet its required rate throughout " + test2.measurementTicks / windowTicks + " consecutive measurement windows." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
+    show(mission.industrial ? "Commissioning factory" : "Benchmark running", "<p>Testing an independent copy. " + (mission.industrial ? "Every depot must meet its required rate throughout " + (mission.logistics ? "3 consecutive windows in each operating regime" : "12 consecutive measurement windows, extended when no exact repeating state is established") + "." : "Your current floor and score will not change.") + '</p><progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up\u2026</p><div class="actions">' + btn("production", "Cancel", "", "outline") + "</div>");
     const work = () => {
       if (serial !== benchmarkRun || slot !== key2 || !modal.open || !$("benchProgress")) return;
       const stop = performance.now() + 14;
@@ -11923,14 +12009,14 @@
   function validationPanel() {
     const c6 = certification, task3 = mission.task;
     if (!task3) return "";
-    if (state.done) return state.plan?.certified ? '<p class="lab-note">\u2713 Independent validation passed. ' + (task3.history ? "Finite independent histories; not an exhaustive proof of all histories." : task3.pair && !task3.domain && !task3.euclid ? "Boundary and sampled inputs; not an exhaustive proof of all pairs." : "Full input domain tested in the prescribed batches.") + "</p>" : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
+    if (state.done) return certification?.complete || state.plan?.certified && state.plan.validationVersion === validationVersion ? '<p class="lab-note">\u2713 Independent validation passed. ' + (task3.history ? "Finite independent histories; not an exhaustive proof of all histories." : task3.pair && !task3.domain && !task3.euclid ? "Boundary and sampled inputs; not an exhaustive proof of all pairs." : "Full input domain tested in the prescribed batches.") + "</p>" : '<p class="lab-note">Historical result saved. Your stars are retained. Optimize and replay to verify the factory under the current validation protocol.</p>';
     if (c6?.issue) {
       const e = c6.issue, period = task3.routing?.period ?? 1;
       const position2 = task3.routing ? " \xB7 block " + (Math.floor((e.row - 1) / period) + 1) + " \xB7 item " + ((e.row - 1) % period + 1) : " \xB7 row " + e.row;
       const input = task3.routing && e.prefix ? e.prefix.slice(Math.floor((e.row - 1) / period) * period).map((r3) => r3.join(", ")).join(" \xB7 ") : e.objects?.join(" \xB7 ") ?? e.input.join(", ");
       return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test + position2 + " \xB7 D" + e.lane + "<br>" + esc(e.reason) + "<br>" + (task3.routing ? "Block input: " : "Input: ") + esc(input) + (e.actual !== void 0 ? " \xB7 Got: " + esc(e.actual) : "") + (task3.box ? "" : " \xB7 Need: " + esc(String(e.expected))) + (e.prefix ? "<br>History: " + esc(e.prefix.map((r3) => r3.join(",")).join(" / ")) : "") + "</div><p>Edit the factory or retry. This attempt earns no new stars.</p>";
     }
-    if (c6) return '<div class="output">Validating \xB7 ' + c6.processed + " / " + c6.suite.total + "<br>" + esc(c6.suite.description) + "</div><p>Close this panel to continue testing.</p>" + (task3.box ? "" : btn("runBatch", "Continue validation", "", "primary"));
+    if (c6) return '<div class="output">' + (c6.checkingTail ? "Checking for surplus shipments \xB7 " : "Validating \xB7 ") + c6.processed + " / " + c6.suite.total + "<br>" + esc(c6.suite.description) + "</div><p>Close this panel to continue testing.</p>" + (task3.box ? "" : btn("runBatch", "Continue validation", "", "primary"));
     return '<p class="lab-note">Complete this practice batch to start independent validation. ' + (task3.history ? "Several fresh histories, including repeats and extremes, must pass." : task3.domain || task3.euclid || !task3.pair ? "Every value in the supported finite input domain must pass." : "320 additional boundary and sampled input pairs must pass.") + " Stars are awarded only after validation.</p>";
   }
   function mysteryPanel() {
@@ -12382,7 +12468,7 @@
     const reserve = reserveQuotas(mission), hasReserveTarget = reserve.some((n5, i3) => n5 > mission.industrial.quotas[i3]);
     const c6 = archive?.compact ?? record, s2 = archive?.supply ?? record;
     const card = (title2, value, target, earned, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target + "</small><p>" + description + "</p>" + (restore ? btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
-    return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / " + (hasReserveTarget ? 3 : 2) + "</h3><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + (hasReserveTarget ? card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id2 === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id2 === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserve.map((n5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i3]) + " \u2192 " + quotaRate(n5) + "/min</b></div>").join("") + "</details>" : "");
+    return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / " + (hasReserveTarget ? 3 : 2) + "</h3><p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6 ? "restoreEngineeringCompact" : "", "Reduce the footprint, including belts, crossings and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2 ? "restoreEngineeringSupply" : "", "Share intermediate streams instead of duplicating raw supply.") + (hasReserveTarget ? card("Reserve capacity", record ? Math.round(100 * reserveScore(record, mission)) + "% of reserve" : "\u2014", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "Target \xB7 additional output at rebalanced depots" : id2 === growthId || mission.foundry ? "Target \xB7 additional output at selected depots" : "Target \xB7 additional output at every eligible depot", awards.reserve, record ? "restoreProductionAsk" : "", mission.foundry?.pilot && mission.foundry.previous === mission.lanes?.length ? "The rebalanced depots must reach their reserve quotas while all other customers retain their quotas." : id2 === growthId || mission.foundry ? "Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window." : "Every depot must achieve its increased quota in every measured window. Maximum-rate depots stay at " + quotaRate(quotaCeiling(mission)) + "/min.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserve.map((n5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i3]) + " \u2192 " + quotaRate(n5) + "/min</b></div>").join("") + "</details>" : "");
   }
   function recordsReport() {
     const target = mission.count ? mission.par : void 0, best = state.best;
@@ -12679,7 +12765,7 @@
       const liveMetric = r3.worst !== void 0 ? quotaRate(r3.worst) + " / " + quotaRate(r3.quota) : r3.live !== void 0 ? quotaRate(r3.live) + " / " + quotaRate(r3.quota) : "\u2014 / " + quotaRate(r3.quota);
       return '<section class="report-depot ' + (r3.priority === 0 ? "deficit" : r3.priority === 1 ? "live-deficit" : "") + '" data-lane="' + i3 + '" data-priority="' + r3.priority + '">' + btn("jump" + i3, "<b>D" + (i3 + 1) + "</b><span>" + esc(m3.name) + esc(change) + "<small>" + goalHTML(m3) + "</small>" + (r3.live !== void 0 ? '<span class="industry-rate-track"><i style="width:' + Math.min(100, 100 * r3.live / Math.max(1, r3.quota)) + '%"></i></span><small class="industry-window ' + (good ? "good" : "bad") + '">Live: ' + quotaRate(r3.live) + "/min" + (r3.liveRejection ? " \xB7 " + r3.liveRejection + " rejected" : "") + "</small>" : "") + result + originResults + '</span><em class="' + (r3.worst !== void 0 ? r3.priority === 0 ? "bad" : "good" : r3.live !== void 0 ? good ? "good" : "bad" : "") + '">' + liveMetric + "<small>/min \xB7 " + (r3.worst !== void 0 ? "worst" : r3.live !== void 0 ? "live" : "target") + "</small></em>", "", "level industry-lane " + (focusLane === i3 ? "chosen" : "")) + (r3.priority < 2 || t4 ? '<div class="depot-actions">' + (r3.priority === 0 ? '<span class="bad">Measured issue</span>' : r3.priority === 1 ? '<span class="bad">' + (r3.liveRejection ? "Live rejections" : "Live below quota") + "</span>" : '<span class="good">At target</span>') + btn("diagnoseLane" + i3, "Diagnose D" + (i3 + 1), "", "outline") + "</div>" : "") + (r3.worst !== void 0 ? '<details class="depot-windows"><summary>All measured windows</summary><div>' + t4.allWindows.map((w2, j) => '<span class="' + (w2[i3] < r3.quota ? "bad" : "good") + '">' + (j + 1) + ": " + w2[i3] + "</span>").join("") + "</div></details>" : "") + "</section>";
     };
-    const brief = (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + totalRate + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i3) => '<div class="reading"><span>S' + (i3 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? "<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>" : "") + "<p>" + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>";
+    const brief = (mission.logistics ? "<p>" + esc(mission.logistics.brief) + '</p><div class="output">Total target: ' + totalRate + " / 60 ticks. " + (mission.logistics.bounds ? "Protected areas and site borders are fixed." : "") + "</div>" + (mission.logistics.sources.length ? '<details class="benchmark-info"><summary>Supply schedules</summary>' + mission.logistics.sources.map((s2, i3) => '<div class="reading"><span>S' + (i3 + 1) + " \xB7 " + s2.pattern + "</span><b>" + rate60(s2.pattern) + "/60 ticks</b></div>").join("") + "<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>" : "") + freightRegimeRules() : mission.foundry ? "<p>" + esc(mission.foundry.brief) + "</p>" : "") + (mission.signalExchange ? "<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>" : "") + (mission.lanes?.some((l) => l.cycle) ? "<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. At least 12 consecutive windows are tested.</p>" : "") + "<p>" + (mission.logistics ? "Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. " : "Standard source speed: 1 item / 3 ticks. ") + (mission.processing ? processingName(mission) + " \xB7 Machine cycles depend on the operation. See the machine library and inspector. " : "") + "Live rates reflect the last 60 ticks. Commissioning checks 12 consecutive 60-tick windows on non-freight factories, extended to 24 if a passing factory has no proven cycle (standard commissioning). Freight checks 3 windows in each operating regime. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>";
     reportShell(
       "production",
       '<div class="report-contract"><b>' + esc(mission.name) + "</b>" + (id2 === growthId ? "<small>" + (reviewingGrowth !== void 0 ? "Review " : "Phase ") + (mission.growthStage + 1) + " / " + growthStages.length + "</small>" + btn("growthMenu", "Roadmap", "", "outline") : "") + "</div>" + datasetSelector() + '<div class="metric-cards report-rate-cards"><div><small>' + (live2 ? "Live at quota" : "Measured at quota") + "</small><b>" + (live2 || tested ? ready2 + " / " + quota.length : "\u2014 / " + quota.length) + "</b></div><div><small>Required output</small><b>" + quotaRate(totalRate) + '/min</b></div></div><div class="actions benchmark-actions">' + btn(reportDataset === "load" ? "loadTrialRun" : "benchmark", reportDataset === "load" ? "Run load trial" : "Commission factory", "", "primary") + btn("seeAll", "Show all depots", "", "outline") + "</div>" + (reportDataset === "normal" && normal?.regimeTests.length ? overall : "") + measured + regimeSummary + (reportDataset === "load" ? '<p class="lab-note">Optional batch collection. No effect on standard certification, stars or unlocks.</p>' : "") + (critical.length ? "<h3>Needs attention \xB7 " + critical.length + '</h3><div class="industry-lanes">' + critical.map(depotRow).join("") + "</div>" : "") + (rest.length ? '<details class="benchmark-info healthy-depots" ' + (!critical.length ? "open" : "") + "><summary>" + (t4 ? "Other depots" : "Other live depots") + " \xB7 " + rest.length + '</summary><div class="industry-lanes">' + rest.map(depotRow).join("") + "</div></details>" : "") + (id2 === growthId && reviewingGrowth === void 0 && state.done && mission.growthStage + 1 < growthStages.length ? '<div class="actions">' + btn("growthExpand", "Expand factory", "", "primary") + "</div>" : "") + (mission.logistics?.workshop !== void 0 && state.done && mission.logistics.workshop < 2 ? '<div class="actions">' + btn("workshopExpand", "Expand workshop", "", "primary") + "</div>" : "") + (mission.foundry?.pilot && state.done && campaignSynthesis[mission.d] ? '<div class="actions">' + btn("load" + largeFoundryIndex(mission.d), "Open large foundry", "", "outline") + "</div>" : "") + (mission.foundry && state.done && mission.foundry.stage < 7 ? '<div class="actions">' + btn("foundryExpand", mission.foundry?.pilot ? "Expand pilot" : "Expand foundry", "", "primary") + "</div>" : "") + (reviewingGrowth !== void 0 ? '<div class="actions">' + btn("load" + growthId, "Return to main factory", "", "outline") + "</div>" : "") + (reportDataset === "load" ? collectionRules() : "") + '<details class="benchmark-info"><summary>Contract &amp; commissioning rules</summary>' + brief + '</details><div class="actions">' + (!mission.logistics ? btn("reuse", "Reuse a line", "", "outline") : "") + btn("scores", "Technology", "", "outline") + btn("hint", "Current hint", "", "outline") + "</div>"
@@ -15051,7 +15137,7 @@
     }
     if (certification && !certification.complete && !certification.issue && speed && !modal.open && !gesture && !pinching && !relocating && !copyMode && !document.hidden) {
       const test2 = certification, stop = performance.now() + 8;
-      let budget = 120;
+      let budget = 1e3;
       do {
         test2.step();
       } while (--budget && !test2.complete && !test2.issue && performance.now() < stop);

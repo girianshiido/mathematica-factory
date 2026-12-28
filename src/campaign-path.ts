@@ -2,7 +2,7 @@ import {levels,type Mission} from './game';
 import {pilot6214} from './pilot6214';
 import {retiredCampaignMission,retiredCampaignKey,activeMission,activeOrderKey} from './campaign5';
 import {timingCurrent} from './timing';
-import {benchmarkCadence,commissionVersion,windowCount,windowTicks,testedWindows,type ProductionRecord} from './production';
+import {benchmarkCadence,knownCommissionVersion,windowCount,windowTicks,testedWindows,type ProductionRecord} from './production';
 import {recordOf,type Result} from './scoring';
 import type {SavedPlan} from './plans';
 
@@ -11,7 +11,7 @@ export const largeFoundryIndex=(domain:number)=>domain*32+24;
 type Commission=Result&{plan?:SavedPlan;production?:ProductionRecord};
 export function commissioned(s:Commission|undefined|null,m:Mission){
   const r=s?.production,q=m.industrial?.quotas;
-  return !!(q&&s?.plan&&r?.plan?.tiles?.length&&recordOf(s)!==undefined&&timingCurrent(r,m)&&(r.commissionVersion===undefined||r.commissionVersion===commissionVersion)&&
+  return !!(q&&s?.plan&&r?.plan?.tiles?.length&&recordOf(s)!==undefined&&timingCurrent(r,m)&&knownCommissionVersion(r.commissionVersion)&&
     r.cadence===benchmarkCadence&&r.windows?.length===windowCount&&testedWindows(r).every(w=>w.length===q.length&&w.every((n,i)=>Number.isInteger(n)&&n>=q[i]&&n<=windowTicks)));
 }
 // A previous pilot certificate retains its earned access, but does not

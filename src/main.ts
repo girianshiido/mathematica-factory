@@ -23,7 +23,7 @@ import { ProductionTest, quotaRate, windowTicks, windowCount, type ProductionRec
 import { FactoryStorage, profileIndex, type Entry } from './storage';
 import { makeBackup, parseBackup, serializeBackup, backupLimit, type Backup } from './backups';
 import { mapProjection, mapPoint, drawMinimapBase, drawMinimapOverlay, cameraView, cameraFromView, validView, type View, type MapProjection } from './minimap';
-import { Certification } from './certification';
+import { Certification, validationVersion } from './certification';
 import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, unpack, type SavedPlan } from './plans';
 import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock } from './floor';
 import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
@@ -167,7 +167,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.0';
+const version = '6.3.1';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -847,7 +847,7 @@ function finishOrder(certified: boolean,extra:Entry[]=[]){
   state.finishedCost = machineCount();
   state.best = Math.min(state.best ?? Infinity, state.finishedCost);
   state.compactBest=Math.min(state.compactBest??(savedLayout(state)?.length??Infinity),state.cells.length);
-  archivePlan(state, certified);
+  if(archivePlan(state, certified)&&certified)state.plan!.validationVersion=validationVersion;
   let earned=0;
   if(id>=0&&visibleOrder(id)||id===-2||id===growthId){
     const key=id===growthId?frontierKey(mission.growthStage!):slot;
@@ -967,7 +967,7 @@ function start(i: number, dailySlot?: string, replaySolved = false,review?:numbe
     state.cleared=state.cleared||state.done||state.best!==undefined;
     state.done=false;state.count=0;delete state.best;delete state.finishedCost;delete state.compactBest;
   }
-  const needsUpdatedTest=!!mission.industrial&&state.done&&state.commissionVersion!==commissionVersion;
+  const needsUpdatedTest=!!mission.industrial&&!mission.logistics&&state.done&&state.commissionVersion!==commissionVersion;
   if(needsUpdatedTest){state.cleared=true;state.done=false;state.count=0;}
   if(mission.industrial&&state.production?.windows&&!needsCommission)state.engineering=archiveEngineering(state.engineering,state.production);
   state.count=Number.isSafeInteger(state.count)&&state.count>=0?state.count:0;
@@ -1121,7 +1121,7 @@ function progress() {
     const label = c?.issue
       ? 'Validation failed'
       : testing
-        ? 'Validating…'
+        ? c.checkingTail?'Checking final shipments…':'Validating…'
         : mission.task?.box
           ? failure ? 'Test failed' : 'Ask the box'
           : failure ? 'Error #' + (sim.batch!.task.routing?Math.floor(failure.row/sim.batch!.task.routing.period)+1:failure.row+1) + ' · D' + (failure.lane + 1) : 'Batch log';
@@ -1250,7 +1250,7 @@ function runBenchmark(){
   if(!supportsBenchmark(mission))return;
   clearFlowOverlay();
   const serial=++benchmarkRun,test=new ProductionTest(cloneCells(state.cells),mission,true),key=slot;
-  show(mission.industrial?'Commissioning factory':'Benchmark running','<p>Testing an independent copy. '+(mission.industrial?'Every depot must meet its required rate throughout '+(test.measurementTicks/windowTicks)+' consecutive measurement windows.':'Your current floor and score will not change.')+'</p>'+
+  show(mission.industrial?'Commissioning factory':'Benchmark running','<p>Testing an independent copy. '+(mission.industrial?'Every depot must meet its required rate throughout '+(mission.logistics?'3 consecutive windows in each operating regime':'12 consecutive measurement windows, extended when no exact repeating state is established')+'.':'Your current floor and score will not change.')+'</p>'+
     '<progress id="benchProgress" max="1" value="0"></progress><p id="benchText" role="status">Warming up…</p>'+
     '<div class="actions">'+btn('production','Cancel','','outline')+'</div>');
   const work=()=>{
@@ -1546,9 +1546,9 @@ function labMenu(tab?: number) {
 function validationPanel() {
   const c=certification, task=mission.task;
   if(!task) return '';
-  if(state.done) return state.plan?.certified
+  if(state.done) return certification?.complete||state.plan?.certified&&state.plan.validationVersion===validationVersion
     ? '<p class="lab-note">✓ Independent validation passed. '+(task.history?'Finite independent histories; not an exhaustive proof of all histories.':task.pair&&!task.domain&&!task.euclid?'Boundary and sampled inputs; not an exhaustive proof of all pairs.':'Full input domain tested in the prescribed batches.')+'</p>'
-    : '<p class="lab-note">Historical result saved. Optimize and replay for certification.</p>';
+    : '<p class="lab-note">Historical result saved. Your stars are retained. Optimize and replay to verify the factory under the current validation protocol.</p>';
   if(c?.issue) {
     const e=c.issue,period=task.routing?.period??1;
     const position=task.routing?' · block '+(Math.floor((e.row-1)/period)+1)+' · item '+((e.row-1)%period+1):' · row '+e.row;
@@ -1561,7 +1561,7 @@ function validationPanel() {
       (e.prefix ? '<br>History: ' + esc(e.prefix.map(r=>r.join(',')).join(' / ')) : '') +
       '</div><p>Edit the factory or retry. This attempt earns no new stars.</p>';
   }
-  if(c) return '<div class="output">Validating · ' + c.processed + ' / ' + c.suite.total +
+  if(c) return '<div class="output">'+(c.checkingTail?'Checking for surplus shipments · ':'Validating · ') + c.processed + ' / ' + c.suite.total +
     '<br>' + esc(c.suite.description) + '</div><p>Close this panel to continue testing.</p>' +
     (task.box ? '' : btn('runBatch','Continue validation','','primary'));
   return '<p class="lab-note">Complete this practice batch to start independent validation. ' +
@@ -2076,7 +2076,7 @@ function industrialMenu(){
 function loadTrialRecord(){return loadTrialView(state.loadTrial,mission);}
 function hasLoadReport(){return supportsLoadTrial(mission)||!!loadTrialRecord();}
 function observationLabel(t:ProductionTest){
-  return t.periodicWindows?'Exact repeating state · period '+t.periodicWindows*windowTicks+' ticks. Continuous operation proven for this unchanged floor and schedule.':
+  return t.periodicWindows?'Exact repeating state · period '+t.periodicWindows*windowTicks+' ticks. Continuous operation proven for this unchanged floor and schedule at the measured window phase.':
     'Finite observation · continued operation is not proven.'
 }
 function collectionRules(){
@@ -2139,7 +2139,7 @@ function engineeringMarkup(){
     '<p>Optional achievements, independent of the three stars. Every record must pass commissioning. Different layouts may earn different distinctions.</p>'+
     card('Compact',c?c.footprint+' tiles':'—','Target ≤ '+(goals?.compact??'—')+' occupied tiles',awards.compact,c?'restoreEngineeringCompact':'','Reduce the footprint, including belts, crossings and depots.')+
     card('Supply efficiency',s?sourceCount(s)+' sources':'—','Target ≤ '+(goals?.sources??'—')+' raw sources',awards.supply,s?'restoreEngineeringSupply':'','Share intermediate streams instead of duplicating raw supply.')+
-    (hasReserveTarget?card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in all three windows. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
+    (hasReserveTarget?card('Reserve capacity',record?Math.round(100*reserveScore(record,mission))+'% of reserve':'—',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'Target · additional output at rebalanced depots':(id===growthId||mission.foundry)?'Target · additional output at selected depots':'Target · additional output at every eligible depot',awards.reserve,record?'restoreProductionAsk':'',(mission.foundry?.pilot&&mission.foundry.previous===mission.lanes?.length)?'The rebalanced depots must reach their reserve quotas while all other customers retain their quotas.':(id===growthId||mission.foundry)?'Selected depots must reach their reserve quotas; all other customers must still meet their current quotas in every window.':'Every depot must achieve its increased quota in every measured window. Maximum-rate depots stay at '+quotaRate(quotaCeiling(mission))+'/min.')+
     '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>'+reserve.map((n,i)=>'<div class="reading"><span>D'+(i+1)+'</span><b>'+quotaRate(mission.industrial!.quotas[i])+' → '+quotaRate(n)+'/min</b></div>').join('')+'</details>':'');
 }
 function recordsReport(){
@@ -2371,8 +2371,8 @@ function industrialReport(){
   const brief=(mission.logistics?'<p>'+esc(mission.logistics.brief)+'</p><div class="output">Total target: '+totalRate+' / 60 ticks. '+(mission.logistics.bounds?'Protected areas and site borders are fixed.':'')+'</div>'+
     (mission.logistics.sources.length?'<details class="benchmark-info"><summary>Supply schedules</summary>'+mission.logistics.sources.map((s,i)=>'<div class="reading"><span>S'+(i+1)+' · '+s.pattern+'</span><b>'+rate60(s.pattern)+'/60 ticks</b></div>').join('')+'<p>1 = active, 0 = paused. Each shipment may be delivered only once. Unchanged or correctly processed cargo must retain its origin.</p></details>':'')+freightRegimeRules():mission.foundry?'<p>'+esc(mission.foundry.brief)+'</p>':'')+
     (mission.signalExchange?'<p>Two independent phase clocks supply their own telemetry contracts. Export two consecutive A terms, then one B term, without resetting either cursor. The checksum follows the assembled export.</p>':'')+
-    (mission.lanes?.some(l=>l.cycle)?'<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. 12 consecutive windows are tested.</p>':'')+
-    '<p>'+(mission.logistics?'Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. ':'Standard source speed: 1 item / 3 ticks. ')+(mission.processing?processingName(mission)+' · Machine cycles depend on the operation. See the machine library and inspector. ':'')+'Live rates reflect the last 60 ticks. Commissioning checks 3 consecutive 60-tick windows. Ordered periodic streams and non-freight circuits with feedback or memory are checked for 12 windows. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>';
+    (mission.lanes?.some(l=>l.cycle)?'<p>Every depot starts at term n = 1 after a reset. Deliver the exact next term and repeat indefinitely. A skipped, duplicated or incorrect term fails commissioning, even during warm-up. At least 12 consecutive windows are tested.</p>':'')+
+    '<p>'+(mission.logistics?'Supply and service follow the displayed schedules. Origin, processing, deadline and quota rules must be satisfied in every window and regime. ':'Standard source speed: 1 item / 3 ticks. ')+(mission.processing?processingName(mission)+' · Machine cycles depend on the operation. See the machine library and inspector. ':'')+'Live rates reflect the last 60 ticks. Commissioning checks 12 consecutive 60-tick windows on non-freight factories, extended to 24 if a passing factory has no proven cycle (standard commissioning). Freight checks 3 windows in each operating regime. Zero rejections are allowed, even during warm-up. A pass establishes performance over the measured windows; continuous operation is proven only when the exact deterministic state repeats with all quotas met. Changes require a new test.</p>';
   reportShell('production',
     '<div class="report-contract"><b>'+esc(mission.name)+'</b>'+(id===growthId?'<small>'+(reviewingGrowth!==undefined?'Review ':'Phase ')+(mission.growthStage!+1)+' / '+growthStages.length+'</small>'+btn('growthMenu','Roadmap','','outline'):'')+'</div>'+
     datasetSelector()+
@@ -4770,7 +4770,7 @@ function render(now: number) {
   if (certification && !certification.complete && !certification.issue && speed &&
       !modal.open && !gesture && !pinching && !relocating && !copyMode && !document.hidden) {
     const test=certification, stop=performance.now()+8;
-    let budget=120;
+    let budget=1000;
     do { test.step(); } while(--budget && !test.complete && !test.issue && performance.now()<stop);
     progress();
     if(test.complete) finishOrder(true);
