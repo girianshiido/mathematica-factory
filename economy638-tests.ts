@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {freshEconomy,migrateEconomy,advanceEconomy,hintGrants,validEconomy,legacyHintGrant,calendarResearch} from './src/economy';
+import {balance} from './src/hints';
+import {makeBackup,parseBackup} from './src/backups';
+import {researchWallet,researchBalance,buyResearch} from './src/research';
+export function runEconomy638Tests(){
+  const fresh=freshEconomy();
+  assert(validEconomy(fresh));assert.equal(hintGrants(fresh).total,3);
+  assert.equal(hintGrants(advanceEconomy(fresh,{orders:54,stars:162,days:0,growth:0,unlocks:6,worlds:0})).total,19);
+  assert.equal(hintGrants(advanceEconomy(fresh,{orders:224,stars:672,days:0,growth:0,unlocks:6,worlds:7})).total,74);
+  const p={orders:57,stars:173,days:23,growth:5,unlocks:4,worlds:1};
+  const e=migrateEconomy(undefined,p);
+  assert(validEconomy(e));assert.equal(legacyHintGrant(p),74);
+  assert.equal(hintGrants(e).total,74);assert.equal(balance(hintGrants(e).total,{map0:3}),71);
+  assert.deepEqual(migrateEconomy(e,p),e);
+  const almost={...p,orders:p.orders+9,stars:p.stars+29,days:p.days+3,growth:p.growth+1};
+  assert.equal(hintGrants(advanceEconomy(e,almost)).total,74);
+  const win={orders:p.orders+10,stars:p.stars+30,days:p.days+4,growth:p.growth+2,unlocks:p.unlocks+1,worlds:p.worlds+1};
+  const next=advanceEconomy(e,win);
+  assert.equal(hintGrants(next).total,82);
+  assert.equal(hintGrants(migrateEconomy(next,p)).total,82);
+  assert.equal(calendarResearch(23,23),4);assert.equal(calendarResearch(32,23),4);assert.equal(calendarResearch(33,23),5);
+  assert.equal(calendarResearch(10),1);assert.equal(calendarResearch(22,23),4);
+  const w=researchWallet({version:2,owned:['dualProcessing','constantProcessing'],constantPaid:8});
+  const rp={campaign:64,lab:0,industrial:0,frontier:0,daily:23};
+  assert.equal(researchBalance(rp,w,23),10);
+  const bought=buyResearch('multiplexing',rp,w,23)!;
+  assert.deepEqual(bought.paid,{dualProcessing:2,constantProcessing:8,multiplexing:6});assert.equal(researchBalance(rp,bought,23),4);
+  const profile={name:'6.3.8',last:1,completed:0,active:0,legacy:0,stars:0,economy:next};
+  const backup=makeBackup(profile,[['research',JSON.stringify(bought)],['hints',JSON.stringify({map0:3})]]);
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).profile.economy,next);
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).entries,backup.entries);
+  assert(!validEconomy({...e,peak:{...e.peak,orders:0}}));
+  assert(!validEconomy({...e,legacy:false}));
+  assert.throws(()=>parseBackup(JSON.stringify({...backup,profile:{...profile,economy:{...e,version:2}}})));
+}

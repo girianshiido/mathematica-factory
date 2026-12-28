@@ -26,7 +26,8 @@ import { mapProjection, mapPoint, drawMinimapBase, drawMinimapOverlay, cameraVie
 import { Certification, validationVersion } from './certification';
 import { archivePlan, compactSave, materialize, savedLayout, cloneCells, costOf, unpack, type SavedPlan } from './plans';
 import { relocateCell, depotAt, alignLine, extendPlant, sameTile, constructionLimit, blockCells, translateBlock, deleteBlock } from './floor';
-import { balance, buy, dailyWins, earnings, hintsFor, type Purchases, type Tier } from './hints';
+import { balance, buy, dailyWins, hintsFor, type Purchases, type Tier } from './hints';
+import {freshEconomy,migrateEconomy,advanceEconomy,hintGrants,hintRates,earnedSince,type RewardProgress,type RewardEconomy} from './economy';
 import { isFixed, terminals, asValue, batchValue } from './inputs';
 import {
   firstDay,
@@ -168,7 +169,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.7';
+const version = '6.3.8';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -250,6 +251,7 @@ type Profile = ScoreSummary & {
   completed: number;
   active: number;
   legacy: number;
+  economy?:RewardEconomy;
   campaignPath?:boolean;
   guided?: boolean;
   lab64?: boolean;
@@ -323,7 +325,10 @@ function scanProfiles() {
 }
 let purchases: Purchases = {},
   solvedDays = new Set<string>(),growthCredits=0;
-const grant = () => {const e=earnings(tree, (profile?.starCredits ?? 0) * 10, solvedDays.size);return {...e,growth:growthCredits,total:e.total+growthCredits};};
+const rewardProgress=():RewardProgress=>({orders:tree.total,stars:Math.max((profile?.starCredits??0)*10,grades.reduce((sum,n)=>sum+n,0)),
+  days:solvedDays.size,growth:growthCredits,unlocks:tree.open.slice(1).filter(Boolean).length,worlds:tree.totals.filter(n=>n===32).length});
+const rewardEconomy=()=>profile?.economy??freshEconomy();
+const grant=()=>hintGrants(rewardEconomy());
 const credits = () => balance(grant().total, purchases);
 function walletButton(action = 'wallet') {
   const n = credits();
@@ -335,45 +340,19 @@ function walletButton(action = 'wallet') {
   );
 }
 function ledger() {
-  const g = grant(),
-    spent = g.total - credits();
-  const line = (reason: string, value: number) =>
-    '<div class="row"><span>' + reason + '</span><b>' + value + '</b></div>';
-  const milestones: string[] = [];
-  function milestone(current: number, step: number, limit: number, unit: string) {
-    const remaining = step - (current % step);
-    if (current + remaining <= limit)
-      milestones.push(remaining + ' more ' + unit + (remaining === 1 ? '' : 's'));
-  }
-  milestone(tree.total, 5, levels.length, 'order');
-  const next = (g.medals + 1) * 10;
-  if (next <= 3 * levels.length)
-    milestones.push(next - profile!.stars + (next - profile!.stars === 1 ? ' more star' : ' more stars'));
-  const paid = Math.floor(profile!.stars / 10);
-  show(
-    'Hint credits',
-    '<div class="wallet-total">' +
-      svg('bulb') +
-      credits() +
-      ' available</div>' +
-      '<div class="ledger">' +
-      line('Starting credits', g.start) +
-      line('Every 5 orders', g.orders) +
-      line('Every 10 stars', paid) +
-      (g.medals > paid ? line('Retained after regrading', g.medals - paid) : '') +
-      line('Daily wins · 1 each', g.days) +
-      line('Industrial Frontier · 1 per phase', g.growth) +
-      line('New worlds · 2 each', g.unlocks) +
-      line('Complete worlds · 5 each', g.worlds) +
-      line('Spent on hints', -spent) +
-      '</div>' +
-      (milestones.length ? '<p>Earn a credit for ' + milestones.join(' or ') + '.</p>' : '') +
-      '<p>Includes past results in this save. Campaign and Input Lab orders count once. Improving a record adds only the extra stars. Each daily win pays once per date.</p>' +
-      '<div class="actions">' +
-      btn('menu', 'Factory map', '', 'outline') +
-      btn('hint', 'Order details', '', 'primary') +
-      '</div>',
-  );
+  const g=grant(),e=rewardEconomy(),n=earnedSince(e),spent=g.total-credits();
+  const line=(reason:string,value:number)=>'<div class="row"><span>'+reason+'</span><b>'+value+'</b></div>';
+  const next=(current:number,step:number)=>step-current%step;
+  show('Hint credits','<div class="wallet-total">'+svg('bulb')+credits()+' available</div>'+
+    '<div class="ledger">'+line('Starting credits',g.start)+(e.legacy?line('Retained earlier grants',g.retained):'')+
+      line('Every 10 orders',g.orders)+line('Every 30 stars',g.medals)+line('Every 4 daily wins',g.days)+
+      line('Every 2 Frontier phases',g.growth)+line('New worlds · 1 each',g.unlocks)+line('Complete worlds · 3 each',g.worlds)+
+      line('Spent on hints',-spent)+'</div>'+
+    '<div class="output">Next credit · '+next(n.orders,hintRates.orders)+' more orders or '+next(n.stars,hintRates.stars)+' more record stars<br>'+
+      'Daily calendar · '+next(n.days,hintRates.days)+' more distinct wins<br>Frontier · '+next(n.growth,hintRates.growth)+' more phases</div>'+
+    (e.legacy?'<p class="lab-note">Earlier credits and purchases are preserved. New reward milestones count progress since the 6.3.8 update.</p>':'')+
+    '<p>Campaign and Lab orders count once. Improving records earns only additional stars. Daily wins count once per date. Your hint purchases never affect stars.</p>'+
+    '<div class="actions">'+btn('menu','Factory map','','outline')+btn('hint','Order details','','primary')+'</div>');
 }
 function hintBadge() {
   if(id===-3)return btn('hint',svg('bulb'),'Order details','hint-badge');
@@ -565,12 +544,21 @@ function selectProfile(p: Profile) {
   } catch {
     solvedDays = new Set();
   }
+  // Snapshot the old grant counters once, before the next order can complete.
+  // Commit metadata and historical purchase prices together.
+  const before=JSON.stringify(p.economy);
+  p.economy=migrateEconomy(p.economy,rewardProgress());
+  const rawWallet=read<unknown>('research',[]),wallet=researchWallet(rawWallet);
+  const migration:Entry[]=[];
+  if(JSON.stringify(wallet)!==JSON.stringify(rawWallet))migration.push([prefix+'research',JSON.stringify(wallet)]);
+  if(before!==JSON.stringify(p.economy))migration.push([indexKey,JSON.stringify(profiles)]);
+  if(migration.length)dataStore.setMany(migration);
 }
 function newKey(){return 'mf:save:'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)+':';}
 function newProfile(name: string) {
   if(!home)title();
   const key = newKey();
-  const p = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0, campaign5:true,campaignPath:true };
+  const p:Profile = { key, name, last: Date.now(), completed: 0, stars: 0, active: 0, legacy: 0, campaign5:true,campaignPath:true,economy:freshEconomy() };
   profiles.unshift(p);
   writeIndex();
   selectProfile(p);
@@ -776,6 +764,7 @@ function save(extra:Entry[]=[]){
   profile.lab64 = true;
   profile.completed = visibleRecords.filter(n=>n!==undefined).length;
   regrade(profile, records,grades);profile.stars=visibleGrades.reduce((a,b)=>a+b,0);
+  profile.economy=advanceEconomy(rewardEconomy(),rewardProgress());
   if (id !== -3) {profile.active=id;profile.activeClassic=false;profile.activeEdition='current';profile.campaign5=true;}
   if (id === -2) profile.dailySlot = slot;
   profile.last = Date.now();
@@ -1916,7 +1905,7 @@ function calendar(date = id === -2 ? slot.slice(-10) : todayISO()) {
       calendarDomains.map((d, i) => '<option value="' + i + '">' + d + '</option>').join('') +
       '</select></div></div><div>' +
       preview +
-      '<p class="date-note">One hint credit per date. Replays keep your layout and best score.' +
+      '<p class="date-note">One hint credit every four distinct daily wins; one research point every ten. Replays keep your layout and best score.' +
       '</p></div></div>',
   );
   const selector = $('highlightDomain') as HTMLSelectElement;
@@ -2549,12 +2538,12 @@ function branch(d:number,phase=campaignPhase(d)) {
       industrialLink(d)+'</details>':''));
 }
 function upgrades(){
-  const w=currentResearchWallet(),research=w.owned,p=researchProgress(),earned=researchEarned(p),spent=researchSpent(research,w.constantPaid),balance=researchBalance(p,research,w.constantPaid),complete=researchComplete(research),points=researchBreakdown(p);
+  const w=currentResearchWallet(),research=w.owned,p=researchProgress(),earned=researchEarned(p,researchDailyBase()),spent=researchSpent(w),balance=researchBalance(p,w,researchDailyBase()),complete=researchComplete(research),points=researchBreakdown(p,researchDailyBase());
   const licence=(title:string,description:string,unlocked:boolean)=>'<div class="tech-licence"><span><b>'+esc(title)+'</b><small>'+esc(description)+'</small></span><strong class="'+(unlocked?'tech-good':'tech-muted')+'">'+(unlocked?'Unlocked':'Locked')+'</strong></div>';
   const card=(t:typeof technologies[number])=>{
-    const owned=research.includes(t.id),problem=researchProblem(t.id,p,research,w.constantPaid),parents=t.requires.map(r=>technologies.find(x=>x.id===r)!.title);
+    const owned=research.includes(t.id),problem=researchProblem(t.id,p,w,researchDailyBase()),parents=t.requires.map(r=>technologies.find(x=>x.id===r)!.title);
     return '<article class="tech-node '+(owned?'researched':problem?'locked':'ready')+'"><div class="tech-node-top"><div class="tech-machine-icons">'+t.machines.map(k=>img(k)).join('')+'</div><div><b>'+esc(t.title)+'</b><small>'+t.wins+' campaign wins'+(parents.length?' · '+esc(parents.join(', ')):'')+'</small></div></div><p>'+esc(t.description)+'</p>'+
-      (owned?'<div class="tech-status tech-good">✓ Researched · '+(t.id==='constantProcessing'?w.constantPaid??8:t.cost)+' RP paid</div>':
+      (owned?'<div class="tech-status tech-good">✓ Researched · '+w.paid[t.id]+' RP paid</div>':
         problem?'<div class="tech-status tech-muted">'+esc(problem)+' · Price '+t.cost+' RP</div>':btn('research-'+t.id,'Research · '+t.cost+' RP','','primary'))+'</article>';
   };
   const acquired=technologies.filter(t=>research.includes(t.id));
@@ -2568,11 +2557,11 @@ function upgrades(){
     (pending.length?'<div class="tech-branch">'+pending.map(card).join('')+'</div>':'')+
     (acquired.length?'<details class="benchmark-info"><summary>Researched · '+acquired.length+' / '+technologies.length+'</summary><div class="tech-branch">'+acquired.map(card).join('')+'</div></details>':'')+
     '<details class="benchmark-info"><summary>Research account · '+(complete?'history':balance+' RP available')+'</summary>'+
-    '<p>Earn points for distinct results, not replays. Every four campaign wins, eight Input Lab or fixed Logistics Lab wins, every standalone industrial or Tooling Workshop phase, every Frontier phase and five daily wins contribute one point per completed group. Historical wins that earned points still count.</p>'+
+    '<p>Earn points for distinct results, not replays. Every four campaign wins, eight Input Lab or fixed Logistics Lab wins, every standalone industrial or Tooling Workshop phase, every Frontier phase and ten daily wins contribute one point per completed group. Historical points and purchase prices are preserved.</p>'+
     [['Campaign',points.campaign],['Input & fixed logistics labs',points.lab],['Industrial & tooling',points.industrial],['Frontier',points.frontier],['Daily calendar',points.daily]].map(([label,n])=>'<div class="reading"><span>'+label+'</span><b>'+n+' RP</b></div>').join('')+
     '<div class="tech-account">Earned '+earned+' · Spent '+spent+' · Available '+balance+'</div>'+
     (researchRefund(research)?'<p class="lab-note">'+researchRefund(research)+' RP returned from former paid logistics licences.</p>':'')+
-    (w.constantPaid===2?'<p class="lab-note">Your earlier Constant processor purchase retains its original price of 2 RP. No additional charge.</p>':'')+'</details>'+
+    (rewardEconomy().legacy?'<p class="lab-note">Earlier research payments and daily rewards are retained. The new calendar rate applies only to wins earned since the update.</p>':'')+'</details>'+
     '<details class="benchmark-info"><summary>Automatic logistics licences · '+logisticsLicences.filter(t=>licenceAllowed(t.id,research,'research',p.campaign)).length+'/'+logisticsLicences.length+'</summary><p>Free in laboratories, sandbox and custom orders; campaign and industrial sites unlock by campaign wins.</p>'+automatic+'</details>'+
     '<details class="benchmark-info"><summary>Source &amp; control upgrades</summary><p>Puzzle sources use the upgrade from all completed orders. Industrial sources use one item every three ticks. Control upgrades below use campaign wins; industrial sites and laboratories already provide the ordinary control tools.</p>'+
     licence('Source speed II','8 completed orders · Puzzle sources every two ticks',tree.cadence<=2)+
@@ -2585,12 +2574,12 @@ function handleResearch(a:string){
   const match=/^research(-yes)?-([a-zA-Z]+)$/.exec(a);
   if(!match)return false;
   const t=technologies.find(t=>t.id===match[2]);if(!t)return true;
-  const p=researchProgress(),w=currentResearchWallet(),problem=researchProblem(t.id,p,w.owned,w.constantPaid),balance=researchBalance(p,w.owned,w.constantPaid);
+  const p=researchProgress(),w=currentResearchWallet(),problem=researchProblem(t.id,p,w,researchDailyBase()),balance=researchBalance(p,w,researchDailyBase());
   if(problem){toast(problem);upgrades();return true;}
   if(!match[1]){
     show('Research '+t.title+'?','<p>'+esc(t.description)+'</p><div class="output">Research points · '+balance+' → '+(balance-t.cost)+'</div><p>Research is permanent and applies to this saved game.</p><div class="actions">'+btn('scores','Cancel','','outline')+btn('research-yes-'+t.id,'Unlock · '+t.cost+' RP','','primary')+'</div>');
   }else{
-    const next=buyResearch(t.id,p,w);
+    const next=buyResearch(t.id,p,w,researchDailyBase());
     if(next){write('research',next);toast(t.title+' researched');}
     upgrades();
   }
@@ -2721,11 +2710,12 @@ function streamDetails(m: Mission) {
 }
 
 const engineeringWins = () => tree.total - tree.extra;
-const researchProgress=()=>({campaign:engineeringWins(),lab:labIds.filter(i=>records[labIndex(i)]!==undefined).length+Number(records[labIndex(107)]!==undefined)+completedAllLogistics(),industrial:records.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+records.slice(workshopStart).filter(n=>n!==undefined).length,frontier:growthCredits,daily:solvedDays.size});
+const researchProgress=()=>({campaign:engineeringWins(),lab:labIds.filter(i=>records[labIndex(i)]!==undefined).length+Number(records[labIndex(107)]!==undefined)+completedAllLogistics(),industrial:records.slice(industrialStart,industrialEnd).filter(n=>n!==undefined).length+records.slice(workshopStart).filter(n=>n!==undefined).length,frontier:growthCredits,daily:Math.max(solvedDays.size,rewardEconomy().peak.days)});
+const researchDailyBase=()=>rewardEconomy().base.days;
 const currentResearchWallet=()=>researchWallet(read<unknown>('research',[]));
 function currentResearch():Research{return currentResearchWallet().owned;}
 const technologyMode=():TechnologyMode=>technologyModeFor(id,mission);
-const researchPoints=()=>{const w=currentResearchWallet();return researchBalance(researchProgress(),w.owned,w.constantPaid);};
+const researchPoints=()=>{const w=currentResearchWallet();return researchBalance(researchProgress(),w,researchDailyBase());};
 const researchStatus=()=>researchComplete(currentResearch())?'Research complete':researchPoints()+' RP available';
 const canArray=()=>arrayAllowed(currentResearch(),technologyMode(),engineeringWins());
 
@@ -4028,7 +4018,7 @@ function createShare(play: boolean) {
 function help() {
   show(
     'How to play',
-    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Puzzle sources start at one item per three ticks. Eight completed orders increase their speed, and 24 unlock full speed. Industrial sites use fixed rates for comparable commissioning. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Factory report combines Production, Diagnostics and Records. Production prioritizes failing depots and separates measured conditions from live rates. Diagnostics traces actual measured faults and held branches to likely causes; Layout optimization locates disconnected equipment and repeated constant streams. Records preserves verified layouts, machine-count scores and independent engineering distinctions. No report changes your construction or solves the order. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Choose Diagnose beside a depot after a test to trace missing connections, errors, held outlets and potential capacity limits. Findings that are not established by measurement are explicitly marked Possible. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily uses a fixed roster independent of research, including Distributor for serial-routing challenges; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map → Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Each date earns one hint credit on its first win. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool, Shift-drag, or use the arrow keys to pan. Hold an arrow key for continuous movement; combine two directions to move diagonally. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C), Move block (T) and Delete block (D) let you drag a rectangle or tap two opposite corners. For copies and moves, tap the new top-left tile to place the block. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Delete block highlights the selected tiles in red; choose Remove to confirm the entire edit, or Reselect to choose a different rectangle. Depots and input stations are protected. Undo restores the whole block. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. On desktop, hover over a machine or belt (teal outline) and press R to rotate it or Delete / Backspace to remove it. With an empty tile under the mouse, R rotates the build preview. Ctrl-drag (or ⌘-drag) selects a rectangle without changing the build tool. Press Delete / Backspace to remove the selected equipment, C or Ctrl/⌘+C to copy, T or Ctrl/⌘+X to move, or Escape to cancel. Right-click removes a machine; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. Ordinary puzzles and Input Lab do not use industrial machining delays. Nominal pilot contracts use the fixed industrial source cadence without machining delays. The first three integer pilot phases offer an optional Capacity trial with timed machining; ordinary completion is unchanged. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot. Custom orders have no stars or preset machine target; they keep your personal best successful factory.</p>',
+    '<p>Build a line that repeatedly delivers the target to the yellow depot. Wrong shipments reset the delivery streak. A change to the layout or a manual machine reset restarts the batch.</p><h3>1 · Supply</h3><p>Choose Source, select a raw item and tap a free tile. The small triangle marks the outlet. Tap any machine to inspect it, rotate it or change its settings.</p><h3>2 · Connect</h3><p>Select Belt. Drag from a source to a machine, then from the machine to the depot. Belts turn as you drag. Leave at least one tile for each machine. Tap a belt to select Straight or a single side input, or to replace it with a processor. Mint arrows mark fixed inputs. Choose Auto to reconnect nearby outputs.</p><h3>3 · Process</h3><p>Feed different sides for A and B. Facing right, the input order is top, left, bottom. Inspect to swap. Each belt accepts one stream. Place a Crossing where two straight belts meet. Rotate it to align the arrows. Crossings are free. Splitters copy the rear input to connected outputs.</p><h3>4 · Optimize</h3><p>Puzzle sources start at one item per three ticks. Eight completed orders increase their speed, and 24 unlock full speed. Industrial sites use fixed rates for comparable commissioning. An idle line may be waiting for input or backed up. Inspect a red warning to find the cause. The rate measures accepted deliveries over 30 ticks.</p><h3>Control & logistics</h3><p>Merger combines independent streams fairly. Comparator sends 0 or 1. Selector consumes A, B and condition C, returning A if C=1 and B if C=0. Multiplexer selects the next item from A or B and consumes only that item and C; an empty inactive input does not block it. Switch routes data to its front outlet for 1, or its clockwise side for 0. Buffer queues items in order; Delay adds ticks; Counter numbers incoming items. Tap the production statistics to benchmark a fixed order independently of its machine-count stars. The Factory report combines Production, Diagnostics and Records. Production prioritizes failing depots and separates measured conditions from live rates. Diagnostics traces actual measured faults and held branches to likely causes; Layout optimization locates disconnected equipment and repeated constant streams. Records preserves verified layouts, machine-count scores and independent engineering distinctions. No report changes your construction or solves the order. Speed is measured on the slowest depot, with separate reliability and compactness distinctions. Choose Diagnose beside a depot after a test to trace missing connections, errors, held outlets and potential capacity limits. Findings that are not established by measurement are explicitly marked Possible. Industrial Contracts also award separate Compact, Supply efficiency and Reserve capacity distinctions.</p><h3>Technology</h3><p>Open the Technology tree from the Factory map. Earn research points by completing distinct campaign, Lab, daily and industrial contracts and Frontier phases. Research mathematical processors permanently in each saved game. Logistics licences unlock automatically without research points. A Constant Processor combines its variable input with one selected raw resource, not an arbitrary number; switch operand order for noncommutative operations. A Dual Processor calculates two results from one object or a pair of objects in one tile, releasing them forward and clockwise. Unary configurations include powers, complex components, matrix transforms and calculus. Pipelined machining unlocks a Pipeline Processor with two internal slots for costly mathematical operations. The two jobs overlap but retain their original machining time and output order; keep the input supplied for a throughput gain. Connect both outlets; a blocked branch eventually stalls the pair. Distributor divides a stream equally, Priority merger favors its rear input, Overflow valve supplies the front first and diverts to its clockwise outlet. Pair a free aligned Tunnel entrance and exit within 12 tiles; inspect either endpoint to see and jump to its partner. Modular construction stamps rectangular arrays of blueprints. Researched machines are in the Research tab of the Machine library. Common mathematical machines appear first; Logistics &amp; control has a separate tab. Daily uses a fixed roster independent of research, including Distributor for serial-routing challenges; Input Lab grants free logistics and all researched equipment. Sandbox grants all technologies.</p><h3>Logistics Lab</h3><p>Open Factory map → Logistics Lab. Fixed supply stations emit real freight on availability schedules. Customers have rate, origin, processing, service and sometimes deadline limits. Processed cargo must retain its identity; duplicate copies and manufactured substitutes do not count. Certain contracts commission the same factory under multiple regimes. Commission all customers in three consecutive windows; the four groups unlock in sequence within each group. All advanced logistics machines are available in these trials. Protected sites forbid surface equipment on shaded land and beyond the site boundary. Tunnel endpoints are free in the machine score, but count as occupied tiles.</p><h3>Functions</h3><p>Use X and Exponential to generate exp(kX) for integer rates from −32 to 32. Add or multiply by polynomials. Derivative and Integral act on the whole expression. Integral starts at zero. Compose accepts kX as the inner function of an exponential sum. Differential orders check the identity everywhere and all initial conditions.</p><h3>Achievements</h3><p>Open Achievements from the Factory map. Each distinction can be earned once per current order, daily date or Frontier phase. Complete verified layouts to earn them; achievements do not spend or grant stars, research points or hint credits. Mastery restrictions apply to every configured operation inside advanced processors and Programs. A separate mastered layout is kept even if you later set a cheaper unrestricted record.</p><h3>Hint credits</h3><p>Open the light bulb to check the goal, machine target or balance for free. A hint costs one credit and an advanced hint costs two. Pick either one. Confirm a purchase to keep it permanently in this save. You can still earn all three stars.</p><h3>Daily calendar</h3><p>Open Factory map → Daily calendar to choose a date. Size runs from 1 to 5, based on the verified machine target. Play or replay any available day. Every four distinct daily wins earn one hint credit; every ten earn one research point. Only the current challenge for each date is playable.</p><h3>Input Lab</h3><p>Blue stations send one value per row. Object Lab stations send exact rational, complex, polynomial or matrix objects; use Batch log to inspect the full values. In Mystery Lab, open Ask the box for five free probes. A probe in Mystery Streams accepts a whole sequence. Lag supplies the previous value, starting at zero. Process each row in order and deliver its result to the required depots. Routing Lab groups consecutive items or sends alternate positions to distinct depots; a dash in the batch log means no shipment is due. Tap a station and choose Batch log. Editing restarts the same batch. A new batch keeps your machines and best score. In Streams, each result uses the current and previous rows. Passing the visible batch begins independent certification with exhaustive finite domains or sampled histories and large paired domains. Stars require certification. The light bulb shows the full rules for free.</p><h3>Feedback loops</h3><p>Connect a Register to Add and feed 1 into its other side. Send the sum to a Splitter. Loop one output back to the Register and send the other to the depot. The register supplies the starting value. Any layout change restarts the simulation.</p><h3>Controls</h3><p>Pinch or scroll to zoom the floor. Drag with the hand tool, Shift-drag, or use the arrow keys to pan. Hold an arrow key for continuous movement; combine two directions to move diagonally. Tap or drag on the Minimap (N) to navigate without changing zoom. Its green rectangle shows the current camera view. In Settings → Minimap, select Off to hide the map and its button entirely. Hold a machine, belt, depot or input for half a second, then drag it to an empty tile. You can also tap it and choose Move (G). You can pan or zoom while choosing the destination, and Undo restores the original position. Copy block (C), Move block (T) and Delete block (D) let you drag a rectangle or tap two opposite corners. For copies and moves, tap the new top-left tile to place the block. Moves can overlap the original area, include depots and inputs, and can be undone. Copies exclude depots and inputs. Delete block highlights the selected tiles in red; choose Remove to confirm the entire edit, or Reselect to choose a different rectangle. Depots and input stations are protected. Undo restores the whole block. Save blueprint names a copied module for reuse across orders. Open Blueprints (P) in the Factory map or the machine library; rotate the selected module with R before pasting. On desktop, hover over a machine or belt (teal outline) and press R to rotate it or Delete / Backspace to remove it. With an empty tile under the mouse, R rotates the build preview. Ctrl-drag (or ⌘-drag) selects a rectangle without changing the build tool. Press Delete / Backspace to remove the selected equipment, C or Ctrl/⌘+C to copy, T or Ctrl/⌘+X to move, or Escape to cancel. Right-click removes a machine; V selects the hand tool, B selects Belt and Space pauses. The order card automatically starts compact in phone landscape; tap the title to expand it. Undo with Ctrl or ⌘ + Z.</p><p>Each game saves its working layouts, camera view and best successful factory in the local database. Use Saved games to rename, duplicate, export or import a game. Restore a verified plan from Settings or the order details. Only current orders appear in progression. Previously earned research and hint credits are retained. Sequence orders, industrial batches and unfinished factories using stateful machines restart on load. Use Factory map to switch games. In foundries, certify all continuous customer quotas, then accept the next contracts to carry your certified floor into the next stage. Earlier depots remain active and selected quotas increase. Sequence clockworks require indefinitely repeated indexed streams, starting at n = 1 independently at each depot. Inspect a depot to see its next required term; a wrong term fails commissioning. Foundries use standard source speed, regardless of campaign upgrades. Industrial machining assigns one or two ticks per mathematical operation; precision machining introduces three-tick division and composition and four-tick matrix inversion. Machine cycles are shown in the library and inspector. Programs add operation times; Dual processors use the slower operation. Ordinary puzzles and Input Lab do not use industrial machining delays. Nominal pilot contracts use the fixed industrial source cadence without machining delays. The first three integer pilot phases offer an optional Capacity trial with timed machining; ordinary completion is unchanged. Earlier industrial layouts are retained but must be recommissioned for current optimization records. In Industrial Frontier, expand one persistent site through ten phases. Each phase keeps every existing depot, adds two new customers and may increase older quotas. Commission all active contracts before expanding. New mathematical tool families unlock with phases. The roadmap preserves checkpoints. Review earlier phases on independent floors, then return to the main factory. In Sandbox all tools are available. The editor can capture an item from the depot. Custom orders have no stars or preset machine target; they keep your personal best successful factory.</p>',
   );
 }
 function rememberView(){previousView=cameraView(cam,innerWidth,innerHeight);}

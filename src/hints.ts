@@ -11,7 +11,7 @@ import type { progressOf } from './contracts';
 // so reopening a profile or replaying a solved order never awards a second grant.
 export type Purchases = Record<string, number>;
 export type Tier = 1 | 2;
-export function earnings(tree: ReturnType<typeof progressOf>, stars: number, days: number) {
+export function legacyEarnings(tree: ReturnType<typeof progressOf>, stars: number, days: number) {
   const orders = Math.floor(tree.total / 5),
     medals = Math.floor(stars / 10);
   const unlocks = 2 * tree.open.slice(1).filter(Boolean).length;

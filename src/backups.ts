@@ -9,6 +9,7 @@ import {validAchievementLedger,validMasteryEvidence} from './achievements';
 import {processorProblem,isProcessor} from './processors';
 import {floorProblem} from './logistics';
 import { validResearchSave } from './research';
+import {validEconomy,type RewardEconomy} from './economy';
 import { growthId, growthSlot, growthOrders, growthMaxDepots, validGrowthStage, reviewSlot } from './growth';
 import { validBlueprints } from './blueprints';
 import { logistics6212Orders,logistics6212Key,Factory, catalog, levels, lab628Orders,lab628Key,lab629Orders,lab629Key,lab6210Orders,lab6210Key, resources, filters, daily, classicDaily, type Mission } from './game';
@@ -24,7 +25,7 @@ import { sampleTicks, benchmarkCadence, windowTicks, windowCount, ProductionTest
 import type { Cell } from './game';
 export type ProfileData={
   name:string; last:number; completed:number; active:number; legacy:number; stars:number;
-  campaignPath?:boolean;guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;activeClassic?:boolean;campaign5?:boolean;activeEdition?:'current'|'revision4'|'original';
+  economy?:RewardEconomy;campaignPath?:boolean;guided?:boolean;lab64?:boolean;dailySlot?:string;starCredits?:number;scoreVersion?:number;activeClassic?:boolean;campaign5?:boolean;activeEdition?:'current'|'revision4'|'original';
 };
 export type Backup={
   format:'mathematica-factory-save'; schema:1; created:string; profile:ProfileData; entries:[string,string][];
@@ -193,9 +194,9 @@ function validWorkshop(v:unknown,slot:string){
   return true;
 }
 export function makeBackup(profile:ProfileData,entries:[string,string][]):Backup{
-  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition,campaignPath}=profile;
+  const {name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition,campaignPath,economy}=profile;
   return {format:'mathematica-factory-save',schema:1,created:new Date().toISOString(),
-    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition,campaignPath},entries};
+    profile:{name,last,completed,active,legacy,stars,guided,lab64,dailySlot,starCredits,scoreVersion,activeClassic,campaign5,activeEdition,campaignPath,economy},entries};
 }
 export const backupLimit=64*1024*1024;
 export function serializeBackup(backup:Backup){
@@ -209,7 +210,7 @@ export function parseBackup(text:string):Backup{
   if(!object(b)||b.format!=='mathematica-factory-save'||b.schema!==1||!object(b.profile)||!Array.isArray(b.entries)||b.entries.length>20000)throw Error('Not a supported Mathematica Factory backup.');
   const p=b.profile;
   if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||(!int(p.active,growthId,levels.length-1)||p.active===-3)||!int(p.legacy,0,6)||
-    !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||
+    !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||(p.economy!==undefined&&!validEconomy(p.economy))||
     (p.campaignPath!==undefined&&typeof p.campaignPath!=='boolean')||(p.campaign5!==undefined&&typeof p.campaign5!=='boolean')||(p.activeEdition!==undefined&&!['current','revision4','original'].includes(p.activeEdition))||
     (p.dailySlot!==undefined&&(typeof p.dailySlot!=='string'||!dateSlot(p.dailySlot))))throw Error('Invalid profile metadata.');
   const seen=new Set<string>();
@@ -248,5 +249,5 @@ export function parseBackup(text:string):Backup{
   }
   // Normalize only metadata. All validated workshop records are retained verbatim.
   return makeBackup({name:p.name.trim(),last:Date.now(),completed:int(p.completed,0,10000)?p.completed:0,
-    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,campaignPath:p.campaignPath,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot,activeClassic:typeof p.activeClassic==='boolean'?p.activeClassic:undefined,campaign5:p.campaign5,activeEdition:p.activeEdition},b.entries);
+    active:p.active,legacy:p.legacy,stars:p.stars,starCredits:p.starCredits,economy:p.economy,campaignPath:p.campaignPath,guided:!!p.guided,lab64:!!p.lab64,dailySlot:p.dailySlot,activeClassic:typeof p.activeClassic==='boolean'?p.activeClassic:undefined,campaign5:p.campaign5,activeEdition:p.activeEdition},b.entries);
 }

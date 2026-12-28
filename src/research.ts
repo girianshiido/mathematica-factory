@@ -1,4 +1,5 @@
 import type {Mission} from './game';
+import {calendarResearch} from './economy';
 
 // Permanent, profile-specific research. Rewards come from distinct completed
 // contracts, not repeated wins or time spent running a factory.
@@ -15,21 +16,26 @@ export const logisticsLicences = [
     description:'Stamp a rectangular array of a saved blueprint in one atomic, undoable construction action.'},
 ] as const;
 export const technologies = [
-  {id:'dualProcessing',title:'Dual processing',branch:'Mathematics',cost:2,wins:12,requires:[],machines:['dual'],
+  {id:'dualProcessing',title:'Dual processing',branch:'Mathematics',cost:4,wins:16,requires:[],machines:['dual'],
     description:'Compute two distinct results from one object or one pair of inputs. Both outlets must be connected. Share an intermediate without rebuilding its supply.'},
-  {id:'multiplexing',title:'Conditional multiplexing',branch:'Mathematics',cost:3,wins:16,requires:[],machines:['multiplexer'],
+  {id:'multiplexing',title:'Conditional multiplexing',branch:'Mathematics',cost:6,wins:28,requires:[],machines:['multiplexer'],
     description:'Select one of two independent input streams with a Boolean command. Consume only the selected object and its command; the other stream retains its place.'},
-  {id:'pipelinedMachining',title:'Pipelined machining',branch:'Mathematics',cost:4,wins:24,requires:['dualProcessing'],machines:['pipeline'],
+  {id:'pipelinedMachining',title:'Pipelined machining',branch:'Mathematics',cost:8,wins:40,requires:['dualProcessing'],machines:['pipeline'],
     description:'Two internal machining slots overlap expensive mathematical operations while preserving output order. Same latency per item; higher sustained throughput on timed industrial sites.'},
-  {id:'constantProcessing',title:'Constant processing',branch:'Mathematics',cost:8,wins:24,requires:[],machines:['constant'],
+  {id:'constantProcessing',title:'Constant processing',branch:'Mathematics',cost:16,wins:64,requires:[],machines:['constant'],
     description:'Embed one raw resource in a binary operation. Process a variable input without producing and transporting the constant separately.'},
 ] as const;
 const allTechnologies=[...logisticsLicences,...technologies] as const;
 export type TechId=typeof allTechnologies[number]['id'];
 export type Research=TechId[];
-// The price of a completed purchase is historical, not the current catalogue
-// price. Old array-only saves paid two RP for Constant; new purchases pay eight.
-export type ResearchWallet={version:2;owned:Research;constantPaid?:2|8};
+// Record every historical purchase price, not just Constant. Former paid
+// logistics licences are still recorded as owned, but never charged again.
+type PaidId=typeof technologies[number]['id'];
+type HistoricalPrices=Partial<Record<PaidId,number>>;
+export type ResearchWallet={version:3;owned:Research;paid:HistoricalPrices};
+type LegacyWallet={version:2;owned:Research;constantPaid?:2|8};
+const oldPrice:Record<PaidId,number>={dualProcessing:2,multiplexing:3,pipelinedMachining:4,constantProcessing:8};
+const allowedPrices:Record<PaidId,number[]>={dualProcessing:[2,4],multiplexing:[3,6],pipelinedMachining:[4,8],constantProcessing:[2,8,16]};
 export type ResearchProgress={campaign:number;lab:number;industrial:number;frontier:number;daily:number};
 export const technologyMachines:readonly string[]=allTechnologies.flatMap(t=>[...t.machines]);
 export const machineTechnology=(id:string)=>allTechnologies.find(t=>(t.machines as readonly string[]).includes(id));
@@ -37,44 +43,49 @@ export function validResearch(value:unknown):value is Research{
   if(!Array.isArray(value)||value.length>allTechnologies.length||new Set(value).size!==value.length)return false;
   return value.every(id=>{const t=allTechnologies.find(t=>t.id===id);return !!t&&t.requires.every(r=>value.includes(r));});
 }
-export function validResearchSave(value:unknown):value is Research|ResearchWallet{
+export function validResearchSave(value:unknown):value is Research|LegacyWallet|ResearchWallet{
   if(validResearch(value))return true;
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
-  const w=value as Partial<ResearchWallet>;
-  return Object.keys(w).every(k=>['version','owned','constantPaid'].includes(k))&&w.version===2&&validResearch(w.owned)&&
-    (w.owned.includes('constantProcessing')?(w.constantPaid===2||w.constantPaid===8):w.constantPaid===undefined);
+  const w=value as Partial<ResearchWallet|LegacyWallet>;
+  if(!validResearch(w.owned))return false;
+  if(w.version===2){
+    return Object.keys(w).every(k=>['version','owned','constantPaid'].includes(k))&&
+      (w.owned.includes('constantProcessing')?(w.constantPaid===2||w.constantPaid===8):w.constantPaid===undefined);
+  }
+  if(w.version!==3||Object.keys(w).some(k=>!['version','owned','paid'].includes(k))||!w.paid||typeof w.paid!=='object'||Array.isArray(w.paid))return false;
+  const ids=technologies.filter(t=>w.owned!.includes(t.id)).map(t=>t.id);
+  return Object.keys(w.paid).length===ids.length&&ids.every(id=>allowedPrices[id].includes(w.paid![id]!));
 }
 export function researchWallet(value:unknown):ResearchWallet{
-  if(!validResearchSave(value))return {version:2,owned:[]};
-  if(Array.isArray(value))return {version:2,owned:[...value],...(value.includes('constantProcessing')?{constantPaid:2 as const}:{})};
-  return {...value,owned:[...value.owned]};
+  if(!validResearchSave(value))return {version:3,owned:[],paid:{}};
+  if(!Array.isArray(value)&&value.version===3)return {version:3,owned:[...value.owned],paid:{...value.paid}};
+  const owned=Array.isArray(value)?value:value.owned;
+  const paid:HistoricalPrices={};
+  for(const t of technologies)if(owned.includes(t.id))paid[t.id]=t.id==='constantProcessing'?(Array.isArray(value)?2:value.constantPaid!):oldPrice[t.id];
+  return {version:3,owned:[...owned],paid};
 }
-export function researchBreakdown(p:ResearchProgress){
-  return {campaign:Math.floor(p.campaign/4),lab:Math.floor(p.lab/8),industrial:p.industrial,frontier:p.frontier,daily:Math.floor(p.daily/5)};
+export function researchBreakdown(p:ResearchProgress,beforeDaily=0){
+  return {campaign:Math.floor(p.campaign/4),lab:Math.floor(p.lab/8),industrial:p.industrial,frontier:p.frontier,daily:calendarResearch(p.daily,beforeDaily)};
 }
-export function researchEarned(p:ResearchProgress){
-  return Object.values(researchBreakdown(p)).reduce((sum,n)=>sum+n,0);
+export function researchEarned(p:ResearchProgress,beforeDaily=0){
+  return Object.values(researchBreakdown(p,beforeDaily)).reduce((sum,n)=>sum+n,0);
 }
-export function researchSpent(research:Research,constantPaid:2|8=8){return technologies.filter(t=>research.includes(t.id)).reduce((sum,t)=>sum+(t.id==='constantProcessing'?constantPaid:t.cost),0);}
+export function researchSpent(w:ResearchWallet){return Object.values(w.paid).reduce((sum,n)=>sum+n,0);}
 export function researchRefund(research:Research){return logisticsLicences.filter(t=>research.includes(t.id)).reduce((sum,t)=>sum+t.cost,0);}
-export function researchBalance(p:ResearchProgress,research:Research,constantPaid:2|8=8){return Math.max(0,researchEarned(p)-researchSpent(research,constantPaid));}
-export function researchProblem(id:string,p:ResearchProgress,research:Research,constantPaid:2|8=8):string|undefined{
+export function researchBalance(p:ResearchProgress,w:ResearchWallet,beforeDaily=0){return Math.max(0,researchEarned(p,beforeDaily)-researchSpent(w));}
+export function researchProblem(id:string,p:ResearchProgress,w:ResearchWallet,beforeDaily=0):string|undefined{
   const t=technologies.find(t=>t.id===id);
   if(!t)return 'Unknown technology.';
-  if(research.includes(t.id))return 'Already researched.';
+  if(w.owned.includes(t.id))return 'Already researched.';
   if(p.campaign<t.wins)return p.campaign+'/'+t.wins+' campaign wins';
-  if(!t.requires.every(r=>research.includes(r)))return 'Research '+t.requires.map(r=>technologies.find(n=>n.id===r)!.title).join(', ')+' first.';
-  const balance=researchBalance(p,research,constantPaid);
+  if(!t.requires.every(r=>w.owned.includes(r)))return 'Research '+t.requires.map(r=>technologies.find(n=>n.id===r)!.title).join(', ')+' first.';
+  const balance=researchBalance(p,w,beforeDaily);
   if(balance<t.cost)return 'Need '+(t.cost-balance)+' more RP';
 }
-export function unlockResearch(id:string,p:ResearchProgress,research:Research,constantPaid:2|8=8):Research|undefined{
-  if(researchProblem(id,p,research,constantPaid))return;
-  return [...research,id as TechId];
-}
-export function buyResearch(id:string,p:ResearchProgress,w:ResearchWallet):ResearchWallet|undefined{
-  const owned=unlockResearch(id,p,w.owned,w.constantPaid);
-  if(!owned)return;
-  return {...w,owned,...(id==='constantProcessing'?{constantPaid:8 as const}:{})};
+export function buyResearch(id:string,p:ResearchProgress,w:ResearchWallet,beforeDaily=0):ResearchWallet|undefined{
+  const t=technologies.find(t=>t.id===id);
+  if(!t||researchProblem(id,p,w,beforeDaily))return;
+  return {version:3,owned:[...w.owned,t.id],paid:{...w.paid,[t.id]:t.cost}};
 }
 export function researchComplete(research:Research){return technologies.every(t=>research.includes(t.id));}
 // Paid engineering research is independent of the free logistics licences.

@@ -13,30 +13,34 @@ import {LoadTrial,loadScenarios,loadTrialView,loadTrialName,supportsCapacityTria
 import {makeBackup,parseBackup} from './src/backups';
 export function runProgress633Tests(){
   const p={campaign:24,lab:8,industrial:6,frontier:2,daily:10};
-  assert.deepEqual(researchBreakdown(p),{campaign:6,lab:1,industrial:6,frontier:2,daily:2});
+  assert.deepEqual(researchBreakdown(p,10),{campaign:6,lab:1,industrial:6,frontier:2,daily:2});
+  assert.equal(researchBreakdown(p).daily,1);
   const old:Research=['distribution','priority','constantProcessing'];
   const w=researchWallet(old);
-  assert.deepEqual(w,{version:2,owned:old,constantPaid:2});
-  assert.equal(researchBalance(p,w.owned,w.constantPaid),15);
-  const oldNext=buyResearch('dualProcessing',p,w)!;
-  assert.equal(oldNext.constantPaid,2);assert.equal(researchBalance(p,oldNext.owned,oldNext.constantPaid),13);
+  assert.deepEqual(w,{version:3,owned:old,paid:{constantProcessing:2}});
+  assert.equal(researchBalance(p,w,10),15);
+  const oldNext=buyResearch('dualProcessing',p,w,10)!;
+  assert.equal(oldNext.paid.constantProcessing,2);assert.equal(researchBalance(p,oldNext,10),11);
   assert.equal(buyResearch('constantProcessing',p,w),undefined);
+  const v2={version:2,owned:['dualProcessing','constantProcessing'],constantPaid:8};
+  assert.deepEqual(researchWallet(v2),{version:3,owned:v2.owned,paid:{dualProcessing:2,constantProcessing:8}});
   const fresh=researchWallet([]);
-  assert(researchProblem('constantProcessing',{...p,campaign:23},fresh.owned));
-  assert(researchProblem('constantProcessing',{campaign:24,lab:0,industrial:0,frontier:0,daily:0},fresh.owned));
-  const bought=buyResearch('constantProcessing',p,fresh)!;
-  assert.equal(bought.constantPaid,8);assert.equal(researchSpent(bought.owned,bought.constantPaid),8);assert.equal(researchBalance(p,bought.owned,bought.constantPaid),9);
+  assert(researchProblem('constantProcessing',{...p,campaign:63,industrial:100},fresh));
+  assert(researchProblem('constantProcessing',{campaign:64,lab:0,industrial:0,frontier:0,daily:0},researchWallet(['dualProcessing'])));
+  const late={campaign:64,lab:8,industrial:14,frontier:2,daily:10};
+  const bought=buyResearch('constantProcessing',late,fresh)!;
+  assert.equal(bought.paid.constantProcessing,16);assert.equal(researchSpent(bought),16);assert.equal(researchBalance(late,bought),18);
   let all=bought;
-  for(const id of ['dualProcessing','multiplexing','pipelinedMachining'])all=buyResearch(id,p,all)!;
-  assert(researchComplete(all.owned));assert.equal(researchBalance(p,all.owned,all.constantPaid),0);
+  for(const id of ['dualProcessing','multiplexing','pipelinedMachining'])all=buyResearch(id,late,all)!;
+  assert(researchComplete(all.owned));assert.equal(researchBalance(late,all),0);
   assert(validResearchSave(old));assert(validResearchSave(all));
-  assert(!validResearchSave({...bought,constantPaid:3}));assert(!validResearchSave({...bought,constantPaid:undefined}));assert(!validResearchSave({...fresh,constantPaid:2}));
-  const profile={name:'6.3.3',last:0,completed:0,active:16,legacy:0,stars:0};
-  for(const v of [old,oldNext,bought,all]){
+  assert(!validResearchSave({...bought,paid:{constantProcessing:3}}));assert(!validResearchSave({...bought,paid:{}}));assert(!validResearchSave({...fresh,paid:{constantProcessing:2}}));
+  const profile={name:'6.3.8',last:0,completed:0,active:16,legacy:0,stars:0};
+  for(const v of [old,v2,oldNext,bought,all]){
     const backup=makeBackup(profile,[['research',JSON.stringify(v)]]);
     assert.deepEqual(parseBackup(JSON.stringify(backup)).entries,backup.entries);
   }
-  assert.throws(()=>parseBackup(JSON.stringify(makeBackup(profile,[['research',JSON.stringify({...bought,constantPaid:1})]]))),/Invalid save entry/);
+  assert.throws(()=>parseBackup(JSON.stringify(makeBackup(profile,[['research',JSON.stringify({...bought,paid:{constantProcessing:1}})]]))),/Invalid save entry/);
   const modeCases:[number,Pick<Mission,'logistics'|'task'>,string][]=[
     [0,{},'research'],[-1,{},'open'],[-3,{},'open'],[-2,{},'standard'],
     [-2,{task:{routing:true} as any},'daily-routing'],

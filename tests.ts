@@ -1,3 +1,5 @@
+import {runEconomy638Tests} from "./economy638-tests";
+runEconomy638Tests();
 import {runCargoArtTests} from './cargo-art-tests';
 runCargoArtTests();
 import {runBlockDeleteTests} from './block-delete-tests';
@@ -504,7 +506,7 @@ assert.equal(rejected.batch!.failure?.row, 0);
 assert(!rejected.batch!.complete);
 console.log('All 78 GCD pairs, replay, crossed rows, constant bypass and stop on error passed.');
 
-import { balance, buy, earnings, hintsFor, dailyWins } from './src/hints';
+import { balance, buy, legacyEarnings as earnings, hintsFor, dailyWins } from './src/hints';
 import { daily } from './src/game';
 const freshCredits = earnings(progressOf([]), 0, 0);
 assert.equal(freshCredits.total, 5);

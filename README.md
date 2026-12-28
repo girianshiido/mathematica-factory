@@ -43,15 +43,15 @@ Sandbox, Daily challenge and the order editor remain available from the factory 
 
 Each eight-day block visits all seven campaign domains and Input Lab. Everyone playing the same civil date gets the same goal and Lab inputs, including offline. The calendar contains 480 orders per campaign domain plus the 60 non-tutorial Lab challenges. Campaign goals repeat after 3,840 days. Lab rules rotate after 60 Lab appearances, at least 473 days apart. Each sequence asks for ten consecutive terms. Difficulty estimates build complexity from a tested machine budget. You may find a cheaper construction.
 
-Only the current challenge for each date is playable. The first victory on each date earns one hint credit; earlier awarded credits are retained. Calendar results are local to the current save and do not advance the campaign.
+Only the current challenge for each date is playable. Every four distinct new daily victories earn one hint credit, and every ten earn one research point; earlier awarded credits and research income are retained. Calendar results are local to the current save and do not advance the campaign.
 
 ## Hint credits
 
 Tap the light bulb to view the goal and both machine limits for free. **Hint** gives a mathematical lead for 1 credit. **Advanced hint** gives a construction method for 2 credits. You can choose either directly. The game asks for confirmation before spending credits. Each purchase stays unlocked for that order across all its depots, even after a reset. Hints never reduce your stars.
 
-Each save starts with 5 credits. Earn 1 for every 5 different orders completed, 1 for every 10 stars, 1 per daily challenge won, 2 for each additional world unlocked and 5 for finishing all 32 orders in a world. Campaign and Input Lab orders both count. Only the best rating for each order and the first win on each daily challenge count.
+Each new save starts with 3 credits. Earn 1 for every 10 different orders completed, 1 for every 30 stars, 1 for every 4 distinct daily victories, 1 for every 2 Industrial Frontier phases, 1 for each additional world unlocked and 3 for finishing all 32 orders in a world. Campaign and Input Lab orders both count. Only the best rating for each order and the first win on each daily challenge count.
 
-Open the credit counter to see the breakdown. Existing saves automatically receive credit for all results still stored in that browser.
+Open the credit counter to see the breakdown. Existing saves retain the grants and purchases accumulated at the previous rates. The new milestones count progress from the first opening of that save under 6.3.8; old awards are never repeated.
 
 ## Input Lab
 
@@ -752,3 +752,17 @@ The touch controls and the existing explicit block tools remain available.
   close zoom; wider fractions may be stacked. Extremely long values still
   use a type symbol when they cannot be read, with exact values in the
   inspector. No mathematical operations or data values are changed.
+
+
+### Version 6.3.8 — A longer research and hint economy
+
+| Technology | RP | Campaign victories |
+| --- | ---: | ---: |
+| Dual processing | 4 | 16 |
+| Conditional multiplexing | 6 | 28 |
+| Pipelined machining | 8 | 40 (requires Dual) |
+| Constant processing | 16 | 64 |
+
+Free logistics licences are unchanged. Calendar research now grants 1 RP per 10 distinct new daily wins instead of 5; other RP rates are unchanged. New saves begin with 3 hint credits and the revised hint milestones above. Hint prices remain 1/2 credits and hints never penalize stars.
+
+Existing saves keep owned technologies, original purchase prices, existing hint purchases, previously earned hint credits and research income. Each save records a permanent migration checkpoint; only new results count toward the revised calendar and hint milestones. The checkpoint and purchase prices survive export, import and duplication.
