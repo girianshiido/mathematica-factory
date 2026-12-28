@@ -810,3 +810,19 @@ The multiple-root detector tests P(a)=P′(a)=0; for nonzero P this is
 equivalent to multiplicity at least two, and the zero polynomial also
 satisfies the identities. Input lane identifiers, serialized resources,
 object domains, production goals, scores and saved factories do not change.
+
+
+### 6.3.11 — Consistent numerical notation and clockwise rotation
+
+Integer inputs normally use n and m, a and b for Euclidean division,
+n and k for binomial or exponent tasks, r and s for input residues,
+and L and U for interval bounds. Rational inputs use q and r; sequential
+values use u and v. Other object types retain their mathematical
+symbols introduced in 6.3.10. All editions of the Input Lab, daily
+challenges (including archived dates), hints, batch logs, mystery
+probes, diagnostics and the station display use the corresponding
+symbols. The green X source remains the formal indeterminate; the X
+keyboard shortcut remains the erase command. Internal X/Y feed keys,
+save keys, challenge domains, mathematical rules and scores are
+unchanged. The Rotate toolbar icon now points clockwise, matching the
+existing clockwise quarter-turn of machines and selected blocks.

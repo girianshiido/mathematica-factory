@@ -151,7 +151,7 @@ export function runCongruenceTests(generate=false){
  const zero=new Batch(sieve,1,[[0,0],[1,0],[12,0]]);
  assert(zero.receive(0,zero.emit(0,0)));zero.emit(0,1);assert(zero.receive(0,zero.emit(0,2)));assert(zero.complete);
  const bypass=new Batch(sieve,1,[[0,0]]);bypass.emit(0,0);assert(!bypass.receive(0,num(0)));
- const pair=congruenceTasks[3],missing=new Batch(pair,1,[[12,0]]);missing.emit(1,0);assert(!missing.receive(0,missing.emit(0,0)));assert.match(missing.failure!.reason,/both X and Y/);
+ const pair=congruenceTasks[3],missing=new Batch(pair,1,[[12,0]]);missing.emit(1,0);assert(!missing.receive(0,missing.emit(0,0)));assert.match(missing.failure!.reason,/both n and m/);
  const badOrder=new Batch(sieve,1,[[0,0],[12,0]]);badOrder.emit(0,0);assert(!badOrder.receive(0,badOrder.emit(0,1)));
  const i=labSlotIndex(congruenceSlots[9]),cells=layout(i);
  const backup=makeBackup({name:'Congruences',last:1,completed:0,active:i,legacy:0,stars:0},[[orderKey(i),JSON.stringify({cells,count:0,done:false})],['hints',JSON.stringify({[orderKey(i)]:1})]]);

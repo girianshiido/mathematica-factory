@@ -46,42 +46,42 @@ put(112,{
 // Euler-criterion circuit proposed in the hint.
 const character=(x:number,p:number)=>mod(x,p)===0?0:seq(1,p-1).some(a=>mod(a*a,p)===mod(x,p))?1:-1;
 put(114,{
- name:'Quadratic character sorter',goal:'Jacobi (X/35): 0 · +1 · −1',
- brief:'Classify every integer X by the product of its quadratic characters modulo 5 and modulo 7 (the Jacobi symbol). For a prime p, the character is 0 for multiples of p, +1 for nonzero squares modulo p, and −1 otherwise. Route unchanged X to D1 for character 0, D2 for +1 and D3 for −1. No duplicates or missing items.',
- lead:'Euler’s criterion gives the two characters through modular powers. A product of characters is not the same as testing whether X is a square modulo 35.',
- hint:'Compute r=X² mod 5 and s=X³ mod 7. Their possible values are 0,1,4 and 0,1,6. Set P=rs: P=0 means zero character, P=1 or 24 means positive, P=4 or 6 means negative. Route by zero first. For the nonzero branch, P mod 8 < 2 identifies the positive character; filter out zero on that control stream to keep it aligned.',
+ name:'Quadratic character sorter',goal:'Jacobi (n/35): 0 · +1 · −1',
+ brief:'Classify every integer n by the product of its quadratic characters modulo 5 and modulo 7 (the Jacobi symbol). For a prime p, the character is 0 for multiples of p, +1 for nonzero squares modulo p, and −1 otherwise. Route unchanged n to D1 for character 0, D2 for +1 and D3 for −1. No duplicates or missing items.',
+ lead:'Euler’s criterion gives the two characters through modular powers. A product of characters is not the same as testing whether n is a square modulo 35.',
+ hint:'Compute r=n² mod 5 and s=n³ mod 7. Their possible values are 0,1,4 and 0,1,6. Set P=rs: P=0 means zero character, P=1 or 24 means positive, P=4 or 6 means negative. Route by zero first. For the nonzero branch, P mod 8 < 2 identifies the positive character; filter out zero on that control stream to keep it aligned.',
  outputs:['Zero','Positive','Negative'],domain:one(seq(-35,35)),batchSize:18,
- range:'−35 ≤ X ≤ 35. Deliver each original item once, to its correct class.',
+ range:'−35 ≤ n ≤ 35. Deliver each original item once, to its correct class.',
  cases:one([0,1,2,3,5,7,-1,-2,6,12,35,-35]),
  dispatch:x=>{const c=character(x,5)*character(x,7);return c===0?0:c===1?1:2;},evaluate:x=>[x,x,x]
 });
 put(116,{
- name:'Modular equation solver',goal:'Xk ≡ Y (mod 8) · least root & number of roots',
- brief:'For each row, solve Xk ≡ Y (mod 8) over k=0,…,7. D1 receives the least solution, or −1 if none exists. D2 receives the number of solutions, including 8 when every residue is a solution.',
- lead:'Let g=gcd(X,8). A solution exists precisely when g divides Y. Odd residues are self-inverse modulo 8, 4 and 2.',
- hint:'Build g=1+[2 divides X]+2[4 divides X]+4[X=0]. Set m=8/g and k=((X div g)(Y div g)) mod m. If Y mod g=0, deliver k and g; otherwise deliver −1 and 0. This includes X=0.',
+ name:'Modular equation solver',symbols:['a','b'],goal:'ak ≡ b (mod 8) · least root & number of roots',
+ brief:'For each row, solve ak ≡ b (mod 8) over k=0,…,7. D1 receives the least solution, or −1 if none exists. D2 receives the number of solutions, including 8 when every residue is a solution.',
+ lead:'Let g=gcd(a,8). A solution exists precisely when g divides b. Odd residues are self-inverse modulo 8, 4 and 2.',
+ hint:'Build g=1+[2 divides a]+2[4 divides a]+4[a=0]. Set m=8/g and k=((a div g)(b div g)) mod m. If b mod g=0, deliver k and g; otherwise deliver −1 and 0. This includes a=0.',
  outputs:['Least root','Root count'],pair:true,domain:pairs(seq(0,7)),batchSize:16,
- range:'0 ≤ X,Y ≤ 7. One least-root result and one count per pair.',
+ range:'0 ≤ a,b ≤ 7. One least-root result and one count per pair.',
  cases:[[0,0],[0,1],[2,5],[2,6],[4,4],[4,2],[6,2],[7,6],[1,0],[3,7],[6,0],[4,0]],
  evaluate:(x,y)=>{const roots=seq(0,7).filter(k=>mod(x*k-y,8)===0);return [roots[0]??-1,roots.length];}
 });
 put(117,{
- name:'Residue arithmetic',goal:'Multiply two residue codes · packed & reconstructed',
- brief:'Each input code C=a+3b stores residues a modulo 3 and b modulo 5 of one integer in 0…14. Multiply the two represented integers modulo 15. D1 receives the resulting packed code; D2 receives its unique representative in 0…14.',
+ name:'Residue arithmetic',symbols:['c','d'],goal:'Multiply two residue codes · packed & reconstructed',
+ brief:'The input codes c and d each have the form C=a+3b and store residues a modulo 3 and b modulo 5 of one integer in 0…14. Multiply the two represented integers modulo 15. D1 receives the resulting packed code; D2 receives its unique representative in 0…14.',
  lead:'Multiplication can be carried out independently in the two residue channels. Reconstruct only after multiplying.',
- hint:'Extract a=C mod 3 and b=C div 3 for each input. Compute u=(aₓaᵧ) mod 3 and v=(bₓbᵧ) mod 5. D1 receives u+3v; D2 receives u+3(2(v−u) mod 5), or equivalently (10u+6v) mod 15.',
+ hint:'Extract a=C mod 3 and b=C div 3 for each input (C=c or C=d). Denote the two pairs by (a₁,b₁) and (a₂,b₂). Compute u=(a₁a₂) mod 3 and v=(b₁b₂) mod 5. D1 receives u+3v; D2 receives u+3(2(v−u) mod 5), or equivalently (10u+6v) mod 15.',
  outputs:['Residue code','Representative'],pair:true,domain:pairs(seq(0,14)),batchSize:16,
- range:'0 ≤ X,Y ≤ 14. Codes are a+3b with 0 ≤ a < 3 and 0 ≤ b < 5.',
+ range:'0 ≤ c,d ≤ 14. Codes are a+3b with 0 ≤ a < 3 and 0 ≤ b < 5.',
  cases:[[0,0],[1,3],[14,14],[2,6],[5,11],[10,7],[4,4],[3,12],[13,2]],
  evaluate:(x,y)=>{const unpack=(c:number)=>seq(0,14).find(n=>mod(n,3)+3*mod(n,5)===c)!;const n=mod(unpack(x)*unpack(y),15);return [mod(n,3)+3*mod(n,5),n];}
 });
 put(119,{
- name:'Congruence interval census',goal:'X ≤ n ≤ Y; n ≡ 2 (mod 5), n ≡ 1 (mod 3)',
- brief:'For each interval [X,Y], D1 receives the number of integers satisfying both congruences, D2 their sum. Report 0 and 0 for an empty solution set. Negative intervals and boundary solutions count.',
+ name:'Congruence interval census',symbols:['L','U'],goal:'L ≤ n ≤ U; n ≡ 2 (mod 5), n ≡ 1 (mod 3)',
+ brief:'For each interval [L,U], D1 receives the number of integers satisfying both congruences, D2 their sum. Report 0 and 0 for an empty solution set. Negative intervals and boundary solutions count.',
  lead:'Reduce the simultaneous congruences to one arithmetic progression, then count its indices between the two bounds.',
- hint:'All solutions are 7+15k. Let a=(X−8) div 15 and b=(Y−7) div 15. Count N=b−a. Sum N(14+15(a+b+1))/2. Euclidean quotient handles negative endpoints.',
+ hint:'All solutions are 7+15k. Let a=(L−8) div 15 and b=(U−7) div 15. Count N=b−a. Sum N(14+15(a+b+1))/2. Euclidean quotient handles negative endpoints.',
  outputs:['Number of solutions','Sum of solutions'],pair:true,domain:pairs(seq(-16,21)).filter(([x,y])=>x<=y),batchSize:16,
- range:'−16 ≤ X ≤ Y ≤ 21, inclusive. Use both matching inputs; one count and sum per interval.',
+ range:'−16 ≤ L ≤ U ≤ 21, inclusive. Use both matching inputs; one count and sum per interval.',
  cases:[[-16,21],[-8,-8],[7,7],[8,21],[-16,-9],[-8,7],[-7,6],[0,0],[-16,-16],[21,21],[-9,-7]],
  evaluate:(x,y)=>{const a=seq(x,y).filter(n=>mod(n,5)===2&&mod(n,3)===1);return [a.length,a.reduce((s,n)=>s+n,0)];}
 });

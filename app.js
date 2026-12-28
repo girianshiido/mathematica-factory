@@ -2,16 +2,16 @@
 (() => {
   // src/input-symbols.ts
   function inputSymbol(task3, lane2) {
-    return task3?.symbols?.[lane2] ?? (lane2 === 0 ? "X" : "Y");
+    return task3?.symbols?.[lane2] ?? (task3?.history || task3?.routing ? lane2 === 0 ? "u" : "v" : lane2 === 0 ? "n" : "m");
   }
   function inputSymbols(task3) {
     return Array.from({ length: task3.pair ? 2 : 1 }, (_, i3) => inputSymbol(task3, i3));
   }
   function stationSymbol(task3, station) {
-    return task3 ? inputSymbol(task3, station.lane ?? 0) : station.res ?? "X";
+    return task3 ? inputSymbol(task3, station.lane ?? 0) : station.res === "X" ? "n" : station.res === "Y" ? "m" : station.res ?? "n";
   }
   function objectSymbols(domain3, paired, second2) {
-    const [a2, b2] = domain3 === 2 ? ["z", "w"] : domain3 === 3 ? ["P", "Q"] : domain3 === 4 ? ["A", "B"] : ["X", "Y"];
+    const [a2, b2] = domain3 === 2 ? ["z", "w"] : domain3 === 3 ? ["P", "Q"] : domain3 === 4 ? ["A", "B"] : domain3 === 1 ? ["q", "r"] : ["n", "m"];
     return paired ? [a2, second2 ?? b2] : [a2];
   }
 
@@ -2365,7 +2365,7 @@
   var mod = (a2, b2) => (a2 % b2 + b2) % b2;
   var rows = (...xs) => xs.map((x3) => [x3, 0]);
   var make2 = (slot2, t4) => [slot2, { ...t4, par: lab628Pars[slot2] ?? 1 }];
-  var mystery = (slot2, domain3, range3, examples, evaluate, lead, hint, pair2 = false, history2 = false) => make2(slot2, {
+  var mystery = (slot2, domain3, range3, examples, evaluate, lead, hint, pair2 = false, history2 = false, symbols3) => make2(slot2, {
     name: (history2 ? "Silent stream " : "Black box ") + String(history2 ? slot2 - 68 : slot2 - 56).padStart(2, "0"),
     goal: history2 ? "Infer the sequence" : "Infer the rule",
     brief: history2 ? "Each probe starts with empty memory. Reproduce the output at every position, including repeated values and changes of history." : "Infer the transformation and reproduce it for all " + domain3.length + " admissible inputs.",
@@ -2374,6 +2374,7 @@
     range: range3,
     pair: pair2,
     history: history2,
+    symbols: symbols3,
     batchSize: history2 ? 24 : 12,
     evaluate,
     lead,
@@ -2388,15 +2389,15 @@
   var lab628Tasks = new Map([
     make2(11, {
       name: "Balanced ternary",
-      goal: "X = 3Q + R \xB7 R \u2208 {\u22121,0,1}",
+      goal: "n = 3Q + R \xB7 R \u2208 {\u22121,0,1}",
       pair: false,
       domain: grid(-40, 40),
-      range: "\u221240 \u2264 X \u2264 40.",
+      range: "\u221240 \u2264 n \u2264 40.",
       cases: rows(-40, -2, -1, 0, 1, 2, 40),
       outputs: ["Balanced quotient", "Balanced digit"],
-      brief: "Decompose each signed input X uniquely as 3Q + R with R equal to \u22121, 0 or 1. Send Q to D1 and R to D2.",
+      brief: "Decompose each signed input n uniquely as 3Q + R with R equal to \u22121, 0 or 1. Send Q to D1 and R to D2.",
       lead: "Shift the ordinary Euclidean interval by one unit.",
-      hint: "Q = (X+1) div 3. Share Q between D1 and the product 3Q. Subtract this product from X for D2.",
+      hint: "Q = (n+1) div 3. Share Q between D1 and the product 3Q. Subtract this product from n for D2.",
       evaluate: (x3) => {
         for (const r3 of [-1, 0, 1]) if ((x3 - r3) % 3 === 0) return [(x3 - r3) / 3, r3];
         throw Error("No balanced digit");
@@ -2404,57 +2405,62 @@
     }),
     make2(36, {
       name: "Square census",
-      goal: "Count axis-aligned squares in an X \xD7 Y grid",
+      symbols: ["a", "b"],
+      goal: "Count axis-aligned squares in an a \xD7 b grid",
       pair: true,
       domain: grid(0, 15, 0, 15),
-      range: "0 \u2264 X,Y \u2264 15.",
+      range: "0 \u2264 a,b \u2264 15.",
       cases: [[0, 7], [1, 1], [3, 2], [2, 3], [4, 4], [15, 15]],
       outputs: ["Number of squares"],
-      brief: "An X by Y rectangular grid consists of unit squares. Count all axis-aligned squares of every positive integer side length, including overlapping ones. Neither input is necessarily larger.",
+      brief: "An a-by-b rectangular grid consists of unit squares. Count all axis-aligned squares of every positive integer side length, including overlapping ones. Neither input is necessarily larger.",
       lead: "For each size k, count its possible horizontal and vertical positions. Sum the resulting quadratic in k.",
-      hint: "Let m=min(X,Y), M=max(X,Y). The sum of (m\u2212k+1)(M\u2212k+1) for k=1\u2026m simplifies to m(m+1)(3M\u2212m+1)/6. Handle the two input orders before applying the formula.",
+      hint: "Let m=min(a,b), M=max(a,b). The sum of (m\u2212k+1)(M\u2212k+1) for k=1\u2026m simplifies to m(m+1)(3M\u2212m+1)/6. Handle the two input orders before applying the formula.",
       evaluate: (x3, y3) => [seq2(1, Math.min(x3, y3)).reduce((s2, k) => s2 + (x3 - k + 1) * (y3 - k + 1), 0)]
     }),
     make2(37, {
       name: "Modular locksmith",
-      goal: "XU \u2261 1 (mod Y) \xB7 1 \u2264 U < Y",
+      symbols: ["a", "m"],
+      goal: "aU \u2261 1 (mod m) \xB7 1 \u2264 U < m",
       pair: true,
       domain: grid(1, 11, 2, 12).filter(([x3, y3]) => x3 < y3 && seq2(1, y3 - 1).some((u2) => x3 * u2 % y3 === 1)),
-      range: "2 \u2264 Y \u2264 12; 1 \u2264 X < Y; gcd(X,Y)=1.",
+      range: "2 \u2264 m \u2264 12; 1 \u2264 a < m; gcd(a,m)=1.",
       cases: [[1, 12], [5, 8], [7, 11], [11, 12], [3, 7], [7, 12]],
       outputs: ["Modular inverse"],
-      brief: "Recover the unique positive modular inverse U of X modulo Y. The modulus changes with every row. All inputs are coprime; divisions must remain safe after Euclid terminates.",
-      lead: "Track the coefficient of X in the Euclidean remainder sequence. When a remainder equals 1, its coefficient is a modular inverse.",
-      hint: "Start with r\u2080=Y,r\u2081=X and coefficients s\u2080=0,s\u2081=1. Use q=r\u2080 div d and r\u2082=r\u2080 mod d, where d=r\u2081+Tester(r\u2081,0). Set s\u2082=s\u2080\u2212q\xB7s\u2081 and iterate three times. Multiply each coefficient by Tester(its remainder,1), add the four selected terms and reduce modulo Y.",
+      brief: "Recover the unique positive modular inverse U of a modulo m. The modulus changes with every row. All inputs are coprime; divisions must remain safe after Euclid terminates.",
+      lead: "Track the coefficient of a in the Euclidean remainder sequence. When a remainder equals 1, its coefficient is a modular inverse.",
+      hint: "Start with r\u2080=m,r\u2081=a and coefficients s\u2080=0,s\u2081=1. Use q=r\u2080 div d and r\u2082=r\u2080 mod d, where d=r\u2081+Tester(r\u2081,0). Set s\u2082=s\u2080\u2212q\xB7s\u2081 and iterate three times. Multiply each coefficient by Tester(its remainder,1), add the four selected terms and reduce modulo m.",
       evaluate: (x3, y3) => [seq2(1, y3 - 1).find((u2) => x3 * u2 % y3 === 1)]
     }),
     make2(44, {
       name: "Barrel rotator",
-      goal: "Rotate X left by Y bits \xB7 4-bit word",
+      symbols: ["n", "k"],
+      goal: "Rotate n left by k bits \xB7 4-bit word",
       pair: true,
       domain: grid(0, 15, 0, 3),
-      range: "0 \u2264 X \u2264 15; 0 \u2264 Y \u2264 3.",
+      range: "0 \u2264 n \u2264 15; 0 \u2264 k \u2264 3.",
       cases: [[9, 1], [9, 2], [9, 3], [15, 0], [0, 2], [8, 1]],
       outputs: ["Rotated word"],
-      brief: "Rotate the four binary digits of X cyclically to the left by Y positions. Leading zeros participate. For example, rotating 1001 by 1 gives 0011.",
-      lead: "Rotate by one and by two in separate stages. The two bits of Y control whether each stage is used.",
-      hint: "For k=1,2, let R(W,k) = (2^k W) mod 16 + (W div 2^(4\u2212k)). Start with W=X. Set W \u2190 W + b(R(W,k)\u2212W), where b is the corresponding bit of Y.",
+      brief: "Rotate the four binary digits of n cyclically to the left by k positions. Leading zeros participate. For example, rotating 1001 by 1 gives 0011.",
+      lead: "Rotate by one and by two in separate stages. The two bits of k control whether each stage is used.",
+      hint: "For j=1,2, let R(W,j) = (2^j W) mod 16 + (W div 2^(4\u2212j)). Start with W=n. Set W \u2190 W + b(R(W,j)\u2212W), with b the units bit of k for j=1 and the twos bit for j=2.",
       evaluate: (x3, y3) => [parseInt((x3.toString(2).padStart(4, "0") + x3.toString(2).padStart(4, "0")).slice(y3, y3 + 4), 2)]
     }),
     mystery(
       57,
       grid(0, 8, 0, 8).filter(([x3, y3]) => y3 <= x3),
-      "0 \u2264 Y \u2264 X \u2264 8.",
+      "0 \u2264 k \u2264 n \u2264 8.",
       [[0, 0], [2, 1], [3, 1], [4, 2], [5, 2], [8, 4]],
       (x3, y3) => [choose(x3, y3) % 3],
       "Think about the rows of Pascal\u2019s triangle, but look for a repeating pattern rather than constructing the whole triangle.",
-      "This is C(X,Y) mod 3. Split each number into two ternary digits. Lucas\u2019s theorem says to multiply the two small binomial residues modulo 3. For each digit pair a,b: return 1 if b=0 or a=b (count the overlap once); return 2 if a=2,b=1; otherwise return 0.",
-      true
+      "This is C(n,k) mod 3. Split each number into two ternary digits. Lucas\u2019s theorem says to multiply the two small binomial residues modulo 3. For each digit pair a,b: return 1 if b=0 or a=b (count the overlap once); return 2 if a=2,b=1; otherwise return 0.",
+      true,
+      false,
+      ["n", "k"]
     ),
     mystery(
       58,
       grid(0, 31),
-      "0 \u2264 X \u2264 31.",
+      "0 \u2264 n \u2264 31.",
       [[0], [3], [5], [7], [10], [21]],
       (x3) => [x3.toString(2).match(/1+/g)?.length ?? 0],
       "The answer depends on the boundaries between groups of binary digits, not simply on the number of ones.",
@@ -2463,36 +2469,40 @@
     mystery(
       59,
       grid(0, 15),
-      "0 \u2264 X \u2264 15.",
+      "0 \u2264 n \u2264 15.",
       [[0], [1], [2], [3], [7], [15]],
       (x3) => [seq2(0, 31).find((w2) => seq2(0, 4).reduce((s2, j) => s2 + (w2 >> j & 1) * (-2) ** j, 0) === x3)],
       "The output still consists of bits, but advancing a position reverses its sign.",
-      "Encode X in base \u22122, with digits 0 and 1, and interpret those digits as an ordinary binary output word. Repeatedly take r=W mod 2 and replace W by \u2212(W div 2). Five bits suffice."
+      "Encode n in base \u22122, with digits 0 and 1, and interpret those digits as an ordinary binary output word. Repeatedly take r=W mod 2 and replace W by \u2212(W div 2). Five bits suffice."
     ),
     mystery(
       61,
       grid(0, 3, 0, 5),
-      "0 \u2264 X < 4; 0 \u2264 Y < 6.",
+      "0 \u2264 r < 4; 0 \u2264 s < 6.",
       [[0, 0], [1, 1], [3, 5], [2, 3], [0, 4], [3, 0]],
       (x3, y3) => [seq2(0, 11).find((n5) => n5 % 4 === x3 && n5 % 6 === y3) ?? -1],
       "Look for two periodic clocks that cannot always show the requested readings simultaneously.",
-      "Find the least nonnegative n satisfying n mod 4=X and n mod 6=Y, or \u22121 if impossible. Let d=X\u2212Y, k=(d div 2) mod 3. Then n=X+4k whenever d is even. Gate n+1 by Tester(d mod 2,0), then subtract 1.",
-      true
+      "Find the least nonnegative n satisfying n mod 4=r and n mod 6=s, or \u22121 if impossible. Let d=r\u2212s, k=(d div 2) mod 3. Then n=r+4k whenever d is even. Gate n+1 by Tester(d mod 2,0), then subtract 1.",
+      true,
+      false,
+      ["r", "s"]
     ),
     mystery(
       63,
       grid(0, 6, 0, 7),
-      "0 \u2264 X \u2264 6; 0 \u2264 Y \u2264 7.",
+      "0 \u2264 n \u2264 6; 0 \u2264 k \u2264 7.",
       [[0, 0], [2, 3], [3, 2], [4, 4], [5, 5], [6, 7]],
       (x3, y3) => [Number(BigInt(x3) ** BigInt(y3) % 7n)],
       "The second input controls repeated multiplication. Identical outputs recur in cycles.",
-      "Compute X^Y mod 7 by repeated squaring. For each binary digit b of Y use factor 1+b(A\u22121), where A is X, X\xB2 mod 7 or X\u2074 mod 7. Multiply the factors and take the remainder modulo 7. The zeroth power is 1, including 0^0.",
-      true
+      "Compute n^k mod 7 by repeated squaring. For each binary digit b of k use factor 1+b(A\u22121), where A is n, n\xB2 mod 7 or n\u2074 mod 7. Multiply the factors and take the remainder modulo 7. The zeroth power is 1, including 0^0.",
+      true,
+      false,
+      ["n", "k"]
     ),
     mystery(
       64,
       grid(0, 7, 0, 7),
-      "0 \u2264 X, Y \u2264 7.",
+      "0 \u2264 n, m \u2264 7.",
       [[0, 7], [1, 6], [2, 3], [3, 3], [5, 7], [6, 6]],
       (x3, y3) => {
         let v3 = 0;
@@ -2506,7 +2516,7 @@
     mystery(
       66,
       grid(1, 16),
-      "1 \u2264 X \u2264 16.",
+      "1 \u2264 n \u2264 16.",
       [[1], [2], [3], [4], [8], [16]],
       (x3) => {
         let a2 = 1, k = 0;
@@ -2517,12 +2527,12 @@
         return [k];
       },
       "Repeat multiplication modulo a prime. What is special about returning to 1?",
-      "This is the multiplicative order of X modulo 17. Fermat implies it divides 16. Compute the residues of X\xB2, X\u2074 and X\u2078 by successive squaring. Send 16 \u2212 8[X\u2078=1] \u2212 4[X\u2074=1] \u2212 2[X\xB2=1] \u2212 [X=1]."
+      "This is the multiplicative order of n modulo 17. Fermat implies it divides 16. Compute the residues of n\xB2, n\u2074 and n\u2078 by successive squaring. Send 16 \u2212 8[n\u2078=1] \u2212 4[n\u2074=1] \u2212 2[n\xB2=1] \u2212 [n=1]."
     ),
     mystery(
       67,
       grid(0, 999),
-      "0 \u2264 X \u2264 999.",
+      "0 \u2264 n \u2264 999.",
       [[0], [9], [18], [123], [567], [999]],
       (x3) => {
         const s2 = String(x3).padStart(3, "0");
@@ -2541,11 +2551,11 @@
     mystery(
       69,
       grid(0, 2),
-      "0 \u2264 X \u2264 2.",
+      "0 \u2264 u \u2264 2.",
       [[0, 1, 0, 2, 0, 1], [2, 2, 1, 2, 1, 0]],
       (x3, _y, h2) => [h2.filter((r3) => r3.input[0] === x3).length],
       "Repeated symbols affect the result even when other symbols have appeared in between.",
-      "Create three one-hot gates Tester(X,0), Tester(X,1), Tester(X,2). Accumulate each flag separately. Multiply each running count by its current flag, then sum the three products.",
+      "Create three one-hot gates Tester(u,0), Tester(u,1), Tester(u,2). Accumulate each flag separately. Multiply each running count by its current flag, then sum the three products.",
       false,
       true
     ),
@@ -2554,10 +2564,10 @@
       goal: "(a,b,c,t) \u2192 (at\xB2 + bt + c) mod 5",
       history: true,
       domain: grid(-5, 5),
-      range: "\u22125 \u2264 X \u2264 5. Each packet contains four consecutive items.",
+      range: "\u22125 \u2264 u \u2264 5. Each packet contains four consecutive items.",
       outputs: ["Polynomial residue"],
       routing: { period: 4, active: (row, lane2) => row % 4 === 3 && lane2 === 0, origins: (row) => [row - 3, row - 2, row - 1, row] },
-      brief: "Read a stream as successive packets (a,b,c,t). Evaluate the quadratic ax\xB2+bx+c at the packet\u2019s own argument t and deliver its nonnegative residue modulo 5. Exactly one result per packet.",
+      brief: "Read a stream as successive packets (a,b,c,t). Evaluate the quadratic at\xB2+bt+c using the packet\u2019s own argument t and deliver its nonnegative residue modulo 5. Exactly one result per packet.",
       lead: "Recover the four channels, then use Horner\u2019s rule. The argument varies with every packet.",
       hint: "Use three Distributors to recover a,b,c,t. Copy t once. Evaluate (a\xB7t+b)\xB7t+c, then take Remainder by 5.",
       evaluate: (_x, _y, h2) => {
@@ -2657,10 +2667,10 @@
       d: 1,
       name: "Newton enclosure",
       goal: "Two Newton steps \xB7 lower and upper bounds",
-      brief: "X is a positive starting value and Y a positive radicand. After two Newton iterations for \u221AY, send the resulting upper bound to D2 and the reciprocal bound Y/U to D1. Both must be exact.",
-      range: "X,Y are positive rational numbers; the starting seed can lie on either side of the root.",
+      brief: "q is a positive starting value and r a positive radicand. After two Newton iterations for \u221Ar, send the resulting upper bound to D2 and the reciprocal bound r/U to D1. Both must be exact.",
+      range: "q,r are positive rational numbers; the starting seed can lie on either side of the root.",
       lead: "A Newton iterate is at least the positive square root. Sharing the second iterate provides both bounds.",
-      hint: "Set U\u2081=(X+Y/X)/2 and U\u2082=(U\u2081+Y/U\u2081)/2. D1 receives Y/U\u2082; D2 receives U\u2082.",
+      hint: "Set U\u2081=(q+r/q)/2 and U\u2082=(U\u2081+r/U\u2081)/2. D1 receives r/U\u2082; D2 receives U\u2082.",
       xs: pos,
       ys: pos,
       outputs: ["Lower bound", "Upper bound"],
@@ -2683,10 +2693,10 @@
       d: 1,
       name: "Rational quantizer",
       goal: "Closest fraction \xB7 denominator \u2264 4",
-      brief: "Replace X by the closest rational number whose reduced positive denominator is at most 4. In a tie, deliver the smaller rational number. Do not restrict the numerator.",
-      range: "\u22122 \u2264 X \u2264 2 and 12X is an integer.",
+      brief: "Replace q by the closest rational number whose reduced positive denominator is at most 4. In a tie, deliver the smaller rational number. Do not restrict the numerator.",
+      range: "\u22122 \u2264 q \u2264 2 and 12q is an integer.",
       lead: "After scaling by 12, the candidate set is the union of the multiples of 3 and the multiples of 4.",
-      hint: "N=12X. The nearest grid candidates, ties downward, are a=3\xB7((N+1) div 3), b=4\xB7((N+1) div 4). Compare 5(a\u2212N)\xB2+a\u2212N and 5(b\u2212N)\xB2+b\u2212N, or use periodicity: correct a by +1, \u22122, \u22121 when N mod 12 is respectively 4, 5, 8. Divide the selected integer by 12.",
+      hint: "N=12q. The nearest grid candidates, ties downward, are a=3\xB7((N+1) div 3), b=4\xB7((N+1) div 4). Compare 5(a\u2212N)\xB2+a\u2212N and 5(b\u2212N)\xB2+b\u2212N, or use periodicity: correct a by +1, \u22122, \u22121 when N mod 12 is respectively 4, 5, 8. Divide the selected integer by 12.",
       xs: twelfths,
       outputs: ["Nearest rational"],
       reference: [div2(result, twelve)],
@@ -2703,11 +2713,11 @@
       slot: 79,
       d: 1,
       name: "Continued fraction mill",
-      goal: "X = a + 1/(b + r) \xB7 0 \u2264 r < 1",
-      brief: "Extract the first two simple continued-fraction digits of X. D1 takes the integer a; D2 takes the next integer b; D3 takes the exact fractional tail r. A terminating second digit has tail zero.",
-      range: "\u22123 \u2264 X \u2264 4; 12X is an integer, but X is not an integer.",
+      goal: "q = a + 1/(b + r) \xB7 0 \u2264 r < 1",
+      brief: "Extract the first two simple continued-fraction digits of q. D1 takes the integer a; D2 takes the next integer b; D3 takes the exact fractional tail r. A terminating second digit has tail zero.",
+      range: "\u22123 \u2264 q \u2264 4; 12q is an integer, but q is not an integer.",
       lead: "Clear the denominator and use two Euclidean divisions. The remainder of the first division is strictly positive.",
-      hint: "N=12X; a=N div 12, R=N\u221212a, b=12 div R; r=(12\u2212bR)/R. Share R across the second division and the tail.",
+      hint: "N=12q; a=N div 12, R=N\u221212a, b=12 div R; r=(12\u2212bR)/R. Share R across the second division and the tail.",
       xs: seq3(-36, 48).filter((n6) => n6 % 12 !== 0).map((n6) => num(n6, 12)),
       outputs: ["First digit a", "Second digit b", "Fractional tail r"],
       reference: [a2, b2, div2(sub2(twelve, mul2(b2, r3)), r3)],
@@ -3097,14 +3107,14 @@
   var character = (x3, p4) => mod2(x3, p4) === 0 ? 0 : seq4(1, p4 - 1).some((a2) => mod2(a2 * a2, p4) === mod2(x3, p4)) ? 1 : -1;
   put(114, {
     name: "Quadratic character sorter",
-    goal: "Jacobi (X/35): 0 \xB7 +1 \xB7 \u22121",
-    brief: "Classify every integer X by the product of its quadratic characters modulo 5 and modulo 7 (the Jacobi symbol). For a prime p, the character is 0 for multiples of p, +1 for nonzero squares modulo p, and \u22121 otherwise. Route unchanged X to D1 for character 0, D2 for +1 and D3 for \u22121. No duplicates or missing items.",
-    lead: "Euler\u2019s criterion gives the two characters through modular powers. A product of characters is not the same as testing whether X is a square modulo 35.",
-    hint: "Compute r=X\xB2 mod 5 and s=X\xB3 mod 7. Their possible values are 0,1,4 and 0,1,6. Set P=rs: P=0 means zero character, P=1 or 24 means positive, P=4 or 6 means negative. Route by zero first. For the nonzero branch, P mod 8 < 2 identifies the positive character; filter out zero on that control stream to keep it aligned.",
+    goal: "Jacobi (n/35): 0 \xB7 +1 \xB7 \u22121",
+    brief: "Classify every integer n by the product of its quadratic characters modulo 5 and modulo 7 (the Jacobi symbol). For a prime p, the character is 0 for multiples of p, +1 for nonzero squares modulo p, and \u22121 otherwise. Route unchanged n to D1 for character 0, D2 for +1 and D3 for \u22121. No duplicates or missing items.",
+    lead: "Euler\u2019s criterion gives the two characters through modular powers. A product of characters is not the same as testing whether n is a square modulo 35.",
+    hint: "Compute r=n\xB2 mod 5 and s=n\xB3 mod 7. Their possible values are 0,1,4 and 0,1,6. Set P=rs: P=0 means zero character, P=1 or 24 means positive, P=4 or 6 means negative. Route by zero first. For the nonzero branch, P mod 8 < 2 identifies the positive character; filter out zero on that control stream to keep it aligned.",
     outputs: ["Zero", "Positive", "Negative"],
     domain: one2(seq4(-35, 35)),
     batchSize: 18,
-    range: "\u221235 \u2264 X \u2264 35. Deliver each original item once, to its correct class.",
+    range: "\u221235 \u2264 n \u2264 35. Deliver each original item once, to its correct class.",
     cases: one2([0, 1, 2, 3, 5, 7, -1, -2, 6, 12, 35, -35]),
     dispatch: (x3) => {
       const c6 = character(x3, 5) * character(x3, 7);
@@ -3114,15 +3124,16 @@
   });
   put(116, {
     name: "Modular equation solver",
-    goal: "Xk \u2261 Y (mod 8) \xB7 least root & number of roots",
-    brief: "For each row, solve Xk \u2261 Y (mod 8) over k=0,\u2026,7. D1 receives the least solution, or \u22121 if none exists. D2 receives the number of solutions, including 8 when every residue is a solution.",
-    lead: "Let g=gcd(X,8). A solution exists precisely when g divides Y. Odd residues are self-inverse modulo 8, 4 and 2.",
-    hint: "Build g=1+[2 divides X]+2[4 divides X]+4[X=0]. Set m=8/g and k=((X div g)(Y div g)) mod m. If Y mod g=0, deliver k and g; otherwise deliver \u22121 and 0. This includes X=0.",
+    symbols: ["a", "b"],
+    goal: "ak \u2261 b (mod 8) \xB7 least root & number of roots",
+    brief: "For each row, solve ak \u2261 b (mod 8) over k=0,\u2026,7. D1 receives the least solution, or \u22121 if none exists. D2 receives the number of solutions, including 8 when every residue is a solution.",
+    lead: "Let g=gcd(a,8). A solution exists precisely when g divides b. Odd residues are self-inverse modulo 8, 4 and 2.",
+    hint: "Build g=1+[2 divides a]+2[4 divides a]+4[a=0]. Set m=8/g and k=((a div g)(b div g)) mod m. If b mod g=0, deliver k and g; otherwise deliver \u22121 and 0. This includes a=0.",
     outputs: ["Least root", "Root count"],
     pair: true,
     domain: pairs(seq4(0, 7)),
     batchSize: 16,
-    range: "0 \u2264 X,Y \u2264 7. One least-root result and one count per pair.",
+    range: "0 \u2264 a,b \u2264 7. One least-root result and one count per pair.",
     cases: [[0, 0], [0, 1], [2, 5], [2, 6], [4, 4], [4, 2], [6, 2], [7, 6], [1, 0], [3, 7], [6, 0], [4, 0]],
     evaluate: (x3, y3) => {
       const roots = seq4(0, 7).filter((k) => mod2(x3 * k - y3, 8) === 0);
@@ -3131,15 +3142,16 @@
   });
   put(117, {
     name: "Residue arithmetic",
+    symbols: ["c", "d"],
     goal: "Multiply two residue codes \xB7 packed & reconstructed",
-    brief: "Each input code C=a+3b stores residues a modulo 3 and b modulo 5 of one integer in 0\u202614. Multiply the two represented integers modulo 15. D1 receives the resulting packed code; D2 receives its unique representative in 0\u202614.",
+    brief: "The input codes c and d each have the form C=a+3b and store residues a modulo 3 and b modulo 5 of one integer in 0\u202614. Multiply the two represented integers modulo 15. D1 receives the resulting packed code; D2 receives its unique representative in 0\u202614.",
     lead: "Multiplication can be carried out independently in the two residue channels. Reconstruct only after multiplying.",
-    hint: "Extract a=C mod 3 and b=C div 3 for each input. Compute u=(a\u2093a\u1D67) mod 3 and v=(b\u2093b\u1D67) mod 5. D1 receives u+3v; D2 receives u+3(2(v\u2212u) mod 5), or equivalently (10u+6v) mod 15.",
+    hint: "Extract a=C mod 3 and b=C div 3 for each input (C=c or C=d). Denote the two pairs by (a\u2081,b\u2081) and (a\u2082,b\u2082). Compute u=(a\u2081a\u2082) mod 3 and v=(b\u2081b\u2082) mod 5. D1 receives u+3v; D2 receives u+3(2(v\u2212u) mod 5), or equivalently (10u+6v) mod 15.",
     outputs: ["Residue code", "Representative"],
     pair: true,
     domain: pairs(seq4(0, 14)),
     batchSize: 16,
-    range: "0 \u2264 X,Y \u2264 14. Codes are a+3b with 0 \u2264 a < 3 and 0 \u2264 b < 5.",
+    range: "0 \u2264 c,d \u2264 14. Codes are a+3b with 0 \u2264 a < 3 and 0 \u2264 b < 5.",
     cases: [[0, 0], [1, 3], [14, 14], [2, 6], [5, 11], [10, 7], [4, 4], [3, 12], [13, 2]],
     evaluate: (x3, y3) => {
       const unpack3 = (c6) => seq4(0, 14).find((n6) => mod2(n6, 3) + 3 * mod2(n6, 5) === c6);
@@ -3149,15 +3161,16 @@
   });
   put(119, {
     name: "Congruence interval census",
-    goal: "X \u2264 n \u2264 Y; n \u2261 2 (mod 5), n \u2261 1 (mod 3)",
-    brief: "For each interval [X,Y], D1 receives the number of integers satisfying both congruences, D2 their sum. Report 0 and 0 for an empty solution set. Negative intervals and boundary solutions count.",
+    symbols: ["L", "U"],
+    goal: "L \u2264 n \u2264 U; n \u2261 2 (mod 5), n \u2261 1 (mod 3)",
+    brief: "For each interval [L,U], D1 receives the number of integers satisfying both congruences, D2 their sum. Report 0 and 0 for an empty solution set. Negative intervals and boundary solutions count.",
     lead: "Reduce the simultaneous congruences to one arithmetic progression, then count its indices between the two bounds.",
-    hint: "All solutions are 7+15k. Let a=(X\u22128) div 15 and b=(Y\u22127) div 15. Count N=b\u2212a. Sum N(14+15(a+b+1))/2. Euclidean quotient handles negative endpoints.",
+    hint: "All solutions are 7+15k. Let a=(L\u22128) div 15 and b=(U\u22127) div 15. Count N=b\u2212a. Sum N(14+15(a+b+1))/2. Euclidean quotient handles negative endpoints.",
     outputs: ["Number of solutions", "Sum of solutions"],
     pair: true,
     domain: pairs(seq4(-16, 21)).filter(([x3, y3]) => x3 <= y3),
     batchSize: 16,
-    range: "\u221216 \u2264 X \u2264 Y \u2264 21, inclusive. Use both matching inputs; one count and sum per interval.",
+    range: "\u221216 \u2264 L \u2264 U \u2264 21, inclusive. Use both matching inputs; one count and sum per interval.",
     cases: [[-16, 21], [-8, -8], [7, 7], [8, 21], [-16, -9], [-8, 7], [-7, 6], [0, 0], [-16, -16], [21, 21], [-9, -7]],
     evaluate: (x3, y3) => {
       const a2 = seq4(x3, y3).filter((n5) => mod2(n5, 5) === 2 && mod2(n5, 3) === 1);
@@ -3183,7 +3196,7 @@
     evaluate,
     history: true,
     domain: domain(lo, hi),
-    range: lo + " \u2264 X \u2264 " + hi + ". Each block contains " + routing2.period + " consecutive items.  No extra deliveries."
+    range: lo + " \u2264 u \u2264 " + hi + ". Each block contains " + routing2.period + " consecutive items.  No extra deliveries."
   });
   var routingTasks = [
     task(
@@ -3212,7 +3225,7 @@
       "Pair subtractor",
       "(a,b) \u2192 a \u2212 b",
       2,
-      "Group X into consecutive pairs (a,b). Send a\u2212b once per pair. Do not send intermediate values; negative differences are valid.",
+      "Group u into consecutive pairs (a,b). Send a\u2212b once per pair. Do not send intermediate values; negative differences are valid.",
       "Two separate streams contain the first and second entries of each pair.",
       "Distributor: front carries a, clockwise carries b. Connect a to input A and b to input B of Subtract. Deliver once per pair.",
       ["Difference"],
@@ -3329,53 +3342,53 @@
   var congruenceTasks = [
     route(
       "Double lock",
-      "X \u2261 1 (mod 3) and X \u2261 2 (mod 4)",
+      "n \u2261 1 (mod 3) and n \u2261 2 (mod 4)",
       14,
-      "Send the unchanged input X to D1 if both congruences hold, and to D2 otherwise. Do not lose or duplicate any item.",
+      "Send the unchanged input n to D1 if both congruences hold, and to D2 otherwise. Do not lose or duplicate any item.",
       "Combine two Boolean equality tests, or use the Chinese remainder theorem to reduce the tests to one.",
-      "The conditions are equivalent to X mod 12 = 10. Split X, test the remainder on one branch, feed the original X and the Boolean result into Switch. True goes forward, false clockwise.",
+      "The conditions are equivalent to n mod 12 = 10. Split n, test the remainder on one branch, feed the original n and the Boolean result into Switch. True goes forward, false clockwise.",
       yesNo,
       (x3) => is2(x3, 3, 1) && is2(x3, 4, 2) ? 0 : 1,
-      "\u221224 \u2264 X \u2264 47.",
+      "\u221224 \u2264 n \u2264 47.",
       domain2(-24, 47),
       one3([10, -2, 22, 9, 13, 14, 0, -1])
     ),
     route(
       "Triple lock",
-      "X \u2261 2 (mod 7); 4 (mod 11); 3 (mod 13)",
+      "n \u2261 2 (mod 7); 4 (mod 11); 3 (mod 13)",
       33,
-      "Send X to D1 only when all three congruences hold. All other inputs must go to D2. Negative inputs use Euclidean remainders.",
+      "Send n to D1 only when all three congruences hold. All other inputs must go to D2. Negative inputs use Euclidean remainders.",
       "Each Tester returns 0 or 1. Their product is 1 exactly when all three congruences hold. The three moduli are coprime.",
-      "Split the input into three tests and a data line. Test each remainder against its required residue, multiply the three flags, then route the untouched X with Switch. Alternatively reduce the three conditions to one CRT class.",
+      "Split the input into three tests and a data line. Test each remainder against its required residue, multiply the three flags, then route the untouched n with Switch. Alternatively reduce the three conditions to one CRT class.",
       yesNo,
       (x3) => is2(x3, 7, 2) && is2(x3, 11, 4) && is2(x3, 13, 3) ? 0 : 1,
-      "\u2212360 \u2264 X \u2264 660.",
+      "\u2212360 \u2264 n \u2264 660.",
       domain2(-360, 660),
       one3([653, -348, 652, 654, 0])
     ),
     route(
       "Exclusive windows",
-      "Exactly one: X \u2261 1 (mod 6), X \u2261 5 (mod 8)",
+      "Exactly one: n \u2261 1 (mod 6), n \u2261 5 (mod 8)",
       21,
-      "D1 receives X if exactly one congruence holds. D2 receives X if both hold or neither holds. An item must never reach both depots.",
+      "D1 receives n if exactly one congruence holds. D2 receives n if both hold or neither holds. An item must never reach both depots.",
       "The conditions can overlap. A sum of two Boolean flags equals 1 precisely when one condition holds.",
-      "Test X mod 6 = 1 and X mod 8 = 5. Add the flags, compare that sum to 1, and send the original input through a Switch controlled by this result.",
+      "Test n mod 6 = 1 and n mod 8 = 5. Add the flags, compare that sum to 1, and send the original input through a Switch controlled by this result.",
       yesNo,
       (x3) => Number(is2(x3, 6, 1)) + Number(is2(x3, 8, 5)) === 1 ? 0 : 1,
-      "\u221248 \u2264 X \u2264 71.",
+      "\u221248 \u2264 n \u2264 71.",
       domain2(-48, 71),
       one3([1, 5, 13, 0, -11, -7, 7, 21, 37])
     ),
     route(
       "Phase agreement",
-      "X \u2261 Y (mod 4) and X \u2261 Y (mod 6)",
+      "n \u2261 m (mod 4) and n \u2261 m (mod 6)",
       11,
-      "Send X unchanged to D1 when its phase agrees with Y modulo both 4 and 6. Otherwise send X to D2. Use both input streams for every decision.",
+      "Send n unchanged to D1 when its phase agrees with m modulo both 4 and 6. Otherwise send n to D2. Use both input streams for every decision.",
       "Translate congruence between two numbers into divisibility of their difference. The moduli need not be coprime.",
-      "Subtract Y from a copy of X. The condition is (X\u2212Y) mod lcm(4,6) = 0. Use the resulting flag to route the original X.",
+      "Subtract m from a copy of n. The condition is (n\u2212m) mod lcm(4,6) = 0. Use the resulting flag to route the original n.",
       yesNo,
       (x3, y3) => is2(x3 - y3, 4, 0) && is2(x3 - y3, 6, 0) ? 0 : 1,
-      "\u221218 \u2264 X,Y \u2264 18.",
+      "\u221218 \u2264 n,m \u2264 18.",
       pairs2(-18, 18),
       [[0, 0], [12, 0], [-18, 6], [1, 5], [6, 0], [7, 1], [-12, 0], [18, -18]],
       true
@@ -3384,12 +3397,12 @@
       "Three-way inspection",
       "Both \xB7 exactly one \xB7 neither",
       22,
-      "Test C1: X \u2261 1 (mod 3) and C2: X \u2261 2 (mod 5). D1 receives X when both are true, D2 when exactly one is true, D3 when neither is true. Preserve X and deliver once.",
+      "Test C1: n \u2261 1 (mod 3) and C2: n \u2261 2 (mod 5). D1 receives n when both are true, D2 when exactly one is true, D3 when neither is true. Preserve n and deliver once.",
       "Use the two flags to build both the intersection and union; the same intersection flag can split two synchronized streams.",
-      "Compute AND and OR from copies of the flags. Split AND to route X and OR in two synchronized Switches. X on the true branch goes to D1; discard the corresponding OR flag (always 1) with an Even filter. On the false branches, use OR to route X to D2 or D3.",
+      "Compute AND and OR from copies of the flags. Split AND to route n and OR in two synchronized Switches. n on the true branch goes to D1; discard the corresponding OR flag (always 1) with an Even filter. On the false branches, use OR to route n to D2 or D3.",
       ["Both", "Exactly one", "Neither"],
       (x3) => 2 - Number(is2(x3, 3, 1)) - Number(is2(x3, 5, 2)),
-      "\u221230 \u2264 X \u2264 59.",
+      "\u221230 \u2264 n \u2264 59.",
       domain2(-30, 59),
       one3([7, 1, 2, 0, -8, -3, -2, 22, 11])
     ),
@@ -3397,39 +3410,40 @@
       "Four-way sorter",
       "Both \xB7 C1 only \xB7 C2 only \xB7 neither",
       16,
-      "Test C1: X \u2261 1 (mod 3) and C2: X \u2261 2 (mod 4). Route X to D1 if both are true, D2 if only C1 is true, D3 if only C2 is true, D4 if neither is true.",
+      "Test C1: n \u2261 1 (mod 3) and C2: n \u2261 2 (mod 4). Route n to D1 if both are true, D2 if only C1 is true, D3 if only C2 is true, D4 if neither is true.",
       "Use a decision tree. A second test must stay synchronized with its branch of the original stream.",
-      "Compute both flags. Split C1 to drive two Switches: one routes X, the other routes the C2 flag. Each resulting data branch receives its own synchronized C2 stream; use two more Switches for all four destinations.",
+      "Compute both flags. Split C1 to drive two Switches: one routes n, the other routes the C2 flag. Each resulting data branch receives its own synchronized C2 stream; use two more Switches for all four destinations.",
       ["Both", "C1 only", "C2 only", "Neither"],
       (x3) => (is2(x3, 3, 1) ? 0 : 2) + (is2(x3, 4, 2) ? 0 : 1),
-      "\u221236 \u2264 X \u2264 47.",
+      "\u221236 \u2264 n \u2264 47.",
       domain2(-36, 47),
       one3([10, 1, 2, 0, -2, -5, -6, -1, 22])
     ),
     route(
       "Paired congruence gate",
-      "X+Y \u2261 2 (mod 5); X\u2212Y \u2261 1 (mod 4)",
+      "n+m \u2261 2 (mod 5); n\u2212m \u2261 1 (mod 4)",
       18,
-      "Route X unchanged to D1 if both the sum and the difference satisfy their specified congruences. Send X to D2 otherwise. Every decision must use the matching row of Y.",
+      "Route n unchanged to D1 if both the sum and the difference satisfy their specified congruences. Send n to D2 otherwise. Every decision must use the matching row of m.",
       "The sum and difference provide independent tests. Copy the two input streams before computing them.",
-      "Build X+Y and X\u2212Y on separate branches. Use Remainder and Tester to get two flags. Multiply them, then route an untouched copy of X with Switch.",
+      "Build n+m and n\u2212m on separate branches. Use Remainder and Tester to get two flags. Multiply them, then route an untouched copy of n with Switch.",
       yesNo,
       (x3, y3) => is2(x3 + y3, 5, 2) && is2(x3 - y3, 4, 1) ? 0 : 1,
-      "\u221210 \u2264 X,Y \u2264 10.",
+      "\u221210 \u2264 n,m \u2264 10.",
       pairs2(-10, 10),
       [[4, 3], [2, 0], [1, 1], [0, 0], [-4, -5], [6, 1], [4, -1], [9, 8], [-1, -6]],
       true
     ),
     {
       name: "Residue reconstruction",
-      goal: "0 \u2264 N < 35; N \u2261 X (mod 5); N \u2261 Y (mod 7)",
+      symbols: ["r", "s"],
+      goal: "0 \u2264 N < 35; N \u2261 r (mod 5); N \u2261 s (mod 7)",
       par: 15,
       batchSize: 12,
       pair: true,
-      range: "0 \u2264 X \u2264 4; 0 \u2264 Y \u2264 6.",
+      range: "0 \u2264 r \u2264 4; 0 \u2264 s \u2264 6.",
       brief: "For each pair of input residues, manufacture the unique simultaneous solution N between 0 and 34. Send it to D1.",
       lead: "Find two coefficients that are 1 modulo one modulus and 0 modulo the other.",
-      hint: "Write N = X + 5k. Since 5\u207B\xB9 \u2261 3 (mod 7), choose k = 3(Y\u2212X) mod 7. Then N lies between 0 and 34 and meets both conditions.",
+      hint: "Write N = r + 5k. Since 5\u207B\xB9 \u2261 3 (mod 7), choose k = 3(s\u2212r) mod 7. Then N lies between 0 and 34 and meets both conditions.",
       outputs: ["Reconstructed integer"],
       domain: Array.from({ length: 5 }, (_, x3) => Array.from({ length: 7 }, (_2, y3) => [x3, y3])).flat(),
       cases: [[0, 0], [4, 6], [4, 0], [0, 6], [1, 1], [2, 3], [3, 5]],
@@ -3437,27 +3451,27 @@
     },
     route(
       "Triple residue sieve",
-      "X \u2261 2 (mod 3); 1 (mod 5); 4 (mod 7)",
+      "n \u2261 2 (mod 3); 1 (mod 5); 4 (mod 7)",
       21,
       "Deliver only the inputs satisfying all three congruences to D1, in their original order. Discard every other input. Several different solutions occur in a batch.",
-      "Reduce the three conditions to one CRT class. Multiplying X by a Boolean flag makes unwanted inputs zero.",
-      "The conditions are equivalent to X mod 105 = 11. Multiply the original X by a Tester flag, then use a Filter set to Nonzero to remove the rejected items. Zero never satisfies these conditions.",
+      "Reduce the three conditions to one CRT class. Multiplying n by a Boolean flag makes unwanted inputs zero.",
+      "The conditions are equivalent to n mod 105 = 11. Multiply the original n by a Tester flag, then use a Filter set to Nonzero to remove the rejected items. Zero never satisfies these conditions.",
       ["Solutions"],
       (x3) => is2(x3, 3, 2) && is2(x3, 5, 1) && is2(x3, 7, 4) ? 0 : -1,
-      "\u2212220 \u2264 X \u2264 230.",
+      "\u2212220 \u2264 n \u2264 230.",
       domain2(-220, 230),
       one3([11, -94, 116, 12, 0])
     ),
     route(
       "Zero-safe sieve",
-      "X \u2261 0 (mod 4) and X \u2261 0 (mod 6)",
+      "n \u2261 0 (mod 4) and n \u2261 0 (mod 6)",
       15,
       "Deliver only inputs divisible by both 4 and 6. Preserve every solution, including zero and negative multiples. Reject all other items without delivering them.",
       "A Nonzero filter would discard a valid zero. Encode solutions so that the discarded sentinel cannot collide with any of them.",
-      "Compute the flag for X mod 12 = 0. Multiply (X+1) by the flag; filter nonzero items, then subtract 1. This preserves even the valid input zero.",
+      "Compute the flag for n mod 12 = 0. Multiply (n+1) by the flag; filter nonzero items, then subtract 1. This preserves even the valid input zero.",
       ["Solutions"],
       (x3) => is2(x3, 4, 0) && is2(x3, 6, 0) ? 0 : -1,
-      "\u221236 \u2264 X \u2264 36.",
+      "\u221236 \u2264 n \u2264 36.",
       domain2(-36, 36),
       one3([0, 12, -12, 1, -1])
     )
@@ -3469,7 +3483,7 @@
   function scope(hi, pair2 = false, lo = 0) {
     const xs = seq5(lo, hi);
     const domain3 = xs.flatMap((x3) => (pair2 ? xs : [0]).map((y3) => [x3, y3]));
-    return { domain: domain3, pair: pair2, range: lo + " \u2264 " + (pair2 ? "X, Y" : "X") + " \u2264 " + hi + "." };
+    return { domain: domain3, pair: pair2, range: lo + " \u2264 " + (pair2 ? "n, m" : "n") + " \u2264 " + hi + "." };
   }
   var one4 = (xs) => xs.map((x3) => [x3, 0]);
   var wt = (x3) => x3.toString(2).split("1").length - 1;
@@ -3484,7 +3498,7 @@
   function factors(x3) {
     return seq5(1, x3).filter((d) => x3 % d === 0).length;
   }
-  var stream = { ...scope(9), history: true };
+  var stream = { ...scope(9), history: true, range: "0 \u2264 u \u2264 9." };
   var word = scope(15, true);
   var short = scope(7, true);
   var pairs3 = [
@@ -3508,7 +3522,7 @@
   var bitHint = "Read bits from high to low. Rebuild the word by doubling the running result and adding the next bit.";
   var weighted = "A source of 1s feeding an Accumulator gives the row number, starting at 1.";
   var bitInput = scope(31);
-  var ordered = { ...scope(12, true, 1), range: "1 \u2264 Y \u2264 X \u2264 12." };
+  var ordered = { ...scope(12, true, 1), range: "1 \u2264 m \u2264 n \u2264 12." };
   ordered.domain = ordered.domain.filter(([x3, y3]) => y3 <= x3);
   var easy = [
     task2(
@@ -3516,9 +3530,9 @@
       "Digital root",
       "Repeat digit sums",
       18,
-      "Keep summing the decimal digits of X until one digit remains. Zero stays zero.",
+      "Keep summing the decimal digits of n until one digit remains. Zero stays zero.",
       "Digit sums preserve one residue class modulo 9.",
-      "Use 1 + ((X \u2212 1) mod 9) for positive inputs. Subtract 9 \xD7 Tester(X,0) to fix zero.",
+      "Use 1 + ((n \u2212 1) mod 9) for positive inputs. Subtract 9 \xD7 Tester(n,0) to fix zero.",
       (x3) => {
         while (x3 > 9) x3 = [...String(x3)].reduce((s2, d) => s2 + Number(d), 0);
         return [x3];
@@ -3528,20 +3542,20 @@
     task2(
       scope(63, false, 1),
       "Power of two",
-      "Largest k with 2\u1D4F | X",
+      "Largest k with 2\u1D4F | n",
       38,
-      "Count the factors of 2 in X, including multiplicity. For example, 40 gives 3.",
-      "Count the successive powers of 2 that divide X.",
-      "Sum Tester(X mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.",
+      "Count the factors of 2 in n, including multiplicity. For example, 40 gives 3.",
+      "Count the successive powers of 2 that divide n.",
+      "Sum Tester(n mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.",
       (x3) => [valuation(x3)],
       one4([1, 3, 8, 32, 48])
     ),
     task2(
       scope(199),
       "Factorial press",
-      "Trailing zeros of X!",
+      "Trailing zeros of n!",
       12,
-      "Find the number of trailing decimal zeros of X factorial. Include 0! = 1.",
+      "Find the number of trailing decimal zeros of n factorial. Include 0! = 1.",
       "The factors of 5 are scarcer than the factors of 2.",
       "Chain three quotients by 5. Add all three outputs to count the multiples of 5, 25 and 125.",
       (x3) => {
@@ -3556,20 +3570,20 @@
       "Divisor register",
       "Count positive divisors",
       52,
-      "Count all positive divisors of X, including 1 and X once each if they coincide.",
-      "Every positive divisor except X is at most X/2.",
-      "Count divisors 1 to 6 using zero remainders. Add 1 for X itself only when X \u2265 7, using (X + 6) div 13.",
+      "Count all positive divisors of n, including 1 and n once each if they coincide.",
+      "Every positive divisor except n is at most n/2.",
+      "Count divisors 1 to 6 using zero remainders. Add 1 for n itself only when n \u2265 7, using (n + 6) div 13.",
       (x3) => [factors(x3)],
       one4([1, 2, 4, 9, 12])
     ),
     task2(
       ordered,
       "Common cycle",
-      "LCM of X and Y",
+      "LCM of n and m",
       29,
       "Send the smallest positive multiple shared by both inputs.",
       "Relate the common multiple to the common divisor.",
-      "Branch both inputs before Euclid\u2019s workshop. Divide the product XY by the GCD using Quotient.",
+      "Branch both inputs before Euclid\u2019s workshop. Divide the product nm by the GCD using Quotient.",
       (x3, y3) => {
         let n5 = x3;
         while (n5 % y3) n5 += x3;
@@ -3587,9 +3601,9 @@
       "Combined payroll",
       "Sum multiples of 3 or 5",
       38,
-      "Sum all positive integers at most X that are divisible by 3 or 5. Count each integer only once.",
+      "Sum all positive integers at most n that are divisible by 3 or 5. Count each integer only once.",
       "Whole arithmetic progressions can be summed in a few operations. Which terms overlap?",
-      "For d = 3, 5 and 15 set n = X div d and S(d) = dn(n+1) div 2. Send S(3) + S(5) \u2212 S(15).",
+      "For d = 3, 5 and 15 set k = n div d and S(d) = dk(k+1) div 2. Send S(3) + S(5) \u2212 S(15).",
       (x3) => [seq5(1, x3).reduce((s2, k) => s2 + (k % 3 && k % 5 ? 0 : k), 0)],
       one4([0, 3, 5, 15, 30])
     ),
@@ -3598,7 +3612,7 @@
       "Odd core",
       "Largest odd divisor",
       48,
-      "Strip every factor of two from X. Send 0 for X = 0.",
+      "Strip every factor of two from n. Send 0 for n = 0.",
       "Remove factors of 16, 4 and 2 in descending order when possible.",
       "For d = 16, 4, 2 use n div (1 + (d \u2212 1) \xD7 Tester(n mod d,0)). Chain the stages.",
       (x3) => {
@@ -3612,18 +3626,18 @@
     task2(
       scope(15),
       "Complement",
-      "NOT X \xB7 4 bits",
+      "NOT n \xB7 4 bits",
       6,
       "Flip all four bits, including leading zeros. Send the resulting unsigned integer.",
       "Which four-bit word has every bit set?",
-      "Subtract X from 15. Build 15 as 3 \xD7 (2 + 3).",
+      "Subtract n from 15. Build 15 as 3 \xD7 (2 + 3).",
       (x3) => [15 ^ x3],
       one4([0, 1, 7, 8, 15])
     ),
     task2(
       short,
       "Intersection",
-      "X AND Y \xB7 3 bits",
+      "n AND m \xB7 3 bits",
       29,
       "Set a bit precisely when both corresponding input bits are 1.",
       binaryLead,
@@ -3634,18 +3648,18 @@
     task2(
       short,
       "Union",
-      "X OR Y \xB7 3 bits",
+      "n OR m \xB7 3 bits",
       33,
       "Set a bit if either input has it set, including when both do.",
       "An ordinary sum overcounts the common bits.",
-      "Compute W = X AND Y by multiplying corresponding bits and recombining. Deliver X + Y \u2212 W.",
+      "Compute W = n AND m by multiplying corresponding bits and recombining. Deliver n + m \u2212 W.",
       (x3, y3) => [x3 | y3],
       pairs3
     ),
     task2(
       word,
       "Exclusive choice",
-      "X XOR Y \xB7 4 bits",
+      "n XOR m \xB7 4 bits",
       51,
       "Set a bit exactly when the two input bits differ.",
       "What is the parity of the sum of two bits?",
@@ -3656,11 +3670,11 @@
     task2(
       word,
       "Rejection",
-      "X NAND Y \xB7 4 bits",
+      "n NAND m \xB7 4 bits",
       49,
       "Flip the four bits of the bitwise AND. Keep leading zeros before flipping.",
       "First find which positions must be zero.",
-      "Build X AND Y by multiplying bit pairs. Subtract this four-bit word from 15.",
+      "Build n AND m by multiplying bit pairs. Subtract this four-bit word from 15.",
       (x3, y3) => [15 ^ x3 & y3],
       words
     ),
@@ -3691,7 +3705,7 @@
       "Gray encoder",
       "Binary \u2192 Gray \xB7 5 bits",
       48,
-      "Produce the reflected Gray code of X. Start with 0,1. To add a bit, prefix the list with 0 and its reverse with 1, then concatenate. Index from zero.",
+      "Produce the reflected Gray code of n. Start with 0,1. To add a bit, prefix the list with 0 and its reverse with 1, then concatenate. Index from zero.",
       "Adjacent binary digits determine a Gray digit.",
       "The top bit stays unchanged. For each lower bit, use the parity of that bit plus its immediate higher neighbour. " + bitHint,
       (x3) => [gray(x3)],
@@ -3702,7 +3716,7 @@
       "Gray decoder",
       "Gray \u2192 binary \xB7 5 bits",
       48,
-      "Treat X as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
+      "Treat n as a reflected Gray word. Recover its zero-based index in the sequence from Gray encoder.",
       "Start from the most significant bit. Each 1 in the Gray word toggles the decoded bit.",
       "Copy the first bit. Each next decoded bit is the sum of the preceding decoded bit and the incoming Gray bit modulo 2. " + bitHint,
       (x3) => [seq5(0, 31).find((n5) => gray(n5) === x3)],
@@ -3713,9 +3727,9 @@
       "Overflow",
       "4-bit sum and carry",
       10,
-      "Send the low four bits of X + Y to depot 1 and the carry out of the word to depot 2.",
+      "Send the low four bits of n + m to depot 1 and the carry out of the word to depot 2.",
       "Which modulus discards the overflow?",
-      "Split X + Y. Use Remainder and Quotient with a shared 16.",
+      "Split n + m. Use Remainder and Quotient with a shared 16.",
       (x3, y3) => [x3 + y3 & 15, x3 + y3 >> 4],
       [
         [0, 0],
@@ -3728,11 +3742,11 @@
     task2(
       short,
       "Interleave",
-      "Weave X and Y \xB7 3 bits",
+      "Weave n and m \xB7 3 bits",
       35,
-      "Build a six-bit word. From most significant to least significant, use X\u2082 Y\u2082 X\u2081 Y\u2081 X\u2080 Y\u2080.",
+      "Build a six-bit word. From most significant to least significant, use n\u2082 m\u2082 n\u2081 m\u2081 n\u2080 m\u2080.",
       "Each pair of digits forms one base-four digit.",
-      "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating X and Y.",
+      "Extract three bits per input. Read from the top, doubling before appending each successive bit, alternating n and m.",
       (x3, y3) => [seq5(0, 2).reduce((s2, i3) => s2 + ((x3 >> i3 & 1) * 2 + (y3 >> i3 & 1)) * 4 ** i3, 0)],
       pairs3
     )
@@ -3743,9 +3757,9 @@
       "Clockwise race",
       "Shortest clock distance",
       21,
-      "Return the smaller number of steps between X and Y around a twelve-position dial. Either direction is allowed.",
+      "Return the smaller number of steps between n and m around a twelve-position dial. Either direction is allowed.",
       "Compute both directed distances, then take the minimum.",
-      "Use a = (X\u2212Y) mod 12, b = 12\u2212a and d = a\u2212b. Send b \u2212 d \xD7 (d div 16).",
+      "Use a = (n\u2212m) mod 12, b = 12\u2212a and d = a\u2212b. Send b \u2212 d \xD7 (d div 16).",
       (x3, y3) => [Math.min(Math.abs(x3 - y3), 12 - Math.abs(x3 - y3))],
       [
         [11, 0],
@@ -3759,9 +3773,9 @@
       "Change machine",
       "Fewest 1, 3 and 4 coins",
       10,
-      "Pay X with the fewest coins of values 1, 3 and 4. Unlimited supplies.",
+      "Pay n with the fewest coins of values 1, 3 and 4. Unlimited supplies.",
       "For 6, two threes beat a four and two ones. Which totals cannot be paid with the theoretical minimum?",
-      "Start from (X + 3) div 4. Add Tester(X,2) for the single exception.",
+      "Start from (n + 3) div 4. Add Tester(n,2) for the single exception.",
       (x3) => {
         const dp = [0];
         for (let i3 = 1; i3 <= x3; i3++)
@@ -3775,9 +3789,9 @@
       "Decimal lock",
       "Palindrome within 3 digits",
       26,
-      "Send 1 if the decimal writing of X is a palindrome, otherwise 0. No leading zeros.",
+      "Send 1 if the decimal writing of n is a palindrome, otherwise 0. No leading zeros.",
       "The matching test depends on the number of digits.",
-      "Let p = X div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise X. Switch with Tester flags.",
+      "Let p = n div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise n. Switch with Tester flags.",
       (x3) => [Number(String(x3) === String(x3).split("").reverse().join(""))],
       one4([0, 7, 10, 11, 101, 110, 999])
     ),
@@ -3788,7 +3802,7 @@
       20,
       "For each new value, send 1 if the preceding value is strictly higher than both neighbours. Send 0 for the first two rows.",
       "Delay a copy twice to compare three consecutive values.",
-      "Use Lag for the previous value p and another Lag for q. Multiply the quotients (X\u2212p) div 10 and (q\u2212p) div 10. Suppress row two with a delayed stream of ones delayed twice.",
+      "Use Lag for the previous value p and another Lag for q. Multiply the quotients (u\u2212p) div 10 and (q\u2212p) div 10. Suppress row two with a delayed stream of ones delayed twice.",
       (x3, y3, r3) => [Number(r3.length > 2 && r3.at(-2).input[0] > Math.max(x3, r3.at(-3).input[0]))],
       one4([6, 1, 7, 7, 2, 8, 0])
     ),
@@ -3799,7 +3813,7 @@
       22,
       "Send nine times the population variance of the last three values, padding missing values with zero on the left.",
       "Three times the sum of squares differs from the square of the sum.",
-      "Use X, Lag(X), Lag(Lag(X)). Send 3 times their sum of squares minus the square of their sum.",
+      "Use u, Lag(u), Lag(Lag(u)). Send 3 times their sum of squares minus the square of their sum.",
       (x3, y3, r3) => {
         const a2 = [0, 0, ...r3.map((v3) => v3.input[0])].slice(-3);
         return [a2.reduce((s2, n5, j) => s2 + (n5 - a2[(j + 1) % 3]) ** 2, 0)];
@@ -3811,7 +3825,7 @@
       "Convoy",
       "Weighted prefixes",
       2,
-      "After n rows, send nX\u2081 + (n\u22121)X\u2082 + \u2026 + X\u2099. The oldest value has the largest weight.",
+      "After n rows, send nu\u2081 + (n\u22121)u\u2082 + \u2026 + u\u2099. The oldest value has the largest weight.",
       "How much does the answer increase when the next value arrives?",
       "Chain two Sum accumulators. The second keeps adding each prefix sum.",
       (x3, y3, r3) => [r3.reduce((s2, a2, i3) => s2 + (r3.length - i3) * a2.input[0], 0)],
@@ -3862,7 +3876,7 @@
     single(7, 15, 20, 46, 73, 99),
     10,
     "Pay attention to decimal positions.",
-    "Add X div 10 to X mod 10.",
+    "Add n div 10 to n mod 10.",
     (x3) => [Math.floor(x3 / 10) + x3 % 10]
   );
   box(
@@ -3870,7 +3884,7 @@
     single(3, 6, 12, 16, 24, 40),
     38,
     "All odd inputs produce zero.",
-    "Count the powers 2,4,8,16,32 dividing X. Use Tester on each remainder.",
+    "Count the powers 2,4,8,16,32 dividing n. Use Tester on each remainder.",
     (x3) => [valuation(x3)]
   );
   box(
@@ -3885,7 +3899,7 @@
     ],
     13,
     "The order of the two inputs matters more than their size.",
-    "Return the sign of X\u2212Y using ((X\u2212Y) div 10) \u2212 ((Y\u2212X) div 10).",
+    "Return the sign of n\u2212m using ((n\u2212m) div 10) \u2212 ((m\u2212n) div 10).",
     (x3, y3) => [Math.sign(x3 - y3)]
   );
   box(
@@ -3908,7 +3922,7 @@
     ],
     7,
     "Lay the inputs out on a dial. Direction matters.",
-    "Send (Y \u2212 X) mod 12. Use a positive divisor.",
+    "Send (m \u2212 n) mod 12. Use a positive divisor.",
     (x3, y3) => [(y3 - x3 + 12) % 12]
   );
   box(
@@ -3964,7 +3978,7 @@
     ],
     35,
     "Write out a column addition in base two. Watch what passes to the next column.",
-    "Count the carries. Start with (X\u2080 + Y\u2080) div 2. Add each carry to the next pair of bits before dividing by 2. Sum all three carries.",
+    "Count the carries. Start with (n\u2080 + m\u2080) div 2. Add each carry to the next pair of bits before dividing by 2. Sum all three carries.",
     (x3, y3) => [wt(x3) + wt(y3) - wt(x3 + y3)]
   );
   box(
@@ -3972,7 +3986,7 @@
     single(1, 2, 4, 7, 12, 16),
     92,
     "Primes have the same output. Squares have an odd output.",
-    "Count positive divisors. Test 1 through 10, and add (X + 10) div 21 to count X itself when it exceeds 10.",
+    "Count positive divisors. Test 1 through 10, and add (n + 10) div 21 to count n itself when it exceeds 10.",
     (x3) => [factors(x3)]
   );
   box(
@@ -3980,7 +3994,7 @@
     single(1, 2, 5, 8, 11, 18),
     14,
     "Separate the even and odd inputs before fitting the two patterns.",
-    "Set h = X div 2. Send h + (X mod 2) \xD7 (2X + h + 2).",
+    "Set h = n div 2. Send h + (n mod 2) \xD7 (2n + h + 2).",
     (x3) => [x3 % 2 ? 3 * x3 + 1 : x3 / 2]
   );
   box(
@@ -4003,7 +4017,7 @@
     [[4, 7, 2, 8, 3, 6]],
     3,
     "Only one earlier value is needed.",
-    "Add X and Lag(X). Each sequence starts with a previous value of zero.",
+    "Add u and Lag(u). Each sequence starts with a previous value of zero.",
     (x3, y3, r3) => [x3 + (r3.at(-2)?.input[0] ?? 0)]
   );
   box(
@@ -4011,7 +4025,7 @@
     [[2, 5, 5, 1, 3, 6]],
     6,
     "Repeated inputs leave the total unchanged. Compare successive outputs.",
-    "Subtract Lag(X) from X. Square the difference and accumulate. The previous value starts at zero.",
+    "Subtract Lag(u) from u. Square the difference and accumulate. The previous value starts at zero.",
     (x3, y3, r3) => [r3.reduce((s2, v3, i3) => s2 + (v3.input[0] - (r3[i3 - 1]?.input[0] ?? 0)) ** 2, 0)]
   );
   box(
@@ -4019,7 +4033,7 @@
     [[2, 0, 1, 4, 1, 2]],
     4,
     "The change in output depends on the position of the new input.",
-    weighted + " Multiply by X and accumulate.",
+    weighted + " Multiply by u and accumulate.",
     (x3, y3, r3) => [r3.reduce((s2, v3, i3) => s2 + (i3 + 1) * v3.input[0], 0)]
   );
   box(
@@ -4027,7 +4041,7 @@
     [[2, 3, 1, 0, 4, 2]],
     5,
     "Each new value interacts with every earlier value once.",
-    "Sum all pair products. Multiply X by the previous prefix sum using Lag(Sum(X)), then accumulate the products.",
+    "Sum all pair products. Multiply u by the previous prefix sum using Lag(Sum(u)), then accumulate the products.",
     (x3, y3, r3) => {
       let s2 = 0;
       for (let i3 = 1; i3 < r3.length; i3++) for (let j = 0; j < i3; j++) s2 += r3[i3].input[0] * r3[j].input[0];
@@ -4039,7 +4053,7 @@
     {
       name: "Foundations",
       ids: [1, 8, 12, 11],
-      intro: "Start with remainder, shipment rounding, Euclidean division and balanced digits. Choose any section to skip ahead."
+      intro: "Start with remainder, shipment rounding, Euclidean division and balanced digits. Inputs use n, m or the symbols in the order. Choose any section to skip ahead."
     },
     {
       name: "Number theory",
@@ -4059,7 +4073,7 @@
     {
       name: "State & memory",
       ids: [56, 28, 54, 55, 29, 30, 31, 32],
-      intro: "Each answer depends on earlier rows. Lag returns the previous value, starting at zero."
+      intro: "Input streams u and v carry successive terms. Each answer depends on earlier rows. Lag returns the previous value, starting at zero."
     },
     {
       name: "Mystery Lab",
@@ -4074,7 +4088,7 @@
   ];
   var integerSectionCount = sections.length;
   sections.push(
-    { name: "Rationals", ids: seq5(73, 80), intro: "Exact rational streams. Handle signs, fractions, inequalities and nonlinear maps." },
+    { name: "Rationals", ids: seq5(73, 80), intro: "Exact rational inputs q and r. Handle signs, fractions, inequalities and nonlinear maps." },
     { name: "Complex numbers", ids: seq5(81, 88), intro: "Gaussian inputs z and w, exact radicals and complex geometry. In equation tasks, coefficients may be a and b." },
     { name: "Polynomials", ids: seq5(89, 96), intro: "Blue P and Q supply whole polynomials; blue a supplies an evaluation point. Green X is the formal indeterminate. Process the entire object." },
     { name: "Matrices", ids: seq5(97, 104), intro: "Matrix inputs A and B vary across rows. Mixed inputs use their own symbols, such as P or \u03BB. Preserve multiplication order and handle singular cases." }
@@ -4104,16 +4118,16 @@
     return answer;
   }
   var xy = grid2(range(-3, 3), range(-3, 3));
-  var points = { pair: true, domain: xy, history: true, range: "\u22123 \u2264 X, Y \u2264 3." };
-  var byte = { domain: grid2(range(0, 255)), range: "0 \u2264 X \u2264 255." };
-  var decimal = { domain: grid2(range(100, 999)), range: "100 \u2264 X \u2264 999." };
+  var points = { pair: true, domain: xy, history: true, range: "\u22123 \u2264 u, v \u2264 3." };
+  var byte = { domain: grid2(range(0, 255)), range: "0 \u2264 n \u2264 255." };
+  var decimal = { domain: grid2(range(100, 999)), range: "100 \u2264 n \u2264 999." };
   var advanced = [
     {
       name: "Lowest terms",
-      goal: "Reduce X / Y",
+      goal: "Reduce n / m",
       par: 34,
       pair: true,
-      range: "1 \u2264 Y \u2264 X \u2264 12.",
+      range: "1 \u2264 m \u2264 n \u2264 12.",
       domain: grid2(range(1, 12), range(1, 12), (x3, y3) => y3 <= x3),
       cases: [
         [8, 5],
@@ -4122,9 +4136,9 @@
         [10, 6]
       ],
       outputs: ["Numerator", "Denominator"],
-      brief: "Write X/Y in lowest terms. Send the numerator to depot 1 and the positive denominator to depot 2.",
+      brief: "Write n/m in lowest terms. Send the numerator to depot 1 and the positive denominator to depot 2.",
       lead: "What quantity can divide both streams and leave no further common factor?",
-      hint: "Copy X and Y before Euclid\u2019s workshop. Compute g = gcd(X,Y) on one branch. Split g and feed the two copies to the divisors of X div g and Y div g.",
+      hint: "Copy n and m before Euclid\u2019s workshop. Compute g = gcd(n,m) on one branch. Split g and feed the two copies to the divisors of n div g and m div g.",
       evaluate: (x3, y3) => {
         let g2 = y3;
         while (x3 % g2 || y3 % g2) g2--;
@@ -4133,10 +4147,11 @@
     },
     {
       name: "Two clocks",
-      goal: "N mod 7 = X, N mod 9 = Y",
+      symbols: ["r", "s"],
+      goal: "N mod 7 = r, N mod 9 = s",
       par: 17,
       pair: true,
-      range: "0 \u2264 X < 7 and 0 \u2264 Y < 9.",
+      range: "0 \u2264 r < 7 and 0 \u2264 s < 9.",
       domain: grid2(range(0, 6), range(0, 8)),
       cases: [
         [6, 8],
@@ -4145,9 +4160,9 @@
         [0, 1]
       ],
       outputs: ["Least nonnegative N"],
-      brief: "Two clocks show X and Y. Find the first tick N \u2265 0 giving both readings, starting from zero.",
+      brief: "Two clocks show r and s. Find the first tick N \u2265 0 giving both readings, starting from zero.",
       lead: "Start with the nine-hour reading. Adding whole turns of that clock changes only the other reading.",
-      hint: "Write N = Y + 9k. Since 9 \xD7 4 leaves 1 modulo 7, take k = (4 \xD7 (X \u2212 Y)) mod 7. Use the nonnegative remainder even for negative differences.",
+      hint: "Write N = s + 9k. Since 9 \xD7 4 leaves 1 modulo 7, take k = (4 \xD7 (r \u2212 s)) mod 7. Use the nonnegative remainder even for negative differences.",
       evaluate: (x3, y3) => {
         let n5 = x3;
         while (n5 % 9 !== y3) n5 += 7;
@@ -4158,7 +4173,7 @@
       name: "Prime inspection",
       goal: "Prime \u2192 1, composite \u2192 0",
       par: 26,
-      range: "11 \u2264 X \u2264 120.",
+      range: "11 \u2264 n \u2264 120.",
       domain: grid2(range(11, 120)),
       cases: [
         [11, 0],
@@ -4168,17 +4183,18 @@
         [113, 0]
       ],
       outputs: ["Prime indicator"],
-      brief: "Send 1 precisely when X has exactly two positive divisors. Send 0 otherwise.",
+      brief: "Send 1 precisely when n has exactly two positive divisors. Send 0 otherwise.",
       lead: "A composite number has a prime divisor at most its square root. How many primes can matter here?",
-      hint: "Multiply the four remainders of X modulo 2, 3, 5 and 7. Subtract Tester(product, 0) from 1. No input is itself one of those four primes.",
+      hint: "Multiply the four remainders of n modulo 2, 3, 5 and 7. Subtract Tester(product, 0) from 1. No input is itself one of those four primes.",
       evaluate: (x3) => [Number(!range(2, x3 - 1).some((d) => x3 % d === 0))]
     },
     {
       name: "Vanishing digits",
-      goal: "Trailing zeros of C(X,Y)",
+      symbols: ["n", "k"],
+      goal: "Trailing zeros of C(n,k)",
       par: 93,
       pair: true,
-      range: "0 \u2264 Y \u2264 X \u2264 49.",
+      range: "0 \u2264 k \u2264 n \u2264 49.",
       domain: grid2(range(0, 49), range(0, 49), (x3, y3) => y3 <= x3),
       cases: [
         [25, 2],
@@ -4188,9 +4204,9 @@
         [25, 0]
       ],
       outputs: ["Trailing zeros"],
-      brief: "Count the zeros at the end of the decimal expansion of the binomial coefficient X choose Y.",
+      brief: "Count the zeros at the end of the decimal expansion of the binomial coefficient C(n,k).",
       lead: "Count factors of 2 and 5 separately. How many multiples of each prime power occur in a factorial?",
-      hint: "For p = 2 and 5, form F(n) = (n div p) + (n div p\xB2) + \u2026 up to p\u1D4F \u2264 49 by chaining quotients. The exponent is F(X) \u2212 F(Y) \u2212 F(X \u2212 Y). Call these a and b. Set d = a \u2212 b and send b \u2212 d \xD7 (d div 9).",
+      hint: "For p = 2 and 5, form F(t) = (t div p) + (t div p\xB2) + \u2026 over prime powers up to 49 by chaining quotients. The exponent is F(n) \u2212 F(k) \u2212 F(n \u2212 k). Call these a and b. Set d = a \u2212 b and send b \u2212 d \xD7 (d div 9).",
       evaluate: (x3, y3) => {
         let c6 = 1;
         for (let i3 = 1; i3 <= y3; i3++) c6 = c6 * (x3 - i3 + 1) / i3;
@@ -4207,7 +4223,7 @@
       goal: "Min \u2192 1, max \u2192 2",
       par: 14,
       pair: true,
-      range: "\u221212 \u2264 X, Y \u2264 12.",
+      range: "\u221212 \u2264 n, m \u2264 12.",
       domain: grid2(range(-12, 12), range(-12, 12)),
       cases: [
         [-12, 12],
@@ -4218,15 +4234,15 @@
       outputs: ["Smaller value", "Larger value"],
       brief: "Sort each pair. The first depot takes the smaller value, the second the larger. Send equal inputs to both.",
       lead: "A Euclidean quotient with a large positive divisor distinguishes negative values from nonnegative ones.",
-      hint: "Set d = X \u2212 Y. Build a divisor 27. The quotient d div 27 is \u22121 or 0. Put t = d \xD7 (d div 27). Send Y \u2212 t to the lower-value depot and X + t to the other.",
+      hint: "Set d = n \u2212 m. Build a divisor 27. The quotient d div 27 is \u22121 or 0. Put t = d \xD7 (d div 27). Send m \u2212 t to the lower-value depot and n + t to the other.",
       evaluate: (x3, y3) => [Math.min(x3, y3), Math.max(x3, y3)]
     },
     {
       name: "Halfway rule",
-      goal: "Round X / Y \xB7 ties to even",
+      goal: "Round n / m \xB7 ties to even",
       par: 17,
       pair: true,
-      range: "\u221224 \u2264 X \u2264 24 and 1 \u2264 Y \u2264 8.",
+      range: "\u221224 \u2264 n \u2264 24 and 1 \u2264 m \u2264 8.",
       domain: grid2(range(-24, 24), range(1, 8)),
       cases: [
         [-5, 2],
@@ -4236,9 +4252,9 @@
         [-1, 3]
       ],
       outputs: ["Nearest integer"],
-      brief: "Send the nearest integer to X/Y. If two integers are equally close, choose the even one. For example, \u22122.5 gives \u22122.",
+      brief: "Send the nearest integer to n/m. If two integers are equally close, choose the even one. For example, \u22122.5 gives \u22122.",
       lead: "Separate the integer part and the remainder. Exactly halfway, the parity of the integer part matters.",
-      hint: "Use q = X div Y and t = 2 \xD7 (X mod Y). Form u = q + (t div Y). Subtract Tester(t,Y) \xD7 (u mod 2) from u.",
+      hint: "Use q = n div m and t = 2 \xD7 (n mod m). Form u = q + (t div m). Subtract Tester(t,m) \xD7 (u mod 2) from u.",
       evaluate: (x3, y3) => {
         const a2 = x3 / y3, l = Math.floor(a2);
         return [a2 - l === 0.5 ? l + Math.abs(l % 2) : Math.round(a2) || 0];
@@ -4248,7 +4264,7 @@
       name: "Hailstone relay",
       goal: "Four Collatz steps",
       par: 56,
-      range: "1 \u2264 X \u2264 128.",
+      range: "1 \u2264 n \u2264 128.",
       domain: grid2(range(1, 128)),
       cases: [
         [1, 0],
@@ -4257,7 +4273,7 @@
         [7, 0]
       ],
       outputs: ["Fourth iterate"],
-      brief: "Start at X. Halve an even value or replace an odd value by three times the value plus one. Repeat for exactly four steps, even if you reach 1.",
+      brief: "Start at n. Halve an even value or replace an odd value by three times the value plus one. Repeat for exactly four steps, even if you reach 1.",
       lead: "Use the parity bit as a switch. Build a reusable block with a single input and a single output.",
       hint: "For n, compute b = n mod 2. A stage can output n div 2 + b \xD7 (2n + n div 2 + 2). Copy the stage three times and connect them in series.",
       evaluate: (x3) => {
@@ -4269,7 +4285,7 @@
       name: "Exact postage",
       goal: "Fewest 4s and 7s",
       par: 32,
-      range: "0 \u2264 X \u2264 99.",
+      range: "0 \u2264 n \u2264 99.",
       domain: grid2(range(0, 99)),
       cases: [
         [0, 0],
@@ -4279,9 +4295,9 @@
         [28, 0]
       ],
       outputs: ["Minimum count or \u22121"],
-      brief: "Pay exactly X with stamps worth 4 or 7. Send the fewest stamps possible, or \u22121 if impossible. Zero costs zero stamps.",
+      brief: "Pay exactly n with stamps worth 4 or 7. Send the fewest stamps possible, or \u22121 if impossible. Zero costs zero stamps.",
       lead: "Minimizing the total count means minimizing the number of 4s. Work modulo 7 before checking feasibility.",
-      hint: "The least candidate count of 4s is a = (2X) mod 7. Set b = (X \u2212 4a) div 7. For negative b return \u22121. With s = b div 27, use (a + b + 1) \xD7 (1 + s) \u2212 1.",
+      hint: "The least candidate count of 4s is a = (2n) mod 7. Set b = (n \u2212 4a) div 7. For negative b return \u22121. With s = b div 27, use (a + b + 1) \xD7 (1 + s) \u2212 1.",
       evaluate: (x3) => {
         let best = Infinity;
         for (let a2 = 0; 4 * a2 <= x3; a2++) if ((x3 - 4 * a2) % 7 === 0) best = Math.min(best, a2 + (x3 - 4 * a2) / 7);
@@ -4292,7 +4308,7 @@
       name: "Last seat",
       goal: "Josephus \xB7 step 2",
       par: 68,
-      range: "1 \u2264 X \u2264 63.",
+      range: "1 \u2264 n \u2264 63.",
       domain: grid2(range(1, 63)),
       cases: [
         [1, 0],
@@ -4302,9 +4318,9 @@
         [33, 0]
       ],
       outputs: ["Surviving seat"],
-      brief: "Number X seats from 1 to X around a circle. Remove seat 2 first, then skip one survivor and remove the next until one is left. For X = 1, send 1.",
+      brief: "Number n seats from 1 to n around a circle. Remove seat 2 first, then skip one survivor and remove the next until one is left. For n = 1, send 1.",
       lead: "Study what happens when the number of seats doubles. The answer resets at powers of two.",
-      hint: "Find the highest power p of 2 no greater than X. Start at 1 and add d/2 for each d = 2, 4, 8, 16, 32 with X div d nonzero. Deliver 2(X \u2212 p) + 1.",
+      hint: "Find the highest power p of 2 no greater than n. Start at 1 and add d/2 for each d = 2, 4, 8, 16, 32 with n div d nonzero. Deliver 2(n \u2212 p) + 1.",
       evaluate: (x3) => {
         const a2 = range(1, x3);
         let i3 = 0;
@@ -4317,7 +4333,7 @@
     },
     {
       name: "Bit census",
-      goal: "Ones in binary X",
+      goal: "Ones in binary n",
       par: 28,
       ...byte,
       cases: [
@@ -4328,14 +4344,14 @@
         [170, 0]
       ],
       outputs: ["Number of ones"],
-      brief: "Count the 1s in the binary representation of X. For example, 13 is 1101 in binary, so send 3.",
+      brief: "Count the 1s in the binary representation of n. For example, 13 is 1101 in binary, so send 3.",
       lead: "Each quotient by 2 discards exactly one bit. There is also a way to count the bits using only quotients and subtraction.",
-      hint: "Form q\u2081 = X div 2, q\u2082 = q\u2081 div 2 and so on through q\u2087. Send X \u2212 (q\u2081 + \u2026 + q\u2087). A bit of weight 2\u1D4F contributes 2\u1D4F \u2212 1 to the sum.",
+      hint: "Form q\u2081 = n div 2, q\u2082 = q\u2081 div 2 and so on through q\u2087. Send n \u2212 (q\u2081 + \u2026 + q\u2087). A bit of weight 2\u1D4F contributes 2\u1D4F \u2212 1 to the sum.",
       evaluate: (x3) => [x3.toString(2).split("1").length - 1]
     },
     {
       name: "Next mirror",
-      goal: "Next palindrome > X",
+      goal: "Next palindrome > n",
       par: 34,
       ...decimal,
       cases: [
@@ -4346,9 +4362,9 @@
         [990, 0]
       ],
       outputs: ["Next palindrome"],
-      brief: "Find the smallest decimal palindrome strictly greater than X. The answer may have four digits.",
+      brief: "Find the smallest decimal palindrome strictly greater than n. The answer may have four digits.",
       lead: "Reflect the leftmost digit onto the right. When is it necessary to increment the two-digit prefix first?",
-      hint: "Let a = X div 100, c = X mod 10. Set p = X div 10 + 1 + ((c \u2212 a) div 10). The candidate is 10p + (p div 10). When p = 100, subtract 9 to get 1001.",
+      hint: "Let a = n div 100, c = n mod 10. Set p = n div 10 + 1 + ((c \u2212 a) div 10). The candidate is 10p + (p div 10). When p = 100, subtract 9 to get 1001.",
       evaluate: (x3) => {
         do
           x3++;
@@ -4369,7 +4385,7 @@
         [495, 0]
       ],
       outputs: ["Digit rearrangement gap"],
-      brief: "Rearrange the three digits of X in descending and ascending order. Subtract the smaller number from the larger. Keep leading zeros. Perform one step.",
+      brief: "Rearrange the three digits of n in descending and ascending order. Subtract the smaller number from the larger. Keep leading zeros. Perform one step.",
       lead: "The middle digit cancels. Only the gap between the largest and smallest digits matters.",
       hint: "Extract a,b,c. The answer is 99 \xD7 (|a\u2212b| + |b\u2212c| + |c\u2212a|) div 2. To make |d| for a digit difference, use d \xD7 (1 + 2 \xD7 (d div 10)).",
       evaluate: (x3) => {
@@ -4379,7 +4395,7 @@
     },
     {
       name: "Square cutter",
-      goal: "X = r\xB2 + s \xB7 largest r",
+      goal: "n = r\xB2 + s \xB7 largest r",
       par: 67,
       ...byte,
       cases: [
@@ -4390,9 +4406,9 @@
         [255, 0]
       ],
       outputs: ["Integer square root", "Remainder"],
-      brief: "Find the largest nonnegative r with r\xB2 \u2264 X. Send r to depot 1 and X \u2212 r\xB2 to depot 2.",
+      brief: "Find the largest nonnegative r with r\xB2 \u2264 n. Send r to depot 1 and n \u2212 r\xB2 to depot 2.",
       lead: "Determine the four binary digits of the root from the largest to the smallest. A rejected digit must leave the partial root unchanged.",
-      hint: "Try adding 8, 4, 2 and 1 in turn. For a candidate t, 1 + ((X \u2212 t\xB2) div 256) is the keep bit. Multiply it by the increment. Split the final root to compute the remainder.",
+      hint: "Try adding 8, 4, 2 and 1 in turn. For a candidate t, 1 + ((n \u2212 t\xB2) div 256) is the keep bit. Multiply it by the increment. Split the final root to compute the remainder.",
       evaluate: (x3) => {
         const r3 = Math.floor(Math.sqrt(x3));
         return [r3, x3 - r3 * r3];
@@ -4402,7 +4418,7 @@
       name: "Diagonal address",
       goal: "Invert Cantor pairing",
       par: 91,
-      range: "0 \u2264 X \u2264 119.",
+      range: "0 \u2264 n \u2264 119.",
       domain: grid2(range(0, 119)),
       cases: [
         [0, 0],
@@ -4413,9 +4429,9 @@
         [119, 0]
       ],
       outputs: ["First coordinate", "Second coordinate"],
-      brief: "Recover the unique nonnegative pair (a,b) with X = (a+b)(a+b+1)/2 + b. Send a to depot 1 and b to depot 2.",
-      lead: "Each diagonal a+b = t starts at a triangular number. Find which diagonal contains X.",
-      hint: "Find the greatest t with t(t+1)/2 \u2264 X. Try the increments 8, 4, 2, 1. For a candidate u, the keep bit is 1 + ((X \u2212 u(u+1)/2) div 128). Send t \u2212 b and b, where b = X \u2212 t(t+1)/2.",
+      brief: "Recover the unique nonnegative pair (a,b) with n = (a+b)(a+b+1)/2 + b. Send a to depot 1 and b to depot 2.",
+      lead: "Each diagonal a+b = t starts at a triangular number. Find which diagonal contains n.",
+      hint: "Find the greatest t with t(t+1)/2 \u2264 n. Try the increments 8, 4, 2, 1. For a candidate u, the keep bit is 1 + ((n \u2212 u(u+1)/2) div 128). Send t \u2212 b and b, where b = n \u2212 t(t+1)/2.",
       evaluate: (x3) => {
         let a2 = 0, b2 = 0;
         while (x3--) {
@@ -4435,7 +4451,7 @@
       goal: "Count inversions so far",
       par: 6,
       history: true,
-      range: "X is 0 or 1.",
+      range: "u is 0 or 1.",
       domain: grid2([0, 1]),
       cases: [
         [1, 0],
@@ -4444,9 +4460,9 @@
         [1, 0]
       ],
       outputs: ["Running inversion count"],
-      brief: "After each row, count all index pairs i < j seen so far with X\u1D62 = 1 and X\u2C7C = 0. Include the current row. Restart at zero for each batch.",
+      brief: "After each row, count all index pairs i < j seen so far with u\u1D62 = 1 and u\u2C7C = 0. Include the current row. Restart at zero for each batch.",
       lead: "A new 1 never creates an inversion. How many new pairs does a 0 create?",
-      hint: "Split X. Use Accumulator in Sum mode to count the ones. Multiply that count by 1 \u2212 X, then accumulate this product on a second machine.",
+      hint: "Split u. Use Accumulator in Sum mode to count the ones. Multiply that count by 1 \u2212 u, then accumulate this product on a second machine.",
       evaluate: (_x, _y, rows2) => [pairs4(rows2, (a2, b2) => Number(a2[0] > b2[0]))]
     },
     {
@@ -4454,7 +4470,7 @@
       goal: "Sum of squared gaps",
       par: 11,
       history: true,
-      range: "\u22129 \u2264 X \u2264 9.",
+      range: "\u22129 \u2264 u \u2264 9.",
       domain: grid2(range(-9, 9)),
       cases: [
         [3, 0],
@@ -4462,9 +4478,9 @@
         [-2, 0]
       ],
       outputs: ["Running sum of squared gaps"],
-      brief: "After every row, sum (X\u1D62 \u2212 X\u2C7C)\xB2 over all pairs i < j seen so far. The first result is zero. Include repeated values as separate rows.",
+      brief: "After every row, sum (u\u1D62 \u2212 u\u2C7C)\xB2 over all pairs i < j seen so far. The first result is zero. Include repeated values as separate rows.",
       lead: "Expand the squares and collect equal terms. Three running totals suffice.",
-      hint: "Use Sum accumulators for n = \u03A31, S = \u03A3X and Q = \u03A3(X\xB2). Send nQ \u2212 S\xB2. The counter can come from an ordinary source of 1s.",
+      hint: "Use Sum accumulators for n = \u03A31, S = \u03A3u and Q = \u03A3(u\xB2). Send nQ \u2212 S\xB2. The counter can come from an ordinary source of 1s.",
       evaluate: (_x, _y, rows2) => [pairs4(rows2, (a2, b2) => (a2[0] - b2[0]) ** 2)]
     },
     {
@@ -4479,9 +4495,9 @@
         [0, -2]
       ],
       outputs: ["Signed double area"],
-      brief: "Each pair (X,Y) is a displacement from your last position, starting at (0,0). After each step, close the path to the origin and send twice its signed area. Counterclockwise is positive. Keep walking from the last position.",
+      brief: "Each pair (u,v) is a displacement from your last position, starting at (0,0). After each step, close the path to the origin and send twice its signed area. Counterclockwise is positive. Keep walking from the last position.",
       lead: "Each step contributes one oriented triangle. The closing edge to the origin contributes zero.",
-      hint: "Accumulate X and Y as coordinates A and B. At each row, form AY \u2212 BX with the current displacement. Accumulate that difference. Using the updated position works since XY \u2212 YX cancels.",
+      hint: "Accumulate u and v as position coordinates A and B. At each row, form Av \u2212 Bu with the current displacement. Accumulate that difference. Using the updated position works since uv \u2212 vu cancels.",
       evaluate: (_x, _y, rows2) => {
         let a2 = 0, b2 = 0, s2 = 0;
         for (const {
@@ -4507,8 +4523,8 @@
       ],
       outputs: ["Running sum of squared areas"],
       brief: "Treat each row as a vector. For all pairs i < j received so far, sum the squares of the areas of their parallelograms. Send the new total after every row.",
-      lead: "Expand (X\u1D62Y\u2C7C \u2212 X\u2C7CY\u1D62)\xB2. A determinant of order two collects all the pairs at once.",
-      hint: "Accumulate A = \u03A3X\xB2, B = \u03A3XY and C = \u03A3Y\xB2 on three lines. Send AC \u2212 B\xB2. Do not square a sum in place of summing the squares.",
+      lead: "Expand (u\u1D62v\u2C7C \u2212 u\u2C7Cv\u1D62)\xB2. A determinant of order two collects all the pairs at once.",
+      hint: "Accumulate A = \u03A3u\xB2, B = \u03A3uv and C = \u03A3v\xB2 on three lines. Send AC \u2212 B\xB2. Do not square a sum in place of summing the squares.",
       evaluate: (_x, _y, rows2) => [pairs4(rows2, (a2, b2) => twiceArea(a2, b2) ** 2)]
     },
     {
@@ -4524,8 +4540,8 @@
       ],
       outputs: ["Running sum over triangles"],
       brief: "Treat each row as a point. After every row, sum the squares of the doubled areas of all triangles formed by three distinct row indices i < j < k. Send zero for the first two rows. A unit right triangle contributes 1.",
-      lead: "Lift each point to the vector (1,X,Y). The determinant of three such vectors is twice the signed area. Apply Cauchy\u2013Binet.",
-      hint: "Use six running sums n = \u03A31, A = \u03A3X, B = \u03A3Y, C = \u03A3X\xB2, D = \u03A3XY, E = \u03A3Y\xB2. Expand the Gram determinant as n(CE \u2212 D\xB2) \u2212 A(AE \u2212 BD) + B(AD \u2212 BC).",
+      lead: "Lift each point to the vector (1,u,v). The determinant of three such vectors is twice the signed area. Apply Cauchy\u2013Binet.",
+      hint: "Use six running sums n = \u03A31, A = \u03A3u, B = \u03A3v, C = \u03A3u\xB2, D = \u03A3uv, E = \u03A3v\xB2. Expand the Gram determinant as n(CE \u2212 D\xB2) \u2212 A(AE \u2212 BD) + B(AD \u2212 BC).",
       evaluate: (_x, _y, rows2) => {
         let s2 = 0;
         for (let k = 2; k < rows2.length; k++)
@@ -4622,18 +4638,18 @@
   var P = 3;
   var M4 = 4;
   var addOrder = (d, name2, goal2, brief, rangeText, lead, hint, xs, ys, target, outputs, reference2, admit, expected) => order2({ d, name: name2, goal: goal2, brief, range: rangeText, lead, hint, xs, ys, target, outputs, reference: reference2, admit, expected });
-  addOrder(R, "Harmonic workshop", "2XY / (X + Y)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert X and Y, add, invert again, then multiply by 2.", positive2, positive2, [div3(mul3(two2, mul3(x2, y2)), add3(x2, y2))], void 0, [mul3(two2, inv3(add3(inv3(x2), inv3(y2))))]);
-  addOrder(R, "Newton workshop", "(X + 2/X) / 2", "Perform one Newton step for the positive square root of 2.", "X is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by X. Add X, divide the sum by 2.", positive2, void 0, [div3(add3(x2, div3(two2, x2)), two2)]);
+  addOrder(R, "Harmonic workshop", "2qr / (q + r)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert q and r, add, invert again, then multiply by 2.", positive2, positive2, [div3(mul3(two2, mul3(x2, y2)), add3(x2, y2))], void 0, [mul3(two2, inv3(add3(inv3(x2), inv3(y2))))]);
+  addOrder(R, "Newton workshop", "(q + 2/q) / 2", "Perform one Newton step for the positive square root of 2.", "q is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by q. Add q, divide the sum by 2.", positive2, void 0, [div3(add3(x2, div3(two2, x2)), two2)]);
   var floor = quo2(mul3(x2, c12), c12);
-  addOrder(R, "Fraction refinery", "D1: \u230AX\u230B \xB7 D2: {X}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 X \u2264 2; 12X is always an integer.", "Clear the denominator without rounding.", "Multiply X by 12, use Euclidean Quotient by 12 for D1, subtract that floor from X for D2.", twelfths2, void 0, [floor, sub3(x2, floor)], ["Floor", "Fractional part"]);
+  addOrder(R, "Fraction refinery", "D1: \u230Aq\u230B \xB7 D2: {q}", "Split every rational into its floor and nonnegative fractional part, including negative inputs.", "\u22122 \u2264 q \u2264 2; 12q is always an integer.", "Clear the denominator without rounding.", "Multiply q by 12, use Euclidean Quotient by 12 for D1, subtract that floor from q for D2.", twelfths2, void 0, [floor, sub3(x2, floor)], ["Floor", "Fractional part"]);
   var clipped = sub3(mul3(x2, cmp3(4, x2, c0)), mul3(sub3(x2, one5), cmp3(4, x2, one5)));
-  addOrder(R, "Saturation gate", "min(1, max(0, X))", "Clamp the rational input into the interval [0,1]. Do not drop out-of-range items.", "X may be negative, zero, inside the interval or above one.", "Turn two comparisons into numerical 0/1 masks.", "Use X\xB7[X>0] \u2212 (X\u22121)\xB7[X>1]. Comparator modes produce the masks.", fractions, void 0, [clipped], void 0, void 0, void 0, (a2) => [a2.v[0][0] < 0n ? num(0) : a2.v[0][0] > a2.v[0][1] ? num(1) : a2]);
-  addOrder(R, "Hyperbolic mixer", "(X + Y) / (1 + XY)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div3(add3(x2, y2), add3(one5, mul3(x2, y2)))]);
+  addOrder(R, "Saturation gate", "min(1, max(0, q))", "Clamp the rational input into the interval [0,1]. Do not drop out-of-range items.", "q may be negative, zero, inside the interval or above one.", "Turn two comparisons into numerical 0/1 masks.", "Use q\xB7[q>0] \u2212 (q\u22121)\xB7[q>1]. Comparator modes produce the masks.", fractions, void 0, [clipped], void 0, void 0, void 0, (a2) => [a2.v[0][0] < 0n ? num(0) : a2.v[0][0] > a2.v[0][1] ? num(1) : a2]);
+  addOrder(R, "Hyperbolic mixer", "(q + r) / (1 + qr)", "Combine two inputs using the addition law of the hyperbolic tangent.", "Both inputs lie strictly between \u22121 and 1.", "Separate numerator and denominator.", "Add the inputs in one branch. Multiply them, then add 1 in the other. Divide.", unit, unit, [div3(add3(x2, y2), add3(one5, mul3(x2, y2)))]);
   var gap = sub3(x2, y2);
   var sign2 = sub3(one5, mul3(two2, cmp3(2, x2, y2)));
-  addOrder(R, "Relative error", "|X \u2212 Y| / (X + Y)", "Produce the normalized absolute difference between positive rational inputs.", "X,Y > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply X\u2212Y by 1\u22122\xB7[X<Y]. Divide by X+Y.", positive2, positive2, [div3(mul3(gap, sign2), add3(x2, y2))]);
-  addOrder(R, "Projective ratio", "(X + Y) / (X \u2212 Y)", "Produce the signed projective ratio, without losing the sign when X < Y.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split X and Y; feed Add and Subtract, then Divide in that order.", positive2, positive2, [div3(add3(x2, y2), sub3(x2, y2))], void 0, void 0, (a2, b2) => !eq(a2, b2));
-  addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(XY). Multiply, invert, multiply by \u22121.", positive2, positive2, [div3(sub3(inv3(y2), inv3(x2)), sub3(y2, x2))], void 0, [mul3(minusOne, inv3(mul3(x2, y2)))], (a2, b2) => !eq(a2, b2));
+  addOrder(R, "Relative error", "|q \u2212 r| / (q + r)", "Produce the normalized absolute difference between positive rational inputs.", "q,r > 0. Both orderings and equality occur.", "The sign of the difference depends on a comparison.", "Multiply q\u2212r by 1\u22122\xB7[q<r]. Divide by q+r.", positive2, positive2, [div3(mul3(gap, sign2), add3(x2, y2))]);
+  addOrder(R, "Projective ratio", "(q + r) / (q \u2212 r)", "Produce the signed projective ratio, without losing the sign when q < r.", "Positive distinct inputs.", "Use both ports of the noncommutative operations carefully.", "Split q and r; feed Add and Subtract, then Divide in that order.", positive2, positive2, [div3(add3(x2, y2), sub3(x2, y2))], void 0, void 0, (a2, b2) => !eq(a2, b2));
+  addOrder(R, "Reciprocal secant", "Secant slope of t \u21A6 1/t", "Return the slope between two points on the reciprocal curve.", "Positive distinct rational inputs.", "Simplify the divided difference before building.", "The slope simplifies to \u22121/(qr). Multiply, invert, multiply by \u22121.", positive2, positive2, [div3(sub3(inv3(y2), inv3(x2)), sub3(y2, x2))], void 0, [mul3(minusOne, inv3(mul3(x2, y2)))], (a2, b2) => !eq(a2, b2));
   addOrder(C, "Unit direction", "z / |z|", "Normalize each nonzero complex input exactly to the unit circle.", "Gaussian integers z \u2260 0, including all quadrants.", "Keep the direction and remove only the magnitude.", "Split z. Feed one branch into Modulus, then Divide z by |z|.", nonzero2, void 0, [div3(x2, f2("abs", x2))]);
   var herm = mul3(conj2(x2), y2);
   addOrder(C, "Oriented frame", "D1: Re(z\u0304w) \xB7 D2: Im(z\u0304w)", "Send the scalar product and signed oriented area of two planar vectors.", "Both z and w are Gaussian integers.", "The real and imaginary parts of one Hermitian product encode the two quantities.", "Conjugate z, multiply by w, split and extract Real part and Imaginary.", gaussian3, gaussian3, [re2(herm), im2(herm)], ["Dot product", "Signed area"]);
@@ -4703,9 +4719,9 @@
   var tasks2 = [
     {
       name: "Last digit",
-      goal: "Units digit of X",
+      goal: "Units digit of n",
       par: 6,
-      hint: "Build 10 from two threes and a one. Feed X into A and 10 into B of a Remainder machine.",
+      hint: "Build 10 from two threes and a one. Feed n into A and 10 into B of a Remainder machine.",
       outputs: ["Units digit"],
       evaluate: (x3) => [x3 % 10]
     },
@@ -4713,14 +4729,14 @@
       name: "Odd or even",
       goal: "Even \u2192 0 \xB7 Odd \u2192 1",
       par: 2,
-      hint: "What remains after grouping X into pairs?",
+      hint: "What remains after grouping n into pairs?",
       fixed: [0, 1, 2, 7, 10, 19, 32, 55, 98, 101],
       outputs: ["Parity"],
       evaluate: (x3) => [x3 % 2]
     },
     {
       name: "Full crates",
-      goal: "Full groups of 3 in X",
+      goal: "Full groups of 3 in n",
       par: 2,
       hint: "Only complete crates count. Use Quotient with a constant divisor.",
       fixed: [1, 2, 3, 4, 8, 9, 10, 26, 27, 100],
@@ -4729,7 +4745,7 @@
     },
     {
       name: "Second dial",
-      goal: "Tens digit of X",
+      goal: "Tens digit of n",
       par: 9,
       hint: "Remove the units first. A splitter lets you use the same 10 twice.",
       outputs: ["Tens digit"],
@@ -4737,7 +4753,7 @@
     },
     {
       name: "Paired freight",
-      goal: "X + Y",
+      goal: "n + m",
       par: 1,
       pair: true,
       hint: "Route each blue input to a different side of one Add machine.",
@@ -4746,7 +4762,7 @@
     },
     {
       name: "Squared gap",
-      goal: "(X \u2212 Y)\xB2",
+      goal: "(n \u2212 m)\xB2",
       par: 3,
       pair: true,
       hint: "Split the difference into two identical streams and multiply them together.",
@@ -4755,20 +4771,20 @@
     },
     {
       name: "Round trip",
-      goal: "X mod Y,  Y > 0",
+      goal: "n mod m,  m > 0",
       par: 1,
       pair: true,
       signed: true,
-      hint: "X may be negative. The Euclidean remainder stays between 0 and Y \u2212 1.",
+      hint: "n may be negative. The Euclidean remainder stays between 0 and m \u2212 1.",
       outputs: ["Remainder"],
       evaluate: (x3, y3) => [(x3 % y3 + y3) % y3]
     },
     {
       name: "Last shipment",
-      goal: "Crates for X items, Y per crate",
+      goal: "Crates for n items, m per crate",
       par: 5,
       pair: true,
-      hint: "A partial crate still counts. For X > 0, set one item aside and count the full crates in the rest, then add one.",
+      hint: "A partial crate still counts. For n > 0, set one item aside and count the full crates in the rest, then add one.",
       outputs: ["Crates needed"],
       evaluate: (x3, y3) => [Math.ceil(x3 / y3)]
     },
@@ -4776,7 +4792,7 @@
       name: "Binary pair",
       goal: "Bit 0 \u2192 1, bit 1 \u2192 2",
       par: 7,
-      hint: "Split X. Use the parity of X for depot 1 and the parity of its quotient by 2 for depot 2.",
+      hint: "Split n. Use the parity of n for depot 1 and the parity of its quotient by 2 for depot 2.",
       outputs: ["Units bit", "Twos bit"],
       evaluate: (x3) => [x3 % 2, Math.floor(x3 / 2) % 2]
     },
@@ -4784,7 +4800,7 @@
       name: "Decimal pair",
       goal: "Tens \u2192 1, units \u2192 2",
       par: 12,
-      hint: "Split X before removing digits. The tens digit is the last digit of the quotient by 10.",
+      hint: "Split n before removing digits. The tens digit is the last digit of the quotient by 10.",
       outputs: ["Tens digit", "Units digit"],
       evaluate: (x3) => [Math.floor(x3 / 10) % 10, x3 % 10]
     },
@@ -4792,27 +4808,28 @@
       name: "Timekeeper",
       goal: "Hours \u2192 1, minutes \u2192 2",
       par: 13,
-      hint: "Build 60 as 6 \xD7 10. Share both X and 60 between Quotient and Remainder.",
-      outputs: ["Whole hours in X minutes", "Remaining minutes"],
+      hint: "Build 60 as 6 \xD7 10. Share both n and 60 between Quotient and Remainder.",
+      outputs: ["Whole hours in n minutes", "Remaining minutes"],
       evaluate: (x3) => [Math.floor(x3 / 60), x3 % 60]
     },
     {
       name: "Euclidean works",
-      goal: "X \xF7 Y \xB7 q \u2192 1, r \u2192 2",
+      symbols: ["a", "b"],
+      goal: "a = bq + r; 0 \u2264 r < b \xB7 q \u2192 D1, r \u2192 D2",
       par: 4,
       pair: true,
       signed: true,
-      hint: "Split both inputs. Connect X to A and Y to B on both machines. Route a belt around the outside to avoid crossing.",
+      hint: "Split both inputs. Connect a to A and b to B on both machines. Route a belt around the outside to avoid crossing.",
       outputs: ["Euclidean quotient", "Remainder"],
       evaluate: (x3, y3) => [Math.floor(x3 / y3), (x3 % y3 + y3) % y3]
     },
     {
       name: "Euclid\u2019s workshop",
-      goal: "GCD of X and Y",
+      goal: "GCD of n and m",
       par: 29,
       pair: true,
       euclid: true,
-      hint: "1 \u2264 Y \u2264 X \u2264 12. Start with (a,b) = (Y, X mod Y). For each next stage, build d = b + a \xD7 Tester(b, 0). Make zero with 1 \u2212 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.",
+      hint: "1 \u2264 m \u2264 n \u2264 12. Start with (a,b) = (m, n mod m). For each next stage, build d = b + a \xD7 Tester(b, 0). Make zero with 1 \u2212 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.",
       outputs: ["Greatest common divisor"],
       evaluate: (x3, y3) => [gcd3(x3, y3)]
     },
@@ -6111,7 +6128,7 @@
     "Sequences",
     "Functions"
   ];
-  var symbols = ["\u2124", "\u211A", "\u2102", "X", "M\u2082", "u\u2099", "\u0192"];
+  var symbols = ["\u2124", "\u211A", "\u2102", "P", "M\u2082", "u\u2099", "\u0192"];
   var resources = (d) => [
     "1",
     "2",
@@ -6121,7 +6138,7 @@
     ...d >= 4 ? ["I", "E11", "E12", "E21", "E22"] : []
   ];
   var catalog = {
-    feed: ["Input", "X", 0, 0, "Input station. Sends one value per row."],
+    feed: ["Input", "n", 0, 0, "Input station. Sends one value per row."],
     belt: ["Belt", "\xBB", 1, 0, "Drag a path. Tap a belt to choose which side can feed it."],
     cross: ["Crossing", "\u21E2", 2, 0, "Two independent straight belts. Rotate to align both arrows. Free."],
     src: ["Source", "2", 0, 0, "Produces one raw item every three ticks."],
@@ -9855,7 +9872,7 @@
         ctx2.textAlign = "left";
         ctx2.textBaseline = "middle";
         ctx2.fillStyle = "#243139";
-        const text = c6.id === "hub" ? c6.lane === void 0 ? "D" : "D" + (c6.lane + 1) : c6.res ?? "X";
+        const text = c6.id === "hub" ? c6.lane === void 0 ? "D" : "D" + (c6.lane + 1) : c6.res ?? "n";
         const tx = x4 + r3 + 2;
         if (tx + ctx2.measureText(text).width > p4.width) {
           ctx2.textAlign = "right";
@@ -10347,27 +10364,27 @@
     "Discard the rightmost digit before extracting the next one.",
     "The two blue stations already provide all the operands.",
     "Changing the sign of a difference does not change its square.",
-    "The result must lie between zero and Y \u2212 1 even when X is negative.",
+    "The result must lie between zero and m \u2212 1 even when n is negative.",
     "An incomplete final crate still needs its own space.",
     "The low two bits are the last two digits in base two.",
     "Both depots need different information from the same decimal representation.",
     "An hour is a complete group of sixty minutes.",
-    "The two results satisfy X = qY + r with 0 \u2264 r < Y.",
+    "The two results satisfy a = qb + r with 0 \u2264 r < b.",
     "Euclid\u2019s algorithm preserves the GCD. Once the second value reaches zero, keep the first one unchanged."
   ];
   var labBuilds = [
-    "Build 10 as 3 \xD7 3 + 1. Send X to A and 10 to B of Remainder.",
-    "Feed X to A of Remainder and a constant 2 to B.",
-    "Use Quotient with X on A and a 3 source on B.",
-    "Split a stream of 10s. Divide X by 10 with Quotient, then take the remainder of that result modulo 10.",
-    "Feed X and Y to different sides of Add. Route its outlet directly to depot 1.",
-    "Subtract Y from X. Feed the difference into a Splitter and connect two outputs to Multiply.",
-    "Use Remainder with X on A and Y on B. Swap the inputs if the divisor is negative.",
-    "Subtract 1 from X. Send the result to A of Quotient and Y to B. Add 1 to the output.",
-    "Split X. Send X mod 2 to depot 1 and (X div 2) mod 2 to depot 2. Use Quotient for div.",
-    "Split X and a stream of 10s. Send (X div 10) mod 10 to depot 1 and X mod 10 to depot 2.",
-    "Build 60 as (3 \xD7 2) \xD7 (3 \xD7 3 + 1). Split both X and 60. Send the quotient to depot 1 and the remainder to depot 2.",
-    "Split both streams. Feed X to A and Y to B of both Quotient and Remainder. Route the quotient to depot 1 and the remainder to depot 2.",
+    "Build 10 as 3 \xD7 3 + 1. Send n to A and 10 to B of Remainder.",
+    "Feed n to A of Remainder and a constant 2 to B.",
+    "Use Quotient with n on A and a 3 source on B.",
+    "Split a stream of 10s. Divide n by 10 with Quotient, then take the remainder of that result modulo 10.",
+    "Feed n and m to different sides of Add. Route its outlet directly to depot 1.",
+    "Subtract m from n. Feed the difference into a Splitter and connect two outputs to Multiply.",
+    "Use Remainder with n on A and m on B. Swap the inputs if the divisor is negative.",
+    "Subtract 1 from n. Send the result to A of Quotient and m to B. Add 1 to the output.",
+    "Split n. Send n mod 2 to depot 1 and (n div 2) mod 2 to depot 2. Use Quotient for div.",
+    "Split n and a stream of 10s. Send (n div 10) mod 10 to depot 1 and n mod 10 to depot 2.",
+    "Build 60 as (3 \xD7 2) \xD7 (3 \xD7 3 + 1). Split both n and 60. Send the quotient to depot 1 and the remainder to depot 2.",
+    "Split both streams. Feed a to A and b to B of both Quotient and Remainder. Route the quotient to depot 1 and the remainder to depot 2.",
     inputOrders[12].hint
   ];
   var exportLeads = [
@@ -11133,7 +11150,7 @@
     pan: "M8 13V5a1.5 1.5 0 013 0v6-8a1.5 1.5 0 013 0v8-6a1.5 1.5 0 013 0v7-4a1.5 1.5 0 013 0v7q0 7-7 7-4 0-7-5l-3-5q0-3 3-1z",
     more: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3v7",
     erase: "M3 6h18M9 6V3h6v3m-10 0 2 15h10l2-15M10 10v7m4-7v7",
-    rotate: "M4 11a8 8 0 118 9q-5 0-7-4M4 4v7h7",
+    rotate: "M20 11a8 8 0 1 0-8 9q5 0 7-4M20 4v7h-7",
     duplicate: "M8 8h13v13H8zM15 5V3H3v12h2",
     deleteBlock: "M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 9h10M9 9l1 8h4l1-8M10 7h4",
     moveBlock: "M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4",
@@ -11178,7 +11195,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.10";
+  var version = "6.3.11";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12324,7 +12341,7 @@
   function labLink() {
     return btn(
       "lab",
-      "<b>XY</b><span>Input Lab<small>Integers \xB7 Objects \xB7 Routing & congruences</small></span><em>" + completedLab() + " / " + labIds.length + "</em>",
+      "<b>\u21A6</b><span>Input Lab<small>Integers \xB7 Objects \xB7 Routing & congruences</small></span><em>" + completedLab() + " / " + labIds.length + "</em>",
       "",
       "lab-link " + (mission.task && id2 >= 0 ? "chosen" : "")
     );
@@ -12352,7 +12369,7 @@
     if (c6?.issue) {
       const e = c6.issue, period = task3.routing?.period ?? 1;
       const position2 = task3.routing ? " \xB7 block " + (Math.floor((e.row - 1) / period) + 1) + " \xB7 item " + ((e.row - 1) % period + 1) : " \xB7 row " + e.row;
-      const input = task3.routing && e.prefix ? e.prefix.slice(Math.floor((e.row - 1) / period) * period).map((r3) => r3.join(", ")).join(" \xB7 ") : e.objects?.map((v3, i3) => inputSymbol(task3, i3) + " = " + v3).join(" \xB7 ") ?? e.input.join(", ");
+      const input = task3.routing && e.prefix ? e.prefix.slice(Math.floor((e.row - 1) / period) * period).map((r3) => r3.join(", ")).join(" \xB7 ") : e.objects?.map((v3, i3) => inputSymbol(task3, i3) + " = " + v3).join(" \xB7 ") ?? e.input.map((v3, i3) => inputSymbol(task3, i3) + " = " + v3).join(" \xB7 ");
       return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test + position2 + " \xB7 D" + e.lane + "<br>" + esc(e.reason) + "<br>" + (task3.routing ? "Block input: " : "Input: ") + esc(input) + (e.actual !== void 0 ? " \xB7 Got: " + esc(e.actual) : "") + (task3.box ? "" : " \xB7 Need: " + esc(String(e.expected))) + (e.prefix ? "<br>History: " + esc(e.prefix.map((r3) => r3.join(",")).join(" / ")) : "") + "</div><p>Edit the factory or retry. This attempt earns no new stars.</p>";
     }
     if (c6) return '<div class="output">' + (c6.checkingTail ? "Checking for surplus shipments \xB7 " : "Validating \xB7 ") + c6.processed + " / " + c6.suite.total + "<br>" + esc(c6.suite.description) + "</div><p>Close this panel to continue testing.</p>" + (task3.box ? "" : btn("runBatch", "Continue validation", "", "primary"));
@@ -12365,10 +12382,10 @@
     const reading = (values) => '<div class="sample"><span>' + values.join(t4.history ? "  " : ", ") + "</span><i>\u2192</i><b>" + query(t4, values).join("  ") + "</b></div>";
     const error = b2.failure;
     const result = error ? '<p class="error output">Test ' + (error.row + 1) + " \xB7 " + esc(error.reason) + " Input " + b2.rows[error.row].input.join(", ") + " gave " + esc(error.actual ?? b2.rows[error.row].actual[error.lane]) + ".</p>" : "";
-    const field = (k) => "<label>" + k + '<input autocomplete="off" inputmode="numeric" id="probe' + k + '" maxlength="5" placeholder="?"></label>';
+    const field = (k, lane2) => "<label>" + esc(inputSymbol(t4, lane2)) + '<input autocomplete="off" inputmode="numeric" id="probe' + k + '" maxlength="5" placeholder="?"></label>';
     show(
       mission.name,
-      '<div class="oracle"><div class="row"><strong>' + (t4.history ? "Sequence" : t4.pair ? "X, Y" : "X") + " \u2192 Output</strong><small>" + esc(t4.range) + '</small></div><div class="samples ' + (t4.history ? "series" : "") + '">' + t4.box.map(reading).join("") + '</div></div><div class="row probe-head"><b>Ask the box</b><span>' + left + " / 5 left</span></div>" + (left ? '<form id="probeForm">' + (t4.history ? '<label>Sequence<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>' : field("X") + (t4.pair ? field("Y") : "")) + '<button type="submit" class="primary">Probe</button></form>' : "") + '<div class="probe-message" role="status" id="probeMessage">' + (left ? t4.history ? "Enter 1\u20136 digits separated by spaces. Each probe starts fresh." : "Five free probes per box. Your tests stay in this save." : "All probes used. Your notes stay available.") + "</div>" + (probes.length ? '<div class="notes">' + probes.slice().reverse().map(reading).join("") + "</div>" : "") + '<p class="lab-intro">' + esc(t4.brief) + "</p>" + result + validationPanel() + '<div class="actions">' + btn("hint", "Hints", "", "outline") + (state.done ? btn("win", "Review", "", "dark") : btn("runBatch", error || certification?.issue ? "Retry test" : certification ? "Continue validation" : "Test factory", "", "dark")) + btn("close", "Build", "", "primary") + "</div>"
+      '<div class="oracle"><div class="row"><strong>' + (t4.history ? "Sequence " + esc(inputSymbol(t4, 0)) : esc(inputSymbols(t4).join(", "))) + " \u2192 Output</strong><small>" + esc(t4.range) + '</small></div><div class="samples ' + (t4.history ? "series" : "") + '">' + t4.box.map(reading).join("") + '</div></div><div class="row probe-head"><b>Ask the box</b><span>' + left + " / 5 left</span></div>" + (left ? '<form id="probeForm">' + (t4.history ? "<label>Sequence " + esc(inputSymbol(t4, 0)) + '<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>' : field("X", 0) + (t4.pair ? field("Y", 1) : "")) + '<button type="submit" class="primary">Probe</button></form>' : "") + '<div class="probe-message" role="status" id="probeMessage">' + (left ? t4.history ? "Enter 1\u20136 digits separated by spaces. Each probe starts fresh." : "Five free probes per box. Your tests stay in this save." : "All probes used. Your notes stay available.") + "</div>" + (probes.length ? '<div class="notes">' + probes.slice().reverse().map(reading).join("") + "</div>" : "") + '<p class="lab-intro">' + esc(t4.brief) + "</p>" + result + validationPanel() + '<div class="actions">' + btn("hint", "Hints", "", "outline") + (state.done ? btn("win", "Review", "", "dark") : btn("runBatch", error || certification?.issue ? "Retry test" : certification ? "Continue validation" : "Test factory", "", "dark")) + btn("close", "Build", "", "primary") + "</div>"
     );
     const form = document.getElementById("probeForm");
     if (form)
@@ -12417,7 +12434,7 @@
     const explain = fail2 ? '<div class="error output">' + label2(fail2.row) + " \xB7 D" + (fail2.lane + 1) + " \xB7 " + fail2.reason + " Expected " + esc(fail2.reason.startsWith("Extra shipment") || !b2.active(fail2.row, fail2.lane) ? "no shipment" : batchValue(b2.rows[fail2.row].expected[fail2.lane])) + ", got " + esc(fail2.actual ?? b2.rows[fail2.row].actual[fail2.lane] ?? "\u2014") + ".</div>" : "";
     show(
       mission.name,
-      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + (task3.routing ? blocks.length + " " + blockLabel.toLowerCase() + "s \xB7 " + b2.rows.length + " items" : b2.rows.length + " rows") + "</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 Y \u2264 X \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">Each line shows ' + period + " consecutive items from " + esc(inputSymbol(task3, 0)) + ", in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch' + (task3.routing ? " grouped-batch" : "") + '"><thead><tr><th>#</th><th>' + (esc(inputSymbol(task3, 0)) + (task3.routing ? " \xB7 " + blockLabel : "")) + "</th>" + (pair2 ? "<th>" + esc(inputSymbol(task3, 1)) + "</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + blocks.map((block2, k) => {
+      '<div class="tag">' + (id2 === -2 ? "Daily" : task3.fixed ? "Fixed" : "Random") + " batch \xB7 " + (task3.routing ? blocks.length + " " + blockLabel.toLowerCase() + "s \xB7 " + b2.rows.length + " items" : b2.rows.length + " rows") + "</div>" + (task3.dispatch && task3.outputs.length === 1 ? '<p class="lab-note"><b>Solutions \xB7 ' + b2.shipments + " / " + b2.rows.filter((_, i3) => b2.active(i3, 0)).length + "</b></p>" : "") + (task3.brief ? "<p>" + esc(task3.brief) + '</p><p class="lab-note">' + esc(task3.range) + "</p>" : "<p>Connect " + inputs + " on the left. " + task3.outputs.map((name2, i3) => "D" + (i3 + 1) + " needs " + name2.toLowerCase() + ".").join(" ") + (task3.euclid ? " Inputs satisfy 1 \u2264 " + esc(inputSymbol(task3, 1)) + " \u2264 " + esc(inputSymbol(task3, 0)) + " \u2264 12." : "") + "</p>") + (task3.dispatch ? '<p class="lab-note">' + (task3.outputs.length === 1 ? "Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions." : "Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.") + "</p>" : "") + (task3.routing ? '<p class="lab-note">Each line shows ' + period + " consecutive items from " + esc(inputSymbol(task3, 0)) + ", in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>" : "") + explain + validationPanel() + (!fail2 && !b2.complete ? btn("runBatch", "Fast-forward batch", "", "dark fast-forward") : "") + btn("hint", "\u2605\u2605\u2605 \u2264 " + mission.par + " \xB7 Hints " + svg("bulb") + credits(), "", "batch-hints") + '<table class="batch' + (task3.routing ? " grouped-batch" : "") + '"><thead><tr><th>#</th><th>' + (esc(inputSymbol(task3, 0)) + (task3.routing ? " \xB7 " + blockLabel : "")) + "</th>" + (pair2 ? "<th>" + esc(inputSymbol(task3, 1)) + "</th>" : "") + task3.outputs.map((_, i3) => '<th colspan="2">D' + (i3 + 1) + "</th>").join("") + '</tr><tr><td colspan="' + (pair2 ? 3 : 2) + '"></td>' + task3.outputs.map(() => "<th>Need</th><th>Got</th>").join("") + "</tr></thead><tbody>" + blocks.map((block2, k) => {
         const incoming = task3.routing ? '<td class="inlet tuple"><span class="tuple-values">' + block2.map(({ r: r3 }, i3) => '<span title="Item ' + (i3 + 1) + '">' + esc(String(r3.input[0])) + "</span>").join("") + "</span></td>" : block2[0].r.input.map((x3) => '<td class="inlet">' + esc(String(x3)) + "</td>").join("");
         const outputs = task3.outputs.map((_, i3) => {
           const due = block2.filter(({ j }) => b2.active(j, i3));
@@ -13253,7 +13270,7 @@
       )).join("") + "</div>" + (tree.foundations[d] === 8 && !campaignSynthesis[d] && phase2 !== Math.floor(synthesisIndex(d) % 32 / 8) ? '<div class="map-resume">' + btn("load" + synthesisIndex(d), "<span><small>Industrial checkpoint</small><strong>Commission " + (d < 5 ? "pilot plant 1" : "foundry 1") + "</strong></span> \u2192", "", "primary") + "</div>" : "") + '<div class="map-section-heading"><h3>' + names3[phase2] + "</h3><span>Orders " + ranges[phase2] + "</span></div>" + levels.slice(d * 32 + phase2 * 8, d * 32 + phase2 * 8 + 8).map((old, k) => {
         const j = phase2 * 8 + k, i3 = d * 32 + j, m3 = activeMission(i3, old), locked = !available(i3);
         return btn("load" + i3, "<b>" + String(j + 1).padStart(2, "0") + "</b><span>" + esc(m3.name) + "<small>" + (locked ? esc(lockReason(i3) ?? "Earlier orders required") : (m3.foundry ? m3.lanes.length + " depots \xB7 " + quotaRate(m3.industrial.quotas.reduce((a2, b2) => a2 + b2, 0)) + "/min" : goalHTML(m3)) + " \xB7 \u2605\u2605\u2605 \u2264 " + m3.par) + "</small></span><em>" + (locked ? "Locked" : stars(i3)) + "</em>", "", "level branch-order " + (i3 === id2 ? "chosen" : "")).replace("<button", locked ? "<button disabled" : "<button");
-      }).join("") + '<details class="map-details"><summary>World progression</summary><p>' + (tree.foundations[d] < 8 ? "Finish the first eight orders in sequence, then commission the industrial checkpoint." : d < 5 ? "The first certified pilot unlocks the next world and the large foundry. Mastery orders and the remaining pilot phases are optional. Both industrial sites expand independently; save and reuse blueprint modules between them." : "Commission foundry 1 to complete the industrial checkpoint. Techniques and mastery orders are optional; later foundry phases preserve and expand the same site.") + "</p></details>" + (d < 5 ? '<details class="map-details"><summary>Related challenges</summary>' + (d === 0 ? workshopLink() + labLink() : btn("labTab" + (integerSectionCount + d - 1), "<b>XY</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s2) => visibleRecords[labIndex(s2)] !== void 0).length + " / 8</em>", "", "lab-link")) + industrialLink(d) + "</details>" : "")
+      }).join("") + '<details class="map-details"><summary>World progression</summary><p>' + (tree.foundations[d] < 8 ? "Finish the first eight orders in sequence, then commission the industrial checkpoint." : d < 5 ? "The first certified pilot unlocks the next world and the large foundry. Mastery orders and the remaining pilot phases are optional. Both industrial sites expand independently; save and reuse blueprint modules between them." : "Commission foundry 1 to complete the industrial checkpoint. Techniques and mastery orders are optional; later foundry phases preserve and expand the same site.") + "</p></details>" + (d < 5 ? '<details class="map-details"><summary>Related challenges</summary>' + (d === 0 ? workshopLink() + labLink() : btn("labTab" + (integerSectionCount + d - 1), "<b>" + ["n", "q", "z", "P", "A", "u", "f"][d] + "</b><span>" + domains[d] + " Lab<small>Eight variable-input challenges</small></span><em>" + sections[integerSectionCount + d - 1].ids.filter((s2) => visibleRecords[labIndex(s2)] !== void 0).length + " / 8</em>", "", "lab-link")) + industrialLink(d) + "</details>" : "")
     );
   }
   function upgrades() {
@@ -14713,7 +14730,7 @@
   function factoryNavigator() {
     const view = cameraView(cam, innerWidth, innerHeight), marks = state.viewpoints ?? [];
     const terminals2 = state.cells.filter((c6) => c6.id === "hub" || c6.id === "feed").sort((a2, b2) => a2.id.localeCompare(b2.id) || (a2.lane ?? 0) - (b2.lane ?? 0));
-    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i3) => '<div class="nav-entry">' + btn("navView" + i3, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base2 * 100) + "%</small>", "", "outline") + btn("navDelete" + i3, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c6) => btn("navAt" + c6.x + "," + c6.y, "<span>" + (c6.id === "hub" ? "D" + ((c6.lane ?? 0) + 1) : "Input " + esc(stationSymbol(mission.task, c6))) + "</span><small>" + c6.x + ", " + c6.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="X coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Y coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
+    show("Factory navigator", '<div class="actions">' + btn("navOverview", "Overview", "", "outline") + btn("navBuild", "Build view", "", "outline") + (previousView ? btn("navBack", "Previous view", "", "outline") : "") + '</div><h3>Saved views</h3><div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View ' + (marks.length + 1) + '">' + btn("navSave", "Save view", "", "primary") + "</div>" + (marks.length ? marks.map((m3, i3) => '<div class="nav-entry">' + btn("navView" + i3, "<span>" + esc(m3.name) + "</span><small>" + Math.round(m3.view.x) + ", " + Math.round(m3.view.y) + " \xB7 " + Math.round(m3.view.s / base2 * 100) + "%</small>", "", "outline") + btn("navDelete" + i3, svg("erase"), "Remove saved view", "outline") + "</div>").join("") : "<p>No saved views yet.</p>") + '<h3>Depots &amp; inputs</h3><div class="nav-terminals">' + terminals2.map((c6) => btn("navAt" + c6.x + "," + c6.y, "<span>" + (c6.id === "hub" ? "D" + ((c6.lane ?? 0) + 1) : "Input " + esc(stationSymbol(mission.task, c6))) + "</span><small>" + c6.x + ", " + c6.y + "</small>", "", "outline")).join("") + '</div><h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="' + Math.round(view.x) + '" aria-label="Horizontal coordinate"><input id="navY" type="number" step="1" value="' + Math.round(view.y) + '" aria-label="Vertical coordinate">' + btn("navGo", "Go", "", "primary") + "</div>");
   }
   function handleNavigator(a2) {
     if (a2 === "navigator") {

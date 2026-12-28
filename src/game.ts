@@ -21,7 +21,7 @@ export const domains = [
   'Sequences',
   'Functions',
 ];
-export const symbols = ['ℤ', 'ℚ', 'ℂ', 'X', 'M₂', 'uₙ', 'ƒ'];
+export const symbols = ['ℤ', 'ℚ', 'ℂ', 'P', 'M₂', 'uₙ', 'ƒ'];
 export const resources = (d: number) => [
   '1',
   '2',
@@ -32,7 +32,7 @@ export const resources = (d: number) => [
 ];
 // Display, mark, number of inputs, domain, instructions
 export const catalog: Record<string, [string, string, number, number, string]> = {
-  feed: ['Input', 'X', 0, 0, 'Input station. Sends one value per row.'],
+  feed: ['Input', 'n', 0, 0, 'Input station. Sends one value per row.'],
   belt: ['Belt', '»', 1, 0, 'Drag a path. Tap a belt to choose which side can feed it.'],
   cross: ['Crossing', '⇢', 2, 0, 'Two independent straight belts. Rotate to align both arrows. Free.'],
   src: ['Source', '2', 0, 0, 'Produces one raw item every three ticks.'],

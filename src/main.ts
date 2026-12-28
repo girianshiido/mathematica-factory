@@ -104,7 +104,7 @@ const paths: Record<string, string> = {
   pan: 'M8 13V5a1.5 1.5 0 013 0v6-8a1.5 1.5 0 013 0v8-6a1.5 1.5 0 013 0v7-4a1.5 1.5 0 013 0v7q0 7-7 7-4 0-7-5l-3-5q0-3 3-1z',
   more: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3v7',
   erase: 'M3 6h18M9 6V3h6v3m-10 0 2 15h10l2-15M10 10v7m4-7v7',
-  rotate: 'M4 11a8 8 0 118 9q-5 0-7-4M4 4v7h7',
+  rotate: 'M20 11a8 8 0 1 0-8 9q5 0 7-4M20 4v7h-7',
   duplicate: 'M8 8h13v13H8zM15 5V3H3v12h2',
   deleteBlock: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 9h10M9 9l1 8h4l1-8M10 7h4',
   moveBlock: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
@@ -170,7 +170,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.10';
+const version = '6.3.11';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -1527,7 +1527,7 @@ function logisticsMenu(tab?:number){
 function labLink() {
   return btn(
     'lab',
-    '<b>XY</b><span>Input Lab<small>Integers · Objects · Routing & congruences</small></span><em>' +
+    '<b>↦</b><span>Input Lab<small>Integers · Objects · Routing & congruences</small></span><em>' +
       completedLab() +
       ' / ' +
       labIds.length +
@@ -1567,7 +1567,7 @@ function validationPanel() {
   if(c?.issue) {
     const e=c.issue,period=task.routing?.period??1;
     const position=task.routing?' · block '+(Math.floor((e.row-1)/period)+1)+' · item '+((e.row-1)%period+1):' · row '+e.row;
-    const input=task.routing&&e.prefix?e.prefix.slice(Math.floor((e.row-1)/period)*period).map(r=>r.join(', ')).join(' · '):e.objects?.map((v,i)=>inputSymbol(task,i)+' = '+v).join(' · ')??e.input.join(', ');
+    const input=task.routing&&e.prefix?e.prefix.slice(Math.floor((e.row-1)/period)*period).map(r=>r.join(', ')).join(' · '):e.objects?.map((v,i)=>inputSymbol(task,i)+' = '+v).join(' · ')??e.input.map((v,i)=>inputSymbol(task,i)+' = '+v).join(' · ');
     return '<div class="error output"><b>Independent validation failed</b><br>Test ' + e.test +
       position + ' · D' + e.lane + '<br>' + esc(e.reason) +
       '<br>'+(task.routing?'Block input: ':'Input: ') + esc(input) +
@@ -1609,16 +1609,16 @@ function mysteryPanel() {
       esc(error.actual ?? b.rows[error.row].actual[error.lane]) +
       '.</p>'
     : '';
-  const field = (k: string) =>
+  const field = (k: string, lane:number) =>
     '<label>' +
-    k +
+    esc(inputSymbol(t,lane)) +
     '<input autocomplete="off" inputmode="numeric" id="probe' +
     k +
     '" maxlength="5" placeholder="?"></label>';
   show(
     mission.name,
     '<div class="oracle"><div class="row"><strong>' +
-      (t.history ? 'Sequence' : t.pair ? 'X, Y' : 'X') +
+      (t.history ? 'Sequence '+esc(inputSymbol(t,0)) : esc(inputSymbols(t).join(', '))) +
       ' → Output</strong><small>' +
       esc(t.range!) +
       '</small></div>' +
@@ -1633,8 +1633,8 @@ function mysteryPanel() {
       (left
         ? '<form id="probeForm">' +
           (t.history
-            ? '<label>Sequence<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>'
-            : field('X') + (t.pair ? field('Y') : '')) +
+            ? '<label>Sequence '+esc(inputSymbol(t,0))+'<input id="probeX" type="text" autocomplete="off" placeholder="4 7 2 8" maxlength="35"></label>'
+            : field('X',0) + (t.pair ? field('Y',1) : '')) +
           '<button type="submit" class="primary">Probe</button></form>'
         : '') +
       '<div class="probe-message" role="status" id="probeMessage">' +
@@ -1743,7 +1743,7 @@ function showBatch() {
           inputs +
           ' on the left. ' +
           task.outputs.map((name, i) => 'D' + (i + 1) + ' needs ' + name.toLowerCase() + '.').join(' ') +
-          (task.euclid ? ' Inputs satisfy 1 ≤ Y ≤ X ≤ 12.' : '') +
+          (task.euclid ? ' Inputs satisfy 1 ≤ '+esc(inputSymbol(task,1))+' ≤ '+esc(inputSymbol(task,0))+' ≤ 12.' : '') +
           '</p>') +
       (task.dispatch?'<p class="lab-note">'+(task.outputs.length===1?'Only matching inputs may reach D1. A dash means discard this input. Preserve the order of the solutions.':'Each row must reach exactly one depot. A dash means no shipment is due. Keep every item, including nonmatching inputs, and preserve order within each destination.')+'</p>':'')+
       (task.routing?'<p class="lab-note">Each line shows '+period+' consecutive items from '+esc(inputSymbol(task,0))+', in their original order. Outputs are grouped by block; the simulator still validates the original input positions.</p>':'')+
@@ -2577,7 +2577,7 @@ function branch(d:number,phase=campaignPhase(d)) {
       d<5?'The first certified pilot unlocks the next world and the large foundry. Mastery orders and the remaining pilot phases are optional. Both industrial sites expand independently; save and reuse blueprint modules between them.':
       'Commission foundry 1 to complete the industrial checkpoint. Techniques and mastery orders are optional; later foundry phases preserve and expand the same site.')+'</p></details>'+
     (d<5?'<details class="map-details"><summary>Related challenges</summary>'+
-      (d===0?workshopLink()+labLink():btn('labTab'+(integerSectionCount+d-1),'<b>XY</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>visibleRecords[labIndex(s)]!==undefined).length+' / 8</em>','','lab-link'))+
+      (d===0?workshopLink()+labLink():btn('labTab'+(integerSectionCount+d-1),'<b>'+(['n','q','z','P','A','u','f'][d])+'</b><span>'+domains[d]+' Lab<small>Eight variable-input challenges</small></span><em>'+sections[integerSectionCount+d-1].ids.filter(s=>visibleRecords[labIndex(s)]!==undefined).length+' / 8</em>','','lab-link'))+
       industrialLink(d)+'</details>':''));
 }
 function upgrades(){
@@ -4085,7 +4085,7 @@ function factoryNavigator(){
     '<div class="nav-input"><input id="viewName" maxlength="24" placeholder="View name" aria-label="View name" value="View '+(marks.length+1)+'">'+btn('navSave','Save view','','primary')+'</div>'+
     (marks.length?marks.map((m,i)=>'<div class="nav-entry">'+btn('navView'+i,'<span>'+esc(m.name)+'</span><small>'+Math.round(m.view.x)+', '+Math.round(m.view.y)+' · '+Math.round(m.view.s/base*100)+'%</small>','','outline')+btn('navDelete'+i,svg('erase'),'Remove saved view','outline')+'</div>').join(''):'<p>No saved views yet.</p>')+
     '<h3>Depots &amp; inputs</h3><div class="nav-terminals">'+terminals.map(c=>btn('navAt'+c.x+','+c.y,'<span>'+(c.id==='hub'?'D'+((c.lane??0)+1):'Input '+esc(stationSymbol(mission.task,c)))+'</span><small>'+c.x+', '+c.y+'</small>','','outline')).join('')+'</div>'+
-    '<h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="'+Math.round(view.x)+'" aria-label="X coordinate"><input id="navY" type="number" step="1" value="'+Math.round(view.y)+'" aria-label="Y coordinate">'+btn('navGo','Go','','primary')+'</div>');
+    '<h3>Go to coordinates</h3><div class="nav-input"><input id="navX" type="number" step="1" value="'+Math.round(view.x)+'" aria-label="Horizontal coordinate"><input id="navY" type="number" step="1" value="'+Math.round(view.y)+'" aria-label="Vertical coordinate">'+btn('navGo','Go','','primary')+'</div>');
 }
 function handleNavigator(a:string){
   if(a==='navigator'){factoryNavigator();return true;}

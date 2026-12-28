@@ -5,7 +5,7 @@ const last=(r:{input:number[]}[],n:number)=>r.slice(-n).map(x=>x.input[0]);
 const every=(period:number,lanes:number)=>({period,active:(row:number,lane:number)=>row%period===period-1&&lane<lanes,origins:(row:number)=>Array.from({length:period},(_,i)=>row-period+1+i)});
 const phased=(period:number)=>({period,active:(row:number,lane:number)=>row%period===lane,origins:(row:number)=>[row]});
 const task=(name:string,goal:string,par:number,brief:string,lead:string,hint:string,outputs:string[],routing:NonNullable<Task['routing']>,evaluate:Task['evaluate'],lo=-9,hi=9):Task=>({
-  name,goal,par,brief,lead,hint,outputs,routing,evaluate,history:true,domain:domain(lo,hi),range:lo+' ≤ X ≤ '+hi+'. Each block contains '+routing.period+' consecutive items.  No extra deliveries.'
+  name,goal,par,brief,lead,hint,outputs,routing,evaluate,history:true,domain:domain(lo,hi),range:lo+' ≤ u ≤ '+hi+'. Each block contains '+routing.period+' consecutive items.  No extra deliveries.'
 });
 export const routingTasks:Task[]=[
   task('Alternating dispatch','Odd → D1 · Even → D2',1,
@@ -19,7 +19,7 @@ export const routingTasks:Task[]=[
     'Connect the front and clockwise outlets of one Distributor to two Accumulators configured for Sum. Send each accumulator to its own depot.',
     ['Odd prefix','Even prefix'],phased(2),(_x,_y,r)=>[0,1].map(k=>r.reduce((s,v,i)=>s+(i%2===k?v.input[0]:0),0))),
   task('Pair subtractor','(a,b) → a − b',2,
-    'Group X into consecutive pairs (a,b). Send a−b once per pair. Do not send intermediate values; negative differences are valid.',
+    'Group u into consecutive pairs (a,b). Send a−b once per pair. Do not send intermediate values; negative differences are valid.',
     'Two separate streams contain the first and second entries of each pair.',
     'Distributor: front carries a, clockwise carries b. Connect a to input A and b to input B of Subtract. Deliver once per pair.',
     ['Difference'],every(2,1),(_x,_y,r)=>{const [a,b]=last(r,2);return [r.length%2===0?a-b:0];}),

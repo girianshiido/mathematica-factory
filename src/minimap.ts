@@ -55,7 +55,7 @@ export function drawMinimapOverlay(ctx:CanvasRenderingContext2D,p:MapProjection,
     ctx.lineWidth=c.id==='hub'&&(c.lane??0)===focus?2:1;ctx.stroke();
     if(scale>=3||terminals.every(t=>t===c||Math.hypot(t.x-c.x,t.y-c.y)*scale>=13)){
       ctx.font='700 9px Space, sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#243139';
-      const text=c.id==='hub'?(c.lane===undefined?'D':'D'+(c.lane+1)):c.res??'X';
+      const text=c.id==='hub'?(c.lane===undefined?'D':'D'+(c.lane+1)):c.res??'n';
       const tx=x+r+2;
       if(tx+ctx.measureText(text).width>p.width){ctx.textAlign='right';ctx.fillText(text,x-r-2,y);}
       else ctx.fillText(text,tx,y);
