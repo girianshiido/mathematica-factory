@@ -844,3 +844,22 @@ changed terminals, deliveries or completion records retain access.
 Older empty saves cannot establish an attempt unless a record remains.
 All objectives, score targets and earned research/hint rewards stay
 unchanged; no existing saved factories are deleted.
+
+### 6.3.13 — Input Lab navigation
+
+Open Input Lab to resume the active or most recently visited Lab contract
+immediately. A completed last contract remains available for review; a
+separate Next unfinished action continues through the catalogue, including
+earlier skipped contracts. The per-profile navigation pointer is saved with
+the working factory and included in backup exports and duplicates. Older
+profiles without a pointer offer an existing unfinished construction when
+one remains, or suggest an unfinished order; they do not invent a visit
+history. Retired contracts are never offered.
+
+Three compact family buttons show actual progress and a single section
+selector replaces the previous wall of category buttons. Related-world
+shortcuts still open the appropriate section. The category explanation
+remains below the order list and names, goals, reference stars and completion
+records remain visible. Selecting the current factory closes the menu
+without restarting its batch. All 113 mathematical contracts, scores,
+certification, research and saved plans remain unchanged.

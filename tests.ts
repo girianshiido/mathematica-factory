@@ -1,3 +1,5 @@
+import {runLabNavigationTests} from './lab-navigation-tests';
+runLabNavigationTests();
 import {runDailyAccessTests} from './daily-access-tests';
 runDailyAccessTests();
 import {runInputSymbolTests} from './input-symbol-tests';

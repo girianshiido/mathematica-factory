@@ -2754,3 +2754,41 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .date-grid button.missed:disabled {color:#a7aaa2;background:#f0f1eb;border-color:#e5e7df;opacity:1;text-decoration:line-through;}
 .date-grid button.future:disabled {color:#b6b9b1;opacity:1;}
 .date-grid button.today:not(.solved):not(.picked) {background:#ffead0;color:#914409;}
+
+/* 6.3.13 — immediate Lab continuation; compact family and section navigation. */
+.lab-menu {min-width:0;}
+.lab-menu-head {margin:0 0 7px;gap:6px;align-items:center;}
+.lab-menu-head>button {white-space:normal;}
+.lab-menu-head>b {font:600 .85rem Mono,monospace;white-space:nowrap;flex:none;}
+.lab-resume {margin-bottom:8px;}
+.lab-family-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 6px;}
+.lab-family-tabs button {display:grid;gap:2px;min-width:0;min-height:44px;padding:4px 3px;text-align:center;white-space:normal;line-height:1.13;font-size:.81rem;}
+.lab-family-tabs button small {font:600 .69rem Mono,monospace;white-space:nowrap;}
+.lab-family-tabs .chosen {background:#213f41;color:#f8fcf8;border-color:#213f41;}
+.lab-section-select {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:0 0 9px;font-weight:600;}
+.lab-section-select>span {font-size:.77rem;color:var(--muted);}
+.lab-section-select>select {width:100%;min-width:0;min-height:40px;font-size:16px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;}
+.lab-order {display:grid;grid-template-columns:2.1em minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;min-height:48px;}
+.lab-order>span {min-width:0;overflow-wrap:anywhere;line-height:1.24;}
+.lab-order>em {margin-left:0;justify-self:end;}
+.lab-order>small {overflow-wrap:anywhere;}
+.lab-section-info {margin-top:8px;}
+@media (max-width:390px){
+  dialog:has(.lab-menu) {padding:12px;max-height:94dvh;}
+  dialog:has(.lab-menu)>.sectiontop {margin-bottom:7px;}
+  .lab-menu .lab-resume>button:first-child {padding:6px 8px;}
+  .lab-menu .lab-resume>button:last-child:not(:first-child) {max-width:76px;font-size:.72rem;}
+  .lab-order {grid-template-columns:1.7em minmax(0,1fr) auto;gap:5px;padding:7px 8px;}
+  .lab-order>em {font-size:.73rem;letter-spacing:0;}
+  .lab-order small {font-size:.77rem;}
+  .lab-family-tabs button {font-size:.76rem;min-height:43px;}
+}
+@media (max-height:480px) and (orientation:landscape){
+  dialog:has(.lab-menu) {padding:10px;max-height:94dvh;}
+  dialog:has(.lab-menu)>.sectiontop {margin-bottom:5px;}
+  .lab-menu-head>button {min-height:32px;}
+  .lab-menu .lab-resume>button:first-child {min-height:42px;}
+  .lab-family-tabs button {min-height:38px;}
+  .lab-section-select>select {min-height:34px;padding-block:4px;}
+  .lab-order {min-height:42px;padding-block:6px;}
+}

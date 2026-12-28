@@ -1,3 +1,4 @@
+import {labEntry} from './lab-navigation';
 import {pilot6214,pilot6214Key} from './pilot6214';
 import {campaign6213,campaign6213Key} from './campaign6213';
 import {foundationCampaign,foundationKey} from './foundations';
@@ -238,6 +239,7 @@ export function parseBackup(text:string):Backup{
     else if(key==='research')valid=validResearchSave(value);
     else if(key==='active')valid=int(value,growthId,levels.length-1);
     else if(key==='lastCampaign')valid=int(value,0,223);
+    else if(key==='lastLab')valid=!!labEntry(value);
     else if(key==='hints')valid=object(value)&&Object.entries(value).every(([k,n])=>(orderSlots.has(k)||dateSlot(k)||(/^growth-phase-\d+$/.test(k)&&validGrowthStage(Number(k.slice(13)))))&&int(n,0,3));
     if(!valid)throw Error('Invalid save entry: '+key.slice(0,40));
   }
