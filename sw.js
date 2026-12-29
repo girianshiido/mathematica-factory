@@ -1,5 +1,5 @@
 const prefix = 'mathematica-factory-',
-  cacheName = prefix + '6.3.20',
+  cacheName = prefix + '6.3.21',
   // Bump only when audio assets themselves change, not on gameplay patches.
   audioCacheName = prefix + 'audio-v1';
 const core = [

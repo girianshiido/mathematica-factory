@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {lab628Orders,lab628Key,labSlotIndex,levels,Factory,type Cell} from './src/game';
 import {terminals,Batch} from './src/inputs';
-import {activeMission,activeOrderKey} from './src/campaign5';
+import {activeMission,preLab6321Mission,activeOrderKey} from './src/campaign5';
 import {lab628Tasks} from './src/lab628';
 import {Certification,validationSuite} from './src/certification';
 import {wire,merge,node,raw,type Wire,type Link} from './wiring';
@@ -110,7 +110,7 @@ export function runLab628Tests(generate=false){
   const pars:Record<number,number>={};let validated=0;
   for(const [slot,t] of lab628Tasks){
     const i=labSlotIndex(slot),m=lab628Orders.get(i)!;
-    assert.equal(activeMission(i,levels[i]),m);assert.equal(activeOrderKey(i),lab628Key(i));assert(labIds.includes(slot));
+    assert.equal(preLab6321Mission(i,levels[i]),m);assert.equal(activeOrderKey(i),lab628Key(i));assert(labIds.includes(slot));
     const cells=revisedLabWitness(slot);
     assert(cells,'No physical reference '+slot);
     pars[slot]=costOf(cells);

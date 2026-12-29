@@ -176,7 +176,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.20';
+const version = '6.3.21';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {

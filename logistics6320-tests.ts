@@ -8,7 +8,7 @@ import {costOf,pack} from './src/plans';
 import {num,op} from './src/math';
 import {makeBackup,parseBackup} from './src/backups';
 import {achievementLabel,goldenStarTotal,validAchievementLedger} from './src/achievements';
-import {buy} from './src/hints';
+import {buy,hintsFor} from './src/hints';
 import {logistics6320Witnesses} from './logistics6320-witnesses';
 import {logistics6212Witnesses} from './logistics6212-witnesses';
 import {workshopWitnesses,runWorkshopTests} from './workshop-tests';
@@ -31,6 +31,7 @@ export function runLogistics6320Tests(){
    console.log(j+1,m.name,costOf(cells),m.par,'PASS');
  }
  const [sort,burst]=logistics6320List,[grading,storage]=logistics6320Witnesses;
+ assert(hintsFor(sort)[0].includes('original sign'));assert(hintsFor(burst)[0].includes('peak storage'));
  const gradeLedger=new FreightLedger(sort.logistics!),positive=gradeLedger.emit(0),negative=gradeLedger.emit(0);
  assert(!gradeLedger.receive(0,gradeLedger.trace(op('sq',negative),[negative])));assert.equal(gradeLedger.lastIssue,'Wrong original value grade');
  assert(gradeLedger.receive(0,gradeLedger.trace(op('sq',positive),[positive])));

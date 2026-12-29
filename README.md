@@ -1055,3 +1055,47 @@ refunded and a golden distinction cannot be earned twice for the same slot.
 The paired daily-order note occupies its own flexible row; Calendar and other
 actions wrap instead of being compressed by long notes. Long supply schedules
 are displayed as exact ON/OFF runs for readability.
+
+### 6.3.21 — Algorithmic efficiency in Input Lab
+
+The catalogue remains at 113 contracts. This release improves the constructive
+three-star budgets of 25 existing integer, stream and mystery contracts without
+changing their input domains, mathematical rules, history, provenance or output
+requirements. The updated references use ordinary machines and the free
+Distributor only; none requires paid research.
+
+The main gains come from safe Euclidean iteration, carry counting instead of
+repeated factorial valuations, exact comparisons and conditional selection,
+integer root algorithms, and sharing a binary decomposition pipeline between
+synchronized input stations. Stream circuits use strict comparisons and
+pairwise differences instead of repeating arithmetic subcircuits. No solution
+suggestions or optimization flags are added to the order catalogue. The optional
+paid hints now describe viable constructive methods within the new targets.
+
+| Example | Previous three-star budget | New budget |
+|---|---:|---:|
+| Diagonal address | 91 | 43 |
+| Vanishing digits | 89 | 58 |
+| Square cutter | 52 | 34 |
+| Last seat | 53 | 35 |
+| Exclusive choice | 43 | 30 |
+| Mismatch | 39 | 25 |
+| Intersection | 25 | 22 |
+| Interleave | 29 | 23 |
+| Sorting gate | 13 | 6 |
+| Peak watch | 19 | 11 |
+
+Across the 25 reference factories, total machine count decreases by 243 and
+the physical layouts decrease from 28,529 to 13,167 occupied tiles. The
+committed reference suite certifies 42,450 rows (two independent seeds at
+each of three source cadences), including strict provenance checks for shared
+streams and negative tests of priority arbitration. These machine targets are
+verified upper bounds, not claims of global optimality.
+
+The edition keys, layouts, verified personal records, purchased hints, and
+previously earned achievements remain intact; current stars are recalculated
+against the new thresholds. Existing reward progression is preserved, and
+the date-fixed daily challenge budgets stay unchanged. Fixed Logistics Lab
+contracts 5 and 7 also use first-tier hints specific to their revised rules.
+The offline generator and packed, certified layouts are test-only, never
+included in the application bundle.

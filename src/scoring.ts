@@ -12,7 +12,7 @@ import { campaign5, campaign5Key, activeOrderKey, activeMission } from './campai
 
 export type Result = { best?: number; done: boolean; finishedCost?: number; cleared?: boolean };
 export type ScoreSummary = { stars: number; starCredits?: number; scoreVersion?: number };
-export const scoreVersion = 52;
+export const scoreVersion = 53;
 
 // An old clear without a measured cost earns completion only. Infinity is an
 // in-memory marker. Never infer a score from a layout edited after completion.
@@ -50,7 +50,7 @@ export function recordsFor(store: Pick<Storage, 'getItem'>, key: string) {
 export function campaignScores(store: Pick<Storage,'getItem'>, key:string) {
   const gradeMission=(i:number,slot:string,m:Mission)=>slot===activeOrderKey(i)?activeMission(i,levels[i]):m;
   const records = recordsFor(store,key);
-  const grades:number[] = records.map((best,i)=>rating(best,levels[i]));
+  const grades:number[] = records.map((best,i)=>rating(best,levels[i].task&&activeOrderKey(i)===orderKey(i)?activeMission(i,levels[i]):levels[i]));
   for(const [i,m] of revised){
     let best:number|undefined;
     try{best=currentRecordOf(JSON.parse(store.getItem(key+revisionKey(i))??'null'),m);}catch{}

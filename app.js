@@ -593,7 +593,7 @@
   var logistics6212Data = [{ "index": 0, "name": "Three finishers", "brief": "Process one changing supply into squares, cubes and reciprocals. Each customer needs 20 distinct pieces every 60 ticks.", "hint": "Divide the supply without copying any original shipment.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": -2, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0], "rule": "sq" }, { "pattern": "1", "quota": 20, "allowed": [0], "rule": "cube" }, { "pattern": "1", "quota": 20, "allowed": [0], "rule": "inv" }], "footprint": 8, "minTotal": 60, "revision": 3 }, { "index": 1, "name": "Compound machining fleet", "brief": "Raise every numbered piece to its sixth power. Processors accept one item every three ticks; deliver all 60 finished pieces to one depot.", "hint": "Build parallel production lines and combine their finished output.", "par": 8, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 4, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0], "rule": "sixth" }], "footprint": 14, "minTotal": 60, "revision": 3, "cycle": 3 }, { "index": 2, "name": "Four-position production schedule", "brief": "For every four consecutive shipments, square positions 0 and 2, cube position 1, and deliver the reciprocal square of position 3. Preserve the shipment identities.", "hint": "Work with the position in the supply sequence rather than its numerical value.", "par": 6, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 3, "id": "hub", "dir": 0, "lane": 1 }, { "x": -3, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0], "rule": "sq", "position": [2, 0] }, { "pattern": "1", "quota": 15, "allowed": [0], "rule": "cube", "position": [4, 1] }, { "pattern": "1", "quota": 15, "allowed": [0], "rule": "invSq", "position": [4, 3] }], "footprint": 10, "minTotal": 60, "revision": 3 }, { "index": 3, "name": "Three-grade finishing plant", "brief": "Keep two finishers supplied: 30 squares and 30 reciprocals. Preserve the two preferred sources before drawing on emergency stock. Their schedules change in the second shift.", "hint": "Arbitrate the supplier priorities before splitting the two treatments.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 0, "y": 1, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 3, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 1, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1100", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "0010", "value": 2, "values": [4, 6, 8, 10] }, { "pattern": "1", "value": 3, "values": [3, 8, -2, 6] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0, 1, 2], "minimum": { "0": 15, "1": 15 }, "rule": "sq" }, { "pattern": "1", "quota": 30, "allowed": [0, 1, 2], "minimum": { "0": 15, "2": 15 }, "rule": "inv" }], "footprint": 9, "minTotal": 60, "revision": 3, "regimes": [{ "name": "Premium shift", "sources": ["1110", "0001", "1"], "customers": [{ "minimum": { "0": 30 } }, { "minimum": { "0": 15, "1": 15 } }] }] }, { "index": 4, "name": "Shared reserve finishing", "brief": "Keep two independent finishers at full load. Use one common reserve only to fill gaps in the premium supplies, whose rates swap between shifts.", "hint": "Local supplier priorities and shared reserve backpressure must work together.", "par": 5, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 1, "y": 1, "id": "feed", "dir": 3, "lane": 1, "res": "S2" }, { "x": -1, "y": 2, "id": "feed", "dir": 0, "lane": 2, "res": "S3" }, { "x": 1, "y": -2, "id": "hub", "dir": 0, "lane": 0 }, { "x": 2, "y": 2, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1110", "value": 2, "values": [4, -2, 6] }, { "pattern": "110", "value": 3, "values": [7, -3, 5] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 15, "1": 45 }, "rule": "sq" }, { "pattern": "1", "quota": 60, "allowed": [0, 2], "minimum": { "0": 20, "2": 40 }, "rule": "cube" }], "footprint": 11, "minTotal": 120, "revision": 3, "regimes": [{ "name": "Shift change", "sources": ["1", "110", "1110"], "customers": [{ "minimum": { "0": 20, "1": 40 } }, { "minimum": { "0": 15, "2": 45 } }] }] }, { "index": 5, "name": "Reserve-to-production fleet", "brief": "D1 needs 60 unchanged pieces including every S1 shipment. D2 must turn all unused S2 stock into sixth powers. The supply priority changes with the next shift; each processor accepts one piece per two ticks.", "hint": "Preserve priority deliveries while redirecting the reserve into parallel finishing lines.", "par": 8, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -2, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 1, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": -5, "y": -1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1110", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [4, -2, 6, 9] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 45, "1": 15 } }, { "pattern": "1", "quota": 45, "allowed": [1], "rule": "sixth" }], "footprint": 16, "minTotal": 105, "revision": 3, "cycle": 2, "regimes": [{ "name": "Full premium supply", "sources": ["1", "1"], "customers": [{ "minimum": { "0": 60 } }, { "quota": 60 }], "minTotal": 120 }] }, { "index": 6, "name": "Cooling allocation", "brief": "Keep the square line saturated, then share all remaining pieces equally between the cube and reciprocal lines. The cooling upgrade changes the common processor cycle from three ticks to two.", "hint": "Use backpressure to determine the primary flow, then balance whatever remains.", "par": 5, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 3, "id": "hub", "dir": 0, "lane": 1 }, { "x": -2, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0], "rule": "sq" }, { "pattern": "1", "quota": 20, "allowed": [0], "rule": "cube" }, { "pattern": "1", "quota": 20, "allowed": [0], "rule": "inv" }], "footprint": 9, "minTotal": 60, "revision": 3, "cycle": 3, "regimes": [{ "name": "Cooling restored", "cycle": 2, "customers": [{ "quota": 30 }, { "quota": 15 }, { "quota": 15 }] }] }, { "index": 7, "name": "Flexible product cascade", "brief": "Saturate customers in order: squares, cubes, then reciprocals. Their demand changes independently; certify the same network in all three regimes without wasting any numbered freight.", "hint": "Route unused freight to the next service instead of fixing a branching ratio.", "par": 5, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 0, "y": 3, "id": "hub", "dir": 0, "lane": 1 }, { "x": -2, "y": 1, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "100", "quota": 20, "allowed": [0], "rule": "sq" }, { "pattern": "1000", "quota": 15, "allowed": [0], "rule": "cube" }, { "pattern": "1", "quota": 25, "allowed": [0], "rule": "inv" }], "footprint": 9, "minTotal": 60, "revision": 3, "regimes": [{ "name": "First customer busy", "customers": [{ "pattern": "110", "quota": 40 }, { "pattern": "100000", "quota": 10 }, { "quota": 10 }] }, { "name": "Second customer busy", "customers": [{ "pattern": "100000", "quota": 10 }, { "pattern": "110", "quota": 40 }, { "quota": 10 }] }] }, { "index": 8, "name": "Adaptive reserve bottleneck", "brief": "Saturate the square customer using S1 only. The reciprocal customer must absorb all remaining S1 freight, every S2 shipment and only the missing quantity from S3. Demand varies across three regimes.", "hint": "Combine a variable surplus with a preferred intermittent source and a last-resort reserve.", "par": 4, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 3, "y": 0, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 3, "y": 2, "id": "feed", "dir": 3, "lane": 2, "res": "S3" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 5, "y": 1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1000", "value": 2, "values": [4, 6, -3] }, { "pattern": "1", "value": 3, "values": [8, 2, -5] }], "customers": [{ "pattern": "10", "quota": 30, "allowed": [0], "rule": "sq" }, { "pattern": "1", "quota": 60, "allowed": [0, 1, 2], "minimum": { "0": 30, "1": 15, "2": 15 }, "rule": "inv" }], "footprint": 12, "minTotal": 90, "revision": 3, "regimes": [{ "name": "Reduced demand", "customers": [{ "pattern": "100", "quota": 20 }, { "minimum": { "0": 40, "1": 15, "2": 5 } }], "minTotal": 80 }, { "name": "Peak demand", "customers": [{ "pattern": "110", "quota": 40 }, { "minimum": { "0": 20, "1": 15, "2": 25 } }], "minTotal": 100 }] }, { "index": 9, "name": "Crossed finishing galleries", "brief": "Two independent supplies must cross protected ground. Process each into two different finished products, retain their origins and deliver each shipment within seven ticks.", "hint": "Plan independent short routes through the protected district before the finishing operations.", "par": 7, "terminals": [{ "x": -6, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -6, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 7, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 5, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "x": 0, "y": 7, "id": "hub", "dir": 0, "lane": 2 }, { "x": -3, "y": 5, "id": "hub", "dir": 0, "lane": 3 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [3, -5, 4, 8] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0], "rule": "sq", "deadline": 7 }, { "pattern": "1", "quota": 30, "allowed": [0], "rule": "cube", "deadline": 7 }, { "pattern": "1", "quota": 30, "allowed": [1], "rule": "inv", "deadline": 7 }, { "pattern": "1", "quota": 30, "allowed": [1], "rule": "invSq", "deadline": 7 }], "footprint": 17, "minTotal": 120, "bounds": [-6, -6, 7, 7], "walls": [[-2, -2, 2, 2]], "revision": 3 }, { "index": 10, "name": "Express two-speed plant", "brief": "Deliver 40 sixth-power pieces within ten ticks of emission and 20 unchanged pieces without a deadline. Processors accept one item every three ticks. The industrial floor is open.", "hint": "Keep the expensive finishing fleet at full load and minimize the time spent transporting the urgent output.", "par": 6, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 15, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 15, "y": -1, "id": "hub", "dir": 0, "lane": 1 }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }], "customers": [{ "pattern": "1", "quota": 40, "allowed": [0], "rule": "sixth", "deadline": 10 }, { "pattern": "1", "quota": 20, "allowed": [0] }], "footprint": 28, "minTotal": 60, "revision": 3, "cycle": 3 }, { "index": 11, "name": "Adaptive underground refinery", "brief": "Prioritize premium supply and carry the combined trunk under protected ground. Saturate the square press; divide surplus between sixth powers and reciprocals. Certify the same refinery after a cooling upgrade.", "hint": "Arbitrate before tunnelling, divert unused freight and finish the two remaining products.", "par": 7, "terminals": [{ "x": -3, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": -2, "y": -1, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 12, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 10, "y": 4, "id": "hub", "dir": 0, "lane": 1 }, { "x": 9, "y": 2, "id": "hub", "dir": 0, "lane": 2 }], "sources": [{ "pattern": "1110", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "1", "value": 2, "values": [4, 6, 8, 10] }], "customers": [{ "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "sq" }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "sixth" }, { "pattern": "1", "quota": 20, "allowed": [0, 1], "minimum": { "0": 15 }, "rule": "inv" }], "footprint": 14, "minTotal": 60, "bounds": [-4, -3, 17, 5], "walls": [[0, -3, 8, 5]], "revision": 3, "cycle": 3, "regimes": [{ "name": "Cooling restored", "cycle": 2, "customers": [{ "quota": 30, "minimum": { "0": 15 } }, { "quota": 15, "minimum": { "0": 15 } }, { "quota": 15, "minimum": { "0": 15 } }] }] }];
 
   // src/logistics6320-data.ts
-  var logistics6320Data = [{ "index": 4, "name": "Signed material sorting", "brief": "S1 delivers an irregular mixture of positive and negative numbered pieces. Square every positive piece for D1 and cube every negative piece for D2. S2 supplies zeros for inspection only; deliver all 60 S1 pieces per window.", "hint": "The routing decision depends on the original piece, not on its place in the sequence. A sign comparison can control a Switch.", "par": 5, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 6, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "id": "feed", "x": 0, "y": -3, "dir": 1, "lane": 1, "res": "S2" }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, -5, 7, 9, 8, -4, -1, 6, -2] }, { "pattern": "1", "value": 2, "values": [0] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0], "rule": "sq", "grade": "positive" }, { "pattern": "1", "quota": 30, "allowed": [0], "rule": "cube", "grade": "negative" }], "footprint": 24, "minTotal": 60, "revision": 3, "regimes": [{ "name": "New material mix", "sourceValues": [[-7, 2, 4, 8, -9, -3, -5, 6, -1, 3], [0]] }] }, { "index": 6, "name": "Burst consolidation", "brief": "Process every shipment from two suppliers into squares on one full-rate customer line. Both suppliers deliver 30 pieces in a burst, then stop for 30 ticks. In the next shift the bursts alternate. Preserve both origins at 30 each; deliver every piece within 35 ticks of emission.", "hint": "Average throughput is not peak throughput. Store freight when both suppliers are active, then drain the reserve while they are idle.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -2, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "111111111111111111111111111111000000000000000000000000000000", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "111111111111111111111111111111000000000000000000000000000000", "value": 2, "values": [4, -2, 6, 9] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 30, "1": 30 }, "rule": "sq", "deadline": 35 }], "footprint": 6, "minTotal": 60, "revision": 3, "regimes": [{ "name": "Staggered deliveries", "sources": ["111111111111111111111111111111000000000000000000000000000000", "000000000000000000000000000000111111111111111111111111111111"] }] }];
+  var logistics6320Data = [{ "index": 4, "name": "Signed material sorting", "brief": "S1 delivers an irregular mixture of positive and negative numbered pieces. Square every positive piece for D1 and cube every negative piece for D2. S2 supplies zeros for inspection only; deliver all 60 S1 pieces per window.", "hint": "The routing decision depends on the original piece, not on its place in the sequence. A sign comparison can control a Switch.", "par": 5, "terminals": [{ "x": -2, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 6, "y": 0, "id": "hub", "dir": 0, "lane": 0 }, { "x": 4, "y": 2, "id": "hub", "dir": 0, "lane": 1 }, { "id": "feed", "x": 0, "y": -3, "dir": 1, "lane": 1, "res": "S2" }], "sources": [{ "pattern": "1", "value": 1, "values": [2, -3, -5, 7, 9, 8, -4, -1, 6, -2] }, { "pattern": "1", "value": 2, "values": [0] }], "customers": [{ "pattern": "1", "quota": 30, "allowed": [0], "rule": "sq", "grade": "positive" }, { "pattern": "1", "quota": 30, "allowed": [0], "rule": "cube", "grade": "negative" }], "footprint": 24, "minTotal": 60, "revision": 3, "lead": "Inspect the unprocessed shipment. Its original sign, not its sequence position, determines the destination.", "regimes": [{ "name": "New material mix", "sourceValues": [[-7, 2, 4, 8, -9, -3, -5, 6, -1, 3], [0]] }] }, { "index": 6, "name": "Burst consolidation", "brief": "Process every shipment from two suppliers into squares on one full-rate customer line. Both suppliers deliver 30 pieces in a burst, then stop for 30 ticks. In the next shift the bursts alternate. Preserve both origins at 30 each; deliver every piece within 35 ticks of emission.", "hint": "Average throughput is not peak throughput. Store freight when both suppliers are active, then drain the reserve while they are idle.", "par": 3, "terminals": [{ "x": -1, "y": 0, "id": "feed", "dir": 0, "lane": 0, "res": "S1" }, { "x": 0, "y": -2, "id": "feed", "dir": 1, "lane": 1, "res": "S2" }, { "x": 2, "y": 0, "id": "hub", "dir": 0, "lane": 0 }], "sources": [{ "pattern": "111111111111111111111111111111000000000000000000000000000000", "value": 1, "values": [2, -3, 5, 7, -4, 9, 11] }, { "pattern": "111111111111111111111111111111000000000000000000000000000000", "value": 2, "values": [4, -2, 6, 9] }], "customers": [{ "pattern": "1", "quota": 60, "allowed": [0, 1], "minimum": { "0": 30, "1": 30 }, "rule": "sq", "deadline": 35 }], "footprint": 6, "minTotal": 60, "revision": 3, "lead": "The two supplies can arrive simultaneously at twice the downstream service rate. Compare peak storage demand and maximum shipment age.", "regimes": [{ "name": "Staggered deliveries", "sources": ["111111111111111111111111111111000000000000000000000000000000", "000000000000000000000000000000111111111111111111111111111111"] }] }];
 
   // src/logistics.ts
   var logisticsFamilies = ["Flow & timing", "Supply & sorting", "Storage & demand", "Underground works"];
@@ -1209,17 +1209,17 @@
       "Add a multiple of X to (" + str(reference(shift4)[0]) + ")^" + power + ".",
       "Multiply an upper shear of " + str(reference(a2)[0]) + " by a lower shear of " + str(reference(b2)[0]) + ", then raise to power " + power + "."
     ][d];
-    const target = reference(design)[0];
+    const target2 = reference(design)[0];
     return {
       d,
       recipe: design,
       name: "Export " + (i3 + 1),
-      goal: str(target),
+      goal: str(target2),
       hint,
-      target,
+      target: target2,
       par: design.split(" ").length,
       count: 20,
-      test: (v3) => eq(v3, target)
+      test: (v3) => eq(v3, target2)
     };
   }
   var districts = ["Foundry", "Refinery", "Observatory", "Mill", "Assembly", "Clockworks", "Dynamics"];
@@ -1232,7 +1232,7 @@
         const isStream = d === 5;
         const count = isStream ? 12 : 8 + Math.floor(branch2.length / 5) * 2;
         const expected = reference(recipe, isStream ? count + 2 : 1).slice(0, count);
-        const target = expected[0];
+        const target2 = expected[0];
         const desc = expected.slice(0, 4).map(str).join(", ") + " \u2026";
         branch2.push({
           name: name2,
@@ -1241,10 +1241,10 @@
           d,
           count,
           par: recipe.split(" ").length,
-          goal: goal2 ?? (isStream ? desc : str(target)),
-          target: isStream || goal2 ? void 0 : target,
+          goal: goal2 ?? (isStream ? desc : str(target2)),
+          target: isStream || goal2 ? void 0 : target2,
           stream: isStream ? expected : void 0,
-          test: test2 ?? ((v3) => eq(v3, target))
+          test: test2 ?? ((v3) => eq(v3, target2))
         });
       }
       if (branch2.length !== 24) throw Error("Missing orders " + d);
@@ -1363,9 +1363,9 @@
   var industrialOrders = industrialProjects.map((p4, i3) => {
     const quotas = p4.departments.flatMap((g2) => g2.recipes.map(() => timedQuota(g2.rate)));
     const lanes2 = p4.departments.flatMap((g2) => g2.recipes.map((recipe, j) => {
-      const target = reference(recipe)[0];
+      const target2 = reference(recipe)[0];
       const hint = "Look for a shared intermediate in " + g2.name + ". Feed its downstream operations from a common stream.";
-      return { name: g2.name + " \xB7 " + String.fromCharCode(65 + j), d: g2.domain, recipe, lead: hint, hint, target, goal: str(target), test: (v3) => eq(v3, target), par: 0, count: timedQuota(g2.rate) };
+      return { name: g2.name + " \xB7 " + String.fromCharCode(65 + j), d: g2.domain, recipe, lead: hint, hint, target: target2, goal: str(target2), test: (v3) => eq(v3, target2), par: 0, count: timedQuota(g2.rate) };
     }));
     return calibrateIndustry({
       name: p4.name,
@@ -3958,7 +3958,7 @@
   var C = 2;
   var P = 3;
   var M3 = 4;
-  var addOrder = (d, name2, goal2, brief, rangeText, lead, hint, xs, ys, target, outputs, reference2, admit, expected) => order2({ d, name: name2, goal: goal2, brief, range: rangeText, lead, hint, xs, ys, target, outputs, reference: reference2, admit, expected });
+  var addOrder = (d, name2, goal2, brief, rangeText, lead, hint, xs, ys, target2, outputs, reference2, admit, expected) => order2({ d, name: name2, goal: goal2, brief, range: rangeText, lead, hint, xs, ys, target: target2, outputs, reference: reference2, admit, expected });
   addOrder(R, "Harmonic workshop", "2qr / (q + r)", "Send the harmonic mean of the two positive rational inputs.", "Both inputs are positive rational numbers.", "Average the reciprocals rather than the values.", "Invert q and r, add, invert again, then multiply by 2.", positive, positive, [div2(mul3(two2, mul3(x2, y2)), add3(x2, y2))], void 0, [mul3(two2, inv2(add3(inv2(x2), inv2(y2))))]);
   addOrder(R, "Newton workshop", "(q + 2/q) / 2", "Perform one Newton step for the positive square root of 2.", "q is strictly positive.", "Newton applies the tangent to t\xB2 \u2212 2.", "Divide 2 by q. Add q, divide the sum by 2.", positive, void 0, [div2(add3(x2, div2(two2, x2)), two2)]);
   var floor = quo2(mul3(x2, c12), c12);
@@ -4512,8 +4512,8 @@
     }
     const lanes2 = design.shipments.map(([name2, recipe, lead, goal2]) => {
       const stream2 = d === 5 ? reference(recipe, count + 2).slice(0, count) : void 0;
-      const target = stream2 ? void 0 : v(recipe);
-      return { d, name: name2, recipe, lead, hint: lead, stream: stream2, target, count, par, goal: goal2 ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)), test: (a2) => eq(a2, stream2?.[0] ?? target) };
+      const target2 = stream2 ? void 0 : v(recipe);
+      return { d, name: name2, recipe, lead, hint: lead, stream: stream2, target: target2, count, par, goal: goal2 ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target2)), test: (a2) => eq(a2, stream2?.[0] ?? target2) };
     });
     return lanes2.length === 1 ? { ...lanes2[0], name: design.name } : { ...lanes2[0], name: design.name, goal: lanes2.length + " distinct simultaneous shipments", lanes: lanes2, target: void 0, stream: void 0, recipe: void 0 };
   }
@@ -4650,12 +4650,12 @@
     const rr = (name2, description, r3, lead, check2, other) => rule(name2, description, r3, lead, check2, other);
     switch (d) {
       case 0: {
-        const x3 = 17 + 4 * j, y3 = 26 + 6 * j, X = n(x3), Y = n(y3), q5 = 11 + 2 * j, r3 = 5 + j, N4 = q5 * (37 + 8 * j) + r3, target = n(N4);
+        const x3 = 17 + 4 * j, y3 = 26 + 6 * j, X = n(x3), Y = n(y3), q5 = 11 + 2 * j, r3 = 5 + j, N4 = q5 * (37 + 8 * j) + r3, target2 = n(N4);
         switch (t4) {
           case 0:
             return rr("Bounded Diophantine freight", "" + (x3 + 2) + "A + " + (x3 + 3) + "B = 1; |A| \u2264 " + (x3 + 3) + "; A > 0", n(x3 + 2), "Back-substitute the Euclidean algorithm.", (a3, b3) => positive2(a3) && int2(b3) && integerValue(a3) <= BigInt(x3 + 3) && eq(add(mul(num(x3 + 2), a3), mul(num(x3 + 3), b3)), num(1)), n(-(x3 + 1)));
           case 1:
-            return jobs("Packet header", ["Packed payload", target, "A block count and a remainder encode the word."], ["Block count", quo3(target, n(q5)), "Divide the common payload."], ["Checksum", mod4(target, n(q5)), "Take the remainder."]);
+            return jobs("Packet header", ["Packed payload", target2, "A block count and a remainder encode the word."], ["Block count", quo3(target2, n(q5)), "Divide the common payload."], ["Checksum", mod4(target2, n(q5)), "Take the remainder."]);
           case 2: {
             const m3 = 2 * k + 1, nn = 2 * k + 3, scale2 = k + 1, aa = m3 * scale2, bb = nn * scale2;
             return rr("GCD\u2013LCM pair", "gcd(A,B)=" + scale2 + "; lcm(A,B)=" + m3 * nn * scale2 + "; A+B=" + (aa + bb) + "; 0<A<B", n(aa), "Remove the common divisor before factoring.", (a3, b3) => positive2(a3) && positive2(b3) && cmp3(a3, b3) && gcd3(integerValue(a3), integerValue(b3)) === BigInt(scale2) && integerValue(a3) * integerValue(b3) === BigInt(m3 * nn * scale2 * scale2) && same(add(a3, b3), n(aa + bb)), n(bb));
@@ -5420,7 +5420,7 @@
     }
     const count = 10;
     const stream2 = d === 5 ? reference(recipe, count + 1).slice(0, count) : void 0;
-    const target = stream2 || rule3 ? void 0 : reference(recipe)[0];
+    const target2 = stream2 || rule3 ? void 0 : reference(recipe)[0];
     const par = cost(recipe) + (rule3?.otherRecipe ? cost(rule3.otherRecipe) : 0);
     return {
       name: name2,
@@ -5430,13 +5430,13 @@
       par,
       count,
       stream: stream2,
-      target,
+      target: target2,
       hint: lead,
       difficulty: size(par),
-      goal: rule3?.goal ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)),
+      goal: rule3?.goal ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target2)),
       paired: !!rule3?.otherRecipe,
       otherRecipe: rule3?.otherRecipe,
-      test: rule3?.test ?? ((x3) => !!target && eq(x3, target))
+      test: rule3?.test ?? ((x3) => !!target2 && eq(x3, target2))
     };
   }
   function position(date) {
@@ -5595,12 +5595,12 @@
         return !zero(v3);
     }
   }
-  var exact = (name2, d, target, hint, par, count = 8) => ({
+  var exact = (name2, d, target2, hint, par, count = 8) => ({
     name: name2,
     d,
-    target,
-    goal: str(target),
-    test: (a2) => eq(a2, target),
+    target: target2,
+    goal: str(target2),
+    test: (a2) => eq(a2, target2),
     hint,
     par,
     count
@@ -6520,8 +6520,8 @@
   var foundries = designs3.map((design, d) => {
     const quotas = [];
     const products2 = design.products.map(([name2, formula, lead]) => {
-      const recipe = expand2(formula, design.formulas), target = reference(recipe)[0];
-      return { name: name2, d, goal: str(target), test: (v3) => eq(v3, target), target, recipe, lead, hint: lead, par: 0, count: 20 };
+      const recipe = expand2(formula, design.formulas), target2 = reference(recipe)[0];
+      return { name: name2, d, goal: str(target2), test: (v3) => eq(v3, target2), target: target2, recipe, lead, hint: lead, par: 0, count: 20 };
     });
     return foundrySizes.map((n5, stage) => {
       const previous = quotas.length;
@@ -6618,8 +6618,8 @@
   ];
   var products = (data, d) => data.map(([name2, recipe, formula, period, lead]) => {
     if (!period) {
-      const target = reference(recipe)[0];
-      return { name: name2, d, goal: str(target), target, recipe, lead, hint: lead, test: (v3) => eq(v3, target), par: 0, count: 20 };
+      const target2 = reference(recipe)[0];
+      return { name: name2, d, goal: str(target2), target: target2, recipe, lead, hint: lead, test: (v3) => eq(v3, target2), par: 0, count: 20 };
     }
     const terms2 = reference(recipe, period * 2);
     if (!terms2.slice(period).every((v3, i3) => eq(v3, terms2[i3]))) throw Error("Nonperiodic product: " + name2);
@@ -6774,8 +6774,8 @@
   for (const [d, world2] of plans.entries()) for (const [order5, name2, lead, ...recipes] of world2) {
     const index = d * 32 + order5 - 1, par = revisedPars[index] ?? 1, count = order5 <= 4 ? 8 : order5 <= 12 ? 10 : 12;
     const lanes2 = recipes.map((recipe, j) => {
-      const target = reference(recipe)[0];
-      return { name: recipes.length === 1 ? name2 : "Shipment " + (j + 1), d, goal: str(target), target, test: (a2) => eq(a2, target), hint: lead, lead, recipe, par, count };
+      const target2 = reference(recipe)[0];
+      return { name: recipes.length === 1 ? name2 : "Shipment " + (j + 1), d, goal: str(target2), target: target2, test: (a2) => eq(a2, target2), hint: lead, lead, recipe, par, count };
     });
     const first2 = lanes2[0];
     revised.set(index, calibrated(lanes2.length === 1 ? first2 : { ...first2, name: name2, goal: lanes2.length + " simultaneous shipments", target: void 0, recipe: void 0, lanes: lanes2 }, "rev" + index));
@@ -6941,8 +6941,8 @@
     for (const [d, world2] of previous.entries()) {
       const p4 = plants[d];
       const products2 = p4.products.map(([name2, formula, lead]) => {
-        const recipe = expand3(formula, p4.formulas), target = reference(recipe)[0];
-        return { name: name2, d, recipe, lead, hint: lead, target, goal: str(target), test: (v3) => eq(v3, target), par: 0, count: 20 };
+        const recipe = expand3(formula, p4.formulas), target2 = reference(recipe)[0];
+        return { name: name2, d, recipe, lead, hint: lead, target: target2, goal: str(target2), test: (v3) => eq(v3, target2), par: 0, count: 20 };
       });
       let priorQuotas = [];
       for (const [stage, old] of world2.entries()) {
@@ -7022,8 +7022,8 @@
   function lines(i3, name2, ...products2) {
     const d = Math.floor(i3 / 32), count = d === 5 ? 12 : i3 % 32 < 8 ? 8 : 12, par = campaign6213Pars[i3] ?? 1;
     const lanes2 = products2.map(([name3, recipe, lead, goal2]) => {
-      const stream2 = d === 5 ? reference(recipe, count + 4).slice(0, count) : void 0, target = stream2 ? void 0 : v2(recipe);
-      return { name: name3, d, recipe, lead, hint: lead, par, count, stream: stream2, target, goal: goal2 ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target)), test: (a2) => eq(a2, stream2?.[0] ?? target) };
+      const stream2 = d === 5 ? reference(recipe, count + 4).slice(0, count) : void 0, target2 = stream2 ? void 0 : v2(recipe);
+      return { name: name3, d, recipe, lead, hint: lead, par, count, stream: stream2, target: target2, goal: goal2 ?? (stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target2)), test: (a2) => eq(a2, stream2?.[0] ?? target2) };
     });
     campaign6213.set(i3, lanes2.length === 1 ? { ...lanes2[0], name: name2 } : { ...lanes2[0], name: name2, goal: lanes2.length + " distinct simultaneous shipments", lanes: lanes2, target: void 0, stream: void 0, recipe: void 0 });
   }
@@ -7118,7 +7118,7 @@
     const d = Math.floor(i3 / 32), count = d === 5 ? 12 : 8, par = foundationPars[i3] ?? 1;
     const lanes2 = products2.map(([name3, recipe, lead]) => {
       const stream2 = d === 5 ? reference(recipe, count + 2).slice(0, count) : void 0;
-      const target = stream2 ? void 0 : reference(recipe)[0];
+      const target2 = stream2 ? void 0 : reference(recipe)[0];
       return {
         name: name3,
         d,
@@ -7128,9 +7128,9 @@
         par,
         count,
         stream: stream2,
-        target,
-        goal: stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target),
-        test: (a2) => eq(a2, stream2?.[0] ?? target)
+        target: target2,
+        goal: stream2 ? stream2.slice(0, 4).map(str).join(", ") + " \u2026" : str(target2),
+        test: (a2) => eq(a2, stream2?.[0] ?? target2)
       };
     });
     return { ...lanes2[0], name: name2, goal: lanes2.length + " simultaneous shipments", lanes: lanes2, target: void 0, stream: void 0, recipe: void 0 };
@@ -7275,18 +7275,60 @@
     return { ...s2, plan: { ...s2.plan, tiles: void 0 } };
   }
 
+  // src/lab6321.ts
+  var target = (par, lead, hint) => ({ par, lead, hint });
+  var lab6321Targets = {
+    13: target(19, "Euclid can continue after the remainder first reaches zero if you preserve the last nonzero divisor.", "Start with a=m, b=n mod m. Select d=b when b>0, otherwise d=a. Replace (a,b) by (d,a mod d), three times. Deliver a. The divisor never vanishes."),
+    14: target(24, "The two reduced terms must share exactly the same nonzero divisor.", "Start with a=m, b=n mod m. Select d=a if b=0, otherwise d=b. Repeat (a,b) \u2190 (d,a mod d) three times. Divide both original inputs by the final a."),
+    17: target(58, "Count carries in base 2 and base 5 instead of calculating three separate factorial valuations.", "For p=2,5, a carry at place p^j occurs exactly when n mod p^j < k mod p^j. Sum these flags for 2,4,8,16,32 and for 5,25 separately. The smaller total is the number of trailing zeros."),
+    18: target(6, "One comparison determines both output positions.", "Compare n\u2264m once. Use that flag in two Selectors with opposite data order: one sends the smaller value, the other the larger."),
+    20: target(35, "The parity flag selects between two simple arithmetic outputs.", "In each stage, calculate n mod 2, 3n+1 and n div 2. A Selector chooses the first arithmetic result for odd n and the quotient otherwise. Chain four identical stages."),
+    21: target(23, "Use the least nonnegative solution of the stamp congruence, then check whether the other count is possible.", "Set a=(2n) mod 7 and b=(n\u22124a) div 7. A Comparator checks b\u22650. Select a+b when feasible, otherwise \u22121."),
+    22: target(35, "Only the largest power of two not exceeding n matters.", "Let P=1+[n\u22652]+2[n\u22654]+4[n\u22658]+8[n\u226516]+16[n\u226532]. Build the flags with Comparators. Output 2(n\u2212P)+1."),
+    25: target(41, "The middle digit cancels from the Kaprekar difference.", "Extract the three digits. Compare the first two once and use two Selectors to obtain their minimum and maximum. Incorporate the third digit with two more comparisons and selections. Multiply the overall max\u2212min by 99."),
+    26: target(34, "Use integer Newton iteration from a fixed upper bound, then make one exact correction.", "Start r=16. Four times, set r=(r+n div r) div 2. For 0\u2264n\u2264255 this r is floor(\u221An) or one larger. Subtract the flag [r\xB2>n]. Deliver the corrected root and n\u2212r\xB2."),
+    27: target(43, "The triangular numbers form a convex quadratic. Two linear upper estimates locate the diagonal to within one.", "Let u=(n+6) div 4 for n\u226424, otherwise u=(n+66) div 12. On this domain u is t or t+1, where t is the required diagonal. Set t=u\u2212[u(u+1)/2>n]. Then b=n\u2212t(t+1)/2, a=t\u2212b."),
+    33: target(14, "Use the residue class modulo nine, taking care of zero.", "Output 0 when n=0; otherwise output 1+((n\u22121) mod 9). Use a Tester and Selector for the exceptional case."),
+    39: target(28, "Select the divided value only when a whole block of factors of two can be removed.", "For d=16,4,2 in turn, compare n mod d with zero. Select n div d when the test succeeds, otherwise keep n. This also handles n=0."),
+    41: target(22, "Both inputs need the same decomposition. Consider alternating them through one arithmetic line.", "Use a regular Merger with synchronized feeds; do not use Priority merger. At each bit stage, split the combined stream into Remainder and Quotient by 2. Use a two-outlet Distributor on each bit stream to recover matching pairs, multiply the bits and pack the result."),
+    42: target(26, "The common bits account for precisely the overcount in n+m. Can the two decompositions share a line?", "Merge n,m in alternating order. Copy the combined stream and use a Distributor then Add on one branch to produce n+m. Decompose the other branch through shared quotient/remainder stages, distribute each bit pair, multiply and pack the AND. Subtract it from the sum."),
+    43: target(30, "A single binary decomposition line can process both inputs if their rows stay synchronized.", "Merge n,m in alternating order and extract bit streams with shared Quotient and Remainder by 2. Distribute each bit stream into matching pairs. A Comparator in \u2260 mode produces each XOR bit directly; pack the four bits."),
+    46: target(25, "Only a disagreement flag is needed at each position; the digits all have weight one.", "Use one interleaved quotient/remainder line for the two inputs. A Distributor separates the two bits at each position. Compare them with \u2260 and add the four flags."),
+    47: target(35, "A Gray digit is the inequality flag of adjacent binary digits.", "Keep the highest bit. For each lower position use a Comparator in \u2260 mode on that bit and its more significant neighbor. Repack the five bits."),
+    48: target(35, "Each incoming Gray digit toggles the previous decoded digit if it is one.", "Copy the top bit. Progress downward, using a Comparator in \u2260 mode on each Gray bit and the previous decoded bit. Repack the five decoded bits."),
+    50: target(23, "Weaving is the sum of two identical bit-spreading transformations, with one result shifted by one bit.", "Alternate n and m through a Merger. Extract each bit with shared quotient/remainder stages; assemble each separate word as b\u2080+4b\u2081+16b\u2082. Use a Distributor to separate the two spread words. Double the spread of n, then add the spread of m."),
+    51: target(13, "The two directed distances sum to twelve.", "Compute a=(n\u2212m) mod 12 and b=12\u2212a. Compare them and choose the smaller with a Selector."),
+    53: target(20, "The outer digit depends on whether the input has one, two or three digits.", "Let p=n div 10 and a=p div 10. Select a when a>0, otherwise p if p>0, otherwise n. Compare that digit with n mod 10."),
+    54: target(11, "Only two strict comparisons and a start-of-stream guard are needed.", "Let p=Lag(u), q=Lag(p). Multiply the flags [p>u] and [p>q]. Multiply by a stream of ones passed through two Lag machines to suppress the first two outputs."),
+    55: target(16, "Use the pairwise-difference form of variance.", "Let p=Lag(u) and q=Lag(p). Send (u\u2212p)\xB2+(p\u2212q)\xB2+(q\u2212u)\xB2. Lag starts at zero as required."),
+    58: target(29, "Look at where one binary digit is greater than its more significant neighbor.", "Count runs of ones in the five-bit word. Add the highest bit and use a Comparator in > mode on each lower bit and its more significant neighbor. Sum these four flags and the highest bit."),
+    65: target(22, "A carry across a bit boundary can be detected without simulating a ripple adder.", "The rule counts binary carries in n+m. Form S=n+m once. For d=2,4,8, a carry crosses that boundary exactly when S mod d < n mod d. Sum the three comparison flags.")
+  };
+  var cache2 = /* @__PURE__ */ new WeakMap();
+  function calibratedLab6321(slot2, m3) {
+    const t4 = lab6321Targets[slot2];
+    if (!m3.task || !t4) return m3;
+    if (t4.par >= m3.par) return m3;
+    let result = cache2.get(m3);
+    if (!result) {
+      result = { ...m3, par: t4.par, hint: t4.hint, task: { ...m3.task, par: t4.par, lead: t4.lead, hint: t4.hint } };
+      cache2.set(m3, result);
+    }
+    return result;
+  }
+
   // src/foundry-distinction639.ts
   var reference639 = { "24": { "compact": 208 }, "25": { "compact": 439 }, "26": { "compact": 1044 }, "27": { "compact": 794 }, "28": { "compact": 1151 }, "29": { "compact": 2010 }, "31": { "compact": 4044 }, "56": { "compact": 225 }, "57": { "compact": 283 }, "58": { "compact": 385 }, "59": { "compact": 771 }, "60": { "compact": 1233 }, "61": { "compact": 1737, "sources": 15 }, "62": { "compact": 2295 }, "63": { "compact": 4066 }, "88": { "compact": 79 }, "89": { "compact": 108 }, "90": { "compact": 144 }, "91": { "compact": 403 }, "92": { "compact": 583 }, "93": { "compact": 989 }, "94": { "compact": 1285 }, "95": { "compact": 1980 }, "120": { "compact": 96 }, "121": { "compact": 161 }, "122": { "compact": 319 }, "123": { "compact": 355 }, "124": { "compact": 730 }, "125": { "compact": 1225 }, "127": { "sources": 35 }, "152": { "compact": 106 }, "153": { "compact": 203 }, "154": { "compact": 264 }, "155": { "compact": 526 }, "156": { "compact": 806 }, "157": { "compact": 1321 }, "158": { "compact": 1836 }, "159": { "compact": 2980 }, "184": { "compact": 120 }, "185": { "compact": 194 }, "186": { "compact": 270 }, "187": { "compact": 353, "reserve": [25, 25, 25, 15, 25] }, "188": { "compact": 469, "reserve": [25, 25, 25, 25, 15, 25] }, "190": { "compact": 835 }, "191": { "compact": 1271 }, "216": { "compact": 91 }, "217": { "compact": 172 }, "218": { "compact": 336 }, "219": { "compact": 524 }, "220": { "compact": 793 }, "221": { "compact": 1237 }, "222": { "compact": 2214 }, "223": { "compact": 2626 } };
-  var cache2 = /* @__PURE__ */ new WeakMap();
+  var cache3 = /* @__PURE__ */ new WeakMap();
   var targets = /* @__PURE__ */ new WeakMap();
   var prior = /* @__PURE__ */ new WeakMap();
   function calibrated639(i3, m3) {
     const c6 = reference639[i3];
     if (!c6 || !m3.foundry || m3.foundry.pilot) return m3;
-    let next = cache2.get(m3);
+    let next = cache3.get(m3);
     if (!next) {
       next = { ...m3 };
-      cache2.set(m3, next);
+      cache3.set(m3, next);
       targets.set(next, c6);
       prior.set(next, m3);
     }
@@ -7301,15 +7343,15 @@
 
   // src/reference634.ts
   var reference634 = { "4": { "machines": 10 }, "24": { "machines": 19, "compact": 323, "sources": 3 }, "27": { "machines": 62, "compact": 1050 }, "28": { "machines": 70, "compact": 1203 }, "29": { "machines": 118, "sources": 16 }, "30": { "machines": 151, "compact": 3081, "sources": 24 }, "31": { "machines": 192, "sources": 27 }, "59": { "machines": 45, "compact": 881, "sources": 6 }, "60": { "machines": 77, "compact": 1337 }, "61": { "machines": 111, "sources": 17 }, "63": { "machines": 189, "compact": 4305, "sources": 24 }, "91": { "machines": 31, "sources": 5 }, "93": { "machines": 73, "compact": 1110 }, "94": { "machines": 84, "sources": 17 }, "95": { "machines": 114, "compact": 2126 }, "124": { "machines": 43, "sources": 10 }, "125": { "machines": 75, "compact": 1411 }, "126": { "machines": 110, "sources": 19 }, "158": { "machines": 103, "compact": 1973, "sources": 27 }, "187": { "machines": 37, "compact": 474 }, "188": { "machines": 39, "compact": 571 }, "189": { "machines": 52, "compact": 709 }, "190": { "machines": 70, "compact": 960 }, "219": { "machines": 44, "compact": 610 }, "220": { "machines": 55, "sources": 10 }, "221": { "machines": 75, "compact": 1343, "sources": 9 }, "222": { "machines": 122, "sources": 15 } };
-  var cache3 = /* @__PURE__ */ new WeakMap();
+  var cache4 = /* @__PURE__ */ new WeakMap();
   var targets2 = /* @__PURE__ */ new WeakMap();
   function calibrated634(i3, m3) {
     const c6 = reference634[i3];
     if (!c6) return m3;
-    let next = cache3.get(m3);
+    let next = cache4.get(m3);
     if (!next) {
       next = { ...m3, par: c6.machines, twoStar: Math.ceil(c6.machines * 1.25) };
-      cache3.set(m3, next);
+      cache4.set(m3, next);
       targets2.set(next, c6);
     }
     return next;
@@ -7320,15 +7362,15 @@
 
   // src/reference632.ts
   var reference632 = { "16": { "compact": 22, "machines": 14 }, "17": { "compact": 407 }, "18": { "compact": 547 }, "19": { "compact": 718 }, "21": { "compact": 1662 }, "22": { "compact": 1807 }, "23": { "compact": 2038 }, "48": { "compact": 19, "machines": 10, "sources": 2 }, "49": { "compact": 230 }, "50": { "compact": 305 }, "51": { "compact": 333 }, "52": { "compact": 439 }, "53": { "compact": 567 }, "54": { "compact": 676 }, "55": { "compact": 923 }, "68": { "machines": 8 }, "80": { "compact": 18 }, "81": { "compact": 414 }, "82": { "compact": 322 }, "83": { "compact": 330 }, "84": { "compact": 720 }, "85": { "compact": 952 }, "86": { "compact": 1489 }, "87": { "compact": 2724 }, "100": { "machines": 8 }, "111": { "machines": 13 }, "112": { "compact": 18, "sources": 2 }, "113": { "compact": 176 }, "114": { "compact": 202 }, "115": { "compact": 370 }, "116": { "compact": 722 }, "117": { "compact": 837 }, "118": { "compact": 1450 }, "119": { "compact": 1866 }, "144": { "compact": 24 }, "148": { "compact": 851 }, "149": { "compact": 1589 }, "150": { "compact": 2343 }, "151": { "compact": 2517 }, "194": { "machines": 2 }, "196": { "machines": 7 }, "200": { "machines": 9 }, "201": { "machines": 7 }, "205": { "machines": 7 }, "206": { "machines": 10 }, "207": { "machines": 18 }, "210": { "machines": 10 }, "211": { "machines": 10 }, "213": { "machines": 10 }, "214": { "machines": 10 } };
-  var cache4 = /* @__PURE__ */ new WeakMap();
+  var cache5 = /* @__PURE__ */ new WeakMap();
   var targets3 = /* @__PURE__ */ new WeakMap();
   function calibrated632(i3, m3) {
     const c6 = reference632[i3];
     if (!c6) return m3;
-    let next = cache4.get(m3);
+    let next = cache5.get(m3);
     if (!next) {
       next = { ...m3, ...c6.machines !== void 0 ? { par: c6.machines, twoStar: Math.ceil(c6.machines * 1.25) } : {} };
-      cache4.set(m3, next);
+      cache5.set(m3, next);
       targets3.set(next, c6);
     }
     return next;
@@ -7629,7 +7671,11 @@
   var activeOrderKey = (i3) => pilot6214.has(i3) ? pilot6214Key(i3) : campaign6213.has(i3) ? campaign6213Key(i3) : logistics6320Orders.has(i3) ? logistics6320Key(i3) : logistics6212Orders.has(i3) ? logistics6212Key(i3) : lab6210Orders.has(i3) ? lab6210Key(i3) : lab629Orders.has(i3) ? lab629Key(i3) : lab628Orders.has(i3) ? lab628Key(i3) : foundationCampaign.has(i3) ? foundationKey(i3) : campaign5.has(i3) ? campaign5Key(i3) : revised.has(i3) ? revisionKey(i3) : orderKey(i3);
   var preCapacityMission = (i3, base3) => calibrated634(i3, calibrated632(i3, pilot6214.get(i3) ?? campaign6213.get(i3) ?? logistics6320Orders.get(i3) ?? logistics6212Orders.get(i3) ?? lab6210Orders.get(i3) ?? lab629Orders.get(i3) ?? lab628Orders.get(i3) ?? foundationCampaign.get(i3) ?? campaign5.get(i3) ?? revised.get(i3) ?? base3));
   var preDistinctionMission = (i3, base3) => capacityPilot637(i3, preCapacityMission(i3, base3));
-  var activeMission = (i3, base3) => calibrated639(i3, preDistinctionMission(i3, base3));
+  var preLab6321Mission = (i3, base3) => calibrated639(i3, preDistinctionMission(i3, base3));
+  var activeMission = (i3, base3) => {
+    const m3 = preLab6321Mission(i3, base3);
+    return m3.task ? calibratedLab6321(labSlotNumber(i3), m3) : m3;
+  };
   function challengeMission(d, i3, ch) {
     const budget = campaign5Pars[i3]?.machines ?? 1, count = i3 % 32 < 8 ? 8 : 12;
     if (ch.paired || ch.test) {
@@ -7648,8 +7694,8 @@
       };
     }
     const lanes2 = ch.recipes.map((recipe, j) => {
-      const target = val(recipe);
-      return { name: ch.recipes.length === 1 ? ch.name : "Shipment " + (j + 1), d, recipe, target, goal: str(target), test: (a2) => eq(a2, target), hint: ch.lead, lead: ch.lead, par: budget, count };
+      const target2 = val(recipe);
+      return { name: ch.recipes.length === 1 ? ch.name : "Shipment " + (j + 1), d, recipe, target: target2, goal: str(target2), test: (a2) => eq(a2, target2), hint: ch.lead, lead: ch.lead, par: budget, count };
     });
     return lanes2.length === 1 ? lanes2[0] : { ...lanes2[0], name: ch.name, goal: lanes2.length + " distinct simultaneous shipments", target: void 0, recipe: void 0, lanes: lanes2 };
   }
@@ -7663,8 +7709,8 @@
   }
   var pilots = plants2.map((plant, d) => {
     const products2 = plant.products.map(([name2, recipe, lead]) => {
-      const target = val(recipe);
-      return { name: name2, d, recipe, lead, hint: lead, target, goal: str(target), test: (a2) => eq(a2, target), par: 0, count: 20 };
+      const target2 = val(recipe);
+      return { name: name2, d, recipe, lead, hint: lead, target: target2, goal: str(target2), test: (a2) => eq(a2, target2), par: 0, count: 20 };
     });
     const quota = [];
     return pilotSizes[d].map((size2, stage) => {
@@ -7698,7 +7744,7 @@
   }
 
   // src/scoring.ts
-  var scoreVersion = 52;
+  var scoreVersion = 53;
   function recordOf(s2) {
     if (!s2) return void 0;
     s2 = repriceWorkshop(s2);
@@ -7726,7 +7772,7 @@
   function campaignScores(store, key2) {
     const gradeMission = (i3, slot2, m3) => slot2 === activeOrderKey(i3) ? activeMission(i3, levels[i3]) : m3;
     const records2 = recordsFor(store, key2);
-    const grades2 = records2.map((best, i3) => rating(best, levels[i3]));
+    const grades2 = records2.map((best, i3) => rating(best, levels[i3].task && activeOrderKey(i3) === orderKey(i3) ? activeMission(i3, levels[i3]) : levels[i3]));
     for (const [i3, m3] of revised) {
       let best;
       try {
@@ -8137,16 +8183,16 @@
       if (visible && this.resumed) this.activate("automatic");
     }
     setActivity(value) {
-      const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
-      if (Math.abs(target - this.activity) < 0.025 && target !== 0) return;
-      if (target === this.activity) return;
-      this.activity = target;
+      const target2 = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+      if (Math.abs(target2 - this.activity) < 0.025 && target2 !== 0) return;
+      if (target2 === this.activity) return;
+      this.activity = target2;
       if (this.ctx && this.ambienceGain) this.ramp(this.ambienceGain.gain, this.activity, 0.21);
     }
-    ramp(param, target, tau = 0.06) {
+    ramp(param, target2, tau = 0.06) {
       const t4 = this.ctx.currentTime;
       param.cancelScheduledValues(t4);
-      param.setTargetAtTime(target, t4, tau);
+      param.setTargetAtTime(target2, t4, tau);
     }
     applyGains() {
       if (!this.ctx || !this.buses) return;
@@ -8565,9 +8611,9 @@
       for (const v3 of vertices.values()) {
         const n5 = v3.n;
         for (const d of v3.exit !== void 0 ? [v3.exit] : n5.activeExits ?? n5.exits) {
-          const target = n5.targets?.[d];
-          if (!target) continue;
-          const t4 = vertices.get(id3(target, d));
+          const target2 = n5.targets?.[d];
+          if (!target2) continue;
+          const t4 = vertices.get(id3(target2, d));
           if (t4) {
             v3.next.set(d, t4);
             t4.prev.push(v3);
@@ -9495,8 +9541,8 @@
     if (keys2.size !== cells.length || cells.length + targets4.length - oldHubs.length > constructionLimit)
       return;
     let last3 = oldHubs[oldHubs.length - 1];
-    for (const target of targets4.slice(oldHubs.length)) {
-      const preferred = automatic ? { x: last3.x, y: last3.y + spacing } : target;
+    for (const target2 of targets4.slice(oldHubs.length)) {
+      const preferred = automatic ? { x: last3.x, y: last3.y + spacing } : target2;
       let spot;
       const clear = (p4) => {
         for (let dx2 = -1; dx2 <= 1; dx2++)
@@ -9512,7 +9558,7 @@
             if (clear(p4)) spot = p4;
           }
       }
-      cells.push({ ...target, x: spot.x, y: spot.y });
+      cells.push({ ...target2, x: spot.x, y: spot.y });
       keys2.add(tileKey(spot));
       last3 = spot;
     }
@@ -9586,8 +9632,8 @@
       quotas.push(20, 20);
       for (const [pair2, n5] of g2.raised) quotas[pair2 * 2] = quotas[pair2 * 2 + 1] = n5;
       for (let j = 0; j < 2; j++) {
-        const recipe = growthRecipes[i3][j], target = reference(recipe)[0];
-        lanes2.push({ name: g2.titles[j], d: g2.domain, recipe, target, goal: str(target), test: (v3) => eq(v3, target), par: 0, count: 20, lead: g2.hint, hint: g2.hint });
+        const recipe = growthRecipes[i3][j], target2 = reference(recipe)[0];
+        lanes2.push({ name: g2.titles[j], d: g2.domain, recipe, target: target2, goal: str(target2), test: (v3) => eq(v3, target2), par: 0, count: 20, lead: g2.hint, hint: g2.hint });
       }
     }
     return calibrateIndustry({
@@ -10905,7 +10951,7 @@
       ["Look for a common factor of both ordered values.", "Compare the arrival cadence of S1 with one square processor\u2019s maximum throughput.", "Premium freight must never wait behind reserve freight; compare the two arrival schedules."][m3.logistics.workshop],
       m3.hint
     ];
-    if (m3.logistics?.revision === 3) return [freight6212Leads[m3.logistics.index] ?? m3.logistics.brief, m3.hint];
+    if (m3.logistics?.revision === 3) return [m3.logistics.lead ?? freight6212Leads[m3.logistics.index] ?? m3.logistics.brief, m3.hint];
     if (m3.logistics?.revision) return [freightLeads[m3.logistics.index] ?? m3.logistics.brief, m3.hint];
     if (m3.logistics) return [[
       "Original crates must be divided, not copied. Work backward from each customer\u2019s quota.",
@@ -11714,7 +11760,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.20";
+  var version = "6.3.21";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -11926,10 +11972,10 @@
     const current = mission.lanes?.[focusLane] ?? mission;
     const caption = mission.lanes ? "D" + (focusLane + 1) + " \xB7 " + current.name : current.name;
     const objective = current.stream ? streamDetails(current) : '<div class="output">' + goalHTML(current, true) + "</div>" + (current.cycle ? cycleDetails(current) : plot(current.target));
-    const target = id2 === -3 ? '<p class="target-line">Personal best \xB7 ' + (state.best === void 0 ? "Not set" : state.best + " machines") + "</p>" : mission.count ? '<p class="target-line">' + thresholds(mission) + "<br>Machines" + (mission.lanes ? " across all depots" : "") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "</p>" : "";
+    const target2 = id2 === -3 ? '<p class="target-line">Personal best \xB7 ' + (state.best === void 0 ? "Not set" : state.best + " machines") + "</p>" : mission.count ? '<p class="target-line">' + thresholds(mission) + "<br>Machines" + (mission.lanes ? " across all depots" : "") + (state.best !== void 0 ? " \xB7 Best " + state.best : "") + "</p>" : "";
     show(
       caption,
-      objective + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + "</p>" + btn("industrialReport", "Contract rules", "", "outline") : "") + target + masteryPanel() + (state.plan ? btn("bestFactory", (id2 === -3 ? "Restore best factory \xB7 " : mission.industrial && !timingCurrent(state.production, mission) ? "Previous best factory \xB7 " : "Best factory \xB7 ") + state.plan.cost, "", "outline") : "") + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, mission.logistics ? mission : current) + option(2, mission.logistics ? mission : current) + '<p class="lab-note">' + ([1, 2].some((t4) => !((purchases[hintKey()] ?? 0) & t4) && credits() < t4) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
+      objective + (mission.logistics ? "<p>" + esc(mission.logistics.brief) + "</p>" + btn("industrialReport", "Contract rules", "", "outline") : "") + target2 + masteryPanel() + (state.plan ? btn("bestFactory", (id2 === -3 ? "Restore best factory \xB7 " : mission.industrial && !timingCurrent(state.production, mission) ? "Previous best factory \xB7 " : "Best factory \xB7 ") + state.plan.cost, "", "outline") : "") + (mission.task?.brief ? "<p>" + esc(mission.task.brief) + '</p><p class="lab-note">' + esc(mission.task.range) + "</p>" : "") + (mission.task ? btn("batch", mission.task.box ? "Ask the box" : "Batch log", "", "outline") : "") + (mission.lanes ? btn("depots", "All depots", "", "outline") : "") + (priced() ? '<div class="row hint-head"><h3>Hints</h3>' + walletButton() + "</div>" + option(1, mission.logistics ? mission : current) + option(2, mission.logistics ? mission : current) + '<p class="lab-note">' + ([1, 2].some((t4) => !((purchases[hintKey()] ?? 0) & t4) && credits() < t4) ? "Earn more credits to unlock more hints. " : "") + "Choose either hint independently. Purchased hints stay unlocked for this order" + (mission.lanes ? ", including every depot" : "") + ". Your stars are unaffected.</p>" : "<p>" + esc(current.hint) + "</p>") + '<div class="actions">' + btn("help", "How to play", "", "outline") + btn("close", "Back to work", "", "primary") + "</div>"
     );
   }
   function offer(t4) {
@@ -13536,7 +13582,7 @@
       const envelope = tiles.length ? (maxX - minX + 1) * (maxY - minY + 1) : void 0;
       return "<small>" + p4.plan.cost + " machines \xB7 " + sourceCount(p4) + " sources \xB7 " + p4.footprint + " occupied tiles" + (envelope ? " \xB7 " + envelope + " tile envelope" : "") + "</small>";
     };
-    const card = (title2, value, target, earned, plan, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target + "</small><p>" + description + "</p>" + (plan ? metrics(plan) + btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
+    const card = (title2, value, target2, earned, plan, restore, description) => '<section class="engineering-card"><div class="row"><b>' + title2 + '</b><span class="engineering-medal ' + (earned ? "earned" : "") + '">' + (earned ? "\u2713 Earned" : "Not earned") + "</span></div><strong>" + value + "</strong><small>" + target2 + "</small><p>" + description + "</p>" + (plan ? metrics(plan) + btn(restore, "Restore this factory", "", "outline") : "") + "</section>";
     return "<h3>Engineering distinctions \xB7 " + Object.values(awards).filter(Boolean).length + " / " + (hasReserveTarget ? 3 : 2) + "</h3><p>Optional achievements, independent of stars. Every record must pass commissioning. Compare the trade-offs between independently archived layouts. The tile envelope is informational, not scored.</p>" + card("Compact", c6 ? c6.footprint + " tiles" : "\u2014", "Target \u2264 " + (goals?.compact ?? "\u2014") + " occupied tiles", awards.compact, c6, "restoreEngineeringCompact", "Reduce occupied tiles, including belts, crossings, tunnel endpoints and depots.") + card("Supply efficiency", s2 ? sourceCount(s2) + " sources" : "\u2014", "Target \u2264 " + (goals?.sources ?? "\u2014") + " raw sources", awards.supply, s2, "restoreEngineeringSupply", "Meet every quota with fewer physical raw generators.") + (hasReserveTarget ? card("Reserve capacity", r3 ? Math.round(100 * reserveScore(r3, mission)) + "% of reserve" : "\u2014", "Target \xB7 additional output at selected depots", awards.reserve, r3, "restoreEngineeringReserve", "Reach reserve quotas in every window without sacrificing any other customer.") + '<details class="benchmark-info"><summary>Reserve quotas by depot</summary>' + reserve.map((n5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + quotaRate(mission.industrial.quotas[i3]) + " \u2192 " + quotaRate(n5) + "/min</b></div>").join("") + "</details>" : "");
   }
   function recordsReport() {
@@ -13544,15 +13590,15 @@
       reportShell("records", '<div class="metric-cards"><div><small>Current machines</small><b>' + machineCount() + "</b></div><div><small>Personal best</small><b>" + (state.best ?? "\u2014") + "</b></div></div><p>" + (state.best === void 0 ? "Complete the order to set your first record." : "Your lowest successful machine count is kept when you edit or retry the order.") + '</p><div class="actions">' + (state.plan ? btn("bestFactory", "Restore best factory", "", "outline") : "") + (state.done ? btn("opt", "Retry for a better record", "", "outline") : "") + "</div>");
       return;
     }
-    const target = mission.count ? mission.par : void 0, best = state.best;
-    const gap3 = target === void 0 ? "" : best === void 0 ? "No verified machine record yet." : best < target ? "Personal record beats the reference by " + (target - best) + " machines." : best === target ? "Personal record matches the reference." : "Personal record: " + (best - target) + " above the three-star target.";
+    const target2 = mission.count ? mission.par : void 0, best = state.best;
+    const gap3 = target2 === void 0 ? "" : best === void 0 ? "No verified machine record yet." : best < target2 ? "Personal record beats the reference by " + (target2 - best) + " machines." : best === target2 ? "Personal record matches the reference." : "Personal record: " + (best - target2) + " above the three-star target.";
     const record = mission.industrial ? timingCurrent(state.production, mission) ? state.production : void 0 : state.production?.cadence === benchmarkCadence ? state.production : void 0;
     const archived = state.production && !record;
     const oldProtocol = !!(mission.industrial && record && record.commissionVersion !== commissionVersion);
     const compact2 = state.compactBest ?? savedLayout(state)?.length;
     const load = hasLoadReport() ? loadTrialRecord() : void 0;
     const benchmark = record ? '<section class="engineering-card"><b>' + (mission.industrial ? "Best commissioned throughput" : "Best benchmark \xB7 " + ["Unranked", "Bronze", "Silver", "Gold"][speedTier(record.counts)]) + "</b><strong>" + speedRate(minCount(record.counts)) + "/min</strong><small>Slowest depot \xB7 " + record.plan.cost + " machines \xB7 " + record.footprint + " tiles</small>" + (record.windows ? '<details class="benchmark-info"><summary>Archived validated windows</summary><p>' + testedWindows(record).length + " windows. Continued operation is not established by this archived record.</p>" + record.counts.map((n5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...testedWindows(record).map((w2) => w2[i3])) + " / " + mission.industrial.quotas[i3] + "</b></div>").join("") + (record.freightRegimes ?? []).map((r3) => "<h3>" + esc(r3.name) + "</h3>" + r3.windows[0].map((_, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...r3.windows.map((w2) => w2[i3])) + " / window</b></div>").join("")).join("") + "</details>" : "") + btn("restoreProductionAsk", "Restore this factory", "", "outline") + "</section>" : "";
-    reportShell("records", '<div class="metric-cards optimization-metrics"><div><small>Current</small><b>' + machineCount() + "</b></div><div><small>Best result</small><b>" + (best ?? "\u2014") + "</b></div><div><small>3-star reference</small><b>" + (target ?? "\u2014") + "</b></div></div>" + (target === void 0 ? "" : "<p>" + esc(gap3) + '</p><p class="lab-note">The reference is verified, not a proven minimum. A cheaper floor still has to pass the order.</p>') + '<div class="actions">' + (state.plan ? btn("bestFactory", archived ? "Restore previous best factory" : "Restore best factory", "", "outline") : "") + (mission.count && state.done ? btn("opt", "Retry for a better record", "", "outline") : "") + "</div>" + (benchmark || archived ? "<h3>Archived throughput</h3>" + benchmark + (oldProtocol ? '<p class="lab-note">Archived under the previous commissioning protocol. Re-test to verify the current floor.</p>' : "") + (archived ? '<p class="lab-note">Previous benchmark retained. Its conditions differ from the current test.</p>' + btn("restoreProductionAsk", "Restore previous benchmark", "", "outline") : "") : "") + (!mission.industrial && mission.count ? '<h3>Compactness</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, state.cells.filter(isFixed).length) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, state.cells.filter(isFixed).length) ? " \xB7 \u2713 Earned" : "") + "</div>" : "") + engineeringMarkup() + (load ? '<section class="engineering-card"><b>\u2713 ' + (retiredCapacityTrial(mission) ? "Archived capacity trial" : esc(loadTrialName(mission)) + " passed") + "</b><strong>" + load.plan.cost + " machines</strong><small>" + load.plan.tiles.length + ' tiles \xB7 archived layout</small><details class="benchmark-info"><summary>Archived lowest output per window</summary>' + load.windows.map((w2, j) => (loadScenarios(preCapacityRegime(mission), load.version)[j]?.industrial?.quotas ?? mission.industrial.quotas).map((q5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i3])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</section>" : "") + (supportsLoadTrial(mission) && !load ? "<h3>" + esc(loadTrialName(mission)) + "</h3><p>No qualified trial yet.</p>" + btn("loadTrial", "View trial", "", "outline") : "") + (mission.foundry && mission.foundry.stage > 0 && read(activeOrderKey(id2 - 1), void 0)?.plan ? btn("foundryRestore", "Previous checkpoint", "", "outline") : ""));
+    reportShell("records", '<div class="metric-cards optimization-metrics"><div><small>Current</small><b>' + machineCount() + "</b></div><div><small>Best result</small><b>" + (best ?? "\u2014") + "</b></div><div><small>3-star reference</small><b>" + (target2 ?? "\u2014") + "</b></div></div>" + (target2 === void 0 ? "" : "<p>" + esc(gap3) + '</p><p class="lab-note">The reference is verified, not a proven minimum. A cheaper floor still has to pass the order.</p>') + '<div class="actions">' + (state.plan ? btn("bestFactory", archived ? "Restore previous best factory" : "Restore best factory", "", "outline") : "") + (mission.count && state.done ? btn("opt", "Retry for a better record", "", "outline") : "") + "</div>" + (benchmark || archived ? "<h3>Archived throughput</h3>" + benchmark + (oldProtocol ? '<p class="lab-note">Archived under the previous commissioning protocol. Re-test to verify the current floor.</p>' : "") + (archived ? '<p class="lab-note">Previous benchmark retained. Its conditions differ from the current test.</p>' + btn("restoreProductionAsk", "Restore previous benchmark", "", "outline") : "") : "") + (!mission.industrial && mission.count ? '<h3>Compactness</h3><div class="output">Best verified footprint \xB7 ' + (compact2 ?? "\u2014") + " tiles<br>Compact target \xB7 \u2264 " + compactTarget(mission, state.cells.filter(isFixed).length) + " tiles" + (compact2 !== void 0 && compact2 <= compactTarget(mission, state.cells.filter(isFixed).length) ? " \xB7 \u2713 Earned" : "") + "</div>" : "") + engineeringMarkup() + (load ? '<section class="engineering-card"><b>\u2713 ' + (retiredCapacityTrial(mission) ? "Archived capacity trial" : esc(loadTrialName(mission)) + " passed") + "</b><strong>" + load.plan.cost + " machines</strong><small>" + load.plan.tiles.length + ' tiles \xB7 archived layout</small><details class="benchmark-info"><summary>Archived lowest output per window</summary>' + load.windows.map((w2, j) => (loadScenarios(preCapacityRegime(mission), load.version)[j]?.industrial?.quotas ?? mission.industrial.quotas).map((q5, i3) => '<div class="reading"><span>D' + (i3 + 1) + "</span><b>" + Math.min(...w2.map((row) => row[i3])) + " / " + q5 + "</b></div>").join("")).join("") + "</details>" + btn("restoreLoadAsk", "Restore load-tested factory", "", "outline") + "</section>" : "") + (supportsLoadTrial(mission) && !load ? "<h3>" + esc(loadTrialName(mission)) + "</h3><p>No qualified trial yet.</p>" + btn("loadTrial", "View trial", "", "outline") : "") + (mission.foundry && mission.foundry.stage > 0 && read(activeOrderKey(id2 - 1), void 0)?.plan ? btn("foundryRestore", "Previous checkpoint", "", "outline") : ""));
   }
   function engineeringPanel() {
     recordsReport();
