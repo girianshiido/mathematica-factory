@@ -1157,3 +1157,39 @@ context (not a browser FPS or iPhone battery benchmark). The new tests also
 cover a maximum-size 7,000-tile preview, 60 edits/undo/redo, actual text
 labels across six zoom transitions, and the unchanged 6,401-tile transport
 simulation. No simulation, contract, machine-score or save schema changes.
+
+### 6.3.24 — Interrupted-save recovery and safe PWA updates
+
+A mobile browser can suspend a page before an asynchronous IndexedDB
+transaction completes. On visibility loss, freeze or page hide, the game
+now attempts a small, synchronous local recovery journal for outstanding
+committed construction edits and their associated profile metadata. Ordinary
+successful saves do not create an additional journal. The journal captures
+the whole pending transaction, its acknowledged baseline and its in-flight
+intermediate state.
+
+On reopening, reconciliation occurs within one IndexedDB read/write
+transaction. The complete baseline or in-flight state must match before
+the journal is replayed; a fully saved transaction is simply acknowledged.
+A conflicting or malformed journal never replaces existing game records.
+Saved games → Review interrupted saves allows export of retained recovery
+data or an explicitly validated recovery copy when game metadata is
+available. Such a copy combines the interrupted changes with the remaining
+stored records and never replaces an existing profile. Retention and
+discard are explicit. A stale legacy store is not used if an opened
+primary database fails initialization, or if a recovery journal shows
+that the primary has been used.
+
+The Update button waits for outstanding saves before worker activation
+and again before reloading after activation. It does not reload during an
+unfinished construction stroke; a stalled save check returns control after
+eight seconds rather than discarding queued changes. Save now uses the same
+bounded wait. This does not change the standard backup or database schema.
+
+Recovery is best-effort: localStorage may be unavailable, full, or cleared;
+the journal has a 2,000,000-character limit and cannot protect against device
+loss or storage eviction. Keep periodic exported backups. Automated tests
+exercise all three transaction states, atomic abort/retry, quota and timeout,
+concurrent tabs, deletion, malformed records and stale legacy protection
+with a controllable IndexedDB test double. Physical iOS interruption testing
+remains outstanding.

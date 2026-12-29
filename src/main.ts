@@ -178,7 +178,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.23';
+const version = '6.3.24';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -205,7 +205,7 @@ function read<T>(id:string,def:T):T{
 function write(id:string,v:unknown){dataStore.setMany([[prefix+id,JSON.stringify(v)]]);}
 function refreshStorageStatus(){
   const warning=$('storeWarning');
-  warning.hidden=!(dataStore.error||dataStore.mode==='memory');
+  warning.hidden=!dataStore.warning;
   warning.textContent=dataStore.status;
   const label=document.getElementById('storageStatus');
   if(label)label.textContent=dataStore.status;
@@ -624,7 +624,9 @@ function title() {
 function saveList(){
   if(!home)save();
   show('Saved games',
-    '<p id="storageStatus">'+esc(dataStore.status)+'</p><p class="lab-note" id="storageInfo">'+
+    '<p id="storageStatus">'+esc(dataStore.status)+'</p>'+
+      (dataStore.recoveries.length?btn('recoveryReview','Review interrupted saves ('+dataStore.recoveries.length+')','','outline'):'')+
+      '<p class="lab-note" id="storageInfo">'+
       (dataStore.bytes/1048576).toFixed(2)+' MB of save data · stored locally</p><p>Export a backup to move your game to another device or keep an independent copy. Import never overwrites an existing game.</p>'+
     profiles.slice().sort((a,b)=>b.last-a.last).map(p=>
       '<section class="save-entry">'+btn('resume:'+p.key,
@@ -660,6 +662,58 @@ function downloadProfile(p:Profile){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
   toast('Backup exported');
+}
+// A conflicting recovery journal is never applied to the primary game.
+// Recovery copies combine interrupted changes and current stored records.
+function recoveryCandidates(){
+  const candidates:{file:number;key:string;name:string}[]=[];
+  dataStore.recoveries.forEach((file,i)=>{
+    const rows=file.journal?.rows;if(!rows)return;
+    const index=rows.find(r=>r[0]===indexKey);
+    let interrupted:Profile[]=[];
+    try{const value=JSON.parse(index?.[3]??index?.[1]??'[]');if(Array.isArray(value))interrupted=value;}catch{}
+    const keys=new Set(rows.filter(r=>r[3]!==null).map(r=>r[0].match(/^(mf:1:|mf:save:[a-z0-9]+:)/)?.[0]).filter((k):k is string=>!!k));
+    for(const key of keys){
+      const p=interrupted.find(p=>p?.key===key)??profiles.find(p=>p.key===key);
+      if(p&&typeof p.name==='string')candidates.push({file:i,key,name:p.name});
+    }
+  });
+  return candidates;
+}
+function reviewRecovery(){
+  const candidates=recoveryCandidates();
+  show('Interrupted saves',
+    '<p>Some interrupted writes conflict with the current saved data or could not be read. They have not overwritten your games.</p>'+
+    '<p class="lab-note">A recovery copy uses the interrupted changes and the remaining stored records. It is validated and imported as a separate game; it may differ from either original session.</p>'+
+    candidates.map(c=>btn('recoverCopy:'+c.file+':'+c.key,'Recover '+esc(c.name)+' as copy','','level')).join('')+
+    (!candidates.length?'<p>No complete game metadata is available for automatic reconstruction. The original recovery data can still be exported.</p>':'')+
+    '<div class="actions">'+btn('exportRecovery','Export recovery data','','outline')+btn('saves','Saved games','','primary')+'</div>'+
+    '<details><summary>Manage retained recovery data</summary><p>Discard a recovery record only after recovering or exporting it.</p>'+dataStore.recoveries.map((_,i)=>btn('discardRecovery:'+i,'Discard record '+(i+1),'','outline')).join('')+'</details>');
+}
+async function recoverCopy(fileIndex:number,key:string){
+  const file=dataStore.recoveries[fileIndex],candidate=recoveryCandidates().find(c=>c.file===fileIndex&&c.key===key);
+  if(!file?.journal||!candidate)return;
+  const rows=file.journal.rows,index=rows.find(r=>r[0]===indexKey);
+  let interrupted:Profile[]=[];
+  try{const value=JSON.parse(index?.[3]??index?.[1]??'[]');if(Array.isArray(value))interrupted=value;}catch{}
+  const p=interrupted.find(p=>p?.key===key)??profiles.find(p=>p.key===key);
+  if(!p)return;
+  const records=new Map(dataStore.entries(key).map(([k,v])=>[k.slice(key.length),v]));
+  for(const [k,,,v] of rows){
+    if(!k.startsWith(key))continue;
+    if(v===null)records.delete(k.slice(key.length));else records.set(k.slice(key.length),v);
+  }
+  try{
+    const backup=parseBackup(serializeBackup(makeBackup(p,[...records])));
+    await copyProfile(backup,' (recovered)');
+  }catch(e){show('Recovery copy not imported','<p>'+esc((e as Error).message)+'</p><p>The interrupted data and original game have not changed.</p>'+btn('recoveryReview','Back to recovery','','outline'));}
+}
+function exportRecovery(){
+  const blob=new Blob([JSON.stringify(dataStore.recoveryExport())],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='mathematica-factory-recovery-'+todayISO()+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  toast('Recovery data exported');
 }
 let pendingImport:Backup|undefined;
 async function copyProfile(backup:Backup,suffix:string){
@@ -4378,6 +4432,19 @@ function settings() {
 }
 function dispatch(a: string) {
   if(expireDailyIfNeeded())return;
+  if(/^discardRecovery:\d+$/.test(a)){
+    const i=+a.split(':')[1];if(!dataStore.recoveries[i])return;
+    show('Discard recovery record?','<p>This permanently removes the retained interrupted data from this device. Your saved games remain unchanged.</p><div class="actions">'+btn('recoveryReview','Cancel','','outline')+btn('confirmDiscardRecovery:'+i,'Discard','','dark')+'</div>');return;
+  }
+  if(/^confirmDiscardRecovery:\d+$/.test(a)){
+    const i=+a.split(':')[1];
+    if(!dataStore.dismissRecovery(i)){toast('Recovery record changed · Reload to review');return;}
+    reviewRecovery();return;
+  }
+  if(a.startsWith('recoverCopy:')){
+    const match=/^recoverCopy:(\d+):(mf:1:|mf:save:[a-z0-9]+:)$/.exec(a);
+    if(match)void recoverCopy(+match[1],match[2]);return;
+  }
   if(a==='audioSettings'){audioSettings();return;}
   if(a.startsWith('musicTrack-')){
     if(!home){const choice=selectSong(musicReward,a.slice(11));if(choice){musicReward=choice;write('music',musicReward);soundscape.setFactoryTrack(choice.selected);soundscape.activate();}}
@@ -4578,7 +4645,8 @@ function dispatch(a: string) {
       mapOverride=undefined;write('minimap',mapMode);refreshMinimap();settings();return;
     case 'manual':
       save();
-      void dataStore.flush().then(ok=>toast(ok?'Workshop saved':'Not saved · Export a backup'));
+      dataStore.checkpoint();refreshStorageStatus();
+      void dataStore.flushWithin(8000).then(ok=>toast(ok?'Workshop saved':'Save not confirmed · Keep this page open or export a backup'));
       break;
     case 'exportCurrent':
       if(profile)downloadProfile(profile);
@@ -4594,6 +4662,10 @@ function dispatch(a: string) {
     case 'protectSaves':
       void navigator.storage?.persist?.().then(ok=>toast(ok?'Persistent storage granted':'Browser did not grant protection · Keep backups')).catch(()=>toast('Storage protection unavailable'));
       return;
+    case 'recoveryReview':
+      reviewRecovery();return;
+    case 'exportRecovery':
+      exportRecovery();return;
     case 'retryStorage':
       location.reload();
       break;
@@ -5027,7 +5099,7 @@ window.addEventListener('keydown', (e) => {
 let installPrompt: any,
   reg: ServiceWorkerRegistration | undefined,
   reloading = false,
-  checkingUpdate = false;
+  checkingUpdate = false, reloadPending=false,reloadChecking=false;
 type OfflineAudioStatus={type:'offline-audio';stored:number;total:number};
 let cachedAudio:OfflineAudioStatus|undefined,checkingAudio=false,downloadingAudio=false,audioCheckFailed=false;
 function renderOfflineAudio(){
@@ -5109,12 +5181,28 @@ function watch() {
     if (worker.state === 'installed' && navigator.serviceWorker.controller) ready();
   });
 }
+async function saveBeforeReload():Promise<boolean>{
+  if(gesture?.draft?.size){toast('Finish the current construction before updating');return false;}
+  save();dataStore.checkpoint();refreshStorageStatus();
+  const saved=await dataStore.flushWithin(8000);
+  if(!saved&&dataStore.dirty){toast('Save not confirmed · Keep this page open or export a backup');return false;}
+  if(dataStore.mode==='blocked'||dataStore.mode==='loading'){toast('Save database unavailable · Update not applied');return false;}
+  if(gesture?.draft?.size){toast('Finish the current construction before updating');return false;}
+  return true;
+}
+async function reloadWhenSaved(){
+  reloadPending=true;ready();
+  if(reloadChecking)return;
+  reloadChecking=true;
+  try{if(await saveBeforeReload()){location.reload();return;}}
+  finally{reloadChecking=false;reloading=false;}
+}
 async function updateApp() {
   if(checkingUpdate||reloading)return;
   checkingUpdate=true;
   try {
-    save();
-    if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
+    if(reloadPending){await reloadWhenSaved();return;}
+    if(!await saveBeforeReload())return;
     if (!reg) throw Error();
     if (!reg.waiting) await reg.update();
     const w = reg.installing;
@@ -5127,16 +5215,18 @@ async function updateApp() {
         };
         const timer=window.setTimeout(()=>finish(true),60000);
         w.addEventListener('statechange',check);
-        check(); // The worker may already have settled while registration updated.
+        check();
       });
     if (reg.waiting) {
-      save();
-      if(!await dataStore.flush()&&dataStore.dirty){toast('Export a backup before updating');return;}
+      if(!await saveBeforeReload())return;
       reloading = true;
       reg.waiting.postMessage('activate');
+      window.setTimeout(()=>{if(reloading&&!reloadPending){reloading=false;ready();toast('Update awaiting activation · Tap Update again');}},12000);
       toast('Applying update…');
-    } else toast('Up to date · v' + version);
+    } else if(reloadPending)await reloadWhenSaved();
+    else toast('Up to date · v' + version);
   } catch {
+    reloading=false;
     toast('Could not check for updates. Check your connection.');
   }finally{checkingUpdate=false;}
 }
@@ -5151,10 +5241,8 @@ if ('serviceWorker' in navigator) {
     })
     .catch(() => toast('Offline mode unavailable'));
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) location.reload();
-    else if (reg?.active && $('update').classList.contains('new')) {
-      save();
-      void dataStore.flush().then(ok=>{if(ok||!dataStore.dirty)location.reload();else toast('Export a backup before updating');});
+    if (reloading || reg?.active && $('update').classList.contains('new')) {
+      void reloadWhenSaved();
     }else{
       cachedAudio=undefined;
       void prepareOfflineAudio();
@@ -5201,13 +5289,14 @@ const startStorage=async()=>{
   try{idb=window.indexedDB;}catch{}
   await dataStore.open(idb,ls);
   if(dataStore.mode==='blocked'){
-    $('landing').innerHTML='<div class="title-actions"><p class="loading-saves">Your save database could not be opened. Existing saves have not been overwritten.</p>'+btn('retryStorage','Retry','','primary')+'</div>';
+    $('landing').innerHTML='<div class="title-actions"><p class="loading-saves">Your save database could not be opened. Existing saves have not been overwritten.</p>'+btn('retryStorage','Retry','','primary')+(dataStore.recoveries.length?btn('exportRecovery','Export recovery data','','outline'):'')+'</div>';
     return;
   }
   storageReady=true;
   scanProfiles();
   init();
   resize();
+  if(dataStore.recovered)toast('Interrupted save recovered');
 };
 void startStorage();
 resize();
@@ -5222,12 +5311,14 @@ window.visualViewport?.addEventListener('resize',checkViewport);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(checkViewport).observe(document.documentElement);
 window.onhashchange = ()=>{if(storageReady)init();};
 ($('backupInput') as HTMLInputElement).onchange=e=>{const el=e.currentTarget as HTMLInputElement,file=el.files?.[0];el.value='';if(file)void chooseBackup(file);};
-window.onpagehide = () => {soundscape.setVisible(false);save();};
+const checkpointSave=()=>{save();dataStore.checkpoint();refreshStorageStatus();};
+window.onpagehide = () => {soundscape.setVisible(false);checkpointSave();};
+document.addEventListener('freeze',checkpointSave);
 window.addEventListener('pageshow',()=>soundscape.setVisible(!document.hidden));
 window.addEventListener('focus',()=>soundscape.setVisible(!document.hidden));
 document.onvisibilitychange = () => {
   soundscape.setVisible(!document.hidden);
-  if (document.hidden) { heldPanKeys.clear(); save(); }
+  if (document.hidden) { heldPanKeys.clear(); checkpointSave(); }
   else reg?.update().catch(() => {});
 };
 let then = performance.now(),

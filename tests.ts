@@ -770,6 +770,8 @@ runCertificationTests();
 
 import { runStorageTests } from './storage-tests';
 void runStorageTests().catch(e=>{console.error(e);process.exitCode=1;});
+import {runRecoveryTests} from './recovery-tests';
+void runRecoveryTests().catch(e=>{console.error(e);process.exitCode=1;});
 
 import { runIndustrialTests } from './industrial-tests';
 runIndustrialTests();
