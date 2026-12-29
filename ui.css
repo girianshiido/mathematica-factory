@@ -2919,3 +2919,11 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 #order:not(.compact-hud) #extra > button { flex:0 0 auto; max-width:100%; min-width:0; white-space:normal; overflow-wrap:normal; }
 #order:not(.compact-hud) #extra > button[data-a="calendar"] { white-space:nowrap; }
 #order:not(.compact-hud) #extra > button[data-a="calendar"] svg { flex:none; }
+
+/* Score milestones are not separate optional engineering achievements. */
+.achievement-score-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.achievement-score-list button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;white-space:normal;min-width:0}
+.achievement-score-list button span{min-width:0;overflow-wrap:break-word}
+.achievement-score-list button b{flex:none;font-variant-numeric:tabular-nums}
+.mastery-challenge button{display:block;width:100%;margin-top:8px;white-space:normal}
+@media(max-width:480px){.achievement-score-list{grid-template-columns:1fr}}

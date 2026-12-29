@@ -27,10 +27,15 @@ export const achievements=[
 ] as const;
 export type AchievementLedger=Record<string,number>;
 const allBits=achievements.reduce((n,a)=>n|a.bit,0);
+export const engineeringAwardMask=(mask:number)=>mask&allBits&~3;
 export const awardCount=(mask:number)=>achievements.filter(a=>!!(mask&a.bit)).length;
 export function achievementTotals(ledger:AchievementLedger){
   const masks=Object.values(ledger);
   return {contracts:masks.length,total:masks.reduce((sum,m)=>sum+awardCount(m),0),counts:achievements.map(a=>masks.filter(m=>!!(m&a.bit)).length)};
+}
+export function engineeringAchievementTotals(ledger:AchievementLedger){
+  const masks=Object.values(ledger).map(engineeringAwardMask).filter(Boolean);
+  return {contracts:masks.length,total:masks.reduce((sum,m)=>sum+awardCount(m),0)};
 }
 let currentCatalogue:Map<string,{mission:Mission;index:number}>|undefined;
 const currentKeys=()=>currentCatalogue??=(new Map(levels.flatMap((m,i)=>visibleOrder(i)?[[activeOrderKey(i),{mission:activeMission(i,m),index:i}] as const]:[])));
@@ -104,10 +109,16 @@ export function validMasteryEvidence(m:Mission,key:string,e:MasteryEvidence,repl
       return cert.complete;
     }
     const counts=Array(m.lanes?.length??1).fill(0);
-    const f=new Factory(c,m,(ok,_,lane)=>{if(ok)counts[lane]++;},e.cadence,1,undefined,true);
+    let failed=false;
+    const f=new Factory(c,m,(ok,_,lane)=>{
+      if(!Number.isInteger(lane)||lane<0||lane>=counts.length){failed=true;return;}
+      if(ok)counts[lane]=Math.min(m.count,counts[lane]+1);
+      else if(m.stream||m.lanes?.[lane]?.stream)failed=true;
+      else counts[lane]=0; // the live depot also resets its delivery streak
+    },e.cadence,1,undefined,true);
     const limit=Math.max(500,c.length*4+m.count*120);
-    for(let i=0;i<limit&&counts.some(n=>n<m.count);i++)f.step();
-    return counts.every(n=>n>=m.count);
+    for(let i=0;i<limit&&!failed&&counts.some(n=>n<m.count);i++)f.step();
+    return !failed&&counts.every(n=>n>=m.count);
   }catch{return false;}
 }
 export function archiveMastery(m:Mission,s:Evidence,certified:boolean,key:string,cadence:number){

@@ -4,7 +4,7 @@ import {activeOrderKey,activeMission} from './src/campaign5';
 import {costOf,pack,unpack} from './src/plans';
 import {num} from './src/math';
 import {orderKey} from './src/contracts';
-import {achievements,achievementTotals,addAwards,completedAwards,directAward,recordedAwards,industrialAwards,migrateAchievements,validAchievementLedger,frontierKey,type AchievementLedger} from './src/achievements';
+import {achievements,achievementTotals,engineeringAchievementTotals,engineeringAwardMask,goldenStarTotal,addAwards,completedAwards,directAward,recordedAwards,industrialAwards,migrateAchievements,validAchievementLedger,frontierKey,type AchievementLedger} from './src/achievements';
 import {masteryChallenges,masterySatisfied} from './src/mastery';
 import {growthOrders,growthSlot,recordMilestone} from './src/growth';
 import {growthPlant} from './build-growth';
@@ -29,6 +29,9 @@ export function runAchievementTests(){
   assert.equal(addAwards(ledger,current,1),1);assert.equal(addAwards(ledger,current,1),0);
   assert.equal(addAwards(ledger,current,7),6);assert.equal(addAwards(ledger,other,3),3);
   assert.deepEqual(achievementTotals(ledger),{contracts:2,total:5,counts:[2,2,1,0,0,0,0]});
+  assert.deepEqual(engineeringAchievementTotals(ledger),{contracts:1,total:1});
+  assert.equal(engineeringAwardMask(3),0);assert.equal(engineeringAwardMask(127),124);
+  assert.equal(goldenStarTotal(ledger),2,'Separate presentation does not change gold rewards');
   assert(validAchievementLedger(ledger));assert(!validAchievementLedger({...ledger,map0:64}));assert(!validAchievementLedger({...ledger,map0:128}));
   const special=masteryChallenges.find(c=>c.rule==='only-ones')!;
   const src=(res:string):Cell=>({id:'src',res,x:0,y:0,dir:0});

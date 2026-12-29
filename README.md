@@ -1099,3 +1099,37 @@ the date-fixed daily challenge budgets stay unchanged. Fixed Logistics Lab
 contracts 5 and 7 also use first-tier hints specific to their revised rules.
 The offline generator and packed, certified layouts are test-only, never
 included in the application bundle.
+
+### 6.3.22 — Mathematical mastery and meaningful achievements
+
+Three new optional mastery challenges extend the existing catalogue to ten,
+covering every campaign domain and Input Lab:
+
+- Two sequence contracts require explicit constructions without cumulative
+  state (Counter remains permitted).
+- One function contract requires the requested derivative streams without
+  Derivative or Integral, including operations concealed in advanced
+  processors.
+
+The extra constraints appear only after a contract is first completed. Its
+normal goal, machine-score threshold, progression and research rules remain
+unchanged. All ten mastery constraints have physically simulated witness
+factories; the three additions need no research-paid machines. The two
+sequence alternatives were also tested over 64 terms per depot at all three
+source cadences. Their budgets are achievable bounds, not asserted minima.
+Mastery replay now enforces consecutive correct shipments, as live depots
+do; disordered streams cannot establish a mastery certificate.
+
+The completion dialog prioritizes the current factory's result, saved best
+and reference, and explicitly identifies saved-best stars on a slower
+replay. Score milestones are grouped separately in Achievements instead
+of generating redundant achievement notifications. The same permanent
+achievement bits, earned progress, golden-star music entitlements and
+ordinary records are preserved.
+
+Mastery has its own archived layout, now restorable from the mastered
+order's details or Factory report → Records. Restoring it uses the standard
+undoable floor replacement and starts a fresh batch without replacing the
+unrestricted best. Qualifying archived factories in existing saves receive
+the new optional distinction after verification. Save/backup schema remains
+unchanged. No additional reward currency or mandatory contract is added.
