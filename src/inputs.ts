@@ -149,7 +149,7 @@ const tasks: Task[] = [
     par: 29,
     pair: true,
     euclid: true,
-    hint: '1 ≤ m ≤ n ≤ 12. Start with (a,b) = (m, n mod m). For each next stage, build d = b + a × Tester(b, 0). Make zero with 1 − 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.',
+    hint: '1 ≤ m ≤ n ≤ 12. Start with (a,b) = (m, n mod m). For each next stage, build d = b + a × Comparator[=](b, 0). Make zero with 1 − 1. Send (d, a mod d) to the next stage. Two such stages and one final d suffice. When b is zero, d keeps the answer safe.',
     outputs: ['Greatest common divisor'],
     evaluate: (x, y) => [gcd(x, y)],
   },

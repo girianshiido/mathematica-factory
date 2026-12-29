@@ -2927,3 +2927,10 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 .achievement-score-list button b{flex:none;font-variant-numeric:tabular-nums}
 .mastery-challenge button{display:block;width:100%;margin-top:8px;white-space:normal}
 @media(max-width:480px){.achievement-score-list{grid-template-columns:1fr}}
+
+/* A single comparator, with an explicit relation picker. */
+.comparison-modes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;}
+.comparison-modes button {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;min-height:60px;text-align:left;white-space:normal;padding:8px 10px;gap:4px;}
+.comparison-modes button b {font-family:Mono,monospace;font-size:1.04rem;}
+.comparison-modes button small {font-size:.77rem;line-height:1.25;overflow-wrap:break-word;}
+.comparison-modes button[aria-pressed="true"] {border-color:#168472;box-shadow:inset 0 0 0 1px #168472;background:#e1f3eb;}

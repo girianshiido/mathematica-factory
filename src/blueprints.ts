@@ -2,7 +2,7 @@ import {processorProblem} from './processors';
 import { technologyAllowed, machineTechnology, type Research, type TechnologyMode } from './research';
 import { catalog, resources, filters, type Cell } from './game';
 import { constructionLimit, type Point } from './floor';
-import { controlIds, controlUnlocked, modeCount } from './control';
+import { controlIds, controlUnlocked, modeCount, isComparison, comparisonMode, comparisonUnlocked } from './control';
 import { cloneCells, pack, unpack, type SavedPlan } from './plans';
 
 export const blueprintLimit=100;
@@ -66,6 +66,8 @@ export function blueprintRestriction(cells:Cell[],p:BuildPermissions):string|und
     if(catalog[c.id][3]>p.domain)return catalog[c.id][0]+' is locked in this domain.';
     if(machineTechnology(c.id)){
       if(!technologyAllowed(c.id,p.research??[],p.technologyMode??'research',p.wins))return catalog[c.id][0]+' needs '+machineTechnology(c.id)!.title+' licence or research (or is unavailable in this challenge).';
+    }else if(isComparison(c.id)){
+      if(!comparisonUnlocked(comparisonMode(c),p.wins,p.allControl))return 'This Comparator mode needs an engineering licence.';
     }else if(!controlUnlocked(c.id,p.wins,p.allControl))return catalog[c.id][0]+' needs an engineering licence.';
     const config=processorProblem(c,p.domain);if(config)return config;
     if(c.id==='lag'&&!p.history)return 'Lag is unavailable for this order.';

@@ -67,7 +67,7 @@ const easy: Task[] = [
     18,
     'Keep summing the decimal digits of n until one digit remains. Zero stays zero.',
     'Digit sums preserve one residue class modulo 9.',
-    'Use 1 + ((n − 1) mod 9) for positive inputs. Subtract 9 × Tester(n,0) to fix zero.',
+    'Use 1 + ((n − 1) mod 9) for positive inputs. Subtract 9 × Comparator[=](n,0) to fix zero.',
     (x) => {
       while (x > 9) x = [...String(x)].reduce((s, d) => s + Number(d), 0);
       return [x];
@@ -81,7 +81,7 @@ const easy: Task[] = [
     38,
     'Count the factors of 2 in n, including multiplicity. For example, 40 gives 3.',
     'Count the successive powers of 2 that divide n.',
-    'Sum Tester(n mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.',
+    'Sum Comparator[=](n mod d, 0) for d = 2, 4, 8, 16, 32. Split the stream of divisors before doubling each one.',
     (x) => [valuation(x)],
     one([1, 3, 8, 32, 48]),
   ),
@@ -149,7 +149,7 @@ const easy: Task[] = [
     48,
     'Strip every factor of two from n. Send 0 for n = 0.',
     'Remove factors of 16, 4 and 2 in descending order when possible.',
-    'For d = 16, 4, 2 use n div (1 + (d − 1) × Tester(n mod d,0)). Chain the stages.',
+    'For d = 16, 4, 2 use n div (1 + (d − 1) × Comparator[=](n mod d,0)). Chain the stages.',
     (x) => {
       while (x && x % 2 === 0) x /= 2;
       return [x];
@@ -312,7 +312,7 @@ const others: Task[] = [
     10,
     'Pay n with the fewest coins of values 1, 3 and 4. Unlimited supplies.',
     'For 6, two threes beat a four and two ones. Which totals cannot be paid with the theoretical minimum?',
-    'Start from (n + 3) div 4. Add Tester(n,2) for the single exception.',
+    'Start from (n + 3) div 4. Add Comparator[=](n,2) for the single exception.',
     (x) => {
       const dp = [0];
       for (let i = 1; i <= x; i++)
@@ -328,7 +328,7 @@ const others: Task[] = [
     26,
     'Send 1 if the decimal writing of n is a palindrome, otherwise 0. No leading zeros.',
     'The matching test depends on the number of digits.',
-    'Let p = n div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise n. Switch with Tester flags.',
+    'Let p = n div 10 and a = p div 10. Compare the units digit with a when a > 0, otherwise p when p > 0, otherwise n. Switch with equality flags.',
     (x) => [Number(String(x) === String(x).split('').reverse().join(''))],
     one([0, 7, 10, 11, 101, 110, 999]),
   ),
@@ -437,7 +437,7 @@ box(
   single(3, 6, 12, 16, 24, 40),
   38,
   'All odd inputs produce zero.',
-  'Count the powers 2,4,8,16,32 dividing n. Use Tester on each remainder.',
+  'Count the powers 2,4,8,16,32 dividing n. Use Comparator in = mode on each remainder.',
   (x) => [valuation(x)],
 );
 box(
@@ -483,7 +483,7 @@ box(
   single(1, 8, 10, 18, 25, 30),
   24,
   'Some composites pass and some fail. Look for repeated prime factors.',
-  'The answer is 1 for square-free integers. Multiply the remainders modulo 4, 9 and 25. Subtract Tester(product,0) from 1.',
+  'The answer is 1 for square-free integers. Multiply the remainders modulo 4, 9 and 25. Subtract Comparator[=](product,0) from 1.',
   (x) => [Number(![4, 9, 25].some((d) => x % d === 0))],
 );
 box(

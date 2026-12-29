@@ -9,7 +9,17 @@ export const controlGroups = [
 ] as const;
 export const controlIds: readonly string[] = [...controlGroups.flatMap(g => [...g.ids]),...technologyMachines];
 export const statefulIds = ['sum','lag','delta','rec','register','buffer','delay','counter','merger','distributor','priorityMerger','overflow','multiplexer','pipeline'];
-export const comparisons = ['=', '≠', '<', '≤', '>', '≥'];
+export const comparisons = ['=', '≠', '<', '≤', '>', '≥'] as const;
+export const comparisonNames = ['Equal', 'Not equal', 'Less than', 'Less than or equal', 'Greater than', 'Greater than or equal'] as const;
+// Both saved IDs remain valid: the original equality device always ignores
+// its mode field. New equality builds use that ID, preserving legacy plans.
+export const isComparison = (id: string) => id==='test'||id==='compare';
+export const comparisonMode = (c: {id:string;mode?:number}) => c.id==='test'?0:c.mode??0;
+export const comparisonChoice = (mode:number) => mode===0?{id:'test',mode:0}:{id:'compare',mode};
+export const comparisonUnlocked = (mode:number,wins:number,unrestricted:boolean) =>
+  Number.isInteger(mode)&&mode>=0&&mode<comparisons.length&&(mode===0||controlUnlocked('compare',wins,unrestricted));
+export const visibleControlIds = (ids:readonly string[]) => ids.filter(id=>id!=='compare');
+
 export const capacities = [4, 8, 16, 32];
 export const delays = [1, 2, 4, 8];
 export const modeCount = (id: string) => id==='belt'?4: id==='dual'?dualModes.length:id==='pipeline'?pipelineModes.length:id==='constant'?constantModes.length:id === 'compare' ? comparisons.length : id === 'buffer' ? capacities.length : id === 'delay' ? delays.length : undefined;

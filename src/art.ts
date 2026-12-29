@@ -120,7 +120,7 @@ function block(n: Cell & {activeExits?:readonly number[]}, hot = false, error = 
   }
   const hub = id === 'hub',
     src = id === 'src' || id === 'feed',
-    logic = ['filter', 'sum', 'split', ...controlIds].includes(id);
+    logic = ['filter', 'sum', 'split', 'test', ...controlIds].includes(id);
   const [base, dark, hi] = hub
     ? ['#ffc63d', '#d28228', '#ffea84']
     : id === 'feed'

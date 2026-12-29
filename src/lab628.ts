@@ -38,7 +38,7 @@ export const lab628Tasks=new Map<number,Task>([
     cases:[[1,12],[5,8],[7,11],[11,12],[3,7],[7,12]],outputs:['Modular inverse'],
     brief:'Recover the unique positive modular inverse U of a modulo m. The modulus changes with every row. All inputs are coprime; divisions must remain safe after Euclid terminates.',
     lead:'Track the coefficient of a in the Euclidean remainder sequence. When a remainder equals 1, its coefficient is a modular inverse.',
-    hint:'Start with r₀=m,r₁=a and coefficients s₀=0,s₁=1. Use q=r₀ div d and r₂=r₀ mod d, where d=r₁+Tester(r₁,0). Set s₂=s₀−q·s₁ and iterate three times. Multiply each coefficient by Tester(its remainder,1), add the four selected terms and reduce modulo m.',
+    hint:'Start with r₀=m,r₁=a and coefficients s₀=0,s₁=1. Use q=r₀ div d and r₂=r₀ mod d, where d=r₁+Comparator[=](r₁,0). Set s₂=s₀−q·s₁ and iterate three times. Multiply each coefficient by Comparator[=](its remainder,1), add the four selected terms and reduce modulo m.',
     evaluate:(x,y)=>[seq(1,y-1).find(u=>x*u%y===1)!],
   }),
   make(44,{
@@ -63,7 +63,7 @@ export const lab628Tasks=new Map<number,Task>([
   mystery(61,grid(0,3,0,5),'0 ≤ r < 4; 0 ≤ s < 6.',[[0,0],[1,1],[3,5],[2,3],[0,4],[3,0]],
     (x,y)=>[seq(0,11).find(n=>n%4===x&&n%6===y)??-1],
     'Look for two periodic clocks that cannot always show the requested readings simultaneously.',
-    'Find the least nonnegative n satisfying n mod 4=r and n mod 6=s, or −1 if impossible. Let d=r−s, k=(d div 2) mod 3. Then n=r+4k whenever d is even. Gate n+1 by Tester(d mod 2,0), then subtract 1.',true,false,['r','s']),
+    'Find the least nonnegative n satisfying n mod 4=r and n mod 6=s, or −1 if impossible. Let d=r−s, k=(d div 2) mod 3. Then n=r+4k whenever d is even. Gate n+1 by Comparator[=](d mod 2,0), then subtract 1.',true,false,['r','s']),
   mystery(63,grid(0,6,0,7),'0 ≤ n ≤ 6; 0 ≤ k ≤ 7.',[[0,0],[2,3],[3,2],[4,4],[5,5],[6,7]],
     (x,y)=>[Number(BigInt(x)**BigInt(y)%7n)],
     'The second input controls repeated multiplication. Identical outputs recur in cycles.',
@@ -83,7 +83,7 @@ export const lab628Tasks=new Map<number,Task>([
   mystery(69,grid(0,2),'0 ≤ u ≤ 2.',[[0,1,0,2,0,1],[2,2,1,2,1,0]],
     (x,_y,h)=>[h.filter(r=>r.input[0]===x).length],
     'Repeated symbols affect the result even when other symbols have appeared in between.',
-    'Create three one-hot gates Tester(u,0), Tester(u,1), Tester(u,2). Accumulate each flag separately. Multiply each running count by its current flag, then sum the three products.',false,true),
+    'Create three one-hot gates Comparator[=](u,0), Comparator[=](u,1), Comparator[=](u,2). Accumulate each flag separately. Multiply each running count by its current flag, then sum the three products.',false,true),
   make(110,{
     name:'Packet evaluator',goal:'(a,b,c,t) → (at² + bt + c) mod 5',history:true,domain:grid(-5,5),range:'−5 ≤ u ≤ 5. Each packet contains four consecutive items.',
     outputs:['Polynomial residue'],

@@ -1193,3 +1193,20 @@ exercise all three transaction states, atomic abort/retry, quota and timeout,
 concurrent tabs, deletion, malformed records and stale legacy protection
 with a controllable IndexedDB test double. Physical iOS interruption testing
 remains outstanding.
+
+### 6.3.25 — Unified Comparator
+
+The machine library offers a single Comparator in Common machines. It
+starts in exact equality mode; the five other relations unlock after four
+campaign wins (or immediately in unrestricted modes, including Input Lab).
+The inspector displays the active relation and a direct six-choice picker.
+All relations produce a Boolean integer. Equality and inequality support
+all objects; ordered comparisons still require rational scalars.
+
+Both historical tile IDs remain supported, with identical appearance and
+equality processing. Equality uses the original Tester ID internally;
+selecting a different relation changes the ID and mode without changing
+the tile's position, orientation or operand order. Existing saved plans,
+records, research and machine counts are preserved. Blueprint permissions
+check the selected relation rather than the historical ID. Hints and licence
+labels use the unified name.

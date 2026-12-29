@@ -901,3 +901,6 @@ runDistinction639Tests();
 
 import {runInspection6391Tests} from './inspection6391-tests';
 runInspection6391Tests();
+
+import {runComparison6325Tests} from './comparison6325-tests';
+runComparison6325Tests();

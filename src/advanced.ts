@@ -90,7 +90,7 @@ export const advanced: Challenge[] = [
     outputs: ['Prime indicator'],
     brief: 'Send 1 precisely when n has exactly two positive divisors. Send 0 otherwise.',
     lead: 'A composite number has a prime divisor at most its square root. How many primes can matter here?',
-    hint: 'Multiply the four remainders of n modulo 2, 3, 5 and 7. Subtract Tester(product, 0) from 1. No input is itself one of those four primes.',
+    hint: 'Multiply the four remainders of n modulo 2, 3, 5 and 7. Subtract Comparator[=](product, 0) from 1. No input is itself one of those four primes.',
     evaluate: (x) => [Number(!range(2, x - 1).some((d) => x % d === 0))],
   },
   {
@@ -161,7 +161,7 @@ export const advanced: Challenge[] = [
     brief:
       'Send the nearest integer to n/m. If two integers are equally close, choose the even one. For example, −2.5 gives −2.',
     lead: 'Separate the integer part and the remainder. Exactly halfway, the parity of the integer part matters.',
-    hint: 'Use q = n div m and t = 2 × (n mod m). Form u = q + (t div m). Subtract Tester(t,m) × (u mod 2) from u.',
+    hint: 'Use q = n div m and t = 2 × (n mod m). Form u = q + (t div m). Subtract Comparator[=](t,m) × (u mod 2) from u.',
     evaluate: (x, y) => {
       const a = x / y,
         l = Math.floor(a);

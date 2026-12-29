@@ -5,7 +5,7 @@ import {logistics6320List, logistics6212List, logisticsRevisionOrders, logistics
 import { budgets } from './budgets';
 import {calibrated} from './optimization';
 import { industrialOrders, industrialFloor } from './industrial';
-import { capacities, delays, compare, flag, counterValue } from './control';
+import { capacities, delays, compare, isComparison, comparisonMode, flag, counterValue } from './control';
 import {lab628Tasks} from './lab628';
 import {object629Tasks} from './object629';
 import {lab6210Tasks} from './lab6210';
@@ -31,6 +31,7 @@ export const resources = (d: number) => [
   ...(d >= 4 ? ['I', 'E11', 'E12', 'E21', 'E22'] : []),
 ];
 // Display, mark, number of inputs, domain, instructions
+const comparisonEntry: [string, string, number, number, string] = ['Comparator', '=', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality and inequality work for all objects; ordered comparisons need rational scalars.'];
 export const catalog: Record<string, [string, string, number, number, string]> = {
   feed: ['Input', 'n', 0, 0, 'Input station. Sends one value per row.'],
   belt: ['Belt', '»', 1, 0, 'Drag a path. Tap a belt to choose which side can feed it.'],
@@ -60,14 +61,14 @@ export const catalog: Record<string, [string, string, number, number, string]> =
   constant: ['Constant Processor', 'x⋆c', 1, 0, 'One variable input; one built-in raw resource. Choose the operation, constant and operand order in the inspector. No free extra source.'],
   dual: ['Dual Processor', 'q/r', 2, 0, 'One or two inputs, two distinct outputs. Unary modes feed from behind. Binary modes: A enters top, B behind. First result exits forward, second clockwise. Connect both outlets.'],
   pipeline: ['Pipeline Processor', 'P²', 2, 0, 'Two machining slots execute the selected operation concurrently. Same processing latency, FIFO output, one item per tick maximum. Unary or binary configuration. Requires sustained supply to beat a standard machine.'],
-  compare: ['Comparator', '≤', 2, 0, 'Compare A and B. Output 1 if true, 0 otherwise. Equality works for all objects; order comparisons need rational scalars.'],
+  compare: comparisonEntry,
   multiplexer: ['Multiplexer', 'MUX', 3, 0, 'Facing right: A enters top, B left, C bottom. C=1 consumes A; C=0 consumes B. Only the selected object and C are consumed. Waits for the selected stream.'],
   selector: ['Selector', '?', 3, 0, 'Facing right: A enters from top, B from left, C from bottom. Consume all three; output A for C=1, B for C=0.'],
   switch: ['Switch', '↳', 2, 0, 'Facing right: data enters left, condition C enters top. Route data right if C=1, down if C=0. Unconnected selected exits block.'],
   buffer: ['Buffer', '▤', 1, 0, 'FIFO storage. Absorb bursts and release them in input order. Tap to set capacity.'],
   delay: ['Delay', '⌛', 1, 0, 'FIFO delay. Add a configurable number of ticks to each item without changing its value.'],
   counter: ['Counter', '#', 1, 0, 'Output 1, 2, 3… on successive input items. Restarts at zero when the factory resets.'],
-  test: ['Tester', '=', 2, 0, 'Compare A and B exactly. Output 1 if equal or 0 otherwise.'],
+  test: comparisonEntry,
   program: ['Program', 'ƒ', 1, 1, 'Run a chain of up to four unary operations. Tap to program.'],
   filter: ['Filter', '⋈', 1, 0, 'Pass only matching items. Tap to configure.'],
   div: ['Divide', '÷', 2, 1, 'Exact A / B. For matrices, A times the inverse of B.'],
@@ -767,8 +768,7 @@ export class Factory {
           v = seq.length < 2 ? num(seq.length) : add(mul(a, seq[1]), mul(b, seq[0]));
           seq.push(v);
           if (seq.length > 2) seq.shift();
-        } else if (n.id === 'test') v = num(eq(a, b) ? 1 : 0);
-        else if(n.id==='compare')v=compare(a,b,n.mode??0);
+        } else if (isComparison(n.id)) v = compare(a,b,comparisonMode(n));
         else if(n.id==='selector')v=flag(condition)?a:b;
         else if(n.id==='switch'){
           const side=flag(b)?n.dir:(n.dir+1)%4;
