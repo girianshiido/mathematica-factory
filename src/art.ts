@@ -286,7 +286,7 @@ export function icon(id: string, res = '2', dir = 0) {
 }
 // Draw small values directly on the moving pallet. If there are too
 // many digits, use a 2×2 motif until the player inspects the belt.
-function arrayChip(v: V, x: number, y: number, zoom: number) {
+function arrayAppearance(v: V,zoom:number) {
   const rows = v.k === 'm' ? 2 : 1;
   const fraction = v.v.some(([, d]) => d !== 1n);
   const cells = v.v.map(([n, d]) => [String(n).replace('-', '−'), String(d)]);
@@ -295,6 +295,10 @@ function arrayChip(v: V, x: number, y: number, zoom: number) {
   const full = size * zoom >= 8 && size >= 10;
   const rowHeight = full ? (fraction ? 29 : 21) : 14;
   const column = full ? Math.max(20, Math.ceil(digits * size * 0.62) + 5) : 14;
+  return {rows,cells,size,full,rowHeight,column};
+}
+function arrayChip(layout:ReturnType<typeof arrayAppearance>, x: number, y: number) {
+  const {rows,cells,size,full,rowHeight,column}=layout;
   const w = 2 * column + 25,
     h = rows * rowHeight + 10;
   c.save();
@@ -346,9 +350,8 @@ export function cargoLabel(v:V,zoom:number):CargoLabel {
   }
   return {kind:'badge',text:{f:'ƒ',m:'M',p:'P',c:'z',n:'Q',row:'Row',angle:'θ',rad:'z',sqrt:'√'}[v.k],width:47,size:19};
 }
-function chip(v: V, x: number, y: number, zoom: number) {
-  if(v.k==='m'||v.k==='row')return arrayChip(v,x,y,zoom);
-  const layout=cargoLabel(v,zoom),w=layout.width,h=layout.kind==='fraction'?48:34;
+function scalarChip(layout:CargoLabel,x:number,y:number) {
+  const w=layout.width,h=layout.kind==='fraction'?48:34;
   const top=y-5-h/2;
   rect(x-w/2,top+8,w,h+2,7,'#16222680');
   rect(x-w/2,top+2,w,h+3,7,'#c2bb9d',2.5);
@@ -361,11 +364,41 @@ function chip(v: V, x: number, y: number, zoom: number) {
     label(denominator,x,y-5+10,size,ink,w-8,'Mono');
   }else label(layout.text,x,y-4,layout.size,ink,w-5,'Mono');
 }
+// Cargo has its own bounded cache, so diverse Input Lab values cannot eject
+// frequently used machine sprites. Render one-off values as vectors; allocate
+// a canvas only when a visual label repeats. Keys encode the actual layout,
+// including zoom-dependent fraction/matrix detail (never quantize zoom).
+const cargoSprites=new Map<string,HTMLCanvasElement>();
+const seenCargo=new Set<string>();
+const cargoLimit=96;
+function chip(v:V,x:number,y:number,zoom:number,raster:boolean){
+  const array=v.k==='m'||v.k==='row';
+  const matrix=array?arrayAppearance(v,zoom):undefined;
+  const scalar=array?undefined:cargoLabel(v,zoom);
+  const draw=(x:number,y:number)=>matrix?arrayChip(matrix,x,y):scalarChip(scalar!,x,y);
+  if(!raster){draw(x,y);return;}
+  const key=matrix?JSON.stringify(matrix.full?['array',matrix.rows,matrix.cells,matrix.size,matrix.rowHeight,matrix.column]:['array-motif',matrix.rows]):JSON.stringify(scalar);
+  let image=cargoSprites.get(key);
+  if(image){cargoSprites.delete(key);cargoSprites.set(key,image);}
+  else if(seenCargo.has(key)){
+    image=document.createElement('canvas');image.width=image.height=240;
+    const prev=c;c=image.getContext('2d')!;
+    try{c.scale(2,2);c.translate(60,60);c.lineJoin='round';c.lineCap='round';draw(0,0);}
+    finally{c=prev;}
+    cargoSprites.set(key,image);
+    if(cargoSprites.size>cargoLimit)cargoSprites.delete(cargoSprites.keys().next().value!);
+  }else{
+    seenCargo.add(key);
+    if(seenCargo.size>cargoLimit*2)seenCargo.delete(seenCargo.values().next().value!);
+    draw(x,y);return;
+  }
+  c.drawImage(image,x-60,y-60,120,120);
+}
 export type Graphics='auto'|'full'|'economy';
 const spatial=new WeakMap<Factory,SpatialIndex<Node>>();
 const motionIndexes=new WeakMap<Factory,{moves:Factory['moves'];index:SpatialIndex<Factory['moves'][number]>}>();
 const sprites=new Map<string,HTMLCanvasElement>();
-export function clearArtCaches(){sprites.clear();}
+export function clearArtCaches(){sprites.clear();cargoSprites.clear();seenCargo.clear();}
 function sprite(key:string,draw:()=>void){
   let image=sprites.get(key);
   if(image){sprites.delete(key);sprites.set(key,image);}
@@ -415,30 +448,39 @@ export function paint(
     y0 = Math.floor(-cy / s) - 1,
     y1 = y0 + Math.ceil(H / s) + 3;
   const stride = s < 20 ? 5 * Math.ceil(8 / s) : 1;
-  if(stride>1){
+  if(stride===1){
+    // Retain the same deterministic floor texture, but use direct rectangular
+    // fills and batch the decorative dots/crosses rather than stroking each tile.
+    const detailed=s>42;
+    const crosses:number[]=[];
+    const dots:number[]=[];
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+      const h=Math.abs(Math.sin(39*x+97*y)*75237)%1,a=100*x-50,b=100*y-50;
+      if(h<.24){c.fillStyle='#ffffff25';c.fillRect(a,b,100,100);}
+      else if(h>.84){c.fillStyle='#57665706';c.fillRect(a,b,100,100);}
+      if(detailed){
+        crosses.push(a,b);
+        if(h>.925)for(let j=0;j<3;j++)dots.push(a+18+j*10,b+28-6*(j%2));
+      }
+    }
+    c.beginPath();
+    for(let x=x0;x<=x1;x++){c.moveTo(x*100-50,y0*100-50);c.lineTo(x*100-50,y1*100+50);}
+    for(let y=y0;y<=y1;y++){c.moveTo(x0*100-50,y*100-50);c.lineTo(x1*100+50,y*100-50);}
+    c.strokeStyle='#cbd0c8';c.lineWidth=1.2;c.stroke();
+    if(detailed){
+      c.beginPath();
+      for(let i=0;i<crosses.length;i+=2){const a=crosses[i],b=crosses[i+1];c.moveTo(a-4,b);c.lineTo(a+4,b);c.moveTo(a,b-4);c.lineTo(a,b+4);}
+      c.strokeStyle='#aab5ac';c.lineWidth=1.8;c.stroke();
+      c.beginPath();
+      for(let i=0;i<dots.length;i+=2)c.roundRect(dots[i],dots[i+1],4,4,2);
+      c.fillStyle='#c1c9be';c.fill();
+    }
+  }else{
     c.beginPath();
     for(let x=Math.floor(x0/stride)*stride;x<=x1;x+=stride){c.moveTo(x*100-50,y0*100-50);c.lineTo(x*100-50,y1*100+50);}
     for(let y=Math.floor(y0/stride)*stride;y<=y1;y+=stride){c.moveTo(x0*100-50,y*100-50);c.lineTo(x1*100+50,y*100-50);}
     c.strokeStyle='#cbd0c8';c.lineWidth=5;c.stroke();
-  } else for (let x = Math.floor(x0 / stride) * stride; x <= x1; x += stride)
-    for (let y = Math.floor(y0 / stride) * stride; y <= y1; y += stride) {
-      const h = Math.abs(Math.sin(39 * x + 97 * y) * 75237) % 1,
-        a = 100 * x - 50,
-        b = 100 * y - 50;
-      if (stride > 1) {
-        path([a, b + 100 * stride, a, b, a + 100 * stride, b], '#cbd0c8', 5);
-        continue;
-      }
-      if (h < 0.24) rect(a, b, 100, 100, 0, '#ffffff25');
-      else if (h > 0.84) rect(a, b, 100, 100, 0, '#57665706');
-      path([a, b + 100, a, b, a + 100, b], '#cbd0c8', 1.2);
-      if (s > 42) {
-        path([a - 4, b, a + 4, b], '#aab5ac', 1.8);
-        path([a, b - 4, a, b + 4], '#aab5ac', 1.8);
-        if (h > 0.925)
-          for (let j = 0; j < 3; j++) rect(a + 18 + j * 10, b + 28 - 6 * (j % 2), 4, 4, 2, '#c1c9be');
-      }
-    }
+  }
   // Restricted Logistics Lab sites: tint outside the boundary and
   // protected surface strips. Underground cargo still passes beneath them.
   const site=f.mission.logistics;
@@ -529,8 +571,8 @@ export function paint(
     else belt(n,n.inlets,(t*6.25)%1);
   });
   for (const m of visibleMoves(f,x0-1,x1+1,y0-1,y1+1))
-      chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100);
-  for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100, s / 100);
+      chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100,raster);
+  for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100, s / 100,raster);
   for (const n of nodes)
     if (n.id !== 'belt')
       here(n, () => {

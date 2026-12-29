@@ -1133,3 +1133,27 @@ undoable floor replacement and starts a fresh batch without replacing the
 unrestricted best. Qualifying archived factories in existing saves receive
 the new optional distinction after verification. Save/backup schema remains
 unchanged. No additional reward currency or mandatory contract is added.
+
+### 6.3.23 — Large-factory rendering and construction performance
+
+- Batch floor-grid strokes and decorations, retaining the existing workshop
+  texture at each zoom. Reuse bounded, high-resolution cargo sprites in
+  Auto/Economy mode only for repeated visual labels; one-off values remain
+  vector-rendered. Full graphics remains vector-rendered. Fraction and matrix
+  detail follows the exact zoom, not an approximate zoom bucket.
+- Index the copied/moved/deleted selection once and draw only tiles
+  intersecting the viewport, including translated previews. The actual
+  placement checks still cover the complete selection, even off-screen.
+- Keep reversible layout splices rather than entire floors in the 60-entry
+  undo/redo history. Machine traversal order and independent Program arrays
+  are preserved. Replacing an entire floor still supports undo.
+- Reuse the minimap image while the simulation and its camera are unchanged.
+  Rebuild or resize invalidates the appropriate cache.
+
+On a synthetic 375 × 667 viewport, 300 repeated visible pallets at 20 px per
+tile took 11,421 recorded Canvas method calls per warm frame before the
+change, versus 959 after it. This is a draw-call count using a recording
+context (not a browser FPS or iPhone battery benchmark). The new tests also
+cover a maximum-size 7,000-tile preview, 60 edits/undo/redo, actual text
+labels across six zoom transitions, and the unchanged 6,401-tile transport
+simulation. No simulation, contract, machine-score or save schema changes.

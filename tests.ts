@@ -793,8 +793,10 @@ import {runRoutingTests} from './routing-tests';
 runRoutingTests();
 import {runOptimizationTests} from './optimization-tests';
 runOptimizationTests();
-import {runPerformanceTests} from './performance-tests';
+import {runPerformanceTests,runLargeFloorUiTests,runCargoCacheTests} from './performance-tests';
 runPerformanceTests();
+runLargeFloorUiTests();
+runCargoCacheTests();
 
 import {runCampaign5Tests} from './campaign5-tests';
 runCampaign5Tests();

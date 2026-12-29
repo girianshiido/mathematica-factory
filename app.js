@@ -1,5 +1,152 @@
 "use strict";
 (() => {
+  // src/plans.ts
+  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
+  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
+  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
+  function repriceWorkshop(value) {
+    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
+    const s2 = value;
+    const reprice = (plan, cells) => {
+      if (!plan || typeof plan.cost !== "number") return;
+      try {
+        const floor3 = Array.isArray(plan.tiles) ? unpack(plan.tiles) : cells;
+        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
+      } catch {
+      }
+    };
+    if (s2.plan) {
+      const old = s2.plan.cost;
+      reprice(s2.plan, s2.cells);
+      if (s2.plan.cost < old) {
+        if (typeof s2.best === "number") s2.best = Math.min(s2.best, s2.plan.cost);
+        else s2.best = s2.plan.cost;
+        if (s2.finishedCost === old && s2.done) s2.finishedCost = s2.plan.cost;
+      }
+    }
+    const record = (r3) => reprice(r3?.plan);
+    const archives = (a2) => {
+      record(a2?.compact);
+      record(a2?.supply);
+    };
+    record(s2.production);
+    archives(s2.engineering);
+    if (Array.isArray(s2.growth?.records)) s2.growth.records.forEach(record);
+    if (Array.isArray(s2.growth?.archives)) for (const a2 of s2.growth.archives) {
+      record(a2?.production);
+      archives(a2?.engineering);
+    }
+    return value;
+  }
+  function pack(cells) {
+    return cells.map((c6) => {
+      const tile = [c6.x, c6.y, c6.id, c6.dir];
+      if (c6.res !== void 0) tile[4] = c6.res;
+      if (c6.lane !== void 0) tile[5] = c6.lane;
+      if (c6.flip !== void 0) tile[6] = c6.flip;
+      if (c6.mode !== void 0) tile[7] = c6.mode;
+      if (c6.program) tile[8] = [...c6.program];
+      return tile;
+    });
+  }
+  function unpack(tiles) {
+    return tiles.map(([x3, y3, id3, dir2, res2, lane2, flip, mode, program2]) => ({
+      x: x3,
+      y: y3,
+      id: id3,
+      dir: dir2,
+      ...res2 != null ? { res: res2 } : {},
+      ...lane2 != null ? { lane: lane2 } : {},
+      ...flip != null ? { flip } : {},
+      ...mode != null ? { mode } : {},
+      ...program2 ? { program: [...program2] } : {}
+    }));
+  }
+  function savedLayout(s2) {
+    return s2?.plan ? s2.plan.tiles ? unpack(s2.plan.tiles) : cloneCells(s2.cells) : void 0;
+  }
+  function materialize(s2) {
+    if (s2.plan && !s2.plan.tiles) s2.plan = { ...s2.plan, tiles: pack(s2.cells) };
+    return s2;
+  }
+  function archivePlan(s2, certified = false) {
+    const cost2 = costOf(s2.cells), prior2 = s2.plan;
+    const length = prior2?.tiles?.length ?? s2.cells.length;
+    if (prior2 && (prior2.cost < cost2 || prior2.cost === cost2 && length < s2.cells.length)) return false;
+    s2.plan = { cost: cost2, tiles: pack(s2.cells), ...certified ? { certified: true } : {} };
+    return true;
+  }
+  function compactSave(s2) {
+    if (!s2.plan?.tiles || JSON.stringify(s2.plan.tiles) !== JSON.stringify(pack(s2.cells))) return s2;
+    return { ...s2, plan: { ...s2.plan, tiles: void 0 } };
+  }
+
+  // src/history.ts
+  function sameCell(a2, b2) {
+    return a2 === b2 || a2.x === b2.x && a2.y === b2.y && a2.id === b2.id && a2.dir === b2.dir && a2.res === b2.res && a2.lane === b2.lane && a2.flip === b2.flip && a2.mode === b2.mode && (a2.program === b2.program || !!a2.program && !!b2.program && a2.program.length === b2.program.length && a2.program.every((op2, i3) => op2 === b2.program[i3]));
+  }
+  function layoutDelta(before, after) {
+    let start2 = 0, endBefore = before.length, endAfter = after.length;
+    while (start2 < endBefore && start2 < endAfter && sameCell(before[start2], after[start2])) start2++;
+    if (start2 === endBefore && start2 === endAfter) return void 0;
+    while (endBefore > start2 && endAfter > start2 && sameCell(before[endBefore - 1], after[endAfter - 1])) {
+      endBefore--;
+      endAfter--;
+    }
+    return { start: start2, remove: endAfter - start2, insert: cloneCells(before.slice(start2, endBefore)) };
+  }
+  function replayLayout(cells, delta2) {
+    const { start: start2, remove, insert } = delta2;
+    const inverse2 = { start: start2, remove: insert.length, insert: cloneCells(cells.slice(start2, start2 + remove)) };
+    return { cells: [...cells.slice(0, start2), ...cloneCells(insert), ...cells.slice(start2 + remove)], inverse: inverse2 };
+  }
+
+  // src/spatial.ts
+  var SpatialIndex = class {
+    constructor(values, size2 = 16) {
+      this.size = size2;
+      for (const v3 of values) {
+        const k = this.key(Math.floor(v3.x / size2), Math.floor(v3.y / size2));
+        let b2 = this.buckets.get(k);
+        if (!b2) this.buckets.set(k, b2 = []);
+        b2.push(v3);
+        this.all.push(v3);
+      }
+    }
+    buckets = /* @__PURE__ */ new Map();
+    all = [];
+    key(x3, y3) {
+      return x3 + "," + y3;
+    }
+    query(x0, x1, y0, y1) {
+      const a2 = Math.floor(x0 / this.size), b2 = Math.floor(x1 / this.size), c6 = Math.floor(y0 / this.size), d = Math.floor(y1 / this.size);
+      const inside = (v3) => v3.x >= x0 && v3.x <= x1 && v3.y >= y0 && v3.y <= y1;
+      if ((b2 - a2 + 1) * (d - c6 + 1) > this.buckets.size * 2) return this.all.filter(inside);
+      const out = [];
+      for (let x3 = a2; x3 <= b2; x3++) for (let y3 = c6; y3 <= d; y3++) for (const v3 of this.buckets.get(this.key(x3, y3)) ?? []) if (inside(v3)) out.push(v3);
+      return out;
+    }
+  };
+  function viewportTiles(camera, width, height) {
+    return {
+      x0: Math.ceil(-camera.x / camera.s - 0.5),
+      x1: Math.floor((width - camera.x) / camera.s + 0.5),
+      y0: Math.ceil(-camera.y / camera.s - 0.5),
+      y1: Math.floor((height - camera.y) / camera.s + 0.5)
+    };
+  }
+  var FloorPreview = class {
+    index;
+    occupied;
+    constructor(tiles) {
+      this.index = new SpatialIndex(tiles);
+      this.occupied = new Set(tiles.map((t4) => t4.x + "," + t4.y));
+    }
+    visible(bounds, offsetX = 0, offsetY = 0) {
+      return this.index.query(bounds.x0 - offsetX, bounds.x1 - offsetX, bounds.y0 - offsetY, bounds.y1 - offsetY);
+    }
+  };
+
   // src/machine-reading.ts
   function machineReading(n5, ports) {
     const calculation = n5.calculation;
@@ -169,7 +316,7 @@
     return r3 ? make("n", r3) : { k: "sqrt", v: [f3] };
   }
   var radical = (a2) => a2.k === "sqrt" || a2.k === "rad";
-  function unpack(a2) {
+  function unpack2(a2) {
     if (a2.k === "sqrt") return [num(1), inv(a2.v[0])];
     if (a2.k === "rad") return [make("c", a2.v[0], a2.v[1]), a2.v[2]];
     if (a2.k === "n" || a2.k === "c") return [a2, U];
@@ -249,7 +396,7 @@
   function add(a2, b2) {
     if (a2.k === "f" || b2.k === "f") return canonical([...terms(a2), ...terms(b2)]);
     if (radical(a2) || radical(b2)) {
-      const [u2, d] = unpack(a2), [v3, e] = unpack(b2);
+      const [u2, d] = unpack2(a2), [v3, e] = unpack2(b2);
       if (zero(u2)) return b2;
       if (zero(v3)) return a2;
       const ratio = rationalRoot(times(d, inv(e)));
@@ -273,7 +420,7 @@
       );
     }
     if (radical(a2) || radical(b2)) {
-      const [u3, d] = unpack(a2), [v4, e] = unpack(b2);
+      const [u3, d] = unpack2(a2), [v4, e] = unpack2(b2);
       return normalized(mul(u3, v4), times(d, e));
     }
     check(a2);
@@ -306,7 +453,7 @@
       if (a2.k !== "c" && a2.k !== "n") fail("Needs a complex number");
     };
     if (radical(a2)) {
-      const [u2, d] = unpack(a2);
+      const [u2, d] = unpack2(a2);
       switch (id3) {
         case "inv":
           return normalized(op("inv", u2), inv(d));
@@ -7194,87 +7341,6 @@
   ]);
   var foundationKey = (i3) => "v623-order-" + i3;
 
-  // src/plans.ts
-  var cloneCells = (cells) => cells.map((c6) => ({ ...c6, ...c6.program ? { program: [...c6.program] } : {} }));
-  var legacyCostOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed"].includes(c6.id)).length;
-  var costOf = (cells) => cells.filter((c6) => !["belt", "cross", "hub", "feed", "tunnelIn", "tunnelOut"].includes(c6.id)).length;
-  function repriceWorkshop(value) {
-    if (!value || typeof value !== "object" || !Array.isArray(value.cells)) return value;
-    const s2 = value;
-    const reprice = (plan, cells) => {
-      if (!plan || typeof plan.cost !== "number") return;
-      try {
-        const floor3 = Array.isArray(plan.tiles) ? unpack2(plan.tiles) : cells;
-        if (floor3 && plan.cost === legacyCostOf(floor3)) plan.cost = costOf(floor3);
-      } catch {
-      }
-    };
-    if (s2.plan) {
-      const old = s2.plan.cost;
-      reprice(s2.plan, s2.cells);
-      if (s2.plan.cost < old) {
-        if (typeof s2.best === "number") s2.best = Math.min(s2.best, s2.plan.cost);
-        else s2.best = s2.plan.cost;
-        if (s2.finishedCost === old && s2.done) s2.finishedCost = s2.plan.cost;
-      }
-    }
-    const record = (r3) => reprice(r3?.plan);
-    const archives = (a2) => {
-      record(a2?.compact);
-      record(a2?.supply);
-    };
-    record(s2.production);
-    archives(s2.engineering);
-    if (Array.isArray(s2.growth?.records)) s2.growth.records.forEach(record);
-    if (Array.isArray(s2.growth?.archives)) for (const a2 of s2.growth.archives) {
-      record(a2?.production);
-      archives(a2?.engineering);
-    }
-    return value;
-  }
-  function pack(cells) {
-    return cells.map((c6) => {
-      const tile = [c6.x, c6.y, c6.id, c6.dir];
-      if (c6.res !== void 0) tile[4] = c6.res;
-      if (c6.lane !== void 0) tile[5] = c6.lane;
-      if (c6.flip !== void 0) tile[6] = c6.flip;
-      if (c6.mode !== void 0) tile[7] = c6.mode;
-      if (c6.program) tile[8] = [...c6.program];
-      return tile;
-    });
-  }
-  function unpack2(tiles) {
-    return tiles.map(([x3, y3, id3, dir2, res2, lane2, flip, mode, program2]) => ({
-      x: x3,
-      y: y3,
-      id: id3,
-      dir: dir2,
-      ...res2 != null ? { res: res2 } : {},
-      ...lane2 != null ? { lane: lane2 } : {},
-      ...flip != null ? { flip } : {},
-      ...mode != null ? { mode } : {},
-      ...program2 ? { program: [...program2] } : {}
-    }));
-  }
-  function savedLayout(s2) {
-    return s2?.plan ? s2.plan.tiles ? unpack2(s2.plan.tiles) : cloneCells(s2.cells) : void 0;
-  }
-  function materialize(s2) {
-    if (s2.plan && !s2.plan.tiles) s2.plan = { ...s2.plan, tiles: pack(s2.cells) };
-    return s2;
-  }
-  function archivePlan(s2, certified = false) {
-    const cost2 = costOf(s2.cells), prior2 = s2.plan;
-    const length = prior2?.tiles?.length ?? s2.cells.length;
-    if (prior2 && (prior2.cost < cost2 || prior2.cost === cost2 && length < s2.cells.length)) return false;
-    s2.plan = { cost: cost2, tiles: pack(s2.cells), ...certified ? { certified: true } : {} };
-    return true;
-  }
-  function compactSave(s2) {
-    if (!s2.plan?.tiles || JSON.stringify(s2.plan.tiles) !== JSON.stringify(pack(s2.cells))) return s2;
-    return { ...s2, plan: { ...s2.plan, tiles: void 0 } };
-  }
-
   // src/lab6321.ts
   var target = (par, lead, hint) => ({ par, lead, hint });
   var lab6321Targets = {
@@ -9738,7 +9804,7 @@
   }
   function qualified(r3, m3) {
     if (!m3.industrial || !r3 || !timingCurrent(r3, m3) || r3.cadence !== benchmarkCadence || !r3.plan?.tiles?.length || r3.footprint !== r3.plan.tiles.length || !r3.windows || r3.windows.length !== windowCount || !testedWindows(r3).every((w2) => w2.length === m3.industrial.quotas.length && w2.every((n5, i3) => Number.isInteger(n5) && n5 >= m3.industrial.quotas[i3] && n5 <= windowTicks))) return false;
-    if (r3.plan.cost !== costOf(unpack2(r3.plan.tiles))) return false;
+    if (r3.plan.cost !== costOf(unpack(r3.plan.tiles))) return false;
     return true;
   }
   function industrialAwards(m3, production, engineering) {
@@ -9751,7 +9817,7 @@
     if (!m3.logistics && goal2 && records2.some((r3) => sourceCount(r3) <= goal2.sources)) mask |= 16;
     const reserve = reserveQuotas(m3);
     if (!m3.logistics && reserve.some((n5, i3) => n5 > m3.industrial.quotas[i3]) && records2.some((r3) => testedWindows(r3).every((w2) => w2.every((n5, i3) => n5 >= reserve[i3])))) mask |= 32;
-    if (records2.some((r3) => directAward(m3, unpack2(r3.plan.tiles)))) mask |= 4;
+    if (records2.some((r3) => directAward(m3, unpack(r3.plan.tiles)))) mask |= 4;
     return mask;
   }
   var masteryAward = (m3, key2, cells) => {
@@ -9761,7 +9827,7 @@
   function validMasteryEvidence(m3, key2, e, replay2 = false) {
     try {
       if (!e.plan.tiles?.length || ![1, 2, 3].includes(e.cadence) || m3.task && !e.plan.certified) return false;
-      const c6 = unpack2(e.plan.tiles);
+      const c6 = unpack(e.plan.tiles);
       if (costOf(c6) !== e.plan.cost || !masteryAward(m3, key2, c6)) return false;
       if (!replay2) return true;
       if (m3.task) {
@@ -9874,7 +9940,7 @@
           if (record && !timingCurrent(record, m3)) addAwards(result, key2, oldMask(key2) & 63);
           continue;
         }
-        addAwards(result, key2, oldMask(key2) & 63 | scoreAwards(m3, record.plan.cost) | directAward(m3, unpack2(record.plan.tiles)) | industrialAwards(m3, archive?.production ?? record, archive?.engineering));
+        addAwards(result, key2, oldMask(key2) & 63 | scoreAwards(m3, record.plan.cost) | directAward(m3, unpack(record.plan.tiles)) | industrialAwards(m3, archive?.production ?? record, archive?.engineering));
       } catch {
       }
     }
@@ -9975,7 +10041,7 @@
   // src/blueprints.ts
   var blueprintLimit = 100;
   var fixed = (c6) => c6.id === "hub" || c6.id === "feed";
-  var blueprintCells = (b2) => unpack2(b2.tiles);
+  var blueprintCells = (b2) => unpack(b2.tiles);
   function dimensions(cells) {
     return { width: Math.max(...cells.map((c6) => c6.x)) + 1, height: Math.max(...cells.map((c6) => c6.y)) + 1 };
   }
@@ -10004,7 +10070,7 @@
     if (tiles.some((t4) => !Array.isArray(t4) || t4.length < 4 || t4.length > 9 || t4[8] !== void 0 && t4[8] !== null && !Array.isArray(t4[8]))) return false;
     let cells;
     try {
-      cells = unpack2(tiles);
+      cells = unpack(tiles);
     } catch {
       return false;
     }
@@ -10484,7 +10550,7 @@
       if (!Array.isArray(o) || o.length !== windowCount || o.some((w2, j) => !Array.isArray(w2) || w2.length !== logistics.customers.length || w2.some((a2, i3) => !Array.isArray(a2) || a2.length !== logistics.sources.length || a2.some((n5, k) => !int5(n5, 0, windowTicks) || !logistics.customers[i3].allowed.includes(k) && n5 !== 0) || a2.reduce((s2, n5) => s2 + n5, 0) !== (logistics.customers[i3].product !== void 0 ? 0 : r3.windows[j][i3]) || Object.entries(logistics.customers[i3].minimum ?? {}).some(([k, n5]) => a2[+k] < n5))) || r3.windows.some((w2) => w2.reduce((a2, b2) => a2 + b2, 0) < logistics.minTotal)) return false;
     }
     try {
-      const c6 = unpack2(r3.plan.tiles);
+      const c6 = unpack(r3.plan.tiles);
       if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, mission2) || costOf(c6) !== r3.plan.cost || logistics && floorProblem(logistics, c6)) return false;
       const m3 = mission2 ?? ordersBySlot.get(slot2);
       if (industry && !logistics && r3.commissionVersion === commissionVersion && !r3.stabilityWindows) return false;
@@ -10534,7 +10600,7 @@
       if (!object2(v3.plan) || !int5(v3.plan.cost, 0, constructionLimit) || v3.plan.certified !== void 0 && typeof v3.plan.certified !== "boolean" || v3.plan.validationVersion !== void 0 && (v3.plan.validationVersion !== 2 || v3.plan.certified !== true)) return false;
       if (v3.plan.tiles !== void 0 && (!Array.isArray(v3.plan.tiles) || v3.plan.tiles.length > constructionLimit || v3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9))) return false;
       try {
-        const cells = v3.plan.tiles ? unpack2(v3.plan.tiles) : v3.cells;
+        const cells = v3.plan.tiles ? unpack(v3.plan.tiles) : v3.cells;
         if (!validCells(cells) || !topology(cells, expected) || !processorFloor(cells, slot2, m3) || costOf(cells) !== v3.plan.cost || m3?.logistics && floorProblem(m3.logistics, cells)) return false;
       } catch {
         return false;
@@ -10544,7 +10610,7 @@
       const e = v3.masteryEvidence;
       if (!m3 || !object2(e) || !object2(e.plan) || !int5(e.plan.cost, 0, constructionLimit) || !Array.isArray(e.plan.tiles) || e.plan.tiles.length > constructionLimit || e.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
       try {
-        const c6 = unpack2(e.plan.tiles);
+        const c6 = unpack(e.plan.tiles);
         if (!validCells(c6) || !topology(c6, expected) || !processorFloor(c6, slot2, m3) || !validMasteryEvidence(m3, slot2, { plan: { cost: e.plan.cost, tiles: e.plan.tiles, certified: e.plan.certified }, cadence: e.cadence }, true)) return false;
       } catch {
         return false;
@@ -10556,7 +10622,7 @@
       const r3 = v3.loadTrial, trialMission = m3 && preCapacityRegime(m3);
       if (!trialMission || !object2(r3) || !(r3.version === loadTrialVersion && supportsLoadTrial(trialMission) || r3.version === legacyLoadTrialVersion && supportsLegacyLoadTrial(trialMission)) || !object2(r3.plan) || !int5(r3.plan.cost, 0, constructionLimit) || !Array.isArray(r3.plan.tiles) || r3.plan.tiles.length > constructionLimit || r3.plan.tiles.some((a2) => !Array.isArray(a2) || a2.length < 4 || a2.length > 9)) return false;
       try {
-        const cells = unpack2(r3.plan.tiles);
+        const cells = unpack(r3.plan.tiles);
         if (!validCells(cells) || !topology(cells, expected) || !processorFloor(cells, slot2, m3) || costOf(cells) !== r3.plan.cost) return false;
         const t4 = new LoadTrial(cells, trialMission, false, r3.version);
         while (!t4.done) t4.step();
@@ -11114,33 +11180,6 @@
     return '<svg class="curve" role="img" aria-label="Function on minus one to one" viewBox="0 0 296 112"><g stroke="#d3ddd7">' + ticks + '</g><path stroke="#76898b" d="M168 8v83M54 ' + y3(0) + 'h228"/><polyline points="' + curve + '" stroke="#108275" stroke-width="2.4" fill="none"/><circle cx="168" cy="' + y3(points4[80]) + '" r="3" fill="#db5c21"/><g fill="#364b4b" text-anchor="end"><text x="49" y="13">' + Number(high.toPrecision(3)) + '</text><text x="49" y="94">' + Number(low.toPrecision(3)) + '</text></g><g text-anchor="middle" fill="#364b4b"><text x="54" y="107">\u22121</text><text x="168" y="107">0</text><text x="282" y="107">1</text></g></svg>';
   }
 
-  // src/spatial.ts
-  var SpatialIndex = class {
-    constructor(values, size2 = 16) {
-      this.size = size2;
-      for (const v3 of values) {
-        const k = this.key(Math.floor(v3.x / size2), Math.floor(v3.y / size2));
-        let b2 = this.buckets.get(k);
-        if (!b2) this.buckets.set(k, b2 = []);
-        b2.push(v3);
-        this.all.push(v3);
-      }
-    }
-    buckets = /* @__PURE__ */ new Map();
-    all = [];
-    key(x3, y3) {
-      return x3 + "," + y3;
-    }
-    query(x0, x1, y0, y1) {
-      const a2 = Math.floor(x0 / this.size), b2 = Math.floor(x1 / this.size), c6 = Math.floor(y0 / this.size), d = Math.floor(y1 / this.size);
-      const inside = (v3) => v3.x >= x0 && v3.x <= x1 && v3.y >= y0 && v3.y <= y1;
-      if ((b2 - a2 + 1) * (d - c6 + 1) > this.buckets.size * 2) return this.all.filter(inside);
-      const out = [];
-      for (let x3 = a2; x3 <= b2; x3++) for (let y3 = c6; y3 <= d; y3++) for (const v3 of this.buckets.get(this.key(x3, y3)) ?? []) if (inside(v3)) out.push(v3);
-      return out;
-    }
-  };
-
   // src/art.ts
   var ink = "#233139";
   var white = "#fffcf0";
@@ -11408,7 +11447,7 @@
     else block(n5);
     return canvas.toDataURL();
   }
-  function arrayChip(v3, x3, y3, zoom2) {
+  function arrayAppearance(v3, zoom2) {
     const rows2 = v3.k === "m" ? 2 : 1;
     const fraction = v3.v.some(([, d]) => d !== 1n);
     const cells = v3.v.map(([n5, d]) => [String(n5).replace("-", "\u2212"), String(d)]);
@@ -11417,6 +11456,10 @@
     const full = size2 * zoom2 >= 8 && size2 >= 10;
     const rowHeight = full ? fraction ? 29 : 21 : 14;
     const column = full ? Math.max(20, Math.ceil(digits2 * size2 * 0.62) + 5) : 14;
+    return { rows: rows2, cells, size: size2, full, rowHeight, column };
+  }
+  function arrayChip(layout2, x3, y3) {
+    const { rows: rows2, cells, size: size2, full, rowHeight, column } = layout2;
     const w2 = 2 * column + 25, h2 = rows2 * rowHeight + 10;
     c5.save();
     c5.translate(x3, y3 - 4);
@@ -11460,9 +11503,8 @@
     }
     return { kind: "badge", text: { f: "\u0192", m: "M", p: "P", c: "z", n: "Q", row: "Row", angle: "\u03B8", rad: "z", sqrt: "\u221A" }[v3.k], width: 47, size: 19 };
   }
-  function chip(v3, x3, y3, zoom2) {
-    if (v3.k === "m" || v3.k === "row") return arrayChip(v3, x3, y3, zoom2);
-    const layout2 = cargoLabel(v3, zoom2), w2 = layout2.width, h2 = layout2.kind === "fraction" ? 48 : 34;
+  function scalarChip(layout2, x3, y3) {
+    const w2 = layout2.width, h2 = layout2.kind === "fraction" ? 48 : 34;
     const top = y3 - 5 - h2 / 2;
     rect(x3 - w2 / 2, top + 8, w2, h2 + 2, 7, "#16222680");
     rect(x3 - w2 / 2, top + 2, w2, h2 + 3, 7, "#c2bb9d", 2.5);
@@ -11475,11 +11517,54 @@
       label(denominator, x3, y3 - 5 + 10, size2, ink, w2 - 8, "Mono");
     } else label(layout2.text, x3, y3 - 4, layout2.size, ink, w2 - 5, "Mono");
   }
+  var cargoSprites = /* @__PURE__ */ new Map();
+  var seenCargo = /* @__PURE__ */ new Set();
+  var cargoLimit = 96;
+  function chip(v3, x3, y3, zoom2, raster) {
+    const array = v3.k === "m" || v3.k === "row";
+    const matrix3 = array ? arrayAppearance(v3, zoom2) : void 0;
+    const scalar4 = array ? void 0 : cargoLabel(v3, zoom2);
+    const draw = (x4, y4) => matrix3 ? arrayChip(matrix3, x4, y4) : scalarChip(scalar4, x4, y4);
+    if (!raster) {
+      draw(x3, y3);
+      return;
+    }
+    const key2 = matrix3 ? JSON.stringify(matrix3.full ? ["array", matrix3.rows, matrix3.cells, matrix3.size, matrix3.rowHeight, matrix3.column] : ["array-motif", matrix3.rows]) : JSON.stringify(scalar4);
+    let image = cargoSprites.get(key2);
+    if (image) {
+      cargoSprites.delete(key2);
+      cargoSprites.set(key2, image);
+    } else if (seenCargo.has(key2)) {
+      image = document.createElement("canvas");
+      image.width = image.height = 240;
+      const prev = c5;
+      c5 = image.getContext("2d");
+      try {
+        c5.scale(2, 2);
+        c5.translate(60, 60);
+        c5.lineJoin = "round";
+        c5.lineCap = "round";
+        draw(0, 0);
+      } finally {
+        c5 = prev;
+      }
+      cargoSprites.set(key2, image);
+      if (cargoSprites.size > cargoLimit) cargoSprites.delete(cargoSprites.keys().next().value);
+    } else {
+      seenCargo.add(key2);
+      if (seenCargo.size > cargoLimit * 2) seenCargo.delete(seenCargo.values().next().value);
+      draw(x3, y3);
+      return;
+    }
+    c5.drawImage(image, x3 - 60, y3 - 60, 120, 120);
+  }
   var spatial = /* @__PURE__ */ new WeakMap();
   var motionIndexes = /* @__PURE__ */ new WeakMap();
   var sprites = /* @__PURE__ */ new Map();
   function clearArtCaches() {
     sprites.clear();
+    cargoSprites.clear();
+    seenCargo.clear();
   }
   function sprite(key2, draw) {
     let image = sprites.get(key2);
@@ -11534,7 +11619,54 @@
     c5.scale(s2 / 100, s2 / 100);
     const x0 = Math.floor(-cx / s2) - 1, x1 = x0 + Math.ceil(W3 / s2) + 3, y0 = Math.floor(-cy / s2) - 1, y1 = y0 + Math.ceil(H3 / s2) + 3;
     const stride = s2 < 20 ? 5 * Math.ceil(8 / s2) : 1;
-    if (stride > 1) {
+    if (stride === 1) {
+      const detailed = s2 > 42;
+      const crosses = [];
+      const dots = [];
+      for (let x3 = x0; x3 <= x1; x3++) for (let y3 = y0; y3 <= y1; y3++) {
+        const h2 = Math.abs(Math.sin(39 * x3 + 97 * y3) * 75237) % 1, a2 = 100 * x3 - 50, b2 = 100 * y3 - 50;
+        if (h2 < 0.24) {
+          c5.fillStyle = "#ffffff25";
+          c5.fillRect(a2, b2, 100, 100);
+        } else if (h2 > 0.84) {
+          c5.fillStyle = "#57665706";
+          c5.fillRect(a2, b2, 100, 100);
+        }
+        if (detailed) {
+          crosses.push(a2, b2);
+          if (h2 > 0.925) for (let j = 0; j < 3; j++) dots.push(a2 + 18 + j * 10, b2 + 28 - 6 * (j % 2));
+        }
+      }
+      c5.beginPath();
+      for (let x3 = x0; x3 <= x1; x3++) {
+        c5.moveTo(x3 * 100 - 50, y0 * 100 - 50);
+        c5.lineTo(x3 * 100 - 50, y1 * 100 + 50);
+      }
+      for (let y3 = y0; y3 <= y1; y3++) {
+        c5.moveTo(x0 * 100 - 50, y3 * 100 - 50);
+        c5.lineTo(x1 * 100 + 50, y3 * 100 - 50);
+      }
+      c5.strokeStyle = "#cbd0c8";
+      c5.lineWidth = 1.2;
+      c5.stroke();
+      if (detailed) {
+        c5.beginPath();
+        for (let i3 = 0; i3 < crosses.length; i3 += 2) {
+          const a2 = crosses[i3], b2 = crosses[i3 + 1];
+          c5.moveTo(a2 - 4, b2);
+          c5.lineTo(a2 + 4, b2);
+          c5.moveTo(a2, b2 - 4);
+          c5.lineTo(a2, b2 + 4);
+        }
+        c5.strokeStyle = "#aab5ac";
+        c5.lineWidth = 1.8;
+        c5.stroke();
+        c5.beginPath();
+        for (let i3 = 0; i3 < dots.length; i3 += 2) c5.roundRect(dots[i3], dots[i3 + 1], 4, 4, 2);
+        c5.fillStyle = "#c1c9be";
+        c5.fill();
+      }
+    } else {
       c5.beginPath();
       for (let x3 = Math.floor(x0 / stride) * stride; x3 <= x1; x3 += stride) {
         c5.moveTo(x3 * 100 - 50, y0 * 100 - 50);
@@ -11547,23 +11679,7 @@
       c5.strokeStyle = "#cbd0c8";
       c5.lineWidth = 5;
       c5.stroke();
-    } else for (let x3 = Math.floor(x0 / stride) * stride; x3 <= x1; x3 += stride)
-      for (let y3 = Math.floor(y0 / stride) * stride; y3 <= y1; y3 += stride) {
-        const h2 = Math.abs(Math.sin(39 * x3 + 97 * y3) * 75237) % 1, a2 = 100 * x3 - 50, b2 = 100 * y3 - 50;
-        if (stride > 1) {
-          path([a2, b2 + 100 * stride, a2, b2, a2 + 100 * stride, b2], "#cbd0c8", 5);
-          continue;
-        }
-        if (h2 < 0.24) rect(a2, b2, 100, 100, 0, "#ffffff25");
-        else if (h2 > 0.84) rect(a2, b2, 100, 100, 0, "#57665706");
-        path([a2, b2 + 100, a2, b2, a2 + 100, b2], "#cbd0c8", 1.2);
-        if (s2 > 42) {
-          path([a2 - 4, b2, a2 + 4, b2], "#aab5ac", 1.8);
-          path([a2, b2 - 4, a2, b2 + 4], "#aab5ac", 1.8);
-          if (h2 > 0.925)
-            for (let j = 0; j < 3; j++) rect(a2 + 18 + j * 10, b2 + 28 - 6 * (j % 2), 4, 4, 2, "#c1c9be");
-        }
-      }
+    }
     const site = f3.mission.logistics;
     if (site?.bounds) {
       const [a2, b2, d, e] = site.bounds, fill = (x3, y3, w2, h2) => {
@@ -11652,8 +11768,8 @@
       else belt(n5, n5.inlets, t4 * 6.25 % 1);
     });
     for (const m3 of visibleMoves(f3, x0 - 1, x1 + 1, y0 - 1, y1 + 1))
-      chip(m3.v, (m3.x + dx[m3.d] * t4) * 100, (m3.y + dy[m3.d] * t4) * 100, s2 / 100);
-    for (const n5 of nodes) if (n5.id === "belt" && n5.out.size) chip(n5.last, n5.x * 100, n5.y * 100, s2 / 100);
+      chip(m3.v, (m3.x + dx[m3.d] * t4) * 100, (m3.y + dy[m3.d] * t4) * 100, s2 / 100, raster);
+    for (const n5 of nodes) if (n5.id === "belt" && n5.out.size) chip(n5.last, n5.x * 100, n5.y * 100, s2 / 100, raster);
     for (const n5 of nodes)
       if (n5.id !== "belt")
         here(n5, () => {
@@ -11779,7 +11895,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.22";
+  var version = "6.3.23";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -12540,7 +12656,7 @@
     slot = i3 === growthId ? review === void 0 ? growthSlot : reviewSlot(review) : i3 === -2 ? key2 : i3 === -3 ? "build" + customCode : activeOrderKey(i3);
     const prior2 = read(slot, void 0);
     mission = i3 === growthId ? growthOrders[review ?? (validGrowthStage(prior2?.growth?.stage) ? prior2.growth.stage : 0)] : i3 >= 0 ? activeMission(i3, levels[i3]) : i3 === -1 ? sandbox : i3 === -2 ? daily(key2.slice(-10)) : custom;
-    state = materialize(prior2 ?? (review !== void 0 ? { cells: unpack2(site.records[review].plan.tiles), count: 0, done: false } : fresh(i3)));
+    state = materialize(prior2 ?? (review !== void 0 ? { cells: unpack(site.records[review].plan.tiles), count: 0, done: false } : fresh(i3)));
     if (i3 === -2) state.dailyAttempted = dailyWasAttempted(prior2, dailyFloor(mission));
     if (inheritedWorkshop) state.cells = inheritedWorkshop;
     if (mission.logistics && floorProblem(mission.logistics, state.cells)) state.cells = floor2(i3);
@@ -13444,7 +13560,7 @@
     const arch = state.growth.archives[i3], kind = match[3];
     const r3 = kind === "rate" ? arch?.production : kind === "compact" ? arch?.engineering.compact : kind === "supply" ? arch?.engineering.supply : state.growth.records[i3];
     if (!r3?.plan.tiles) return true;
-    const cells = growSite(unpack2(r3.plan.tiles), state.growth.stage);
+    const cells = growSite(unpack(r3.plan.tiles), state.growth.stage);
     if (!cells) {
       toast("Checkpoint does not fit the active contracts");
       return true;
@@ -13567,7 +13683,7 @@
     }
     if (a2 === "restoreLoad" && loadTrialRecord()?.plan.tiles) {
       const before = snapshot();
-      state.cells = unpack2(loadTrialRecord().plan.tiles);
+      state.cells = unpack(loadTrialRecord().plan.tiles);
       hide();
       updateMap(before);
       fit();
@@ -13636,7 +13752,7 @@
       show("Restore archived factory?", "<p>Restore the independently commissioned " + match[2].toLowerCase() + ' record. The current floor is replaced; Undo restores it. All stars and engineering records stay intact.</p><div class="actions">' + btn("engineering", "Cancel", "", "outline") + btn("confirmEngineering" + match[2], "Restore", "", "primary") + "</div>");
     } else {
       const before = snapshot();
-      state.cells = unpack2(record.plan.tiles);
+      state.cells = unpack(record.plan.tiles);
       hide();
       updateMap(before);
       fit();
@@ -14377,7 +14493,8 @@
         return;
       }
     }
-    if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
+    const delta2 = layoutDelta(before, state.cells);
+    if (!delta2) return;
     if (id2 === -2 && !home && !state.dailyAttempted) {
       if (slot !== "daily" + todayISO()) {
         state.cells = before;
@@ -14389,7 +14506,7 @@
       state.dailyAttempted = true;
     }
     soundscape.play(cue ?? (state.cells.length < before.length ? "remove" : "build"));
-    undo.push(before);
+    undo.push(delta2);
     if (undo.length > 60) undo.shift();
     redo = [];
     changed();
@@ -14413,8 +14530,10 @@
     if (!from.length) return;
     state.done = false;
     state.count = 0;
-    to.push(snapshot());
-    state.cells = from.pop();
+    const delta2 = from.pop();
+    const restored = replayLayout(state.cells, delta2);
+    state.cells = restored.cells;
+    to.push(restored.inverse);
     soundscape.play("click");
     changed();
   }
@@ -14476,6 +14595,7 @@
     if (canvas.width !== Math.round(width * r3) || canvas.height !== Math.round(height * r3)) {
       canvas.width = Math.round(width * r3);
       canvas.height = Math.round(height * r3);
+      if (miniCache) miniCache.viewKey = void 0;
     }
     const con = canvas.getContext("2d");
     if (!con) return;
@@ -14495,6 +14615,9 @@
       miniCache.time = sim.time;
       miniCache.errors = [...sim.nodes.values()].filter((n5) => !!n5.err);
     }
+    const viewKey = [sim.time, cam.x, cam.y, cam.s, innerWidth, innerHeight, focusLane].join("/");
+    if (miniCache.viewKey === viewKey) return;
+    miniCache.viewKey = viewKey;
     con.drawImage(miniCache.base, 0, 0, width, height);
     drawMinimapOverlay(con, miniProjection, miniCache.terminals, cam, innerWidth, innerHeight, focusLane, miniCache.errors);
   }
@@ -15108,10 +15231,19 @@
     corner = void 0;
     copyPrompt(clipboard.length ? (movingBlock ? "Tap new top-left \xB7 " : "Tap to paste \xB7 ") + clipboard.length + " tiles" : "Empty area \xB7 Choose a new corner", !!clipboard.length);
   }
+  var previewIndexes = /* @__PURE__ */ new WeakMap();
+  function previewIndex(cells) {
+    let index = previewIndexes.get(cells);
+    if (!index) {
+      index = new FloorPreview(cells);
+      previewIndexes.set(cells, index);
+    }
+    return index;
+  }
   function copyOverlay() {
     if (!copyMode) return;
     const p4 = hover ?? corner;
-    const s2 = cam.s;
+    const s2 = cam.s, bounds = viewportTiles(cam, innerWidth, innerHeight);
     const draw = (x3, y3, w2, h2, bad = false, outline = false) => {
       const left = cam.x + (x3 - 0.5) * s2, top = cam.y + (y3 - 0.5) * s2;
       if (left > innerWidth || top > innerHeight || left + w2 * s2 < 0 || top + h2 * s2 < 0) return;
@@ -15132,7 +15264,7 @@
     if (deletingBlock) {
       if (deletionArea) {
         const { a: a2, b: b2 } = deletionArea;
-        for (const c6 of blockSelection) draw(c6.x, c6.y, 1, 1, true);
+        for (const c6 of previewIndex(blockSelection).visible(bounds)) draw(c6.x, c6.y, 1, 1, true);
         draw(Math.min(a2.x, b2.x), Math.min(a2.y, b2.y), 1 + Math.abs(a2.x - b2.x), 1 + Math.abs(a2.y - b2.y), true, true);
       } else if (p4) {
         if (corner) draw(Math.min(p4.x, corner.x), Math.min(p4.y, corner.y), 1 + Math.abs(p4.x - corner.x), 1 + Math.abs(p4.y - corner.y), true);
@@ -15141,14 +15273,14 @@
       return;
     }
     if (movingBlock && blockSelection.length)
-      for (const c6 of blockSelection) draw(c6.x, c6.y, 1, 1);
+      for (const c6 of previewIndex(blockSelection).visible(bounds)) draw(c6.x, c6.y, 1, 1);
     if (!p4) return;
     if (corner) draw(Math.min(p4.x, corner.x), Math.min(p4.y, corner.y), 1 + Math.abs(p4.x - corner.x), 1 + Math.abs(p4.y - corner.y));
     else if (clipboard.length) {
-      const allowed = movingBlock ? new Set(blockSelection.map((c6) => key(c6.x, c6.y))) : /* @__PURE__ */ new Set();
-      for (const c6 of clipboard) {
+      const allowed = movingBlock ? previewIndex(blockSelection).occupied : void 0;
+      for (const c6 of previewIndex(clipboard).visible(bounds, p4.x, p4.y)) {
         const x3 = c6.x + p4.x, y3 = c6.y + p4.y;
-        draw(x3, y3, 1, 1, !!sim.at(x3, y3) && !allowed.has(key(x3, y3)));
+        draw(x3, y3, 1, 1, !!sim.at(x3, y3) && !allowed?.has(key(x3, y3)));
       }
     } else draw(p4.x, p4.y, 1, 1);
   }
@@ -16001,7 +16133,7 @@
       case "restoreMastery":
       case "restoreBest": {
         const mastery = a2 === "restoreMastery";
-        const cells = mastery ? state.masteryEvidence && validMasteryEvidence(mission, slot, state.masteryEvidence) ? unpack2(state.masteryEvidence.plan.tiles) : void 0 : savedLayout(state);
+        const cells = mastery ? state.masteryEvidence && validMasteryEvidence(mission, slot, state.masteryEvidence) ? unpack(state.masteryEvidence.plan.tiles) : void 0 : savedLayout(state);
         if (!cells) return;
         const before = snapshot();
         state.cells = cells;
@@ -16080,7 +16212,7 @@
       case "restoreProduction":
         if (state.production?.plan.tiles) {
           const prior2 = snapshot();
-          state.cells = unpack2(state.production.plan.tiles);
+          state.cells = unpack(state.production.plan.tiles);
           hide();
           updateMap(prior2);
           fit();
@@ -16693,7 +16825,10 @@
   var lastAudioFailure;
   var lastDayCheck = 0;
   var displayedDay = todayISO();
-  void document.fonts.ready.then(clearArtCaches);
+  void document.fonts.ready.then(() => {
+    clearArtCaches();
+    if (miniCache) miniCache.viewKey = void 0;
+  });
   function render(now) {
     if (screenSize.width !== innerWidth || screenSize.height !== innerHeight) resize();
     const elapsed = Math.min(250, now - then);

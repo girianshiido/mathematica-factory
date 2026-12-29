@@ -20,3 +20,21 @@ export class SpatialIndex<T extends {x:number;y:number}> {
     return out;
   }
 }
+
+export function viewportTiles(camera:{x:number;y:number;s:number},width:number,height:number){
+  return {
+    x0:Math.ceil(-camera.x/camera.s-.5),x1:Math.floor((width-camera.x)/camera.s+.5),
+    y0:Math.ceil(-camera.y/camera.s-.5),y1:Math.floor((height-camera.y)/camera.s+.5)
+  };
+}
+export class FloorPreview<T extends {x:number;y:number}>{
+  private index:SpatialIndex<T>;
+  readonly occupied:Set<string>;
+  constructor(tiles:T[]){
+    this.index=new SpatialIndex(tiles);
+    this.occupied=new Set(tiles.map(t=>t.x+','+t.y));
+  }
+  visible(bounds:ReturnType<typeof viewportTiles>,offsetX=0,offsetY=0){
+    return this.index.query(bounds.x0-offsetX,bounds.x1-offsetX,bounds.y0-offsetY,bounds.y1-offsetY);
+  }
+}

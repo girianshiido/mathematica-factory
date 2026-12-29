@@ -1,3 +1,5 @@
+import {layoutDelta,replayLayout,type LayoutDelta} from './history';
+import {FloorPreview,viewportTiles} from './spatial';
 import {machineReading} from './machine-reading';
 import {isCapacityPilot,preCapacityRegime} from './pilot-capacity637';
 import {factoryTracks,reconcileMusic,selectSong,audioAssetCount,type Song,type MusicRewardSave} from './music-rewards';
@@ -176,7 +178,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.22';
+const version = '6.3.23';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -225,8 +227,8 @@ let id = 0,
   speed = 1,
   lastSpeed = 1,
   phase = 0;
-let undo: Cell[][] = [],
-  redo: Cell[][] = [],
+let undo: LayoutDelta[] = [],
+  redo: LayoutDelta[] = [],
   labels = false,
   hover: Cell | undefined,
   selected: Cell | undefined;
@@ -3207,7 +3209,8 @@ function snapshot() {
 }
 function updateMap(before: Cell[],cue?:Cue) {
   if(mission.logistics){const issue=floorProblem(mission.logistics,state.cells);if(issue){state.cells=before;sim.cells=before;floorIndexCells=undefined;soundscape.play('warning');toast(issue);return;}}
-  if (JSON.stringify(before) === JSON.stringify(state.cells)) return;
+  const delta=layoutDelta(before,state.cells);
+  if (!delta) return;
   if(id===-2&&!home&&!state.dailyAttempted){
     if(slot!=='daily'+todayISO()){
       state.cells=before;sim.cells=before;floorIndexCells=undefined;
@@ -3217,7 +3220,7 @@ function updateMap(before: Cell[],cue?:Cue) {
   }
   // One cue per committed edit (including a long conveyor stroke or block).
   soundscape.play(cue??(state.cells.length<before.length?'remove':'build'));
-  undo.push(before);
+  undo.push(delta);
   if (undo.length > 60) undo.shift();
   redo = [];
   changed();
@@ -3235,14 +3238,16 @@ function changed() {
   save();
   tools();
 }
-function replay(from: Cell[][], to: Cell[][]) {
+function replay(from: LayoutDelta[], to: LayoutDelta[]) {
   cancelRelocation();
   cancelCopy();
   if (!from.length) return;
   state.done = false;
   state.count = 0;
-  to.push(snapshot());
-  state.cells = from.pop()!;
+  const delta=from.pop()!;
+  const restored=replayLayout(state.cells,delta);
+  state.cells=restored.cells;
+  to.push(restored.inverse);
   soundscape.play('click');
   changed();
 }
@@ -3273,7 +3278,7 @@ function mapExpanded(){
   if(mapMode==='off')return false;
   return innerHeight>=490&&(innerWidth>=900||!!mission.lanes||state.cells.length>=65);
 }
-let miniCache:{factory:Factory;w:number;h:number;r:number;base:HTMLCanvasElement;projection:MapProjection;terminals:Cell[];errors:Cell[];time:number}|undefined;
+let miniCache:{factory:Factory;w:number;h:number;r:number;base:HTMLCanvasElement;projection:MapProjection;terminals:Cell[];errors:Cell[];time:number;viewKey?:string}|undefined;
 function refreshMinimap(){
   const panel=$('minimap'),canvas=$('miniCanvas') as HTMLCanvasElement;
   panel.hidden=home||mapMode==='hidden';
@@ -3294,6 +3299,7 @@ function refreshMinimap(){
   const r=Math.min(devicePixelRatio,2);
   if(canvas.width!==Math.round(width*r)||canvas.height!==Math.round(height*r)){
     canvas.width=Math.round(width*r);canvas.height=Math.round(height*r);
+    if(miniCache)miniCache.viewKey=undefined;
   }
   const con=canvas.getContext('2d');if(!con)return;
   con.setTransform(r,0,0,r,0,0);
@@ -3307,6 +3313,9 @@ function refreshMinimap(){
   }
   miniProjection=miniCache.projection;
   if(miniCache.time!==sim.time){miniCache.time=sim.time;miniCache.errors=[...sim.nodes.values()].filter(n=>!!n.err);}
+  const viewKey=[sim.time,cam.x,cam.y,cam.s,innerWidth,innerHeight,focusLane].join('/');
+  if(miniCache.viewKey===viewKey)return;
+  miniCache.viewKey=viewKey;
   con.drawImage(miniCache.base,0,0,width,height);
   drawMinimapOverlay(con,miniProjection,miniCache.terminals,cam,innerWidth,innerHeight,focusLane,miniCache.errors);
 }
@@ -3795,10 +3804,16 @@ function copyAction(p: Point) {
   corner = undefined;
   copyPrompt(clipboard.length?(movingBlock?'Tap new top-left · ':'Tap to paste · ')+clipboard.length+' tiles':'Empty area · Choose a new corner',!!clipboard.length);
 }
+const previewIndexes=new WeakMap<Cell[],FloorPreview<Cell>>();
+function previewIndex(cells:Cell[]){
+  let index=previewIndexes.get(cells);
+  if(!index){index=new FloorPreview(cells);previewIndexes.set(cells,index);}
+  return index;
+}
 function copyOverlay() {
   if (!copyMode) return;
   const p = hover ?? corner;
-  const s = cam.s;
+  const s = cam.s,bounds=viewportTiles(cam,innerWidth,innerHeight);
   const draw = (x:number,y:number,w:number,h:number,bad=false,outline=false) => {
     const left=cam.x+(x-0.5)*s,top=cam.y+(y-0.5)*s;
     if(left>innerWidth||top>innerHeight||left+w*s<0||top+h*s<0)return;
@@ -3816,7 +3831,7 @@ function copyOverlay() {
   if(deletingBlock){
     if(deletionArea){
       const {a,b}=deletionArea;
-      for(const c of blockSelection)draw(c.x,c.y,1,1,true);
+      for(const c of previewIndex(blockSelection).visible(bounds))draw(c.x,c.y,1,1,true);
       draw(Math.min(a.x,b.x),Math.min(a.y,b.y),1+Math.abs(a.x-b.x),1+Math.abs(a.y-b.y),true,true);
     }else if(p){
       if(corner)draw(Math.min(p.x,corner.x),Math.min(p.y,corner.y),1+Math.abs(p.x-corner.x),1+Math.abs(p.y-corner.y),true);
@@ -3825,14 +3840,14 @@ function copyOverlay() {
     return;
   }
   if(movingBlock && blockSelection.length)
-    for(const c of blockSelection) draw(c.x,c.y,1,1);
+    for(const c of previewIndex(blockSelection).visible(bounds)) draw(c.x,c.y,1,1);
   if (!p) return;
   if(corner) draw(Math.min(p.x,corner.x),Math.min(p.y,corner.y),1+Math.abs(p.x-corner.x),1+Math.abs(p.y-corner.y));
   else if(clipboard.length) {
-    const allowed = movingBlock ? new Set(blockSelection.map(c=>key(c.x,c.y))) : new Set<string>();
-    for(const c of clipboard) {
+    const allowed = movingBlock ? previewIndex(blockSelection).occupied : undefined;
+    for(const c of previewIndex(clipboard).visible(bounds,p.x,p.y)) {
       const x=c.x+p.x,y=c.y+p.y;
-      draw(x,y,1,1,!!sim.at(x,y)&&!allowed.has(key(x,y)));
+      draw(x,y,1,1,!!sim.at(x,y)&&!allowed?.has(key(x,y)));
     }
   } else draw(p.x,p.y,1,1);
 }
@@ -5219,7 +5234,7 @@ let then = performance.now(),
   lastGap = false;
 let lastPaint=0,lastAudioUpdate=0,lastAudioFailure:Factory|undefined;
 let lastDayCheck=0,displayedDay=todayISO();
-void document.fonts.ready.then(clearArtCaches);
+void document.fonts.ready.then(()=>{clearArtCaches();if(miniCache)miniCache.viewKey=undefined;});
 function render(now: number) {
   if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();
   const elapsed = Math.min(250, now - then);
