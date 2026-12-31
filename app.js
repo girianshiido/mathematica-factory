@@ -6215,12 +6215,13 @@
   // src/tutorial.ts
   var tutorialId = -5;
   var c = (x3, y3, id3, dir2 = 0, res2) => ({ x: x3, y: y3, id: id3, dir: dir2, res: res2 });
-  var lesson = (title2, target2, instruction, cells, guide, tool2) => ({
+  var lesson = (title2, target2, instruction, cells, guide, tool2, exercise) => ({
     mission: exact(title2, 0, num(target2), instruction, 0, 3),
     cells,
     guide,
     instruction,
-    tool: tool2
+    tool: tool2,
+    exercise
   });
   var tutorialLessons = [
     lesson(
@@ -6248,24 +6249,40 @@
       "add"
     ),
     lesson(
+      "Swap the inputs",
+      1,
+      "Subtract computes 2 \u2212 3 = \u22121. Tap the outlined machine, then choose Swap A / B to deliver 1 without moving the sources.",
+      [c(-1, 0, "src", 0, "3"), c(0, -1, "src", 1, "2"), c(0, 0, "sub"), c(1, 0, "belt"), c(2, 0, "hub")],
+      [{ x: 0, y: 0, focus: true }],
+      "pan",
+      "swap"
+    ),
+    lesson(
       "Move and rotate",
       2,
       "Select Move (hand). Drag the source onto the outlined tile. Tap it and choose Rotate until its arrow points right. Undo reverses an edit.",
       [c(-2, 1, "src", 3, "2"), c(-1, 0, "belt"), c(0, 0, "belt"), c(1, 0, "hub")],
       [{ x: -2, y: 0 }],
-      "pan"
+      "pan",
+      "move"
     )
   ];
-  var tutorialTools = /* @__PURE__ */ new Set(["src", "belt", "add"]);
+  var tutorialTools = /* @__PURE__ */ new Set(["src", "belt", "add", "sub"]);
   function tutorialLayout(index) {
     return tutorialLessons[index].cells.map((c6) => ({ ...c6 }));
   }
   function tutorialTargetReady(index, cells) {
-    return index !== 3 || cells.some((c6) => c6.x === -2 && c6.y === 0 && c6.id === "src" && c6.res === "2" && c6.dir === 0);
+    const exercise = tutorialLessons[index].exercise;
+    if (exercise === "swap") return cells.some((c6) => c6.x === 0 && c6.y === 0 && c6.id === "sub" && c6.flip === true);
+    if (exercise === "move") return cells.some((c6) => c6.x === -2 && c6.y === 0 && c6.id === "src" && c6.res === "2" && c6.dir === 0);
+    return true;
   }
   function tutorialInstruction(index, cells, shipped, paused) {
     if (shipped > 0) return "Correct cargo! Keep the line running until the counter is full.";
-    if (index === 3) {
+    const exercise = tutorialLessons[index].exercise;
+    if (exercise === "swap" && tutorialTargetReady(index, cells))
+      return paused ? "Inputs swapped! Press Play to deliver 1." : "A is now 3 and B is 2. Watch 3 \u2212 2 = 1 reach the depot.";
+    if (exercise === "move") {
       const source2 = cells.find((c6) => c6.id === "src" && c6.x === -2 && c6.y === 0);
       if (source2 && source2.dir !== 0) return "Now tap the source and choose Rotate until its arrow points right. On desktop, hover over it and press R.";
       if (source2 && source2.dir === 0) return paused ? "Press Play to start delivery." : "The source is in place. Watch the depot receive 2.";
@@ -12296,7 +12313,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.4.1";
+  var version = "6.4.2";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -13321,10 +13338,10 @@
     ctx.lineWidth = Math.max(2, Math.min(4, s2 * 0.055));
     ctx.setLineDash([Math.max(3, s2 * 0.12), Math.max(3, s2 * 0.08)]);
     for (const p4 of tutorialLessons[tutorialStage].guide) {
-      if (find(p4)) continue;
-      const x3 = cam.x + (p4.x - 0.45) * s2, y3 = cam.y + (p4.y - 0.45) * s2;
-      ctx.fillRect(x3, y3, s2 * 0.9, s2 * 0.9);
-      ctx.strokeRect(x3, y3, s2 * 0.9, s2 * 0.9);
+      if (find(p4) && !p4.focus) continue;
+      const r3 = p4.focus ? 0.51 : 0.45, x3 = cam.x + (p4.x - r3) * s2, y3 = cam.y + (p4.y - r3) * s2;
+      if (!p4.focus) ctx.fillRect(x3, y3, 2 * r3 * s2, 2 * r3 * s2);
+      ctx.strokeRect(x3, y3, 2 * r3 * s2, 2 * r3 * s2);
     }
     ctx.restore();
   }
@@ -15115,9 +15132,12 @@
   function inspect(c6) {
     selected = c6;
     const n5 = sim.at(c6.x, c6.y), k = c6.id;
-    const act = (a2, t4) => btn(a2, t4, "", "outline");
-    $("inspect").innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + esc(stationSymbol(mission.task, c6)) : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + "</div><p>" + (k === "belt" ? "Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side." : k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? (mission.logistics.workshop !== void 0 ? "Freight station \xB7 " : "Fixed freight station \xB7 ") + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + supplySchedule(mission.logistics.sources[c6.lane].pattern) + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "belt" ? beltControls(c6) : "") + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '<div class="row">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : k === "pipeline" ? pipelineModes[c6.mode ?? 0].name : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t4) => catalog[t4][1]).join(" \u203A ")) : isComparison(k) ? act("configureComparison", "Relation \xB7 " + esc(controlSetting("compare", comparisonMode(c6)))) + act("replace", "Replace") : k !== "belt" && modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? tutorialStage !== void 0 ? "" : act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n5) === 2 ? act("swap", "Swap A / B") : "") + "</div>";
-    $("inspect").hidden = false;
+    const teachSwap = tutorialStage !== void 0 && tutorialLessons[tutorialStage].exercise === "swap" && k === "sub" && c6.x === 0 && c6.y === 0 && !c6.flip;
+    const act = (a2, t4) => btn(a2, t4, "", a2 === "swap" && teachSwap ? "primary" : "outline");
+    const panel = $("inspect");
+    panel.dataset.kind = k;
+    panel.innerHTML = '<div class="sectiontop"><h2>' + (k === "hub" && c6.lane !== void 0 ? "Depot D" + (c6.lane + 1) : k === "feed" ? "Input " + esc(stationSymbol(mission.task, c6)) : name(k)) + "</h2>" + btn("dismiss", svg("close"), "Close") + '</div><div class="inspect-body"><p>' + (k === "belt" ? "Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side." : k === "split" ? "Feed from the " + ["left", "top", "right", "bottom"][c6.dir] + ". Each connected output receives a copy." : k === "feed" && mission.logistics ? (mission.logistics.workshop !== void 0 ? "Freight station \xB7 " : "Fixed freight station \xB7 ") + rate60(mission.logistics.sources[c6.lane].pattern) + " crates / 60 ticks \xB7 availability " + supplySchedule(mission.logistics.sources[c6.lane].pattern) + " (1 = active)." : k === "hub" && mission.industrial ? "Meet this depot\u2019s continuous rate quota, then commission the whole factory." : k === "switch" ? "Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected." : k === "selector" ? "Select A if C=1, B if C=0. Each operation consumes A, B and C." : catalog[k][4]) + '</p><div class="output" id="current"></div>' + (k === "buffer" && !allControl() && engineeringWins() < 32 ? '<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>' : "") + '</div><div class="inspect-controls">' + (k === "belt" ? beltControls(c6) : "") + '<div class="row inspect-actions">' + (k === "src" ? act("change", "Change value") : k === "register" ? act("change", "Seed \xB7 " + (c6.res || "1")) : isProcessor(k) ? act("configureProcessor", k === "constant" ? esc(constantFormula(c6)) : k === "pipeline" ? pipelineModes[c6.mode ?? 0].name : dualModes[c6.mode ?? 0].name) + act("replace", "Replace") : k === "program" ? act("program", "Edit \xB7 " + (c6.program || ["sq"]).map((t4) => catalog[t4][1]).join(" \u203A ")) : isComparison(k) ? act("configureComparison", "Relation \xB7 " + esc(controlSetting("compare", comparisonMode(c6)))) + act("replace", "Replace") : k !== "belt" && modeCount(k) ? act("mode", controlSetting(k, c6.mode ?? 0)) + act("replace", "Replace") : k === "filter" ? act("mode", filters[c6.mode || 0]) : k === "sum" ? act("mode", c6.mode ? "Product" : "Sum") + act("resetAcc", mission.count ? "Restart batch" : "Reset") : k === "hub" ? tutorialStage !== void 0 ? "" : act(mission.industrial ? "industrialReport" : mission.task ? "batch" : "editor", mission.industrial ? "Production lines" : mission.task ? "Batch log" : "Create order") : k === "feed" ? act(mission.logistics ? "industrialReport" : "batch", mission.logistics ? "Contract rules" : "Batch log") : act("replace", "Replace")) + (["tunnelIn", "tunnelOut"].includes(k) && sim.tunnelPartner(c6) ? act("tunnelPartner", "Go to partner") : "") + (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6) ? act("relocate", "Move") : "") + (k !== "hub" && (!mission.logistics || mission.logistics.workshop !== void 0 || !isFixed(c6)) ? act("turn", "Rotate") : "") + (!isFixed(c6) ? act("remove", "Remove") : "") + (!["cross", "switch"].includes(k) && sim.arity(n5) === 2 ? act("swap", "Swap A / B") : "") + "</div></div>";
+    panel.hidden = false;
     live();
   }
   function configureComparison(c6) {
@@ -16608,7 +16628,7 @@
         tutorialHelp();
         return;
       }
-      if (!/^(?:speed[124]|raw-[123]|pick-(?:add|belt|src)|beltInput[0-3]|audio.*)$/.test(a2) && !["close", "dismiss", "pan", "belt", "src", "add", "more", "rotate", "erase", "change", "replace", "turn", "remove", "relocate", "cancelRelocation", "swap", "undo", "redo", "pause", "plus", "minus", "fit", "seeAll", "install", "update"].includes(a2)) return;
+      if (!/^(?:speed[124]|raw-[123]|pick-(?:add|sub|belt|src)|beltInput[0-3]|audio.*)$/.test(a2) && !["close", "dismiss", "pan", "belt", "src", "add", "sub", "more", "rotate", "erase", "change", "replace", "turn", "remove", "relocate", "cancelRelocation", "swap", "undo", "redo", "pause", "plus", "minus", "fit", "seeAll", "install", "update"].includes(a2)) return;
     }
     if (expireDailyIfNeeded()) return;
     if (/^discardRecovery:\d+$/.test(a2)) {

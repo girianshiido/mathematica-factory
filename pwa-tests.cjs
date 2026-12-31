@@ -136,3 +136,17 @@ test('the 6.4.1 rebrand retains the installed application identity and legacy sa
   assert.match(source,/prefix = 'mathematica-factory-'/);
   assert.match(source,/cacheName = prefix \+ '[0-9]+\.[0-9]+\.[0-9]+'/);
 });
+
+test('live inspector refreshes only the scrollable readout, not the action footer or panel geometry',()=>{
+  const read=p=>fs.readFileSync(require('node:path').join(__dirname,p),'utf8');
+  const main=read('src/main.ts'),css=read('ui.css');
+  const live=main.slice(main.indexOf('function live()'),main.indexOf('function beltControls'));
+  const inspect=main.slice(main.indexOf('function inspect(c:'),main.indexOf('function configureComparison'));
+  assert.match(inspect,/inspect-body[\s\S]*id="current"[\s\S]*<\/div><div class="inspect-controls">[\s\S]*inspect-actions/);
+  assert.match(live,/current\.innerHTML/);
+  assert.doesNotMatch(live,/inspect-controls|inspect-actions|panel\.innerHTML/);
+  assert.match(css,/#inspect:not\(\[hidden\]\)\s*\{[^}]*height:[^}]*overflow:hidden/);
+  assert.match(css,/#inspect \.inspect-body\s*\{[^}]*overflow-y:auto/);
+  assert.match(css,/#inspect \.inspect-controls\s*\{[^}]*flex:0 0 auto/);
+  assert.doesNotMatch(css,/#inspect:has\(\.arrays\)/);
+});

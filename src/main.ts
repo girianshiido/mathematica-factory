@@ -187,7 +187,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.4.1';
+const version = '6.4.2';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -1215,9 +1215,10 @@ function drawTutorialGuide(){
   const s=cam.s;
   ctx.save();ctx.strokeStyle='#d66724';ctx.fillStyle='#ff9b4126';ctx.lineWidth=Math.max(2,Math.min(4,s*.055));ctx.setLineDash([Math.max(3,s*.12),Math.max(3,s*.08)]);
   for(const p of tutorialLessons[tutorialStage!].guide){
-    if(find(p))continue;
-    const x=cam.x+(p.x-.45)*s,y=cam.y+(p.y-.45)*s;
-    ctx.fillRect(x,y,s*.9,s*.9);ctx.strokeRect(x,y,s*.9,s*.9);
+    if(find(p)&&!p.focus)continue;
+    const r=p.focus ? .51 : .45,x=cam.x+(p.x-r)*s,y=cam.y+(p.y-r)*s;
+    if(!p.focus)ctx.fillRect(x,y,2*r*s,2*r*s);
+    ctx.strokeRect(x,y,2*r*s,2*r*s);
   }
   ctx.restore();
 }
@@ -3331,8 +3332,11 @@ function inspect(c: Cell) {
   selected = c;
   const n = sim.at(c.x, c.y)!,
     k = c.id;
-  const act = (a: string, t: string) => btn(a, t, '', 'outline');
-  $('inspect').innerHTML =
+  const teachSwap=tutorialStage!==undefined&&tutorialLessons[tutorialStage].exercise==='swap'&&k==='sub'&&c.x===0&&c.y===0&&!c.flip;
+  const act = (a: string, t: string) => btn(a, t, '', a==='swap'&&teachSwap?'primary':'outline');
+  const panel=$('inspect');
+  panel.dataset.kind=k;
+  panel.innerHTML =
     '<div class="sectiontop"><h2>' +
     (k === 'hub' && c.lane !== undefined
       ? 'Depot D' + (c.lane + 1)
@@ -3341,7 +3345,7 @@ function inspect(c: Cell) {
         : name(k)) +
     '</h2>' +
     btn('dismiss', svg('close'), 'Close') +
-    '</div><p>' +
+    '</div><div class="inspect-body"><p>' +
     (k==='belt'?'Auto connects nearby outputs. Straight accepts only from behind. A turn accepts only from the chosen side.'
       : k === 'split'
       ? 'Feed from the ' +
@@ -3350,9 +3354,9 @@ function inspect(c: Cell) {
       : k==='feed'&&mission.logistics?(mission.logistics.workshop!==undefined?'Freight station · ':'Fixed freight station · ')+rate60(mission.logistics.sources[c.lane!].pattern)+' crates / 60 ticks · availability '+supplySchedule(mission.logistics.sources[c.lane!].pattern)+' (1 = active).': k==='hub'&&mission.industrial?'Meet this depot’s continuous rate quota, then commission the whole factory.':k==='switch'?'Route Data to the front outlet when C=1, or its clockwise side when C=0. The selected exit must be connected.'
       : k==='selector'?'Select A if C=1, B if C=0. Each operation consumes A, B and C.'
       : catalog[k][4]) +
-    '</p><div class="output" id="current"></div>'+ 
-    (k==='belt'?beltControls(c):'')+
-    (k==='buffer'&&!allControl()&&engineeringWins()<32?'<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>':'')+'<div class="row">' +
+    '</p><div class="output" id="current"></div>'+
+    (k==='buffer'&&!allControl()&&engineeringWins()<32?'<p class="lab-note">Capacity upgrades: 16 slots at 24 campaign wins; 32 at 32.</p>':'')+
+    '</div><div class="inspect-controls">'+(k==='belt'?beltControls(c):'')+'<div class="row inspect-actions">' +
     (k === 'src'
       ? act('change', 'Change value')
       : k === 'register'
@@ -3379,8 +3383,8 @@ function inspect(c: Cell) {
     (k !== 'hub' && (!mission.logistics||mission.logistics.workshop!==undefined||!isFixed(c)) ? act('turn', 'Rotate') : '') +
     (!isFixed(c) ? act('remove', 'Remove') : '') +
     (!['cross','switch'].includes(k) && sim.arity(n) === 2 ? act('swap', 'Swap A / B') : '') +
-    '</div>';
-  $('inspect').hidden = false;
+    '</div></div>';
+  panel.hidden = false;
   live();
 }
 function configureComparison(c:Cell){
@@ -4693,8 +4697,8 @@ function dispatch(a: string) {
     if(a==='help'||a==='settings'||a==='production'||a==='hint'||a==='navigator'){tutorialHelp();return;}
     // Training is deliberately isolated from all save, research, hint, blueprint,
     // order and profile actions. Construction and view controls remain real.
-    if(!/^(?:speed[124]|raw-[123]|pick-(?:add|belt|src)|beltInput[0-3]|audio.*)$/.test(a)&&
-       !['close','dismiss','pan','belt','src','add','more','rotate','erase','change','replace','turn','remove','relocate','cancelRelocation','swap','undo','redo','pause','plus','minus','fit','seeAll','install','update'].includes(a))return;
+    if(!/^(?:speed[124]|raw-[123]|pick-(?:add|sub|belt|src)|beltInput[0-3]|audio.*)$/.test(a)&&
+       !['close','dismiss','pan','belt','src','add','sub','more','rotate','erase','change','replace','turn','remove','relocate','cancelRelocation','swap','undo','redo','pause','plus','minus','fit','seeAll','install','update'].includes(a))return;
   }
   if(expireDailyIfNeeded())return;
   if(/^discardRecovery:\d+$/.test(a)){

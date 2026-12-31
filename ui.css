@@ -1069,10 +1069,6 @@ label {
   .arrays .reading-value {
     font-size: 1rem;
   }
-  #inspect:has(.arrays) {
-    top: calc(var(--top) + 10px);
-    max-height: calc(100dvh - var(--top) - 95px);
-  }
 }
 @media (max-width: 430px) {
   .sources .basis {
@@ -2414,11 +2410,9 @@ dialog h4 { margin: 14px 0 7px; color:#52605b; font-size:.86rem; }
 #inspect:has(.belt-shape) .row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #inspect:has(.belt-shape) .row button {padding:5px;min-height:38px}
 @media (max-width:580px) {
-  #inspect:has(.belt-shape) {top:calc(var(--top) + 5px);max-height:calc(100dvh - var(--top) - var(--dock) - 12px);padding:11px}
   #inspect:has(.belt-shape) p {margin:6px 0;font-size:.86rem}
 }
 @media (max-height:480px) and (min-width:581px) {
-  #inspect:has(.belt-shape) {top:calc(var(--top) + 3px);max-height:calc(100dvh - var(--top) - 8px);padding:9px}
   #inspect:has(.belt-shape) p {margin:4px 0;font-size:.82rem}
   #inspect:has(.belt-shape) #current {padding:3px 6px;margin:4px 0}
   #inspect:has(.belt-shape) .row {display:flex;gap:4px}
@@ -3041,3 +3035,63 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 }
 /* Retain a single title line when it fits, wrap naturally on narrow phones. */
 .mast h1{font-size:clamp(32px,min(7.7vw,12vh),106px)}
+
+/* 6.4.2 — Live values can grow, shrink or become matrices without moving any
+   inspector controls. Only the readings/description pane scrolls. */
+#inspect:not([hidden]) {
+  display:flex;
+  flex-direction:column;
+  width:min(340px,calc(100vw - 2*var(--edge)));
+  top:calc(var(--top) + var(--edge) + 10px);
+  height:min(520px,calc(100dvh - var(--top) - var(--dock) - 2*var(--edge) - 16px));
+  max-height:none;
+  overflow:hidden;
+  gap:8px;
+  padding:12px;
+}
+#inspect > .sectiontop {flex:0 0 auto;min-width:0}
+#inspect > .sectiontop h2 {min-width:0;overflow-wrap:anywhere;margin:0}
+#inspect .inspect-body {
+  flex:1 1 0;
+  min-height:0;
+  min-width:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  overflow-anchor:none;
+  scrollbar-gutter:stable;
+  padding-inline-end:3px;
+}
+#inspect .inspect-body p {margin:4px 0 8px;line-height:1.35}
+#inspect .inspect-controls {
+  flex:0 0 auto;
+  min-width:0;
+  max-height:65%;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  border-top:1px solid var(--line);
+  padding-top:7px;
+}
+#inspect .inspect-controls .row {display:flex;flex-wrap:wrap;gap:6px;margin-top:0}
+#inspect .inspect-controls .row button {min-width:0;min-height:40px;padding:6px 9px;overflow-wrap:anywhere}
+#inspect .inspect-controls .belt-shape {margin:0 0 7px}
+@media (max-width:580px) {
+  #inspect:not([hidden]) {
+    top:calc(var(--top) + var(--edge));
+    height:min(520px,calc(100dvh - var(--top) - var(--dock) - 2*var(--edge) - 6px));
+    padding:11px;
+  }
+}
+@media (max-height:530px) and (orientation:landscape) {
+  #inspect:not([hidden]) {
+    top:calc(var(--top) + 4px);
+    width:min(390px,48vw);
+    height:calc(100dvh - var(--top) - 12px);
+    gap:4px;
+    padding:8px;
+  }
+  #inspect .inspect-body p {font-size:.82rem;margin:3px 0 5px}
+  #inspect .inspect-controls {padding-top:4px;max-height:68%}
+  #inspect .inspect-controls .row {gap:4px}
+  #inspect .inspect-controls .row button {min-height:36px;font-size:.81rem;padding:4px 7px}
+  #inspect .inspect-controls .belt-shape button {min-height:34px}
+}

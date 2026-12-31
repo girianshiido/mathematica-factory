@@ -1290,3 +1290,14 @@ behavior on physical iOS devices still requires field testing.
   as on an ordinary reload.
 - The teaching panel and camera fit adapt to desktop, portrait phones and
   short landscape screens. No existing campaign objectives or thresholds change.
+
+### 6.4.2 — Operand order and a stable inspector
+
+- The five-lesson tutorial now includes a reversed subtraction. Inspect
+  Subtract and use **Swap A / B**: the same inputs change from 2 − 3 to
+  3 − 2. Training checks the actual swapped machine and its correct deliveries.
+- The inspector has a fixed viewport-relative height and a separate, scrollable
+  live-reading pane. Rotate, Swap A / B, Move, Remove and configuration controls
+  remain anchored even when rapidly changing readings, errors or matrices
+  change the size of their contents. Conveyor shape controls are also anchored.
+- Existing saves, PWA identity and campaign progression are unchanged.
