@@ -910,3 +910,6 @@ runRender6326Tests();
 
 import {runUX640Tests} from "./ux640-tests";
 runUX640Tests();
+
+import {runTutorial641Tests} from './tutorial641-tests';
+runTutorial641Tests();

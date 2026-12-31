@@ -213,7 +213,7 @@ export function serializeBackup(backup:Backup){
 export function parseBackup(text:string):Backup{
   if(text.length>backupLimit||new TextEncoder().encode(text).byteLength>backupLimit)throw Error('Backup exceeds the 64 MB import limit.');
   const b=JSON.parse(text);
-  if(!object(b)||b.format!=='mathematica-factory-save'||b.schema!==1||!object(b.profile)||!Array.isArray(b.entries)||b.entries.length>20000)throw Error('Not a supported Mathematica Factory backup.');
+  if(!object(b)||b.format!=='mathematica-factory-save'||b.schema!==1||!object(b.profile)||!Array.isArray(b.entries)||b.entries.length>20000)throw Error('Not a supported Mathematical Factory backup.');
   const p=b.profile;
   if(typeof p.name!=='string'||!p.name.trim()||p.name.length>128||(!int(p.active,growthId,levels.length-1)||p.active===-3)||!int(p.legacy,0,6)||
     !int(p.stars,0,10000)||!numberField(p,'starCredits',0,10000)||(p.economy!==undefined&&!validEconomy(p.economy))||

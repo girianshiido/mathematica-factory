@@ -1,7 +1,7 @@
 {
-  "name": "Mathematica Factory",
-  "short_name": "Math Factory",
-  "description": "Build production lines from integers to matrices.",
+  "name": "Mathematical Factory",
+  "short_name": "Mathematical Factory",
+  "description": "Build and optimize mathematical production lines.",
   "start_url": "./",
   "scope": "./",
   "id": "./",
@@ -14,3 +14,4 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
+

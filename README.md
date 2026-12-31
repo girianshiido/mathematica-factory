@@ -1,4 +1,4 @@
-# Mathematica Factory
+# Mathematical Factory
 
 [Play on GitHub Pages](https://girianshiido.github.io/mathematica-factory/)
 
@@ -1268,3 +1268,25 @@ behavior on physical iOS devices still requires field testing.
   backup/import/duplication. Special modes retain their rosters.
 - The library lists only usable machines and hides empty category tabs.
   Future equipment is described in the Technology tree instead.
+
+### 6.4.1 — Mathematical Factory and interactive training
+
+- The displayed title, HTML metadata and application manifest now use
+  **Mathematical Factory**. The original GitHub Pages path, service-worker
+  scope, manifest identity, IndexedDB and local-storage namespaces, backup
+  schema and audio cache remain unchanged, so previous installations and
+  exported saves stay compatible. An installed launcher may retain its
+  original label until the operating system refreshes its web-app metadata.
+- New games open a four-lesson interactive training site before the campaign:
+  connect a belt, draw a corner, add two inputs, and drag/rotate a source.
+  Each lesson uses the actual construction controls and delivery simulation,
+  including directional belt geometry, inspector, and undo. The orange tile
+  guides are suggestions rather than a solution restriction, except the
+  relocation lesson specifically checks the new source position and direction.
+- Skip at any time, restart a lesson, or replay training from How to play.
+  Training uses an ephemeral floor, has no stars, credits or research, and
+  does not alter the previous saved layout or record. Returning loads the
+  previous order through the ordinary resume path; unfinished batches restart
+  as on an ordinary reload.
+- The teaching panel and camera fit adapt to desktop, portrait phones and
+  short landscape screens. No existing campaign objectives or thresholds change.

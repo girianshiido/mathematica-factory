@@ -122,3 +122,17 @@ test('upgrading preserves valid downloaded sound files without network or blocki
   // A later game-shell activation leaves the independent audio cache intact.
   await h.lifecycle('activate');assert.equal((await h.message('audio-status')).stored,2);
 });
+
+test('the 6.4.1 rebrand retains the installed application identity and legacy save/cache namespaces',()=>{
+  const path=require('node:path');
+  const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
+  const m=JSON.parse(read('manifest.webmanifest'));
+  assert.equal(m.name,'Mathematical Factory');
+  assert.equal(m.id,'./');assert.equal(m.start_url,'./');assert.equal(m.scope,'./');
+  assert.match(read('index.html'),/<title>Mathematical Factory<\/title>/);
+  assert.match(read('src/storage.ts'),/database='mathematica-factory'/);
+  assert.match(read('src/backups.ts'),/format:'mathematica-factory-save'/);
+  assert.match(read('src/sound.ts'),/mathematica-factory:audio:v1/);
+  assert.match(source,/prefix = 'mathematica-factory-'/);
+  assert.match(source,/cacheName = prefix \+ '[0-9]+\.[0-9]+\.[0-9]+'/);
+});
