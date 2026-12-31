@@ -1,7 +1,7 @@
 {
-  "name": "Mathematical Factory",
-  "short_name": "Mathematical Factory",
-  "description": "Build and optimize mathematical production lines.",
+  "name": "Algebelt",
+  "short_name": "Algebelt",
+  "description": "Factories for the Working Mathematician. Build and optimize mathematical production lines.",
   "start_url": "./",
   "scope": "./",
   "id": "./",

@@ -187,7 +187,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.4.2';
+const version = '6.4.3';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -614,7 +614,7 @@ function title() {
   $('landing').innerHTML =
     '<div class="mast"><div>PRODUCTION SYSTEM &nbsp; / &nbsp; ' +
     version +
-    '</div><h1>Mathematical <em>Factory</em></h1></div><div class="title-actions">' +
+    '</div><h1>Alge<em>belt</em></h1><p class="mast-subtitle">Factories for the Working Mathematician</p></div><div class="title-actions">' +
     (last
       ? btn(
           'resume:' + last.key,
@@ -671,7 +671,7 @@ function downloadProfile(p:Profile){
   catch(e){show('Cannot export backup','<p>'+esc((e as Error).message)+'</p>'+btn('saves','Saved games','','outline'));return;}
   const a=document.createElement('a'),url=URL.createObjectURL(file);
   a.href=url;
-  a.download='mathematical-factory-'+p.name.replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,40)+'-'+todayISO()+'.json';
+  a.download='algebelt-'+p.name.replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,40)+'-'+todayISO()+'.json';
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
   toast('Backup exported');
@@ -724,7 +724,7 @@ async function recoverCopy(fileIndex:number,key:string){
 function exportRecovery(){
   const blob=new Blob([JSON.stringify(dataStore.recoveryExport())],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='mathematical-factory-recovery-'+todayISO()+'.json';
+  a.href=url;a.download='algebelt-recovery-'+todayISO()+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   toast('Recovery data exported');
 }
@@ -1737,7 +1737,7 @@ function win(reward = 0,earned=0,songs:Song[]=[]) {
         : '') +
       (id>=0&&!mission.task&&!mission.industrial&&[4,8,16,24,32].includes(engineeringWins())?
         '<p>Engineering milestone · '+({4:guidedTools()&&foundationWins()<6?'Merger':'Comparator modes and Merger',8:'Selector and Switch',16:'Buffer, Delay and Counter',24:'16-slot Buffer',32:'32-slot Buffer'}[engineeringWins()]??'')+'</p>':'')+
-      '<div class="actions">' + btn('scores','Technology · '+researchStatus(),'','outline') + btn('production','Factory report','','outline')+'</div>' +
+      '<div class="actions">' + btn('production','Factory report','','outline')+'</div>' +
       (id===1&&available(workshopStart)&&!completedWorkshop()?'<div class="actions">'+btn('workshopMenu','Logistics Lab · Tooling workshop','','primary')+'</div>':'')+
       (state.plan ? '<div class="actions">' + btn('bestFactory', 'Best factory · ' + state.plan.cost + ' machines', '', 'outline') + '</div>' : '') +
       (siteFork?siteChoice(d,id,'foundryExpand','branch'+(d+1)):'')+
@@ -2347,7 +2347,7 @@ function growthWin(reward=0,earned=0,songs:Song[]=[]){
       '<p>Next: two new customers'+(growthStages[stage+1].raised.length?' and higher quotas':'')+'. Your factory stays in place.</p>')+
     '<div class="actions">'+btn(last?'close':'growthExpand',last?'Keep building':'Expand factory','','primary')+'</div>'+
     '<div class="actions order-actions">'+(!last?btn('close','Keep building','','outline'):'')+btn('growthMenu','Roadmap','','outline')+'</div>'+
-    '<div class="actions">'+btn('scores','Technology · '+researchStatus(),'','outline')+btn('production','Factory report','','outline')+'</div>');
+    '<div class="actions">'+btn('production','Factory report','','outline')+'</div>');
 }
 function growthExpansion(){
   if(id!==growthId||!state.growth)return;
@@ -5487,7 +5487,7 @@ async function installApp() {
     installPrompt = null;
   } else
     show(
-      'Install Mathematical Factory',
+      'Install Algebelt',
       '<h3>iPhone & iPad</h3><p>Open in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if offered.</p><h3>Mac</h3><p>In Safari choose File, then Add to Dock. Chrome users can choose Install from the address bar or browser menu.</p><h3>Android & desktop</h3><p>Open the browser menu and choose Install app or Add to Home screen. If unavailable, open this page in Chrome or Edge.</p>',
     );
 }

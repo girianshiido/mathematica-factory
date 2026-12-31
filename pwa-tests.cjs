@@ -123,13 +123,13 @@ test('upgrading preserves valid downloaded sound files without network or blocki
   await h.lifecycle('activate');assert.equal((await h.message('audio-status')).stored,2);
 });
 
-test('the 6.4.1 rebrand retains the installed application identity and legacy save/cache namespaces',()=>{
+test('the Algebelt rebrand retains the installed application identity and legacy save/cache namespaces',()=>{
   const path=require('node:path');
   const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
   const m=JSON.parse(read('manifest.webmanifest'));
-  assert.equal(m.name,'Mathematical Factory');
+  assert.equal(m.name,'Algebelt');assert.equal(m.short_name,'Algebelt');
   assert.equal(m.id,'./');assert.equal(m.start_url,'./');assert.equal(m.scope,'./');
-  assert.match(read('index.html'),/<title>Mathematical Factory<\/title>/);
+  assert.match(read('index.html'),/<title>Algebelt<\/title>/);
   assert.match(read('src/storage.ts'),/database='mathematica-factory'/);
   assert.match(read('src/backups.ts'),/format:'mathematica-factory-save'/);
   assert.match(read('src/sound.ts'),/mathematica-factory:audio:v1/);
@@ -149,4 +149,21 @@ test('live inspector refreshes only the scrollable readout, not the action foote
   assert.match(css,/#inspect \.inspect-body\s*\{[^}]*overflow-y:auto/);
   assert.match(css,/#inspect \.inspect-controls\s*\{[^}]*flex:0 0 auto/);
   assert.doesNotMatch(css,/#inspect:has\(\.arrays\)/);
+});
+
+test('Algebelt has a separate subtitle and no Technology shortcut on completion screens',()=>{
+  const read=p=>fs.readFileSync(require('node:path').join(__dirname,p),'utf8');
+  const main=read('src/main.ts'),index=read('index.html');
+  assert.match(main,/<h1>Alge<em>belt<\/em><\/h1><p class="mast-subtitle">Factories for the Working Mathematician<\/p>/);
+  assert.match(index,/apple-mobile-web-app-title" content="Algebelt"/);
+  assert.match(index,/<span>Alge<b>belt<\/b><\/span>/);
+  const win=main.slice(main.indexOf('function win('),main.indexOf('function growthWin('));
+  const frontier=main.slice(main.indexOf('function growthWin('),main.indexOf('function growthExpansion('));
+  // Limit ordinary completion to its function; other menus may still link to research.
+  const ordinary=win.slice(0,win.indexOf('\nfunction ',1));
+  assert.doesNotMatch(ordinary,/btn\('scores'/);
+  assert.doesNotMatch(frontier,/btn\('scores'/);
+  assert.match(ordinary,/btn\('production','Factory report'/);
+  assert.match(frontier,/btn\('production','Factory report'/);
+  assert.match(main,/challenge\('scores','speed','Technology',researchStatus\(\)\)/);
 });

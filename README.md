@@ -1,4 +1,6 @@
-# Mathematical Factory
+# Algebelt
+
+*Factories for the Working Mathematician*
 
 [Play on GitHub Pages](https://girianshiido.github.io/mathematica-factory/)
 
@@ -1301,3 +1303,12 @@ behavior on physical iOS devices still requires field testing.
   remain anchored even when rapidly changing readings, errors or matrices
   change the size of their contents. Conveyor shape controls are also anchored.
 - Existing saves, PWA identity and campaign progression are unchanged.
+
+### 6.4.3 — Algebelt
+
+- The game is now **Algebelt**, with the title-screen subtitle *Factories for the Working Mathematician*.
+  The short name, manifest, installation instructions and backup filenames use Algebelt.
+  The GitHub Pages URL, manifest ID, save formats and storage/cache namespaces remain unchanged.
+- Order completion and Frontier certification screens no longer include a Technology shortcut.
+  Research is still available from the Factory map, Settings and the machine library; all stars,
+  research points and existing unlocks are retained.
