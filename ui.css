@@ -2937,3 +2937,78 @@ dialog:has(.audio-mixer) .lab-note {margin:8px 0 0;line-height:1.35;}
 
 /* Optional Canvas sprite generation can fail on memory-constrained devices. */
 .machine-icon-fallback {display:inline-flex!important;align-items:center;justify-content:center;flex:none;width:2.1rem;height:2.1rem;border:2px solid #53666e;border-radius:.35rem;background:#fff7de;color:#233139;font:700 1rem Mono,monospace;}
+
+/* 6.4: a readable, persistent depot board. Compact mode hides secondary
+   chrome, never the active delivery objectives. Very large sites scroll
+   within this panel, without opening a different screen. */
+#order.multi-order {width:365px;max-height:53dvh;padding:10px 12px;}
+#order.multi-order .order-main {min-width:0;}
+#order.lane-order .order-main>.row {display:none;}
+#order.multi-order.compact-hud .order-main {display:block;}
+#order.multi-order.compact-hud h1 .order-title span {white-space:normal;overflow-wrap:normal;}
+#order.multi-order.compact-hud .depot-board {display:grid;}
+#order.multi-order.compact-hud #extra {display:flex;flex-wrap:wrap;margin:5px 0 0;}
+#order.multi-order.compact-hud #extra button {display:inline-flex;font-size:.73rem;min-height:30px;padding:3px 7px;white-space:normal;}
+#order.multi-order.compact-hud #done:not(:empty) {display:block;margin-top:5px;}
+#order.multi-order.compact-hud #done button {min-height:30px;font-size:.75rem;padding:3px 7px;}
+.depot-board {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:7px;min-width:0;}
+.depot-contract {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;padding:5px 6px;border:1px solid #d5dad1;border-radius:8px;background:#f0f1eb;min-width:0;}
+.depot-contract.focused {border-color:#16836c;}
+.depot-contract.met {background:#e5f1e7;border-color:#98c9ad;}
+.depot-contract.depot-fault {background:#fae6dc;border-color:#bd6852;}
+.depot-locate {background:#ffcf58;border:1px solid #a87b2c;color:#26353b;padding:3px 6px;min-width:36px;min-height:32px;font:700 .78rem Mono,monospace;}
+.depot-locate:hover {background:#ffe5a0;border-color:#a36a18;}
+.depot-product {min-width:0;display:grid;gap:2px;overflow-wrap:anywhere;line-height:1.15;}
+.depot-product-label {font-size:.72rem;color:#596762;font-weight:600;white-space:normal;}
+.depot-goal {font:700 .86rem/1.2 Mono,monospace;white-space:normal;min-width:0;max-width:100%;overflow:auto;color:#233139;}
+.depot-goal .view-array {max-width:100%;}
+.depot-goal .math-array {font-size:.86em;}
+.depot-measure {display:grid;gap:4px;min-width:0;justify-items:end;}
+.depot-measure b {font:700 .73rem/1.1 Mono,monospace;white-space:nowrap;letter-spacing:-.03em;}
+.depot-progress {display:block;width:100%;min-width:33px;height:4px;border-radius:4px;background:#d1d8ce;overflow:hidden;}
+.depot-progress i {display:block;height:100%;background:#c08039;transition:width .18s ease;}
+.depot-contract.met .depot-progress i {background:#16836c;}
+.depot-contract.depot-fault .depot-progress i {background:#b54225;}
+#order.multi-order .track {height:5px;margin:6px 0 0;}
+#order.multi-order #extra {gap:4px;}
+#order.multi-order .industry-status {display:block;font-size:.73rem;line-height:1.2;overflow-wrap:anywhere;}
+.library-tabs {grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;grid-template-columns:none;}
+.library-footer {flex-wrap:wrap;}
+.library-footer button {white-space:normal;min-width:0;}
+@media (min-width:1000px) and (min-height:600px){
+  #order.multi-order:has(.depot-board[data-dense="true"]) {width:520px;}
+  #order.multi-order .depot-board[data-dense="true"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:580px) and (orientation:portrait){
+  #order.multi-order,#order.multi-order.compact-hud {width:calc(100vw - 106px);max-width:calc(100vw - 106px);min-width:0;padding:7px 8px;max-height:51dvh;}
+  .depot-contract {gap:5px;padding:4px;}
+  .depot-locate {min-width:31px;min-height:31px;padding:3px 4px;font-size:.72rem;}
+  .depot-goal {font-size:.76rem;}
+  .depot-product-label {font-size:.69rem;}
+  .depot-measure b {font-size:.64rem;}
+  #order.multi-order #extra button {min-height:34px;}
+}
+@media (max-height:480px) and (orientation:landscape){
+  #order.multi-order,#order.multi-order.compact-hud {width: min(45vw,365px);max-width: none;min-width:0;max-height:calc(100dvh - var(--top) - var(--dock) - 25px);padding:6px 7px;overflow:auto;}
+  #order.multi-order .depot-board {gap:3px;margin-top:4px;}
+  #order.multi-order .depot-board[data-dense="true"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #order.multi-order .depot-board[data-dense="true"] .depot-contract {grid-template-columns:auto minmax(0,1fr);gap:3px;}
+  #order.multi-order .depot-board[data-dense="true"] .depot-measure {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;}
+  .depot-contract {padding:3px 4px;gap:4px;}
+  .depot-locate {min-width:28px;min-height:28px;font-size:.66rem;padding:3px 4px;}
+  .depot-product-label,.depot-measure b {font-size:.65rem;}
+  .depot-goal {font-size:.73rem;}
+  #order.multi-order .industry-status {font-size:.68rem;}
+}
+#order.multi-order:not(.lane-order).compact-hud .order-main>.row {display:flex;width:100%;gap:5px;margin-top:3px;}
+#order.multi-order:not(.lane-order).compact-hud .order-main>.row>div {display:block;min-width:0;}
+#order.multi-order:not(.lane-order).compact-hud #goal {font-size:.72rem;}
+#order.multi-order {display:flex;flex-direction:column;overflow:hidden;}
+#order.multi-order>.sectiontop,#order.multi-order>.order-main,#order.multi-order>.track,#order.multi-order>#extra,#order.multi-order>#done {flex:none;}
+#order.multi-order .depot-board {min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;padding:1px;}
+@media (max-width:580px) and (orientation:portrait){
+  #order.multi-order .depot-board[data-short="true"][data-dense="true"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #order.multi-order .depot-board[data-short="true"][data-dense="true"] .depot-contract {grid-template-columns:auto minmax(0,1fr);gap:3px;}
+  #order.multi-order .depot-board[data-short="true"][data-dense="true"] .depot-measure {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;}
+  #order.multi-order .depot-board[data-short="true"][data-dense="true"] .depot-product-label {font-size:.64rem;}
+}

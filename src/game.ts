@@ -377,6 +377,20 @@ export type Cell = {
 export function beltInlet(n: Pick<Cell,'dir'|'mode'>) {
   return n.mode===1 ? (n.dir+2)%4 : n.mode===2 ? (n.dir+3)%4 : n.mode===3 ? (n.dir+1)%4 : undefined;
 }
+// Physical port geometry shared by live topology and construction previews.
+export function cellOutputs(n:Cell):number[]{
+  if (['cross','switch','overflow','dual'].includes(n.id)) return [n.dir,(n.dir+1)%4];
+  return n.id==='hub'?[]:['split','distributor'].includes(n.id)?[n.dir,(n.dir+1)%4,(n.dir+3)%4]:[n.dir];
+}
+export function cellInputSides(n:Cell):number[]{
+  if(['src','feed','tunnelOut'].includes(n.id))return [];
+  const ds=[3,2,1,0].map(t=>(t+n.dir)%4).filter(d=>!cellOutputs(n).includes(d));
+  if(n.id==='belt'){const side=beltInlet(n);return side===undefined?ds:ds.filter(d=>d===side);}
+  if(n.id==='switch')return [(n.dir+2)%4,(n.dir+3)%4].filter(d=>ds.includes(d));
+  if(['distributor','overflow','tunnelIn'].includes(n.id)||n.id==='pipeline'&&pipelineArity(n)===1||n.id==='dual'&&dualArity(n)===1)return ds.filter(d=>d===(n.dir+2)%4);
+  if(n.id==='selector'||n.id==='multiplexer')return ds;
+  return n.flip?ds.reverse():ds;
+}
 // UI-only record of one atomic attempt. Do not mix the next queued
 // operands or an older successful output into a failed calculation.
 export type CalculationReading={inputs:Map<number,V>;result?:V;outputs?:Map<number,V>;note?:string;error?:string};
@@ -514,28 +528,13 @@ export class Factory {
     return n.id==='tunnelOut'?this.tunnelOrigins.get(key(n.x,n.y)):this.near(n,d);
   }
   tunnelPartner(n:Cell){return n.id==='tunnelIn'?this.tunnelPairs.get(key(n.x,n.y)):this.tunnelOrigins.get(key(n.x,n.y));}
-  outputs(n: Cell) {
-    if (n.id === 'cross' || n.id === 'switch' || n.id==='overflow'||n.id==='dual') return [n.dir, (n.dir + 1) % 4];
-    return n.id === 'hub' ? [] : ['split','distributor'].includes(n.id) ? [n.dir, (n.dir + 1) % 4, (n.dir + 3) % 4] : [n.dir];
-  }
+  outputs(n: Cell) {return cellOutputs(n);}
   ports(n: Cell) {
-    if(n.id==='src'||n.id==='feed')return [];
     if(n.id==='tunnelOut')return this.tunnelOrigins.has(key(n.x,n.y))?[(n.dir+2)%4]:[];
-    const ds = [3, 2, 1, 0]
-      .map((t) => (t + n.dir) % 4)
-      .filter((d) => {
-        const other = this.near(n, d);
-        return other && !this.outputs(n).includes(d) && this.outputs(other).includes((d + 2) % 4) && other.id!=='tunnelIn';
-      });
-    if(n.id==='belt'){
-      const side=beltInlet(n);
-      return side===undefined ? ds : ds.filter(d=>d===side);
-    }
-    if(n.id==='switch') return [(n.dir+2)%4,(n.dir+3)%4].filter(d=>ds.includes(d));
-    if(['distributor','overflow','tunnelIn'].includes(n.id))return ds.filter(d=>d===(n.dir+2)%4);
-    if(n.id==='pipeline'&&pipelineArity(n)===1||n.id==='dual'&&dualArity(n)===1)return ds.filter(d=>d===(n.dir+2)%4);
-    if(n.id==='selector'||n.id==='multiplexer') return ds;
-    return n.flip ? ds.reverse() : ds;
+    return cellInputSides(n).filter(d=>{
+      const other=this.near(n,d);
+      return other&&other.id!=='tunnelIn'&&this.outputs(other).includes((d+2)%4);
+    });
   }
   arity(n: Cell) {
     return n.id==='dual'?dualArity(n):n.id==='pipeline'?pipelineArity(n):n.id === 'hub' && this.mission.paired ? 2 : catalog[n.id][2];

@@ -1241,3 +1241,30 @@ running factory, deletes a belt, checks that only the surviving belt is
 drawn and cargo continues, verifies undo/redo and confirms that a thrown
 frame cannot stop subsequent callbacks. Actual memory-pressure/gesture-loss
 behavior on physical iOS devices still requires field testing.
+
+### 6.4.0 — Discovery and construction ergonomics
+
+- Move is a direct drag tool: drag equipment (including movable customer and
+  input terminals) to a free tile; drag empty floor to pan. A tap opens the
+  inspector. Shift/middle-button drag still pans; Ctrl/Cmd-drag selects
+  blocks. Interrupted and invalid drops do not commit a relocation.
+- Conveyor strokes display the actual prospective belt arms, including
+  changed neighboring junctions, while the simulation is stopped. A drawn
+  segment declares its intended inlet (tap a belt for Auto or a different
+  inlet); red marks a blocked edge. Hover, touch placement and inspection
+  show blue incoming ports and orange outgoing ports, with operand letters
+  when their assignment is determined by the topology.
+- Every multi-depot contract exposes each target and progress directly on
+  the floor HUD, including industrial live rates and multi-output Lab
+  batches. Tap Dn to locate the depot. On very large sites the list scrolls
+  inside the card; short targets use two columns on compact screens.
+  Commissioning and the batch validation rules are unchanged.
+- New campaigns introduce Multiply after integer order 1, Subtract after 2,
+  Splitter after 3, Crossing and Merger after 4, Quotient/Remainder after 5,
+  Comparator and Filter after 6, stateful equipment and Distributor after
+  7, and later routing licences after 8. The original targets, scoring
+  references and world progression are unchanged. Existing profiles keep
+  their previous basic-equipment access; the new profile flag survives
+  backup/import/duplication. Special modes retain their rosters.
+- The library lists only usable machines and hides empty category tabs.
+  Future equipment is described in the Technology tree instead.

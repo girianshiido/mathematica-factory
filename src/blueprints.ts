@@ -1,3 +1,4 @@
+import {foundationToolAllowed} from './onboarding';
 import {processorProblem} from './processors';
 import { technologyAllowed, machineTechnology, type Research, type TechnologyMode } from './research';
 import { catalog, resources, filters, type Cell } from './game';
@@ -7,7 +8,7 @@ import { cloneCells, pack, unpack, type SavedPlan } from './plans';
 
 export const blueprintLimit=100;
 export type Blueprint={id:string;name:string;tiles:NonNullable<SavedPlan['tiles']>};
-export type BuildPermissions={domain:number;wins:number;allControl:boolean;history:boolean;research?:Research;technologyMode?:TechnologyMode};
+export type BuildPermissions={domain:number;wins:number;allControl:boolean;history:boolean;guidedTools?:boolean;foundationWins?:number;research?:Research;technologyMode?:TechnologyMode};
 const fixed=(c:Cell)=>c.id==='hub'||c.id==='feed';
 export const blueprintCells=(b:Blueprint)=>unpack(b.tiles);
 export function dimensions(cells:Cell[]){
@@ -63,6 +64,7 @@ export function validBlueprints(v:unknown):v is Blueprint[]{
 export function blueprintRestriction(cells:Cell[],p:BuildPermissions):string|undefined{
   for(const c of cells){
     if(!Object.hasOwn(catalog,c.id)||fixed(c))return 'Fixed stations cannot be copied.';
+    if(!foundationToolAllowed(c.id,!!p.guidedTools,p.foundationWins??0))return catalog[c.id][0]+' is not unlocked yet.';
     if(catalog[c.id][3]>p.domain)return catalog[c.id][0]+' is locked in this domain.';
     if(machineTechnology(c.id)){
       if(!technologyAllowed(c.id,p.research??[],p.technologyMode??'research',p.wins))return catalog[c.id][0]+' needs '+machineTechnology(c.id)!.title+' licence or research (or is unavailable in this challenge).';

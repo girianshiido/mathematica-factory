@@ -907,3 +907,6 @@ runComparison6325Tests();
 
 import {runRender6326Tests} from './render6326-tests';
 runRender6326Tests();
+
+import {runUX640Tests} from "./ux640-tests";
+runUX640Tests();

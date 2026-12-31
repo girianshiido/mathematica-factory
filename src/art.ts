@@ -659,3 +659,22 @@ export function paint(
   }
   c.restore();
 }
+
+// Draw a changed belt from the prospective floor, not the pre-edit Factory.
+// Repaint the full tile so turning a corner cannot leave an obsolete arm.
+export function drawBeltPreview(ctx:C,cam:Camera,n:Cell,ports:number[],blocked:boolean,changed:boolean){
+  c=ctx;const {s}=cam;
+  c.save();
+  c.translate(cam.x+n.x*s,cam.y+n.y*s);
+  c.scale(s/100,s/100);
+  c.fillStyle='#e7e9e1';c.fillRect(-49,-49,98,98);
+  if(s>=14)belt(n,ports,0);
+  else{c.fillStyle='#798385';c.fillRect(-40,-40,80,80);}
+  const color=blocked?'#ba3d2c':'#16836c';
+  c.strokeStyle=color;c.lineWidth=Math.max(2,180/s);
+  if(changed||blocked)c.strokeRect(-47,-47,94,94);
+  if(blocked){
+    rect(17,-48,32,32,8,color,2,white);label('!',33,-32,23,white);
+  }
+  c.restore();
+}
