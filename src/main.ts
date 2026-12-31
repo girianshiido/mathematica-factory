@@ -82,7 +82,8 @@ import {
   dx,
   dy,
 } from './game';
-import { paint, icon, clearArtCaches, type Graphics } from './art';
+import { paint, icon, clearArtCaches, useVectorArt, vectorArtActive, releaseCanvas, type Graphics } from './art';
+import { startFrameLoop } from './frame-loop';
 let audioStorage:Storage|undefined;
 try{audioStorage=window.localStorage;}catch{}
 const soundscape=new FactoryAudio(readAudioPreferences(audioStorage));
@@ -148,8 +149,12 @@ const ib = (a: string, t: string) => btn(a, svg(a), t);
 const iconCache = new Map<string, string>();
 const img = (id: string, res = '2', dir = 0) => {
   const key = [id, res, dir].join(':');
-  if (!iconCache.has(key)) iconCache.set(key, icon(id, res, dir));
-  return '<img alt="" src="' + iconCache.get(key) + '">';
+  if (!iconCache.has(key)) {
+    const data=icon(id,res,dir);
+    if(data&&data!=='data:,')iconCache.set(key,data);
+  }
+  const image=iconCache.get(key);
+  return image?'<img alt="" src="'+image+'">':'<span class="machine-icon-fallback" aria-hidden="true">'+esc(id==='src'?res:catalog[id]?.[1]??'?')+'</span>';
 };
 let toastId = 0;
 function toast(s: string, duration=2700) {
@@ -178,7 +183,7 @@ function show(title: string, s: string) {
 function hide() {
   modal.close();
 }
-const version = '6.3.25';
+const version = '6.3.26';
 let reviewingGrowth:number|undefined;
 let prefix = 'mf:1:';
 type Save = Result & {
@@ -3052,11 +3057,10 @@ function closeInspect() {
 }
 function live() {
   if (!selected) return;
-  const n = sim.at(selected.x, selected.y);
-  if (!n) return;
+  const n = sim.at(selected.x, selected.y),current=$('current');
+  if (!n||!current){closeInspect();return;}
   const a = sim.ports(n),
     l = sim.arity(n);
-  const current = $('current');
   if (n.id === 'cross') {
     const sides = ['right', 'bottom', 'left', 'top'];
     current.innerHTML = sim
@@ -3288,18 +3292,18 @@ function updateMap(before: Cell[],cue?:Cue) {
     state.dailyAttempted=true;
   }
   // One cue per committed edit (including a long conveyor stroke or block).
-  soundscape.play(cue??(state.cells.length<before.length?'remove':'build'));
+  const editCue=cue??(state.cells.length<before.length?'remove':'build');
   undo.push(delta);
   if (undo.length > 60) undo.shift();
   redo = [];
   changed();
+  soundscape.play(editCue);
 }
 function changed() {
   if (state.done) state.cleared = true;
   state.done = false;
   if (mission.count && state.count) {
     state.count = 0;
-    progress();
     toast('Line changed · New batch started');
   }
   rebuild();
@@ -3317,18 +3321,22 @@ function replay(from: LayoutDelta[], to: LayoutDelta[]) {
   const restored=replayLayout(state.cells,delta);
   state.cells=restored.cells;
   to.push(restored.inverse);
-  soundscape.play('click');
   changed();
+  soundscape.play('click');
 }
 function edit(c: Cell, props?: Partial<Cell>, again = false) {
   if(mission.logistics&&mission.logistics.workshop===undefined&&isFixed(c)){toast('Fixed freight terminal');return;}
   if (isFixed(c) && (!props || Object.keys(props).some((k) => k !== 'dir' && k !== 'flip'))) return;
+  const index=state.cells.indexOf(c);
+  // A stale inspector/reference must never turn splice(-1,1) into a
+  // deletion of a completely unrelated tile at the end of the layout.
+  if(index<0){floorIndexCells=undefined;closeInspect();hide();return;}
   const before = snapshot();
   if (props) Object.assign(c, props);
-  else state.cells.splice(state.cells.indexOf(c), 1);
+  else state.cells.splice(index, 1);
   updateMap(before,props?(props.dir!==undefined?'rotate':'build'):'remove');
   hide();
-  if (again) inspect(c);
+  if (again){const current=find(c);if(current&&sim.at(current.x,current.y))inspect(current);}
 }
 function resize() {
   const view=!home?cameraView(cam,screenSize.width,screenSize.height):undefined;
@@ -3347,11 +3355,11 @@ function mapExpanded(){
   if(mapMode==='off')return false;
   return innerHeight>=490&&(innerWidth>=900||!!mission.lanes||state.cells.length>=65);
 }
-let miniCache:{factory:Factory;w:number;h:number;r:number;base:HTMLCanvasElement;projection:MapProjection;terminals:Cell[];errors:Cell[];time:number;viewKey?:string}|undefined;
+let miniCache:{factory:Factory;w:number;h:number;r:number;base?:HTMLCanvasElement;projection:MapProjection;terminals:Cell[];errors:Cell[];time:number;viewKey?:string}|undefined;
 function refreshMinimap(){
   const panel=$('minimap'),canvas=$('miniCanvas') as HTMLCanvasElement;
   panel.hidden=home||mapMode==='hidden';
-  if(panel.hidden){miniProjection=undefined;return;}
+  if(panel.hidden){miniProjection=undefined;if(miniCache?.base)releaseCanvas(miniCache.base);miniCache=undefined;return;}
   // Keep the overview above the zoom controls on narrow displays.
   const top=$('zoom').getBoundingClientRect().top;
   panel.style.bottom=Math.max(8,innerHeight-top+7)+'px';
@@ -3362,7 +3370,7 @@ function refreshMinimap(){
   }
   canvas.hidden=!open;$('miniLegend').hidden=!open;
   panel.classList.toggle('expanded',open);
-  if(!open)return;
+  if(!open){miniProjection=undefined;if(miniCache?.base)releaseCanvas(miniCache.base);miniCache=undefined;return;}
   const rect=canvas.getBoundingClientRect(),width=Math.round(rect.width),height=Math.round(rect.height);
   if(width<1||height<1)return;
   const r=Math.min(devicePixelRatio,2);
@@ -3370,23 +3378,33 @@ function refreshMinimap(){
     canvas.width=Math.round(width*r);canvas.height=Math.round(height*r);
     if(miniCache)miniCache.viewKey=undefined;
   }
-  const con=canvas.getContext('2d');if(!con)return;
+  const con=canvas.getContext('2d');if(!con||con.isContextLost?.()){miniProjection=undefined;if(miniCache)miniCache.viewKey=undefined;return;}
   con.setTransform(r,0,0,r,0,0);
   if(!miniCache||miniCache.factory!==sim||miniCache.w!==width||miniCache.h!==height||miniCache.r!==r){
-    const base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height;
-    const background=base.getContext('2d')!;background.setTransform(r,0,0,r,0,0);
+    if(miniCache?.base)releaseCanvas(miniCache.base);
     const cells=[...sim.nodes.values()],b=mission.logistics?.bounds,
       projection=mapProjection(b?[...cells,{id:'belt',dir:0,x:b[0],y:b[1]},{id:'belt',dir:0,x:b[2],y:b[3]}]:cells,width,height);
-    drawMinimapBase(background,projection,cells,mission.logistics);
+    let base:HTMLCanvasElement|undefined;
+    if(!vectorArtActive())try{
+      base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height;
+      const background=base.getContext('2d');
+      if(!background||background.isContextLost?.())throw Error('Minimap cache unavailable');
+      background.setTransform(r,0,0,r,0,0);
+      drawMinimapBase(background,projection,cells,mission.logistics);
+    }catch{if(base)releaseCanvas(base);base=undefined;useVectorArt();}
     miniCache={factory:sim,w:width,h:height,r,base,projection,terminals:cells.filter(c=>c.id==='hub'||c.id==='feed').map(c=>c.id==='feed'?{...c,res:stationSymbol(mission.task,c)}:c),errors:[],time:-1};
   }
   miniProjection=miniCache.projection;
   if(miniCache.time!==sim.time){miniCache.time=sim.time;miniCache.errors=[...sim.nodes.values()].filter(n=>!!n.err);}
   const viewKey=[sim.time,cam.x,cam.y,cam.s,innerWidth,innerHeight,focusLane].join('/');
   if(miniCache.viewKey===viewKey)return;
-  miniCache.viewKey=viewKey;
-  con.drawImage(miniCache.base,0,0,width,height);
+  if(miniCache.base){
+    try{con.drawImage(miniCache.base,0,0,width,height);}
+    catch{releaseCanvas(miniCache.base);miniCache.base=undefined;useVectorArt();}
+  }
+  if(!miniCache.base)drawMinimapBase(con,miniProjection,[...sim.nodes.values()],mission.logistics);
   drawMinimapOverlay(con,miniProjection,miniCache.terminals,cam,innerWidth,innerHeight,focusLane,miniCache.errors);
+  miniCache.viewKey=viewKey;
 }
 function mapNavigate(e:PointerEvent,selectDepot=false){
   if(home||mapMode==='hidden'||!miniProjection)return;
@@ -3541,7 +3559,11 @@ function place(p: Point, t: string, d = dir) {
   if(mission.logistics&&t!=='erase'&&!buildable(mission.logistics,p.x,p.y))return;
   const old = find(p);
   if (t === 'erase') {
-    if (old && !isFixed(old)){state.cells.splice(state.cells.indexOf(old),1);floorIndex.delete(key(p.x,p.y));draftTile(p);}
+    if (old && !isFixed(old)){
+      const index=state.cells.indexOf(old);
+      if(index<0){floorIndexCells=undefined;return;}
+      state.cells.splice(index,1);floorIndex.delete(key(p.x,p.y));draftTile(p);
+    }
     return;
   }
   if (old) {
@@ -4113,15 +4135,19 @@ world.onpointerup = (e) => {
     updateMap(before);
   } else tap(g.last);
 };
-world.onpointercancel = (e) => {
+function interruptFloorGesture(pointerId?:number){
+  if(pointerId!==undefined&&!points.has(pointerId))return;
   cancelHold();
-  if (gesture?.holding) cancelRelocation();
-  points.delete(e.pointerId);
-  if (!points.size) pinching = false;
+  if(gesture?.holding)cancelRelocation();
+  if(pointerId===undefined)points.clear();else points.delete(pointerId);
+  if(!points.size)pinching=false;
   const g=gesture;gesture=undefined;
   if(g?.quickBlock){cancelCopy();tools();return;}
-  if(g?.before&&g.draft?.size)updateMap(g.before);else scheduleView();
-};
+  if(g?.before&&g.draft?.size)updateMap(g.before);
+  else if(g)scheduleView();
+}
+world.onpointercancel=e=>interruptFloorGesture(e.pointerId);
+world.onlostpointercapture=e=>interruptFloorGesture(e.pointerId);
 world.addEventListener(
   'wheel',
   (e) => {
@@ -5344,13 +5370,15 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(checkViewport).observe
 window.onhashchange = ()=>{if(storageReady)init();};
 ($('backupInput') as HTMLInputElement).onchange=e=>{const el=e.currentTarget as HTMLInputElement,file=el.files?.[0];el.value='';if(file)void chooseBackup(file);};
 const checkpointSave=()=>{save();dataStore.checkpoint();refreshStorageStatus();};
-window.onpagehide = () => {soundscape.setVisible(false);checkpointSave();};
-document.addEventListener('freeze',checkpointSave);
+const suspendFloor=()=>{try{interruptFloorGesture();}finally{checkpointSave();}};
+window.onpagehide = () => {soundscape.setVisible(false);suspendFloor();};
+document.addEventListener('freeze',suspendFloor);
+window.addEventListener('blur',()=>interruptFloorGesture());
 window.addEventListener('pageshow',()=>soundscape.setVisible(!document.hidden));
 window.addEventListener('focus',()=>soundscape.setVisible(!document.hidden));
 document.onvisibilitychange = () => {
   soundscape.setVisible(!document.hidden);
-  if (document.hidden) { heldPanKeys.clear(); checkpointSave(); }
+  if (document.hidden) { heldPanKeys.clear(); suspendFloor(); }
   else reg?.update().catch(() => {});
 };
 let then = performance.now(),
@@ -5358,16 +5386,55 @@ let then = performance.now(),
 let lastPaint=0,lastAudioUpdate=0,lastAudioFailure:Factory|undefined;
 let lastDayCheck=0,displayedDay=todayISO();
 void document.fonts.ready.then(()=>{clearArtCaches();if(miniCache)miniCache.viewKey=undefined;});
+let frameStage:'view'|'simulation'='view',lastFrameFault=-Infinity,worldLost=false;
+world.addEventListener('contextlost',()=>{
+  worldLost=true;useVectorArt();
+  if(miniCache?.base)releaseCanvas(miniCache.base);miniCache=undefined;
+});
+world.addEventListener('contextrestored',()=>{
+  worldLost=false;ctx.setTransform(Math.min(devicePixelRatio,2.25),0,0,Math.min(devicePixelRatio,2.25),0,0);
+  lastPaint=0;
+});
+function frameFault(error:unknown,now:number){
+  const simFault=frameStage==='simulation';
+  if(simFault){
+    // Never silently continue an unexpectedly interrupted simulation tick.
+    speed=0;fastTicks=0;phase=0;
+    try{setSpeed(0);}catch{}
+  }else if(now-lastFrameFault>=1000){
+    useVectorArt();
+    if(miniCache?.base)releaseCanvas(miniCache.base);miniCache=undefined;
+    // Reset any transform, clipping region or save stack left by a failed draw.
+    try{
+      if(!worldLost&&!ctx.isContextLost?.()){
+        world.width=world.width;
+        const r=Math.min(devicePixelRatio,2.25);ctx.setTransform(r,0,0,r,0,0);
+      }
+    }catch{/* The browser may still be restoring its main Canvas. */}
+    lastPaint=0;
+  }
+  if(now-lastFrameFault>=1000||simFault){
+    console.error('Factory '+frameStage+' error',error);
+    toast(simFault?'Simulation paused · Edit or restart the batch':'Graphics interrupted · Recovering display',4500);
+    lastFrameFault=now;
+  }
+}
 function render(now: number) {
+  frameStage='view';
   if(screenSize.width!==innerWidth||screenSize.height!==innerHeight)resize();
   const elapsed = Math.min(250, now - then);
   then = now;
+  // Do not advance invisible production while the main context is lost.
+  // Normal rendering resumes on the next available frame after restoration.
+  const contextLost=ctx.isContextLost?.();
+  if(contextLost||worldLost&&contextLost===undefined)return;
+  if(worldLost){worldLost=false;const r=Math.min(devicePixelRatio,2.25);ctx.setTransform(r,0,0,r,0,0);}
   updateKeyboardPan(now, elapsed);
   if(now-lastDayCheck>=1000){
     lastDayCheck=now;
     renderAudioDiagnostics();
     const today=todayISO();
-    if(expireDailyIfNeeded()){displayedDay=today;requestAnimationFrame(render);return;}
+    if(expireDailyIfNeeded()){displayedDay=today;return;}
     if(today!==displayedDay){
       displayedDay=today;
       if(profile&&modal.open){
@@ -5381,7 +5448,7 @@ function render(now: number) {
       phase += elapsed / 425;
       while (phase >= 1) {
         phase--;
-        intro.step();
+        frameStage='simulation';intro.step();frameStage='view';
       }
       const s = Math.max(15, Math.min(83, innerWidth / 13, innerHeight * 0.057));
       paint(
@@ -5396,7 +5463,6 @@ function render(now: number) {
         false,
       );
     }
-    requestAnimationFrame(render);
     return;
   }
   if (
@@ -5413,8 +5479,7 @@ function render(now: number) {
       const stop = performance.now() + 9;
       let budget = 80;
       do {
-        sim.step();
-        dispatchProgress();
+        frameStage='simulation';sim.step();dispatchProgress();frameStage='view';
         fastTicks--;
         if (sim.batch?.failure || sim.batch?.complete) {
           fastTicks = 0;
@@ -5428,8 +5493,7 @@ function render(now: number) {
     } else phase += (speed * elapsed) / 350;
     while (phase >= 1 && !modal.open) {
       phase--;
-      sim.step();
-      dispatchProgress();
+      frameStage='simulation';sim.step();dispatchProgress();frameStage='view';
       if(mission.industrial)progress();
       stats();
       live();
@@ -5439,8 +5503,9 @@ function render(now: number) {
       !modal.open && !gesture && !pinching && !relocating && !copyMode && !document.hidden) {
     const test=certification, stop=performance.now()+8;
     let budget=1000;
+    frameStage='simulation';
     do { test.step(); } while(--budget && !test.complete && !test.issue && performance.now()<stop);
-    progress();
+    frameStage='view';progress();
     if(test.complete) finishOrder(true);
     else if(test.issue) { soundscape.play('warning'); toast('Independent validation failed'); showBatch(); }
   }
@@ -5455,9 +5520,9 @@ function render(now: number) {
     scaleUI();
     lastGap = gap();
   }
-  if(document.hidden||modal.open){requestAnimationFrame(render);return;}
+  if(document.hidden||modal.open)return;
   const lowFPS=graphics==='economy'||(graphics==='auto'&&sim.nodes.size>2000&&cam.s<24);
-  if(lowFPS&&now-lastPaint<29){requestAnimationFrame(render);return;}
+  if(lowFPS&&now-lastPaint<29)return;
   lastPaint=now;
   const ghost = relocating && hover ? find(relocating) : undefined;
   const hovered=hoveredEquipment();
@@ -5479,6 +5544,5 @@ function render(now: number) {
   copyOverlay();
   relocationOverlay();
   if(now-mapLast>=100){mapLast=now;refreshMinimap();}
-  requestAnimationFrame(render);
 }
-requestAnimationFrame(render);
+startFrameLoop(requestAnimationFrame.bind(window),render,frameFault);

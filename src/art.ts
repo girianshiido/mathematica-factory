@@ -272,17 +272,28 @@ function belt(n: Cell, ports: number[], phase: number) {
   path([-5, -12, 6, 0, -5, 12], inlet===undefined?'#c4ceca':'#79f5d2', 5);
   c.restore();
 }
+// A detached canvas still consumes native backing-store memory. Release it
+// explicitly rather than waiting for GC (notably on iOS Safari).
+export function releaseCanvas(canvas:HTMLCanvasElement){
+  try{canvas.width=0;canvas.height=0;}catch{/* A lost canvas is already unavailable. */}
+}
 export function icon(id: string, res = '2', dir = 0) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 120;
-  c = canvas.getContext('2d')!;
-  c.translate(60, 60);
-  c.lineJoin = 'round';
-  c.lineCap = 'round';
-  const n = { id, x: 0, y: 0, dir, res };
-  if (id === 'belt') belt(n, [], 0);
-  else block(n);
-  return canvas.toDataURL();
+  const prev=c;
+  let canvas:HTMLCanvasElement|undefined;
+  try{
+    canvas=document.createElement('canvas');
+    canvas.width=canvas.height=120;
+    const context=canvas.getContext('2d');
+    if(!context||context.isContextLost?.())throw Error('Icon canvas unavailable');
+    c=context;
+    c.translate(60,60);c.lineJoin='round';c.lineCap='round';
+    const n={id,x:0,y:0,dir,res};
+    if(id==='belt')belt(n,[],0);else block(n);
+    return canvas.toDataURL();
+  }catch{
+    // Do not block opening the floor or committing an edit for a missing icon.
+    useVectorArt();return '';
+  }finally{c=prev;if(canvas)releaseCanvas(canvas);}
 }
 // Draw small values directly on the moving pallet. If there are too
 // many digits, use a 2×2 motif until the player inspects the belt.
@@ -371,46 +382,76 @@ function scalarChip(layout:CargoLabel,x:number,y:number) {
 const cargoSprites=new Map<string,HTMLCanvasElement>();
 const seenCargo=new Set<string>();
 const cargoLimit=96;
+// Fall back for the rest of the session if an auxiliary Canvas cannot be
+// allocated or drawn. This is a rendering preference only, never a game rule.
+let vectorFallback=false;
+const spriteContexts=new WeakMap<HTMLCanvasElement,CanvasRenderingContext2D>();
+export const vectorArtActive=()=>vectorFallback;
+function evictSprite(cache:Map<string,HTMLCanvasElement>){
+  const first=cache.keys().next().value;
+  if(first!==undefined){const image=cache.get(first)!;cache.delete(first);releaseCanvas(image);}
+}
+function releaseSprites(cache:Map<string,HTMLCanvasElement>){
+  for(const image of cache.values())releaseCanvas(image);
+  cache.clear();
+}
+/** Paint into an optional cache and blit it. Always restore the global
+ * drawing target, even when getContext returns null or drawImage throws. */
+function rasterSprite(cache:Map<string,HTMLCanvasElement>,key:string,size:number,limit:number,
+    x:number,y:number,draw:()=>void):boolean{
+  if(vectorFallback)return false;
+  const prev=c;
+  let image=cache.get(key);
+  let fresh=false;
+  try{
+    if(image){
+      const ctx=spriteContexts.get(image);
+      if(!ctx||ctx.isContextLost?.())throw Error('Cached canvas unavailable');
+      cache.delete(key);cache.set(key,image);
+    }else{
+      // Release the eldest backing store before allocating its replacement.
+      if(cache.size>=limit)evictSprite(cache);
+      image=document.createElement('canvas');fresh=true;
+      image.width=image.height=size;
+      const ctx=image.getContext('2d');
+      if(!ctx||ctx.isContextLost?.())throw Error('Sprite canvas unavailable');
+      spriteContexts.set(image,ctx);c=ctx;
+      try{c.scale(size/120,size/120);c.translate(60,60);c.lineJoin='round';c.lineCap='round';draw();}
+      finally{c=prev;}
+      cache.set(key,image);fresh=false;
+    }
+    prev.drawImage(image,x-60,y-60,120,120);
+    return true;
+  }catch{
+    c=prev;
+    if(fresh&&image)releaseCanvas(image);
+    useVectorArt();
+    return false;
+  }finally{c=prev;}
+}
 function chip(v:V,x:number,y:number,zoom:number,raster:boolean){
   const array=v.k==='m'||v.k==='row';
   const matrix=array?arrayAppearance(v,zoom):undefined;
   const scalar=array?undefined:cargoLabel(v,zoom);
   const draw=(x:number,y:number)=>matrix?arrayChip(matrix,x,y):scalarChip(scalar!,x,y);
-  if(!raster){draw(x,y);return;}
+  if(!raster||vectorFallback){draw(x,y);return;}
   const key=matrix?JSON.stringify(matrix.full?['array',matrix.rows,matrix.cells,matrix.size,matrix.rowHeight,matrix.column]:['array-motif',matrix.rows]):JSON.stringify(scalar);
-  let image=cargoSprites.get(key);
-  if(image){cargoSprites.delete(key);cargoSprites.set(key,image);}
-  else if(seenCargo.has(key)){
-    image=document.createElement('canvas');image.width=image.height=240;
-    const prev=c;c=image.getContext('2d')!;
-    try{c.scale(2,2);c.translate(60,60);c.lineJoin='round';c.lineCap='round';draw(0,0);}
-    finally{c=prev;}
-    cargoSprites.set(key,image);
-    if(cargoSprites.size>cargoLimit)cargoSprites.delete(cargoSprites.keys().next().value!);
+  if(cargoSprites.has(key)||seenCargo.has(key)){
+    if(rasterSprite(cargoSprites,key,240,cargoLimit,x,y,()=>draw(0,0)))return;
   }else{
     seenCargo.add(key);
     if(seenCargo.size>cargoLimit*2)seenCargo.delete(seenCargo.values().next().value!);
-    draw(x,y);return;
   }
-  c.drawImage(image,x-60,y-60,120,120);
+  draw(x,y);
 }
 export type Graphics='auto'|'full'|'economy';
 const spatial=new WeakMap<Factory,SpatialIndex<Node>>();
 const motionIndexes=new WeakMap<Factory,{moves:Factory['moves'];index:SpatialIndex<Factory['moves'][number]>}>();
 const sprites=new Map<string,HTMLCanvasElement>();
-export function clearArtCaches(){sprites.clear();cargoSprites.clear();seenCargo.clear();}
+export function clearArtCaches(){releaseSprites(sprites);releaseSprites(cargoSprites);seenCargo.clear();}
+export function useVectorArt(){vectorFallback=true;clearArtCaches();}
 function sprite(key:string,draw:()=>void){
-  let image=sprites.get(key);
-  if(image){sprites.delete(key);sprites.set(key,image);}
-  else{
-    image=document.createElement('canvas');image.width=image.height=160;
-    const prev=c;c=image.getContext('2d')!;
-    try{c.scale(160/120,160/120);c.translate(60,60);c.lineJoin='round';c.lineCap='round';draw();}
-    finally{c=prev;}
-    sprites.set(key,image);
-    if(sprites.size>192)sprites.delete(sprites.keys().next().value!);
-  }
-  c.drawImage(image,-60,-60,120,120);
+  if(!rasterSprite(sprites,key,160,192,0,0,draw))draw();
 }
 function visibleNodes(f:Factory,x0:number,x1:number,y0:number,y1:number){
   let index=spatial.get(f);if(!index){index=new SpatialIndex(f.nodes.values());spatial.set(f,index);}
@@ -564,7 +605,7 @@ export function paint(
     c.restore();
     return;
   }
-  const raster=s<=100&&quality!=='full';
+  const raster=s<=100&&quality!=='full'&&!vectorFallback;
   const frame=Math.floor(((t*6.25)%1)*8);
   for (const n of nodes) if (n.id === 'belt') here(n, () => {
     if(raster)sprite('belt/'+n.dir+'/'+(n.mode??0)+'/'+n.inlets.join(',')+'/'+frame,()=>belt(n,n.inlets,frame/8));
@@ -572,7 +613,7 @@ export function paint(
   });
   for (const m of visibleMoves(f,x0-1,x1+1,y0-1,y1+1))
       chip(m.v, (m.x + dx[m.d] * t) * 100, (m.y + dy[m.d] * t) * 100, s / 100,raster);
-  for (const n of nodes) if (n.id === 'belt' && n.out.size) chip(n.last!, n.x * 100, n.y * 100, s / 100,raster);
+  for (const n of nodes) if (n.id === 'belt') {const held=n.out.get(n.dir);if(held)chip(held,n.x*100,n.y*100,s/100,raster);}
   for (const n of nodes)
     if (n.id !== 'belt')
       here(n, () => {

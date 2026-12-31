@@ -1210,3 +1210,34 @@ the tile's position, orientation or operand order. Existing saved plans,
 records, research and machine counts are preserved. Blueprint permissions
 check the selected relation rather than the historical ID. Hints and licence
 labels use the unified name.
+
+### 6.3.26 — Conveyor deletion and frame recovery
+
+A failed auxiliary Canvas allocation (for example under graphics-memory
+pressure) previously threw from sprite generation before the next animation
+frame was scheduled. The resulting frozen drawing could retain deleted
+belts even though the editable floor had changed, and all visible cargo
+stopped moving. This is a reproduced failure mechanism, not a diagnosis of
+every reported freeze.
+
+The frame callback now schedules its successor independently of the drawing
+work. Sprite, cargo and minimap caches are optional: allocation/context/blit
+failures release cached native backing stores and switch to vector drawing
+for the session, without changing the simulation or saved preferences.
+Cache eviction, clearing and transient machine icons release backing stores
+explicitly. An unexpected frame drawing error resets the drawing state and
+permits repainting; an unexpected simulation error pauses rather than
+silently continuing a partially executed tick. Main Canvas context loss
+waits for restoration before advancing production.
+
+Cancelled, lost-capture or interrupted pointer gestures now use the same
+stroke-finalization path; a partially drawn/erased stroke cannot leave the
+simulation using stale topology after the pointer disappears. Stale tile
+references cannot erase unrelated equipment through splice(-1, 1).
+No gameplay rules, score thresholds or save formats are changed.
+
+The new recording-Canvas regression injects allocation failure into a
+running factory, deletes a belt, checks that only the surviving belt is
+drawn and cargo continues, verifies undo/redo and confirms that a thrown
+frame cannot stop subsequent callbacks. Actual memory-pressure/gesture-loss
+behavior on physical iOS devices still requires field testing.

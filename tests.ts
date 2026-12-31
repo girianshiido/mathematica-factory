@@ -904,3 +904,6 @@ runInspection6391Tests();
 
 import {runComparison6325Tests} from './comparison6325-tests';
 runComparison6325Tests();
+
+import {runRender6326Tests} from './render6326-tests';
+runRender6326Tests();

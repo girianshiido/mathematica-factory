@@ -11631,17 +11631,36 @@
     path([-5, -12, 6, 0, -5, 12], inlet === void 0 ? "#c4ceca" : "#79f5d2", 5);
     c5.restore();
   }
+  function releaseCanvas(canvas) {
+    try {
+      canvas.width = 0;
+      canvas.height = 0;
+    } catch {
+    }
+  }
   function icon(id3, res2 = "2", dir2 = 0) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 120;
-    c5 = canvas.getContext("2d");
-    c5.translate(60, 60);
-    c5.lineJoin = "round";
-    c5.lineCap = "round";
-    const n5 = { id: id3, x: 0, y: 0, dir: dir2, res: res2 };
-    if (id3 === "belt") belt(n5, [], 0);
-    else block(n5);
-    return canvas.toDataURL();
+    const prev = c5;
+    let canvas;
+    try {
+      canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 120;
+      const context = canvas.getContext("2d");
+      if (!context || context.isContextLost?.()) throw Error("Icon canvas unavailable");
+      c5 = context;
+      c5.translate(60, 60);
+      c5.lineJoin = "round";
+      c5.lineCap = "round";
+      const n5 = { id: id3, x: 0, y: 0, dir: dir2, res: res2 };
+      if (id3 === "belt") belt(n5, [], 0);
+      else block(n5);
+      return canvas.toDataURL();
+    } catch {
+      useVectorArt();
+      return "";
+    } finally {
+      c5 = prev;
+      if (canvas) releaseCanvas(canvas);
+    }
   }
   function arrayAppearance(v3, zoom2) {
     const rows2 = v3.k === "m" ? 2 : 1;
@@ -11716,75 +11735,96 @@
   var cargoSprites = /* @__PURE__ */ new Map();
   var seenCargo = /* @__PURE__ */ new Set();
   var cargoLimit = 96;
+  var vectorFallback = false;
+  var spriteContexts = /* @__PURE__ */ new WeakMap();
+  var vectorArtActive = () => vectorFallback;
+  function evictSprite(cache6) {
+    const first2 = cache6.keys().next().value;
+    if (first2 !== void 0) {
+      const image = cache6.get(first2);
+      cache6.delete(first2);
+      releaseCanvas(image);
+    }
+  }
+  function releaseSprites(cache6) {
+    for (const image of cache6.values()) releaseCanvas(image);
+    cache6.clear();
+  }
+  function rasterSprite(cache6, key2, size2, limit, x3, y3, draw) {
+    if (vectorFallback) return false;
+    const prev = c5;
+    let image = cache6.get(key2);
+    let fresh2 = false;
+    try {
+      if (image) {
+        const ctx2 = spriteContexts.get(image);
+        if (!ctx2 || ctx2.isContextLost?.()) throw Error("Cached canvas unavailable");
+        cache6.delete(key2);
+        cache6.set(key2, image);
+      } else {
+        if (cache6.size >= limit) evictSprite(cache6);
+        image = document.createElement("canvas");
+        fresh2 = true;
+        image.width = image.height = size2;
+        const ctx2 = image.getContext("2d");
+        if (!ctx2 || ctx2.isContextLost?.()) throw Error("Sprite canvas unavailable");
+        spriteContexts.set(image, ctx2);
+        c5 = ctx2;
+        try {
+          c5.scale(size2 / 120, size2 / 120);
+          c5.translate(60, 60);
+          c5.lineJoin = "round";
+          c5.lineCap = "round";
+          draw();
+        } finally {
+          c5 = prev;
+        }
+        cache6.set(key2, image);
+        fresh2 = false;
+      }
+      prev.drawImage(image, x3 - 60, y3 - 60, 120, 120);
+      return true;
+    } catch {
+      c5 = prev;
+      if (fresh2 && image) releaseCanvas(image);
+      useVectorArt();
+      return false;
+    } finally {
+      c5 = prev;
+    }
+  }
   function chip(v3, x3, y3, zoom2, raster) {
     const array = v3.k === "m" || v3.k === "row";
     const matrix3 = array ? arrayAppearance(v3, zoom2) : void 0;
     const scalar4 = array ? void 0 : cargoLabel(v3, zoom2);
     const draw = (x4, y4) => matrix3 ? arrayChip(matrix3, x4, y4) : scalarChip(scalar4, x4, y4);
-    if (!raster) {
+    if (!raster || vectorFallback) {
       draw(x3, y3);
       return;
     }
     const key2 = matrix3 ? JSON.stringify(matrix3.full ? ["array", matrix3.rows, matrix3.cells, matrix3.size, matrix3.rowHeight, matrix3.column] : ["array-motif", matrix3.rows]) : JSON.stringify(scalar4);
-    let image = cargoSprites.get(key2);
-    if (image) {
-      cargoSprites.delete(key2);
-      cargoSprites.set(key2, image);
-    } else if (seenCargo.has(key2)) {
-      image = document.createElement("canvas");
-      image.width = image.height = 240;
-      const prev = c5;
-      c5 = image.getContext("2d");
-      try {
-        c5.scale(2, 2);
-        c5.translate(60, 60);
-        c5.lineJoin = "round";
-        c5.lineCap = "round";
-        draw(0, 0);
-      } finally {
-        c5 = prev;
-      }
-      cargoSprites.set(key2, image);
-      if (cargoSprites.size > cargoLimit) cargoSprites.delete(cargoSprites.keys().next().value);
+    if (cargoSprites.has(key2) || seenCargo.has(key2)) {
+      if (rasterSprite(cargoSprites, key2, 240, cargoLimit, x3, y3, () => draw(0, 0))) return;
     } else {
       seenCargo.add(key2);
       if (seenCargo.size > cargoLimit * 2) seenCargo.delete(seenCargo.values().next().value);
-      draw(x3, y3);
-      return;
     }
-    c5.drawImage(image, x3 - 60, y3 - 60, 120, 120);
+    draw(x3, y3);
   }
   var spatial = /* @__PURE__ */ new WeakMap();
   var motionIndexes = /* @__PURE__ */ new WeakMap();
   var sprites = /* @__PURE__ */ new Map();
   function clearArtCaches() {
-    sprites.clear();
-    cargoSprites.clear();
+    releaseSprites(sprites);
+    releaseSprites(cargoSprites);
     seenCargo.clear();
   }
+  function useVectorArt() {
+    vectorFallback = true;
+    clearArtCaches();
+  }
   function sprite(key2, draw) {
-    let image = sprites.get(key2);
-    if (image) {
-      sprites.delete(key2);
-      sprites.set(key2, image);
-    } else {
-      image = document.createElement("canvas");
-      image.width = image.height = 160;
-      const prev = c5;
-      c5 = image.getContext("2d");
-      try {
-        c5.scale(160 / 120, 160 / 120);
-        c5.translate(60, 60);
-        c5.lineJoin = "round";
-        c5.lineCap = "round";
-        draw();
-      } finally {
-        c5 = prev;
-      }
-      sprites.set(key2, image);
-      if (sprites.size > 192) sprites.delete(sprites.keys().next().value);
-    }
-    c5.drawImage(image, -60, -60, 120, 120);
+    if (!rasterSprite(sprites, key2, 160, 192, 0, 0, draw)) draw();
   }
   function visibleNodes(f3, x0, x1, y0, y1) {
     let index = spatial.get(f3);
@@ -11957,7 +11997,7 @@
       c5.restore();
       return;
     }
-    const raster = s2 <= 100 && quality !== "full";
+    const raster = s2 <= 100 && quality !== "full" && !vectorFallback;
     const frame = Math.floor(t4 * 6.25 % 1 * 8);
     for (const n5 of nodes) if (n5.id === "belt") here(n5, () => {
       if (raster) sprite("belt/" + n5.dir + "/" + (n5.mode ?? 0) + "/" + n5.inlets.join(",") + "/" + frame, () => belt(n5, n5.inlets, frame / 8));
@@ -11965,7 +12005,10 @@
     });
     for (const m3 of visibleMoves(f3, x0 - 1, x1 + 1, y0 - 1, y1 + 1))
       chip(m3.v, (m3.x + dx[m3.d] * t4) * 100, (m3.y + dy[m3.d] * t4) * 100, s2 / 100, raster);
-    for (const n5 of nodes) if (n5.id === "belt" && n5.out.size) chip(n5.last, n5.x * 100, n5.y * 100, s2 / 100, raster);
+    for (const n5 of nodes) if (n5.id === "belt") {
+      const held = n5.out.get(n5.dir);
+      if (held) chip(held, n5.x * 100, n5.y * 100, s2 / 100, raster);
+    }
     for (const n5 of nodes)
       if (n5.id !== "belt")
         here(n5, () => {
@@ -12011,6 +12054,19 @@
       });
     }
     c5.restore();
+  }
+
+  // src/frame-loop.ts
+  function startFrameLoop(schedule, frame, fault) {
+    const tick = (now) => {
+      schedule(tick);
+      try {
+        frame(now);
+      } catch (error) {
+        fault(error, now);
+      }
+    };
+    schedule(tick);
   }
 
   // src/main.ts
@@ -12067,8 +12123,12 @@
   var iconCache = /* @__PURE__ */ new Map();
   var img = (id3, res2 = "2", dir2 = 0) => {
     const key2 = [id3, res2, dir2].join(":");
-    if (!iconCache.has(key2)) iconCache.set(key2, icon(id3, res2, dir2));
-    return '<img alt="" src="' + iconCache.get(key2) + '">';
+    if (!iconCache.has(key2)) {
+      const data = icon(id3, res2, dir2);
+      if (data && data !== "data:,") iconCache.set(key2, data);
+    }
+    const image = iconCache.get(key2);
+    return image ? '<img alt="" src="' + image + '">' : '<span class="machine-icon-fallback" aria-hidden="true">' + esc(id3 === "src" ? res2 : catalog[id3]?.[1] ?? "?") + "</span>";
   };
   var toastId = 0;
   function toast(s2, duration = 2700) {
@@ -12091,7 +12151,7 @@
   function hide() {
     modal.close();
   }
-  var version = "6.3.25";
+  var version = "6.3.26";
   var reviewingGrowth;
   var prefix = "mf:1:";
   var dataStore = new FactoryStorage();
@@ -14649,10 +14709,12 @@
   }
   function live() {
     if (!selected) return;
-    const n5 = sim.at(selected.x, selected.y);
-    if (!n5) return;
+    const n5 = sim.at(selected.x, selected.y), current = $("current");
+    if (!n5 || !current) {
+      closeInspect();
+      return;
+    }
     const a2 = sim.ports(n5), l = sim.arity(n5);
-    const current = $("current");
     if (n5.id === "cross") {
       const sides3 = ["right", "bottom", "left", "top"];
       current.innerHTML = sim.outputs(n5).map((d) => {
@@ -14775,18 +14837,18 @@
       }
       state.dailyAttempted = true;
     }
-    soundscape.play(cue ?? (state.cells.length < before.length ? "remove" : "build"));
+    const editCue = cue ?? (state.cells.length < before.length ? "remove" : "build");
     undo.push(delta2);
     if (undo.length > 60) undo.shift();
     redo = [];
     changed();
+    soundscape.play(editCue);
   }
   function changed() {
     if (state.done) state.cleared = true;
     state.done = false;
     if (mission.count && state.count) {
       state.count = 0;
-      progress();
       toast("Line changed \xB7 New batch started");
     }
     rebuild();
@@ -14804,8 +14866,8 @@
     const restored = replayLayout(state.cells, delta2);
     state.cells = restored.cells;
     to.push(restored.inverse);
-    soundscape.play("click");
     changed();
+    soundscape.play("click");
   }
   function edit(c6, props, again = false) {
     if (mission.logistics && mission.logistics.workshop === void 0 && isFixed(c6)) {
@@ -14813,12 +14875,22 @@
       return;
     }
     if (isFixed(c6) && (!props || Object.keys(props).some((k) => k !== "dir" && k !== "flip"))) return;
+    const index = state.cells.indexOf(c6);
+    if (index < 0) {
+      floorIndexCells = void 0;
+      closeInspect();
+      hide();
+      return;
+    }
     const before = snapshot();
     if (props) Object.assign(c6, props);
-    else state.cells.splice(state.cells.indexOf(c6), 1);
+    else state.cells.splice(index, 1);
     updateMap(before, props ? props.dir !== void 0 ? "rotate" : "build" : "remove");
     hide();
-    if (again) inspect(c6);
+    if (again) {
+      const current = find(c6);
+      if (current && sim.at(current.x, current.y)) inspect(current);
+    }
   }
   function resize() {
     const view = !home ? cameraView(cam, screenSize.width, screenSize.height) : void 0;
@@ -14846,6 +14918,8 @@
     panel.hidden = home || mapMode === "hidden";
     if (panel.hidden) {
       miniProjection = void 0;
+      if (miniCache?.base) releaseCanvas(miniCache.base);
+      miniCache = void 0;
       return;
     }
     const top = $("zoom").getBoundingClientRect().top;
@@ -14858,7 +14932,12 @@
     canvas.hidden = !open;
     $("miniLegend").hidden = !open;
     panel.classList.toggle("expanded", open);
-    if (!open) return;
+    if (!open) {
+      miniProjection = void 0;
+      if (miniCache?.base) releaseCanvas(miniCache.base);
+      miniCache = void 0;
+      return;
+    }
     const rect2 = canvas.getBoundingClientRect(), width = Math.round(rect2.width), height = Math.round(rect2.height);
     if (width < 1 || height < 1) return;
     const r3 = Math.min(devicePixelRatio, 2);
@@ -14868,16 +14947,29 @@
       if (miniCache) miniCache.viewKey = void 0;
     }
     const con = canvas.getContext("2d");
-    if (!con) return;
+    if (!con || con.isContextLost?.()) {
+      miniProjection = void 0;
+      if (miniCache) miniCache.viewKey = void 0;
+      return;
+    }
     con.setTransform(r3, 0, 0, r3, 0, 0);
     if (!miniCache || miniCache.factory !== sim || miniCache.w !== width || miniCache.h !== height || miniCache.r !== r3) {
-      const base3 = document.createElement("canvas");
-      base3.width = canvas.width;
-      base3.height = canvas.height;
-      const background = base3.getContext("2d");
-      background.setTransform(r3, 0, 0, r3, 0, 0);
+      if (miniCache?.base) releaseCanvas(miniCache.base);
       const cells = [...sim.nodes.values()], b2 = mission.logistics?.bounds, projection2 = mapProjection(b2 ? [...cells, { id: "belt", dir: 0, x: b2[0], y: b2[1] }, { id: "belt", dir: 0, x: b2[2], y: b2[3] }] : cells, width, height);
-      drawMinimapBase(background, projection2, cells, mission.logistics);
+      let base3;
+      if (!vectorArtActive()) try {
+        base3 = document.createElement("canvas");
+        base3.width = canvas.width;
+        base3.height = canvas.height;
+        const background = base3.getContext("2d");
+        if (!background || background.isContextLost?.()) throw Error("Minimap cache unavailable");
+        background.setTransform(r3, 0, 0, r3, 0, 0);
+        drawMinimapBase(background, projection2, cells, mission.logistics);
+      } catch {
+        if (base3) releaseCanvas(base3);
+        base3 = void 0;
+        useVectorArt();
+      }
       miniCache = { factory: sim, w: width, h: height, r: r3, base: base3, projection: projection2, terminals: cells.filter((c6) => c6.id === "hub" || c6.id === "feed").map((c6) => c6.id === "feed" ? { ...c6, res: stationSymbol(mission.task, c6) } : c6), errors: [], time: -1 };
     }
     miniProjection = miniCache.projection;
@@ -14887,9 +14979,18 @@
     }
     const viewKey = [sim.time, cam.x, cam.y, cam.s, innerWidth, innerHeight, focusLane].join("/");
     if (miniCache.viewKey === viewKey) return;
-    miniCache.viewKey = viewKey;
-    con.drawImage(miniCache.base, 0, 0, width, height);
+    if (miniCache.base) {
+      try {
+        con.drawImage(miniCache.base, 0, 0, width, height);
+      } catch {
+        releaseCanvas(miniCache.base);
+        miniCache.base = void 0;
+        useVectorArt();
+      }
+    }
+    if (!miniCache.base) drawMinimapBase(con, miniProjection, [...sim.nodes.values()], mission.logistics);
     drawMinimapOverlay(con, miniProjection, miniCache.terminals, cam, innerWidth, innerHeight, focusLane, miniCache.errors);
+    miniCache.viewKey = viewKey;
   }
   function mapNavigate(e, selectDepot = false) {
     if (home || mapMode === "hidden" || !miniProjection) return;
@@ -15052,7 +15153,12 @@
     const old = find(p4);
     if (t4 === "erase") {
       if (old && !isFixed(old)) {
-        state.cells.splice(state.cells.indexOf(old), 1);
+        const index = state.cells.indexOf(old);
+        if (index < 0) {
+          floorIndexCells = void 0;
+          return;
+        }
+        state.cells.splice(index, 1);
         floorIndex.delete(key(p4.x, p4.y));
         draftTile(p4);
       }
@@ -15755,10 +15861,12 @@
       updateMap(before);
     } else tap(g2.last);
   };
-  world.onpointercancel = (e) => {
+  function interruptFloorGesture(pointerId) {
+    if (pointerId !== void 0 && !points3.has(pointerId)) return;
     cancelHold();
     if (gesture?.holding) cancelRelocation();
-    points3.delete(e.pointerId);
+    if (pointerId === void 0) points3.clear();
+    else points3.delete(pointerId);
     if (!points3.size) pinching = false;
     const g2 = gesture;
     gesture = void 0;
@@ -15768,8 +15876,10 @@
       return;
     }
     if (g2?.before && g2.draft?.size) updateMap(g2.before);
-    else scheduleView();
-  };
+    else if (g2) scheduleView();
+  }
+  world.onpointercancel = (e) => interruptFloorGesture(e.pointerId);
+  world.onlostpointercapture = (e) => interruptFloorGesture(e.pointerId);
   world.addEventListener(
     "wheel",
     (e) => {
@@ -17170,18 +17280,26 @@
     dataStore.checkpoint();
     refreshStorageStatus();
   };
+  var suspendFloor = () => {
+    try {
+      interruptFloorGesture();
+    } finally {
+      checkpointSave();
+    }
+  };
   window.onpagehide = () => {
     soundscape.setVisible(false);
-    checkpointSave();
+    suspendFloor();
   };
-  document.addEventListener("freeze", checkpointSave);
+  document.addEventListener("freeze", suspendFloor);
+  window.addEventListener("blur", () => interruptFloorGesture());
   window.addEventListener("pageshow", () => soundscape.setVisible(!document.hidden));
   window.addEventListener("focus", () => soundscape.setVisible(!document.hidden));
   document.onvisibilitychange = () => {
     soundscape.setVisible(!document.hidden);
     if (document.hidden) {
       heldPanKeys.clear();
-      checkpointSave();
+      suspendFloor();
     } else reg?.update().catch(() => {
     });
   };
@@ -17196,10 +17314,62 @@
     clearArtCaches();
     if (miniCache) miniCache.viewKey = void 0;
   });
+  var frameStage = "view";
+  var lastFrameFault = -Infinity;
+  var worldLost = false;
+  world.addEventListener("contextlost", () => {
+    worldLost = true;
+    useVectorArt();
+    if (miniCache?.base) releaseCanvas(miniCache.base);
+    miniCache = void 0;
+  });
+  world.addEventListener("contextrestored", () => {
+    worldLost = false;
+    ctx.setTransform(Math.min(devicePixelRatio, 2.25), 0, 0, Math.min(devicePixelRatio, 2.25), 0, 0);
+    lastPaint = 0;
+  });
+  function frameFault(error, now) {
+    const simFault = frameStage === "simulation";
+    if (simFault) {
+      speed = 0;
+      fastTicks = 0;
+      phase = 0;
+      try {
+        setSpeed(0);
+      } catch {
+      }
+    } else if (now - lastFrameFault >= 1e3) {
+      useVectorArt();
+      if (miniCache?.base) releaseCanvas(miniCache.base);
+      miniCache = void 0;
+      try {
+        if (!worldLost && !ctx.isContextLost?.()) {
+          world.width = world.width;
+          const r3 = Math.min(devicePixelRatio, 2.25);
+          ctx.setTransform(r3, 0, 0, r3, 0, 0);
+        }
+      } catch {
+      }
+      lastPaint = 0;
+    }
+    if (now - lastFrameFault >= 1e3 || simFault) {
+      console.error("Factory " + frameStage + " error", error);
+      toast(simFault ? "Simulation paused \xB7 Edit or restart the batch" : "Graphics interrupted \xB7 Recovering display", 4500);
+      lastFrameFault = now;
+    }
+  }
   function render(now) {
+    frameStage = "view";
     if (screenSize.width !== innerWidth || screenSize.height !== innerHeight) resize();
     const elapsed = Math.min(250, now - then);
     then = now;
+    const contextLost = ctx.isContextLost?.();
+    if (contextLost || worldLost && contextLost === void 0) return;
+    if (worldLost) {
+      worldLost = false;
+      const r3 = Math.min(devicePixelRatio, 2.25);
+      ctx.setTransform(r3, 0, 0, r3, 0, 0);
+    }
     updateKeyboardPan(now, elapsed);
     if (now - lastDayCheck >= 1e3) {
       lastDayCheck = now;
@@ -17207,7 +17377,6 @@
       const today = todayISO();
       if (expireDailyIfNeeded()) {
         displayedDay = today;
-        requestAnimationFrame(render);
         return;
       }
       if (today !== displayedDay) {
@@ -17223,7 +17392,9 @@
         phase += elapsed / 425;
         while (phase >= 1) {
           phase--;
+          frameStage = "simulation";
           intro.step();
+          frameStage = "view";
         }
         const s2 = Math.max(15, Math.min(83, innerWidth / 13, innerHeight * 0.057));
         paint(
@@ -17238,7 +17409,6 @@
           false
         );
       }
-      requestAnimationFrame(render);
       return;
     }
     if (speed && !sim.batch?.failure && !sim.batch?.complete && !modal.open && !gesture?.drag && !pinching && !relocating && !document.hidden) {
@@ -17246,8 +17416,10 @@
         const stop = performance.now() + 9;
         let budget = 80;
         do {
+          frameStage = "simulation";
           sim.step();
           dispatchProgress();
+          frameStage = "view";
           fastTicks--;
           if (sim.batch?.failure || sim.batch?.complete) {
             fastTicks = 0;
@@ -17261,8 +17433,10 @@
       } else phase += speed * elapsed / 350;
       while (phase >= 1 && !modal.open) {
         phase--;
+        frameStage = "simulation";
         sim.step();
         dispatchProgress();
+        frameStage = "view";
         if (mission.industrial) progress();
         stats();
         live();
@@ -17271,9 +17445,11 @@
     if (certification && !certification.complete && !certification.issue && speed && !modal.open && !gesture && !pinching && !relocating && !copyMode && !document.hidden) {
       const test2 = certification, stop = performance.now() + 8;
       let budget = 1e3;
+      frameStage = "simulation";
       do {
         test2.step();
       } while (--budget && !test2.complete && !test2.issue && performance.now() < stop);
+      frameStage = "view";
       progress();
       if (test2.complete) finishOrder(true);
       else if (test2.issue) {
@@ -17295,15 +17471,9 @@
       scaleUI();
       lastGap = gap2();
     }
-    if (document.hidden || modal.open) {
-      requestAnimationFrame(render);
-      return;
-    }
+    if (document.hidden || modal.open) return;
     const lowFPS = graphics === "economy" || graphics === "auto" && sim.nodes.size > 2e3 && cam.s < 24;
-    if (lowFPS && now - lastPaint < 29) {
-      requestAnimationFrame(render);
-      return;
-    }
+    if (lowFPS && now - lastPaint < 29) return;
     lastPaint = now;
     const ghost = relocating && hover ? find(relocating) : void 0;
     const hovered = hoveredEquipment();
@@ -17334,7 +17504,6 @@
       mapLast = now;
       refreshMinimap();
     }
-    requestAnimationFrame(render);
   }
-  requestAnimationFrame(render);
+  startFrameLoop(requestAnimationFrame.bind(window), render, frameFault);
 })();
